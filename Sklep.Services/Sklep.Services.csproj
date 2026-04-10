@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Sklep.Data\Sklep.Data.csproj" />
+    <ProjectReference Include="..\Sklep.Interfaces\Sklep.Interfaces.csproj" />
+  </ItemGroup>
+
 </Project>
