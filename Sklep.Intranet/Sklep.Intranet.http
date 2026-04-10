@@ -1,0 +1,6 @@
+@Sklep.Intranet_HostAddress = http://localhost:5263
+
+GET {{Sklep.Intranet_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
