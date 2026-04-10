@@ -2,6 +2,6 @@
   <Project Path="Sklep.Data/Sklep.Data.csproj" Id="483b8799-d2dd-4817-8659-6e1b0fe064e5" />
   <Project Path="Sklep.Interfaces/Sklep.Interfaces.csproj" Id="42312ad0-5a79-4a1b-85af-21eb29c80ff1" />
   <Project Path="Sklep.Intranet/Sklep.Intranet.csproj" Id="4303d827-2ef0-4aea-8e96-2929a8bf1be7" />
-  <Project Path="Sklep.PortalWWW/Sklep.PortalWWW.csproj" Id="8733d74d-f7a6-4cc1-a80c-7e82d9f2ef00" />
+  <Project Path="Sklep.PortalWWW/Sklep.PortalWWW.csproj" Id="f7bf9f9b-0e03-43bc-9d78-0bae6cc2a6ff" />
   <Project Path="Sklep.Services/Sklep.Services.csproj" Id="5b05216b-552f-4079-80e0-f5f85074c74b" />
 </Solution>
