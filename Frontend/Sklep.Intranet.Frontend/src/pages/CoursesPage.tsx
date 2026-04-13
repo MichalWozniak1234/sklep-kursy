@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { courseApi } from "../api/courseApi";
 import { categoryApi } from "../api/categoryApi";
-import type { Course, CreateCourseRequest, UpdateCourseRequest } from "../types/course";
+import { courseApi } from "../api/courseApi";
+import { lecturerApi } from "../api/lecturerApi";
 import type { Category } from "../types/category";
+import type { Course, CreateCourseRequest, UpdateCourseRequest } from "../types/course";
+import type { Lecturer } from "../types/lecturer";
 import "../styles/admin-theme.css";
 
 interface CourseFormState {
@@ -32,6 +34,7 @@ const emptyFormState: CourseFormState = {
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [formState, setFormState] = useState<CourseFormState>(emptyFormState);
   const [searchText, setSearchText] = useState("");
@@ -59,7 +62,7 @@ export default function CoursesPage() {
       }
     } catch (error) {
       console.error("Error while loading courses:", error);
-      setErrorMessage("Nie udało się pobrać kursów z API.");
+      setErrorMessage("Nie udalo sie pobrac kursow z API.");
     } finally {
       setIsLoading(false);
     }
@@ -71,13 +74,24 @@ export default function CoursesPage() {
       setCategories(data);
     } catch (error) {
       console.error("Error while loading categories:", error);
-      setErrorMessage("Nie udało się pobrać kategorii z API.");
+      setErrorMessage("Nie udalo sie pobrac kategorii z API.");
+    }
+  }
+
+  async function loadLecturers() {
+    try {
+      const data = await lecturerApi.getAllLecturers();
+      setLecturers(data);
+    } catch (error) {
+      console.error("Error while loading lecturers:", error);
+      setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
     }
   }
 
   useEffect(() => {
     void loadCourses();
     void loadCategories();
+    void loadLecturers();
   }, []);
 
   function fillFormFromCourse(course: Course) {
@@ -134,7 +148,7 @@ export default function CoursesPage() {
         Number.isNaN(parsedLecturerId) ||
         parsedLecturerId <= 0
       ) {
-        setErrorMessage("Uzupełnij poprawnie kod, tytuł, cenę, kategorię i prowadzącego.");
+        setErrorMessage("Uzupelnij poprawnie kod, tytul, cene, kategorie i prowadzacego.");
         return;
       }
 
@@ -166,7 +180,7 @@ export default function CoursesPage() {
       await loadCourses();
     } catch (error) {
       console.error("Error while saving course:", error);
-      setErrorMessage("Nie udało się zapisać kursu.");
+      setErrorMessage("Nie udalo sie zapisac kursu.");
     } finally {
       setIsSaving(false);
     }
@@ -177,7 +191,7 @@ export default function CoursesPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunąć ten kurs?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunac ten kurs?");
     if (!confirmed) {
       return;
     }
@@ -190,7 +204,7 @@ export default function CoursesPage() {
       await loadCourses();
     } catch (error) {
       console.error("Error while deleting course:", error);
-      setErrorMessage("Nie udało się usunąć kursu.");
+      setErrorMessage("Nie udalo sie usunac kursu.");
     } finally {
       setIsSaving(false);
     }
@@ -217,7 +231,7 @@ export default function CoursesPage() {
 
   return (
     <div className="admin-page">
-      <header className="topbar">SklepA — Panel kursów</header>
+      <header className="topbar">SklepA - Panel kursow</header>
 
       <div className="admin-content">
         <section className="panel filters-panel">
@@ -230,13 +244,13 @@ export default function CoursesPage() {
                 id="searchText"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Kod, tytuł, opis, kategoria..."
+                placeholder="Kod, tytul, opis, kategoria..."
               />
             </div>
 
             <div className="actions-row">
               <button className="btn btn-success" onClick={() => void loadCourses()}>
-                Odśwież
+                Odswiez
               </button>
             </div>
           </div>
@@ -249,7 +263,7 @@ export default function CoursesPage() {
             <div className="panel-header">Kursy</div>
 
             {isLoading ? (
-              <div className="empty-box">Ładowanie...</div>
+              <div className="empty-box">Ladowanie...</div>
             ) : (
               <table className="admin-table">
                 <thead>
@@ -259,7 +273,7 @@ export default function CoursesPage() {
                     <th>Nazwa</th>
                     <th>Cena</th>
                     <th>Kategoria</th>
-                    <th>Prowadzący</th>
+                    <th>Prowadzacy</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -272,7 +286,7 @@ export default function CoursesPage() {
                       <td>{course.id}</td>
                       <td>{course.code}</td>
                       <td>{course.title}</td>
-                      <td>{course.price.toFixed(2)} zł</td>
+                      <td>{course.price.toFixed(2)} zl</td>
                       <td>{course.categoryName || "-"}</td>
                       <td>{course.lecturerFullName || "-"}</td>
                     </tr>
@@ -338,7 +352,7 @@ export default function CoursesPage() {
                     value={formState.categoryId}
                     onChange={handleInputChange}
                   >
-                    <option value="">Wybierz kategorię</option>
+                    <option value="">Wybierz kategorie</option>
                     {categories.map((category) => (
                       <option key={category.id} value={category.id}>
                         {category.name}
@@ -349,13 +363,20 @@ export default function CoursesPage() {
               </div>
 
               <div className="field">
-                <label htmlFor="lecturerId">LecturerId</label>
-                <input
+                <label htmlFor="lecturerId">Prowadzacy</label>
+                <select
                   id="lecturerId"
                   name="lecturerId"
                   value={formState.lecturerId}
                   onChange={handleInputChange}
-                />
+                >
+                  <option value="">Wybierz prowadzacego</option>
+                  {lecturers.map((lecturer) => (
+                    <option key={lecturer.id} value={lecturer.id}>
+                      {lecturer.fullName}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {formState.id !== null ? (
@@ -366,7 +387,7 @@ export default function CoursesPage() {
                   </div>
 
                   <div className="field">
-                    <label>Prowadzący</label>
+                    <label>Prowadzacy</label>
                     <input value={formState.lecturerFullName} readOnly />
                   </div>
                 </div>
@@ -403,7 +424,7 @@ export default function CoursesPage() {
                     onClick={() => void handleDelete()}
                     disabled={isSaving}
                   >
-                    Usuń
+                    Usun
                   </button>
                 ) : null}
               </div>

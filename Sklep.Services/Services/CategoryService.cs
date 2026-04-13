@@ -18,6 +18,7 @@ namespace Sklep.Services.Services
         public async Task<IList<CategoryDto>> GetAllCategories()
         {
             return await _context.Categories
+                .Where(category => !category.IsDeleted)
                 .OrderBy(category => category.Name)
                 .Select(category => new CategoryDto
                 {
@@ -30,7 +31,7 @@ namespace Sklep.Services.Services
         public async Task<CategoryDto?> GetCategory(int id)
         {
             return await _context.Categories
-                .Where(category => category.Id == id)
+                .Where(category => !category.IsDeleted && category.Id == id)
                 .Select(category => new CategoryDto
                 {
                     Id = category.Id,
@@ -61,6 +62,7 @@ namespace Sklep.Services.Services
             }
 
             categoryFromDb.Name = request.Name;
+            categoryFromDb.EditDatetimeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
         }
@@ -76,12 +78,20 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            if (category.Courses.Any())
+            if (category.IsDeleted)
+            {
+                return;
+            }
+
+            if (category.Courses.Any(c => !c.IsDeleted))
             {
                 throw new InvalidOperationException("Nie można usunąć kategorii, która jest przypisana do kursów.");
             }
 
-            _context.Categories.Remove(category);
+            // soft delete
+            category.IsDeleted = true;
+            category.DeleteDatetimeAt = DateTime.UtcNow;
+
             await _context.SaveChangesAsync();
         }
     }
