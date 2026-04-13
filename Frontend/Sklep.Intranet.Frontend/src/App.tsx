@@ -1,5 +1,17 @@
-import CoursesPage from "./pages/CoursesPage";
+// import CoursesPage from "./pages/CoursesPage";
+
+// export default function App() {
+//   return <CoursesPage />;
+// }
+
+import CategoriesPage from "./pages/CategoriesPage";
 
 export default function App() {
-  return <CoursesPage />;
+  return <CategoriesPage />;
 }
+
+// import LecturersPage from "./pages/LecturersPage";
+
+// export default function App() {
+//   return <LecturersPage />;
+// }

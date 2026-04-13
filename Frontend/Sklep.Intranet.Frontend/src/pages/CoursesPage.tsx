@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { courseApi } from "../api/courseApi";
+import { categoryApi } from "../api/categoryApi";
 import type { Course, CreateCourseRequest, UpdateCourseRequest } from "../types/course";
+import type { Category } from "../types/category";
 import "../styles/admin-theme.css";
 
 interface CourseFormState {
@@ -29,6 +31,7 @@ const emptyFormState: CourseFormState = {
 
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [formState, setFormState] = useState<CourseFormState>(emptyFormState);
   const [searchText, setSearchText] = useState("");
@@ -62,8 +65,19 @@ export default function CoursesPage() {
     }
   }
 
+  async function loadCategories() {
+    try {
+      const data = await categoryApi.getAllCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error("Error while loading categories:", error);
+      setErrorMessage("Nie udało się pobrać kategorii z API.");
+    }
+  }
+
   useEffect(() => {
     void loadCourses();
+    void loadCategories();
   }, []);
 
   function fillFormFromCourse(course: Course) {
@@ -91,7 +105,7 @@ export default function CoursesPage() {
   }
 
   function handleInputChange(
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) {
     const { name, value } = event.target;
 
@@ -114,8 +128,11 @@ export default function CoursesPage() {
         !formState.code.trim() ||
         !formState.title.trim() ||
         Number.isNaN(parsedPrice) ||
+        parsedPrice <= 0 ||
         Number.isNaN(parsedCategoryId) ||
-        Number.isNaN(parsedLecturerId)
+        parsedCategoryId <= 0 ||
+        Number.isNaN(parsedLecturerId) ||
+        parsedLecturerId <= 0
       ) {
         setErrorMessage("Uzupełnij poprawnie kod, tytuł, cenę, kategorię i prowadzącego.");
         return;
@@ -157,6 +174,11 @@ export default function CoursesPage() {
 
   async function handleDelete() {
     if (formState.id === null) {
+      return;
+    }
+
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć ten kurs?");
+    if (!confirmed) {
       return;
     }
 
@@ -309,13 +331,20 @@ export default function CoursesPage() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="categoryId">CategoryId</label>
-                  <input
+                  <label htmlFor="categoryId">Kategoria</label>
+                  <select
                     id="categoryId"
                     name="categoryId"
                     value={formState.categoryId}
                     onChange={handleInputChange}
-                  />
+                  >
+                    <option value="">Wybierz kategorię</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

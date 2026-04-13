@@ -1,0 +1,18 @@
+﻿using Sklep.Models.DTO.Categories;
+using Sklep.Models.Requests.Categories;
+
+namespace Sklep.Interfaces.Services
+{
+    public interface ICategoryService
+    {
+        Task<IList<CategoryDto>> GetAllCategories();
+
+        Task<CategoryDto?> GetCategory(int id);
+
+        Task CreateCategory(CreateCategoryRequest request);
+
+        Task UpdateCategory(UpdateCategoryRequest request);
+
+        Task DeleteCategory(int id);
+    }
+}

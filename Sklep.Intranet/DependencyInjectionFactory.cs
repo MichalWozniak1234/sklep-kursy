@@ -10,6 +10,7 @@ namespace Sklep.Intranet
         public static void Resolve(IServiceCollection services, IConfiguration configuration)
         {
             services.AddScoped<ICourseService, CourseService>();
+            services.AddScoped<ICategoryService, CategoryService>();
         }
     }
 }
