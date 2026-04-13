@@ -15,6 +15,10 @@ namespace Sklep.Data.Data.Sklep
         public Category? Category { get; set; }
         public int LecturerId { get; set; }
         public Lecturer? Lecturer { get; set; }
+        public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
+        public DateTime? EditDatetimeAt { get; set; }
+        public DateTime? DeleteDatetimeAt { get; set; }
+        public bool IsDeleted { get; set; }
 
     }
 }
