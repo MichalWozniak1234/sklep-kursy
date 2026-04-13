@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import LecturerFilters from "../components/lecturers/LecturerFilters";
+import AdminPageLayout from "../components/layout/AdminPageLayout";
 import { lecturerApi } from "../api/lecturerApi";
 import type {
   CreateLecturerRequest,
   Lecturer,
   UpdateLecturerRequest,
 } from "../types/lecturer";
-import "../styles/admin-theme.css";
 
 interface LecturerFormState {
   id: number | null;
@@ -19,11 +20,20 @@ const emptyFormState: LecturerFormState = {
   lastName: "",
 };
 
+type LecturerSortKey = "id" | "firstName" | "lastName" | "fullName";
+type SortDirection = "asc" | "desc";
+
+const numericLecturerSortKeys: LecturerSortKey[] = ["id"];
+
 export default function LecturersPage() {
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   const [selectedLecturerId, setSelectedLecturerId] = useState<number | null>(null);
   const [formState, setFormState] = useState<LecturerFormState>(emptyFormState);
   const [searchText, setSearchText] = useState("");
+  const [firstNameText, setFirstNameText] = useState("");
+  const [lastNameText, setLastNameText] = useState("");
+  const [sortKey, setSortKey] = useState<LecturerSortKey>("fullName");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -158,140 +168,160 @@ export default function LecturersPage() {
     setFormState(emptyFormState);
   }
 
+  function handleSortChange(nextSortKey: LecturerSortKey) {
+    if (sortKey === nextSortKey) {
+      setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortKey(nextSortKey);
+    setSortDirection(numericLecturerSortKeys.includes(nextSortKey) ? "desc" : "asc");
+  }
+
   const filteredLecturers = useMemo(() => {
-    return lecturers.filter((lecturer) =>
-      lecturer.fullName.toLowerCase().includes(searchText.toLowerCase())
-    );
-  }, [lecturers, searchText]);
+    const filtered = lecturers.filter((lecturer) => {
+      const matchesText = lecturer.fullName.toLowerCase().includes(searchText.toLowerCase());
+      const matchesFirstName = lecturer.firstName
+        .toLowerCase()
+        .includes(firstNameText.toLowerCase());
+      const matchesLastName = lecturer.lastName
+        .toLowerCase()
+        .includes(lastNameText.toLowerCase());
+
+      return matchesText && matchesFirstName && matchesLastName;
+    });
+
+    return [...filtered].sort((left, right) => {
+      const direction = sortDirection === "asc" ? 1 : -1;
+
+      if (sortKey === "id") {
+        return (left.id - right.id) * direction;
+      }
+
+      return left[sortKey].localeCompare(right[sortKey]) * direction;
+    });
+  }, [firstNameText, lastNameText, lecturers, searchText, sortDirection, sortKey]);
 
   return (
-    <div className="admin-page">
-      <header className="topbar">SklepA - Panel prowadzacych</header>
-
-      <div className="admin-content">
-        <section className="panel filters-panel">
-          <div className="panel-header">Filtry</div>
-
-          <div className="filters-grid">
-            <div className="field">
-              <label htmlFor="searchText">Szukaj</label>
-              <input
-                id="searchText"
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Imie i nazwisko..."
-              />
-            </div>
-
-            <div className="actions-row">
-              <button className="btn btn-success" onClick={() => void loadLecturers()}>
-                Odswiez
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
-
-        <div className="split-layout">
-          <section className="panel list-panel">
-            <div className="panel-header">Prowadzacy</div>
-
-            {isLoading ? (
-              <div className="empty-box">Ladowanie...</div>
-            ) : (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Id</th>
-                    <th>Imie</th>
-                    <th>Nazwisko</th>
-                    <th>Pelne imie i nazwisko</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredLecturers.map((lecturer) => (
-                    <tr
-                      key={lecturer.id}
-                      className={selectedLecturerId === lecturer.id ? "selected-row" : ""}
-                      onClick={() => handleSelectLecturer(lecturer)}
-                    >
-                      <td>{lecturer.id}</td>
-                      <td>{lecturer.firstName}</td>
-                      <td>{lecturer.lastName}</td>
-                      <td>{lecturer.fullName}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          <section className="panel details-panel">
-            <div className="panel-header">
-              {formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
-            </div>
-
-            <div className="details-form">
-              <div className="field">
-                <label htmlFor="firstName">Imie</label>
-                <input
-                  id="firstName"
-                  name="firstName"
-                  value={formState.firstName}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="lastName">Nazwisko</label>
-                <input
-                  id="lastName"
-                  name="lastName"
-                  value={formState.lastName}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="actions-row">
-                <button
-                  className="btn btn-success"
-                  onClick={() => void handleSave()}
-                  disabled={isSaving}
-                >
-                  {isSaving ? "Zapisywanie..." : "Zapisz"}
-                </button>
-
-                <button
-                  className="btn btn-secondary"
-                  onClick={handleCancel}
-                  disabled={isSaving}
-                >
-                  Anuluj
-                </button>
-
-                <button
-                  className="btn btn-primary"
-                  onClick={handleNewLecturer}
-                  disabled={isSaving}
-                >
-                  Nowy
-                </button>
-
-                {formState.id !== null ? (
-                  <button
-                    className="btn btn-danger"
-                    onClick={() => void handleDelete()}
-                    disabled={isSaving}
-                  >
-                    Usun
+    <AdminPageLayout
+      title="Panel prowadzacych"
+      description="Aktualizuj baze ekspertow i utrzymuj przypisania prowadzacych do kursow."
+      errorMessage={errorMessage}
+      detailsTitle={formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
+      listTitle="Prowadzacy"
+      filters={
+        <LecturerFilters
+          searchText={searchText}
+          onSearchTextChange={setSearchText}
+          firstNameText={firstNameText}
+          onFirstNameTextChange={setFirstNameText}
+          lastNameText={lastNameText}
+          onLastNameTextChange={setLastNameText}
+          sortMode={sortKey}
+          onSortModeChange={(value) => setSortKey(value as LecturerSortKey)}
+          onRefresh={() => void loadLecturers()}
+        />
+      }
+      list={
+        isLoading ? (
+          <div className="empty-box">Ladowanie...</div>
+        ) : (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("id")}>
+                    Id{sortKey === "id" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
                   </button>
-                ) : null}
-              </div>
-            </div>
-          </section>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("firstName")}>
+                    Imie
+                    {sortKey === "firstName" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("lastName")}>
+                    Nazwisko
+                    {sortKey === "lastName" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("fullName")}>
+                    Pelne imie i nazwisko
+                    {sortKey === "fullName" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLecturers.map((lecturer) => (
+                <tr
+                  key={lecturer.id}
+                  className={selectedLecturerId === lecturer.id ? "selected-row" : ""}
+                  onClick={() => handleSelectLecturer(lecturer)}
+                >
+                  <td>{lecturer.id}</td>
+                  <td>{lecturer.firstName}</td>
+                  <td>{lecturer.lastName}</td>
+                  <td>{lecturer.fullName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+      details={
+        <div className="details-form">
+          <div className="field">
+            <label htmlFor="firstName">Imie</label>
+            <input
+              id="firstName"
+              name="firstName"
+              value={formState.firstName}
+              onChange={handleInputChange}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="lastName">Nazwisko</label>
+            <input
+              id="lastName"
+              name="lastName"
+              value={formState.lastName}
+              onChange={handleInputChange}
+            />
+          </div>
+
+          <div className="actions-row">
+            <button
+              className="btn btn-success"
+              onClick={() => void handleSave()}
+              disabled={isSaving}
+            >
+              {isSaving ? "Zapisywanie..." : "Zapisz"}
+            </button>
+
+            <button className="btn btn-secondary" onClick={handleCancel} disabled={isSaving}>
+              Anuluj
+            </button>
+
+            <button className="btn btn-primary" onClick={handleNewLecturer} disabled={isSaving}>
+              Nowy
+            </button>
+
+            {formState.id !== null ? (
+              <button
+                className="btn btn-danger"
+                onClick={() => void handleDelete()}
+                disabled={isSaving}
+              >
+                Usun
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
-    </div>
+      }
+    />
   );
 }

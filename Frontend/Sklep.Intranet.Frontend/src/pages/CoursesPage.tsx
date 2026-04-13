@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { categoryApi } from "../api/categoryApi";
+import CourseFilters from "../components/courses/CourseFilters";
 import { courseApi } from "../api/courseApi";
+import AdminPageLayout from "../components/layout/AdminPageLayout";
 import { lecturerApi } from "../api/lecturerApi";
 import type { Category } from "../types/category";
 import type { Course, CreateCourseRequest, UpdateCourseRequest } from "../types/course";
 import type { Lecturer } from "../types/lecturer";
-import "../styles/admin-theme.css";
 
 interface CourseFormState {
   id: number | null;
@@ -31,6 +32,11 @@ const emptyFormState: CourseFormState = {
   lecturerFullName: "",
 };
 
+type CourseSortKey = "id" | "code" | "title" | "price" | "categoryName" | "lecturerFullName";
+type SortDirection = "asc" | "desc";
+
+const numericCourseSortKeys: CourseSortKey[] = ["id", "price"];
+
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -38,6 +44,12 @@ export default function CoursesPage() {
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [formState, setFormState] = useState<CourseFormState>(emptyFormState);
   const [searchText, setSearchText] = useState("");
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("");
+  const [selectedLecturerFilter, setSelectedLecturerFilter] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [sortKey, setSortKey] = useState<CourseSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -221,217 +233,271 @@ export default function CoursesPage() {
     setFormState(emptyFormState);
   }
 
+  function handleSortChange(nextSortKey: CourseSortKey) {
+    if (sortKey === nextSortKey) {
+      setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortKey(nextSortKey);
+    setSortDirection(numericCourseSortKeys.includes(nextSortKey) ? "desc" : "asc");
+  }
+
   const filteredCourses = useMemo(() => {
-    return courses.filter((course) =>
-      `${course.code} ${course.title} ${course.description} ${course.categoryName} ${course.lecturerFullName}`
+    const parsedMinPrice = minPrice.trim() ? Number(minPrice) : Number.NaN;
+    const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : Number.NaN;
+
+    const filtered = courses.filter((course) => {
+      const matchesText = `${course.code} ${course.title} ${course.description} ${course.categoryName} ${course.lecturerFullName}`
         .toLowerCase()
-        .includes(searchText.toLowerCase())
-    );
-  }, [courses, searchText]);
+        .includes(searchText.toLowerCase());
+      const matchesCategory =
+        !selectedCategoryFilter || course.categoryId === Number(selectedCategoryFilter);
+      const matchesLecturer =
+        !selectedLecturerFilter || course.lecturerId === Number(selectedLecturerFilter);
+      const matchesMinPrice = Number.isNaN(parsedMinPrice) || course.price >= parsedMinPrice;
+      const matchesMaxPrice = Number.isNaN(parsedMaxPrice) || course.price <= parsedMaxPrice;
+
+      return (
+        matchesText &&
+        matchesCategory &&
+        matchesLecturer &&
+        matchesMinPrice &&
+        matchesMaxPrice
+      );
+    });
+
+    return [...filtered].sort((left, right) => {
+      const direction = sortDirection === "asc" ? 1 : -1;
+
+      if (sortKey === "id" || sortKey === "price") {
+        return (left[sortKey] - right[sortKey]) * direction;
+      }
+
+      return left[sortKey].localeCompare(right[sortKey]) * direction;
+    });
+  }, [
+    courses,
+    maxPrice,
+    minPrice,
+    searchText,
+    selectedCategoryFilter,
+    selectedLecturerFilter,
+    sortDirection,
+    sortKey,
+  ]);
 
   return (
-    <div className="admin-page">
-      <header className="topbar">SklepA - Panel kursow</header>
+    <AdminPageLayout
+      title="Panel kursow"
+      description="Przegladaj oferte, aktualizuj dane kursow i przypisuj kategorie oraz prowadzacych."
+      errorMessage={errorMessage}
+      detailsTitle={formState.id === null ? "Nowy kurs" : "Edycja kursu"}
+      listTitle="Kursy"
+      filters={
+        <CourseFilters
+          searchText={searchText}
+          onSearchTextChange={setSearchText}
+          selectedCategoryId={selectedCategoryFilter}
+          onSelectedCategoryIdChange={setSelectedCategoryFilter}
+          selectedLecturerId={selectedLecturerFilter}
+          onSelectedLecturerIdChange={setSelectedLecturerFilter}
+          minPrice={minPrice}
+          onMinPriceChange={setMinPrice}
+          maxPrice={maxPrice}
+          onMaxPriceChange={setMaxPrice}
+          categories={categories}
+          lecturers={lecturers}
+          onRefresh={() => void loadCourses()}
+        />
+      }
+      list={
+        isLoading ? (
+          <div className="empty-box">Ladowanie...</div>
+        ) : (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("id")}>
+                    Id{sortKey === "id" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("code")}>
+                    Kod{sortKey === "code" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("title")}>
+                    Nazwa{sortKey === "title" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("price")}>
+                    Cena{sortKey === "price" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button className="sort-button" onClick={() => handleSortChange("categoryName")}>
+                    Kategoria
+                    {sortKey === "categoryName" ? ` ${sortDirection === "asc" ? "▲" : "▼"}` : ""}
+                  </button>
+                </th>
+                <th>
+                  <button
+                    className="sort-button"
+                    onClick={() => handleSortChange("lecturerFullName")}
+                  >
+                    Prowadzacy
+                    {sortKey === "lecturerFullName"
+                      ? ` ${sortDirection === "asc" ? "▲" : "▼"}`
+                      : ""}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCourses.map((course) => (
+                <tr
+                  key={course.id}
+                  className={selectedCourseId === course.id ? "selected-row" : ""}
+                  onClick={() => handleSelectCourse(course)}
+                >
+                  <td>{course.id}</td>
+                  <td>{course.code}</td>
+                  <td>{course.title}</td>
+                  <td>{course.price.toFixed(2)} zl</td>
+                  <td>{course.categoryName || "-"}</td>
+                  <td>{course.lecturerFullName || "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+      details={
+        <div className="details-form">
+          <div className="field">
+            <label htmlFor="code">Kod</label>
+            <input
+              id="code"
+              name="code"
+              value={formState.code}
+              onChange={handleInputChange}
+            />
+          </div>
 
-      <div className="admin-content">
-        <section className="panel filters-panel">
-          <div className="panel-header">Filtry</div>
+          <div className="field">
+            <label htmlFor="title">Nazwa</label>
+            <input
+              id="title"
+              name="title"
+              value={formState.title}
+              onChange={handleInputChange}
+            />
+          </div>
 
-          <div className="filters-grid">
+          <div className="field">
+            <label htmlFor="description">Opis</label>
+            <textarea
+              id="description"
+              name="description"
+              value={formState.description}
+              onChange={handleInputChange}
+              rows={5}
+            />
+          </div>
+
+          <div className="form-grid-2">
             <div className="field">
-              <label htmlFor="searchText">Szukaj</label>
+              <label htmlFor="price">Cena</label>
               <input
-                id="searchText"
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Kod, tytul, opis, kategoria..."
+                id="price"
+                name="price"
+                value={formState.price}
+                onChange={handleInputChange}
               />
             </div>
 
-            <div className="actions-row">
-              <button className="btn btn-success" onClick={() => void loadCourses()}>
-                Odswiez
-              </button>
+            <div className="field">
+              <label htmlFor="categoryId">Kategoria</label>
+              <select
+                id="categoryId"
+                name="categoryId"
+                value={formState.categoryId}
+                onChange={handleInputChange}
+              >
+                <option value="">Wybierz kategorie</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </section>
 
-        {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
+          <div className="field">
+            <label htmlFor="lecturerId">Prowadzacy</label>
+            <select
+              id="lecturerId"
+              name="lecturerId"
+              value={formState.lecturerId}
+              onChange={handleInputChange}
+            >
+              <option value="">Wybierz prowadzacego</option>
+              {lecturers.map((lecturer) => (
+                <option key={lecturer.id} value={lecturer.id}>
+                  {lecturer.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="split-layout">
-          <section className="panel list-panel">
-            <div className="panel-header">Kursy</div>
-
-            {isLoading ? (
-              <div className="empty-box">Ladowanie...</div>
-            ) : (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Id</th>
-                    <th>Kod</th>
-                    <th>Nazwa</th>
-                    <th>Cena</th>
-                    <th>Kategoria</th>
-                    <th>Prowadzacy</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCourses.map((course) => (
-                    <tr
-                      key={course.id}
-                      className={selectedCourseId === course.id ? "selected-row" : ""}
-                      onClick={() => handleSelectCourse(course)}
-                    >
-                      <td>{course.id}</td>
-                      <td>{course.code}</td>
-                      <td>{course.title}</td>
-                      <td>{course.price.toFixed(2)} zl</td>
-                      <td>{course.categoryName || "-"}</td>
-                      <td>{course.lecturerFullName || "-"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          <section className="panel details-panel">
-            <div className="panel-header">
-              {formState.id === null ? "Nowy kurs" : "Edycja kursu"}
-            </div>
-
-            <div className="details-form">
+          {formState.id !== null ? (
+            <div className="form-grid-2">
               <div className="field">
-                <label htmlFor="code">Kod</label>
-                <input
-                  id="code"
-                  name="code"
-                  value={formState.code}
-                  onChange={handleInputChange}
-                />
+                <label>Kategoria</label>
+                <input value={formState.categoryName} readOnly />
               </div>
 
               <div className="field">
-                <label htmlFor="title">Nazwa</label>
-                <input
-                  id="title"
-                  name="title"
-                  value={formState.title}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="description">Opis</label>
-                <textarea
-                  id="description"
-                  name="description"
-                  value={formState.description}
-                  onChange={handleInputChange}
-                  rows={5}
-                />
-              </div>
-
-              <div className="form-grid-2">
-                <div className="field">
-                  <label htmlFor="price">Cena</label>
-                  <input
-                    id="price"
-                    name="price"
-                    value={formState.price}
-                    onChange={handleInputChange}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="categoryId">Kategoria</label>
-                  <select
-                    id="categoryId"
-                    name="categoryId"
-                    value={formState.categoryId}
-                    onChange={handleInputChange}
-                  >
-                    <option value="">Wybierz kategorie</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="lecturerId">Prowadzacy</label>
-                <select
-                  id="lecturerId"
-                  name="lecturerId"
-                  value={formState.lecturerId}
-                  onChange={handleInputChange}
-                >
-                  <option value="">Wybierz prowadzacego</option>
-                  {lecturers.map((lecturer) => (
-                    <option key={lecturer.id} value={lecturer.id}>
-                      {lecturer.fullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {formState.id !== null ? (
-                <div className="form-grid-2">
-                  <div className="field">
-                    <label>Kategoria</label>
-                    <input value={formState.categoryName} readOnly />
-                  </div>
-
-                  <div className="field">
-                    <label>Prowadzacy</label>
-                    <input value={formState.lecturerFullName} readOnly />
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="actions-row">
-                <button
-                  className="btn btn-success"
-                  onClick={() => void handleSave()}
-                  disabled={isSaving}
-                >
-                  {isSaving ? "Zapisywanie..." : "Zapisz"}
-                </button>
-
-                <button
-                  className="btn btn-secondary"
-                  onClick={handleCancel}
-                  disabled={isSaving}
-                >
-                  Anuluj
-                </button>
-
-                <button
-                  className="btn btn-primary"
-                  onClick={handleNewCourse}
-                  disabled={isSaving}
-                >
-                  Nowy
-                </button>
-
-                {formState.id !== null ? (
-                  <button
-                    className="btn btn-danger"
-                    onClick={() => void handleDelete()}
-                    disabled={isSaving}
-                  >
-                    Usun
-                  </button>
-                ) : null}
+                <label>Prowadzacy</label>
+                <input value={formState.lecturerFullName} readOnly />
               </div>
             </div>
-          </section>
+          ) : null}
+
+          <div className="actions-row">
+            <button
+              className="btn btn-success"
+              onClick={() => void handleSave()}
+              disabled={isSaving}
+            >
+              {isSaving ? "Zapisywanie..." : "Zapisz"}
+            </button>
+
+            <button className="btn btn-secondary" onClick={handleCancel} disabled={isSaving}>
+              Anuluj
+            </button>
+
+            <button className="btn btn-primary" onClick={handleNewCourse} disabled={isSaving}>
+              Nowy
+            </button>
+
+            {formState.id !== null ? (
+              <button
+                className="btn btn-danger"
+                onClick={() => void handleDelete()}
+                disabled={isSaving}
+              >
+                Usun
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
-    </div>
+      }
+    />
   );
 }

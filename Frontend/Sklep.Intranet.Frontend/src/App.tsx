@@ -1,11 +1,13 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
+import AppShell from "./components/layout/AppShell";
+import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CoursesPage from "./pages/CoursesPage";
 import LecturersPage from "./pages/LecturersPage";
 import "./styles/admin-theme.css";
 
-type PageKey = "courses" | "categories" | "lecturers";
+type PageKey = "courses" | "categories" | "lecturers" | "buyers";
 
 const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
   courses: {
@@ -20,12 +22,21 @@ const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
     label: "Prowadzacy",
     render: () => <LecturersPage />,
   },
+  buyers: {
+    label: "Kupujacy",
+    render: () => <BuyersPage />,
+  },
 };
 
 function getPageFromHash(): PageKey {
   const hash = window.location.hash.replace("#", "");
 
-  if (hash === "categories" || hash === "lecturers" || hash === "courses") {
+  if (
+    hash === "categories" ||
+    hash === "lecturers" ||
+    hash === "courses" ||
+    hash === "buyers"
+  ) {
     return hash;
   }
 
@@ -50,20 +61,17 @@ export default function App() {
   const activeView = pages[activePage].render();
 
   return (
-    <div>
-      <nav className="admin-nav">
-        {(Object.entries(pages) as [PageKey, (typeof pages)[PageKey]][]).map(([key, page]) => (
-          <a
-            key={key}
-            className={`admin-nav-link ${activePage === key ? "is-active" : ""}`}
-            href={`#${key}`}
-          >
-            {page.label}
-          </a>
-        ))}
-      </nav>
-
+    <AppShell
+      activeKey={activePage}
+      navigationItems={(Object.entries(pages) as [PageKey, (typeof pages)[PageKey]][]).map(
+        ([key, page]) => ({
+          key,
+          label: page.label,
+          href: `#${key}`,
+        })
+      )}
+    >
       {activeView}
-    </div>
+    </AppShell>
   );
 }
