@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
+using Sklep.Interfaces.Services;
+using Sklep.Services.Services;
 
 namespace Sklep.Intranet
 {
@@ -22,9 +24,7 @@ namespace Sklep.Intranet
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
             builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
@@ -32,6 +32,19 @@ namespace Sklep.Intranet
                     builder.Configuration.GetConnectionString("SklepDBContext")
                         ?? throw new InvalidOperationException("Connection string 'SklepDBContext' not found."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("ReactFrontend", policy =>
+                {
+                    policy
+                        .WithOrigins("http://localhost:5173", "http://localhost:5174")
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });
+
+            DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
             return builder.Build();
         }
@@ -91,6 +104,8 @@ namespace Sklep.Intranet
             {
                 app.UseHttpsRedirection();
             }
+
+            app.UseCors("ReactFrontend");
 
             app.UseAuthorization();
 

@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Data\Sklep\Seed\" />
+    <Folder Include="Data\SklepDto\" />
   </ItemGroup>
 
 </Project>

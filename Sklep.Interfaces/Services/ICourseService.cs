@@ -1,18 +1,17 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using Sklep.Data.Data.Sklep;
+﻿using Sklep.Models.DTO.Courses;
+using Sklep.Models.Requests.Courses;
 
 namespace Sklep.Interfaces.Services
 {
     public interface ICourseService
     {
-        Task<IList<Course>> GetAllCourses();
+        Task<IList<CourseDto>> GetAllCourses();
 
-        Task<Course?> GetCourse(int id);
+        Task<CourseDto?> GetCourse(int id);
 
-        Task AddCourse(Course course);
+        Task CreateCourse(CreateCourseRequest request);
 
-        Task EditCourse(Course course);
+        Task UpdateCourse(UpdateCourseRequest request);
 
         Task DeleteCourse(int id);
     }
