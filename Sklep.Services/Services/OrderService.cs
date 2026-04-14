@@ -1,0 +1,292 @@
+using Microsoft.EntityFrameworkCore;
+using Sklep.Data.Data;
+using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Enums;
+using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Orders;
+using Sklep.Models.Requests.Orders;
+using Sklep.Services.Abstrakcja;
+
+namespace Sklep.Services.Services
+{
+    public class OrderService : BaseService, IOrderService
+    {
+        public OrderService(SklepDbContext context)
+            : base(context)
+        {
+        }
+
+        public async Task<IList<OrderDto>> GetAllOrders()
+        {
+            var orders = await _context.Orders
+                .AsNoTracking()
+                .Where(order => !order.IsDeleted)
+                .Include(order => order.User)
+                .Include(order => order.BuyerProfile)
+                .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
+                .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
+                .OrderByDescending(order => order.OrderedAt)
+                .ToListAsync();
+
+            return orders.Select(MapOrderDto).ToList();
+        }
+
+        public async Task<OrderDto?> GetOrder(int id)
+        {
+            var order = await _context.Orders
+                .AsNoTracking()
+                .Where(order => !order.IsDeleted && order.Id == id)
+                .Include(order => order.User)
+                .Include(order => order.BuyerProfile)
+                .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
+                .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
+                .FirstOrDefaultAsync();
+
+            return order is null ? null : MapOrderDto(order);
+        }
+
+        public async Task CreateOrder(CreateOrderRequest request)
+        {
+            var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
+            var preparedItems = await BuildOrderItems(request.Items);
+
+            var subtotalAmount = preparedItems.Sum(item => item.LineTotal);
+            var totalAmount = subtotalAmount - request.DiscountAmount;
+
+            if (totalAmount < 0m)
+            {
+                throw new InvalidOperationException("Rabat nie może być większy niż suma pozycji zamówienia.");
+            }
+
+            var order = new Order
+            {
+                OrderNumber = await GenerateOrderNumber(),
+                UserId = buyer.UserId,
+                BuyerProfileId = buyer.Id,
+                Status = (OrderStatus)request.Status,
+                Currency = request.Currency.Trim().ToUpperInvariant(),
+                SubtotalAmount = subtotalAmount,
+                DiscountAmount = request.DiscountAmount,
+                TotalAmount = totalAmount,
+                OrderedAt = request.OrderedAt,
+                PaidAt = request.PaidAt,
+                CreateDatetimeAt = DateTime.UtcNow,
+                IsDeleted = false,
+                OrderItems = preparedItems
+            };
+
+            _context.Orders.Add(order);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateOrder(UpdateOrderRequest request)
+        {
+            var order = await _context.Orders
+                .Include(item => item.OrderItems)
+                .Include(item => item.Payments)
+                .FirstOrDefaultAsync(item => item.Id == request.Id && !item.IsDeleted);
+
+            if (order is null)
+            {
+                return;
+            }
+
+            var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
+            var preparedItems = await BuildOrderItems(request.Items);
+
+            if (order.Payments.Any(payment => !payment.IsDeleted))
+            {
+                throw new InvalidOperationException("Nie można edytować zamówienia, które posiada płatności.");
+            }
+
+            var subtotalAmount = preparedItems.Sum(item => item.LineTotal);
+            var totalAmount = subtotalAmount - request.DiscountAmount;
+
+            if (totalAmount < 0m)
+            {
+                throw new InvalidOperationException("Rabat nie może być większy niż suma pozycji zamówienia.");
+            }
+
+            foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
+            {
+                item.IsDeleted = true;
+                item.DeleteDatetimeAt = DateTime.UtcNow;
+            }
+
+            order.UserId = buyer.UserId;
+            order.BuyerProfileId = buyer.Id;
+            order.Status = (OrderStatus)request.Status;
+            order.Currency = request.Currency.Trim().ToUpperInvariant();
+            order.SubtotalAmount = subtotalAmount;
+            order.DiscountAmount = request.DiscountAmount;
+            order.TotalAmount = totalAmount;
+            order.OrderedAt = request.OrderedAt;
+            order.PaidAt = request.PaidAt;
+            order.EditDatetimeAt = DateTime.UtcNow;
+
+            foreach (var item in preparedItems)
+            {
+                order.OrderItems.Add(item);
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task DeleteOrder(int id)
+        {
+            var order = await _context.Orders
+                .Include(item => item.OrderItems)
+                    .ThenInclude(orderItem => orderItem.Enrollments)
+                .Include(item => item.Payments)
+                .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
+
+            if (order is null)
+            {
+                return;
+            }
+
+            if (order.Payments.Any(payment => !payment.IsDeleted))
+            {
+                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada płatności.");
+            }
+
+            if (order.OrderItems.Any(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted)))
+            {
+                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada aktywne zapisy.");
+            }
+
+            var utcNow = DateTime.UtcNow;
+            order.IsDeleted = true;
+            order.DeleteDatetimeAt = utcNow;
+
+            foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
+            {
+                item.IsDeleted = true;
+                item.DeleteDatetimeAt = utcNow;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        private async Task<BuyerProfile> GetBuyerOrThrow(int buyerProfileId)
+        {
+            var buyer = await _context.BuyerProfiles
+                .Include(item => item.User)
+                .FirstOrDefaultAsync(item => item.Id == buyerProfileId && !item.IsDeleted);
+
+            if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
+            {
+                throw new InvalidOperationException("Wybrany kupujący nie istnieje.");
+            }
+
+            return buyer;
+        }
+
+        private async Task<List<OrderItem>> BuildOrderItems(IList<OrderItemRequest> requests)
+        {
+            var courseIds = requests.Select(item => item.CourseId).Distinct().ToList();
+            var courses = await _context.Courses
+                .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
+                .ToDictionaryAsync(course => course.Id);
+
+            var items = new List<OrderItem>();
+
+            foreach (var request in requests)
+            {
+                if (!courses.TryGetValue(request.CourseId, out var course))
+                {
+                    throw new InvalidOperationException("Jedna z wybranych pozycji odnosi się do nieistniejącego kursu.");
+                }
+
+                var lineTotal = course.Price * request.Quantity;
+
+                items.Add(new OrderItem
+                {
+                    CourseId = course.Id,
+                    Quantity = request.Quantity,
+                    UnitPrice = course.Price,
+                    LineTotal = lineTotal,
+                    CourseCodeSnapshot = course.Code,
+                    CourseTitleSnapshot = course.Title,
+                    CreateDatetimeAt = DateTime.UtcNow,
+                    IsDeleted = false
+                });
+            }
+
+            return items;
+        }
+
+        private async Task<string> GenerateOrderNumber()
+        {
+            var year = DateTime.UtcNow.Year;
+            var prefix = $"ORD-{year}-";
+            var lastOrderNumber = await _context.Orders
+                .Where(order => order.OrderNumber.StartsWith(prefix))
+                .OrderByDescending(order => order.OrderNumber)
+                .Select(order => order.OrderNumber)
+                .FirstOrDefaultAsync();
+
+            var nextNumber = 1;
+
+            if (!string.IsNullOrWhiteSpace(lastOrderNumber))
+            {
+                var suffix = lastOrderNumber[prefix.Length..];
+                if (int.TryParse(suffix, out var parsed))
+                {
+                    nextNumber = parsed + 1;
+                }
+            }
+
+            return $"{prefix}{nextNumber:D4}";
+        }
+
+        private static OrderDto MapOrderDto(Order order)
+        {
+            return new OrderDto
+            {
+                Id = order.Id,
+                OrderNumber = order.OrderNumber,
+                UserId = order.UserId,
+                BuyerProfileId = order.BuyerProfileId,
+                BuyerFullName = BuildBuyerFullName(order.BuyerProfile),
+                BuyerEmail = order.User?.Email ?? order.BuyerProfile?.ContactEmail ?? string.Empty,
+                Status = (int)order.Status,
+                StatusLabel = order.Status.ToString(),
+                Currency = order.Currency,
+                SubtotalAmount = order.SubtotalAmount,
+                DiscountAmount = order.DiscountAmount,
+                TotalAmount = order.TotalAmount,
+                OrderedAt = order.OrderedAt,
+                PaidAt = order.PaidAt,
+                PaymentCount = order.Payments.Count,
+                Items = order.OrderItems
+                    .OrderBy(item => item.Id)
+                    .Select(item => new OrderItemDto
+                    {
+                        Id = item.Id,
+                        CourseId = item.CourseId,
+                        CourseCode = item.CourseCodeSnapshot,
+                        CourseTitle = item.CourseTitleSnapshot,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        LineTotal = item.LineTotal
+                    })
+                    .ToList()
+            };
+        }
+
+        private static string BuildBuyerFullName(BuyerProfile? buyer)
+        {
+            if (buyer is null)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(
+                " ",
+                new[] { buyer.FirstName, buyer.MiddleName, buyer.LastName }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value.Trim()));
+        }
+    }
+}
