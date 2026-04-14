@@ -9,9 +9,10 @@ import LecturersPage from "./pages/LecturersPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import UsersPage from "./pages/UsersPage";
 import "./styles/admin-theme.css";
 
-type PageKey = "courses" | "categories" | "lecturers" | "buyers" | "orders" | "order-items" | "payments" | "enrollments";
+type PageKey = "courses" | "categories" | "lecturers" | "buyers" | "users" | "orders" | "order-items" | "payments" | "enrollments";
 
 const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
   courses: {
@@ -29,6 +30,10 @@ const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
   buyers: {
     label: "Kupujacy",
     render: () => <BuyersPage />,
+  },
+  users: {
+    label: "Uzytkownicy",
+    render: () => <UsersPage />,
   },
   orders: {
     label: "Zamowienia",
@@ -56,6 +61,7 @@ function getPageFromHash(): PageKey {
     hash === "lecturers" ||
     hash === "courses" ||
     hash === "buyers" ||
+    hash === "users" ||
     hash === "orders" ||
     hash === "order-items" ||
     hash === "payments" ||
