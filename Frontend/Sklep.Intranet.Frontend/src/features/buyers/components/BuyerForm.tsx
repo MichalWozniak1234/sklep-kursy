@@ -1,0 +1,305 @@
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Select from "@/components/ui/Select";
+import type { Buyer } from "@/features/buyers/types/buyer";
+import {
+  genderOptions,
+  identityDocumentTypeOptions,
+  type BuyerFormState,
+  type BuyerTab,
+  type EditableBuyerField,
+} from "@/features/buyers/types/buyerForm";
+
+interface BuyerFormProps {
+  activeTab: BuyerTab;
+  formState: BuyerFormState;
+  isSaving: boolean;
+  onCancel: () => void;
+  onCreate: () => void;
+  onDelete: () => void;
+  onSave: () => void;
+  onTabChange: (tab: BuyerTab) => void;
+  onUpdateField: <TField extends EditableBuyerField>(
+    field: TField,
+    value: BuyerFormState[TField]
+  ) => void;
+  selectedBuyer: Buyer | null;
+}
+
+const tabs: { key: BuyerTab; label: string }[] = [
+  { key: "personal", label: "Dane osobowe" },
+  { key: "address", label: "Adres" },
+  { key: "account", label: "Konto" },
+  { key: "summary", label: "Podsumowanie" },
+];
+
+export default function BuyerForm({
+  activeTab,
+  formState,
+  isSaving,
+  onCancel,
+  onCreate,
+  onDelete,
+  onSave,
+  onTabChange,
+  onUpdateField,
+  selectedBuyer,
+}: BuyerFormProps) {
+  return (
+    <div className="entity-editor">
+      <div className="entity-editor-summary">
+        <div>
+          <p className="entity-editor-kicker">Kupujacy</p>
+          <h2 className="entity-editor-title">
+            {formState.firstName || "Nowy"} {formState.lastName}
+          </h2>
+        </div>
+
+        <div className="entity-editor-stats">
+          <div className="editor-stat-card">
+            <span>Status</span>
+            <strong>{formState.status}</strong>
+          </div>
+          <div className="editor-stat-card">
+            <span>Wartosc</span>
+            <strong>{formState.totalSpent.toFixed(2)} zl</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="editor-tabs" role="tablist" aria-label="Sekcje kupujacego">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            className={`editor-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => onTabChange(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "personal" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Dane podstawowe</h3>
+            <p>Glowne dane kupujacego i dokument tozsamosci.</p>
+          </div>
+
+          <div className="form-grid-2 form-grid-3-xl">
+            <Input
+              id="firstName"
+              label="Imie"
+              onValueChange={(value) => onUpdateField("firstName", value)}
+              value={formState.firstName}
+            />
+            <Input
+              id="middleName"
+              label="Drugie imie"
+              onValueChange={(value) => onUpdateField("middleName", value)}
+              value={formState.middleName}
+            />
+            <Input
+              id="lastName"
+              label="Nazwisko"
+              onValueChange={(value) => onUpdateField("lastName", value)}
+              value={formState.lastName}
+            />
+            <Input
+              id="pesel"
+              label="PESEL"
+              onValueChange={(value) => onUpdateField("pesel", value)}
+              value={formState.pesel}
+            />
+            <Select
+              id="gender"
+              label="Plec"
+              onValueChange={(value) => onUpdateField("gender", value)}
+              value={formState.gender}
+            >
+              {genderOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              id="birthDate"
+              label="Data urodzenia"
+              onValueChange={(value) => onUpdateField("birthDate", value)}
+              type="date"
+              value={formState.birthDate}
+            />
+            <Input
+              id="contactPhoneNumber"
+              label="Telefon"
+              onValueChange={(value) => onUpdateField("contactPhoneNumber", value)}
+              value={formState.contactPhoneNumber}
+            />
+            <Input
+              id="contactEmail"
+              label="E-mail kontaktowy"
+              onValueChange={(value) => onUpdateField("contactEmail", value)}
+              value={formState.contactEmail}
+            />
+            <Select
+              id="identityDocumentType"
+              label="Typ dokumentu"
+              onValueChange={(value) => onUpdateField("identityDocumentType", value)}
+              value={formState.identityDocumentType}
+            >
+              {identityDocumentTypeOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              containerClassName="field-wide"
+              id="identityDocumentNumber"
+              label="Numer dokumentu"
+              onValueChange={(value) => onUpdateField("identityDocumentNumber", value)}
+              value={formState.identityDocumentNumber}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {activeTab === "address" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Adres</h3>
+            <p>Dane adresowe z profilu kupujacego.</p>
+          </div>
+
+          <div className="form-grid-2">
+            <Input
+              id="country"
+              label="Kraj"
+              onValueChange={(value) => onUpdateField("country", value)}
+              value={formState.country}
+            />
+            <Input
+              id="city"
+              label="Miasto"
+              onValueChange={(value) => onUpdateField("city", value)}
+              value={formState.city}
+            />
+            <Input
+              id="street"
+              label="Ulica"
+              onValueChange={(value) => onUpdateField("street", value)}
+              value={formState.street}
+            />
+            <Input
+              id="houseNumber"
+              label="Nr domu"
+              onValueChange={(value) => onUpdateField("houseNumber", value)}
+              value={formState.houseNumber}
+            />
+            <Input
+              id="apartmentNumber"
+              label="Nr lokalu"
+              onValueChange={(value) => onUpdateField("apartmentNumber", value)}
+              value={formState.apartmentNumber}
+            />
+            <Input
+              id="postalCode"
+              label="Kod pocztowy"
+              onValueChange={(value) => onUpdateField("postalCode", value)}
+              value={formState.postalCode}
+            />
+            <Input
+              containerClassName="field-wide"
+              id="postOffice"
+              label="Poczta"
+              onValueChange={(value) => onUpdateField("postOffice", value)}
+              value={formState.postOffice}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {activeTab === "account" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Konto</h3>
+            <p>Parametry konta powiazanego z profilem kupujacego.</p>
+          </div>
+
+          <div className="form-grid-2">
+            <Input
+              id="userName"
+              label="Login"
+              onValueChange={(value) => onUpdateField("userName", value)}
+              value={formState.userName}
+            />
+            <Input
+              id="email"
+              label="E-mail"
+              onValueChange={(value) => onUpdateField("email", value)}
+              value={formState.email}
+            />
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={formState.isEmailConfirmed}
+                onChange={(event) => onUpdateField("isEmailConfirmed", event.target.checked)}
+              />
+              Email potwierdzony
+            </label>
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={formState.isActive}
+                onChange={(event) => onUpdateField("isActive", event.target.checked)}
+              />
+              Konto aktywne
+            </label>
+          </div>
+        </section>
+      ) : null}
+
+      {activeTab === "summary" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Podsumowanie</h3>
+            <p>Podstawowe statystyki zakupowe kupujacego.</p>
+          </div>
+
+          <div className="summary-grid">
+            <div className="summary-card">
+              <span>Liczba zamowien</span>
+              <strong>{formState.orderCount}</strong>
+            </div>
+            <div className="summary-card">
+              <span>Laczna wartosc</span>
+              <strong>{formState.totalSpent.toFixed(2)} zl</strong>
+            </div>
+            <div className="summary-card">
+              <span>Status</span>
+              <strong>{selectedBuyer?.status ?? formState.status}</strong>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <div className="editor-footer-actions">
+        <Button variant="success" onClick={onSave} disabled={isSaving}>
+          {isSaving ? "Zapisywanie..." : "Zapisz"}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
+          Anuluj
+        </Button>
+        <Button onClick={onCreate} disabled={isSaving}>
+          Nowy
+        </Button>
+        {formState.id !== null ? (
+          <Button variant="danger" onClick={onDelete} disabled={isSaving}>
+            Usun
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

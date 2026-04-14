@@ -1,0 +1,64 @@
+import Input from "@/components/ui/Input";
+import type { Course } from "@/features/courses/types/course";
+import type { OrderItem } from "@/features/order-items/types/orderItem";
+import type { Order } from "@/features/orders/types/order";
+
+interface OrderItemFormProps {
+  selectedCourse: Course | null;
+  selectedOrder: Order | null;
+  selectedOrderItem: OrderItem | null;
+}
+
+export default function OrderItemForm({
+  selectedCourse,
+  selectedOrder,
+  selectedOrderItem,
+}: OrderItemFormProps) {
+  if (!selectedOrderItem) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
+  return (
+    <div className="details-form">
+      <Input label="Zamowienie" readOnly value={selectedOrderItem.orderNumber} />
+      <Input
+        label="Kurs"
+        readOnly
+        value={`${selectedOrderItem.courseCode} - ${selectedOrderItem.courseTitle}`}
+      />
+
+      <div className="form-grid-2">
+        <Input label="Ilosc" readOnly value={selectedOrderItem.quantity.toString()} />
+        <Input
+          label="Cena jednostkowa"
+          readOnly
+          value={selectedOrderItem.unitPrice.toFixed(2)}
+        />
+      </div>
+
+      <div className="form-grid-2">
+        <Input
+          label="Wartosc pozycji"
+          readOnly
+          value={selectedOrderItem.lineTotal.toFixed(2)}
+        />
+        <Input
+          label="Liczba zapisow"
+          readOnly
+          value={selectedOrderItem.enrollmentCount.toString()}
+        />
+      </div>
+
+      {selectedOrder ? (
+        <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
+      ) : null}
+      {selectedCourse ? (
+        <Input
+          label="Aktualna cena kursu"
+          readOnly
+          value={selectedCourse.price.toFixed(2)}
+        />
+      ) : null}
+    </div>
+  );
+}

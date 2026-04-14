@@ -1,0 +1,94 @@
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Select from "@/components/ui/Select";
+
+interface UserFiltersProps {
+  searchText: string;
+  onSearchTextChange: (value: string) => void;
+  activityStatus: string;
+  onActivityStatusChange: (value: string) => void;
+  emailStatus: string;
+  onEmailStatusChange: (value: string) => void;
+  hasBuyerProfile: string;
+  onHasBuyerProfileChange: (value: string) => void;
+  includeDeleted: boolean;
+  onIncludeDeletedChange: (value: boolean) => void;
+  onRefresh: () => void;
+}
+
+export default function UserFilters({
+  searchText,
+  onSearchTextChange,
+  activityStatus,
+  onActivityStatusChange,
+  emailStatus,
+  onEmailStatusChange,
+  hasBuyerProfile,
+  onHasBuyerProfileChange,
+  includeDeleted,
+  onIncludeDeletedChange,
+  onRefresh,
+}: UserFiltersProps) {
+  return (
+    <div className="filters-stack">
+      <div className="filters-grid filters-grid-courses">
+        <Input
+          containerClassName="field-wide"
+          id="userSearchText"
+          label="Wyszukiwanie"
+          onValueChange={onSearchTextChange}
+          placeholder="Login, e-mail, status, profil kupujacego..."
+          value={searchText}
+        />
+
+        <Select
+          id="userActivityStatus"
+          label="Aktywnosc"
+          onValueChange={onActivityStatusChange}
+          value={activityStatus}
+        >
+          <option value="">Wszystkie</option>
+          <option value="active">Aktywni</option>
+          <option value="inactive">Nieaktywni</option>
+        </Select>
+
+        <Select
+          id="userEmailStatus"
+          label="E-mail"
+          onValueChange={onEmailStatusChange}
+          value={emailStatus}
+        >
+          <option value="">Wszystkie</option>
+          <option value="confirmed">Potwierdzone</option>
+          <option value="unconfirmed">Niepotwierdzone</option>
+        </Select>
+
+        <Select
+          id="userHasBuyerProfile"
+          label="Profil kupujacego"
+          onValueChange={onHasBuyerProfileChange}
+          value={hasBuyerProfile}
+        >
+          <option value="">Wszystkie</option>
+          <option value="yes">Powiazane</option>
+          <option value="no">Bez profilu</option>
+        </Select>
+      </div>
+
+      <div className="actions-row">
+        <label className="checkbox-field">
+          <input
+            type="checkbox"
+            checked={includeDeleted}
+            onChange={(event) => onIncludeDeletedChange(event.target.checked)}
+          />
+          Pokaz usunietych
+        </label>
+
+        <div className="actions-row actions-row-end">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
-import AppShell from "./components/layout/AppShell";
+import AppShell from "@/components/common/AppShell";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CoursesPage from "./pages/CoursesPage";
@@ -10,7 +10,6 @@ import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import UsersPage from "./pages/UsersPage";
-import "./styles/admin-theme.css";
 
 type PageKey = "courses" | "categories" | "lecturers" | "buyers" | "users" | "orders" | "order-items" | "payments" | "enrollments";
 
