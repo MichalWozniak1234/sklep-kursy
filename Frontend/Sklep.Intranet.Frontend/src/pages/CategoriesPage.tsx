@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { categoryApi } from "../api/categoryApi";
 import CategoryFilters from "../components/categories/CategoryFilters";
@@ -144,7 +145,11 @@ export default function CategoriesPage() {
       await loadCategories();
     } catch (error) {
       console.error("Error while deleting category:", error);
-      setErrorMessage("Nie udalo sie usunac kategorii.");
+      if (axios.isAxiosError<{ message?: string }>(error)) {
+        setErrorMessage(error.response?.data?.message ?? "Nie udalo sie usunac kategorii.");
+      } else {
+        setErrorMessage("Nie udalo sie usunac kategorii.");
+      }
     } finally {
       setIsSaving(false);
     }

@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import LecturerFilters from "../components/lecturers/LecturerFilters";
 import AdminPageLayout from "../components/layout/AdminPageLayout";
@@ -149,7 +150,11 @@ export default function LecturersPage() {
       await loadLecturers();
     } catch (error) {
       console.error("Error while deleting lecturer:", error);
-      setErrorMessage("Nie udalo sie usunac prowadzacego.");
+      if (axios.isAxiosError<{ message?: string }>(error)) {
+        setErrorMessage(error.response?.data?.message ?? "Nie udalo sie usunac prowadzacego.");
+      } else {
+        setErrorMessage("Nie udalo sie usunac prowadzacego.");
+      }
     } finally {
       setIsSaving(false);
     }

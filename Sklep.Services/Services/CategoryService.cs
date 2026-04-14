@@ -54,7 +54,7 @@ namespace Sklep.Services.Services
         public async Task UpdateCategory(UpdateCategoryRequest request)
         {
             var categoryFromDb = await _context.Categories
-                .FirstOrDefaultAsync(category => category.Id == request.Id);
+                .FirstOrDefaultAsync(category => category.Id == request.Id && !category.IsDeleted);
 
             if (categoryFromDb is null)
             {
@@ -88,7 +88,6 @@ namespace Sklep.Services.Services
                 throw new InvalidOperationException("Nie można usunąć kategorii, która jest przypisana do kursów.");
             }
 
-            // soft delete
             category.IsDeleted = true;
             category.DeleteDatetimeAt = DateTime.UtcNow;
 

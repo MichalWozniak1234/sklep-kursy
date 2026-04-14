@@ -57,7 +57,14 @@ public class CategoriesController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await _categoryService.DeleteCategory(id);
-        return Ok();
+        try
+        {
+            await _categoryService.DeleteCategory(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }
