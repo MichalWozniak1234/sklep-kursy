@@ -91,13 +91,13 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
-            var preparedItems = await BuildOrderItems(request.Items);
-
             if (order.Payments.Any(payment => !payment.IsDeleted))
             {
-                throw new InvalidOperationException("Nie można edytować zamówienia, które posiada płatności.");
+                throw new InvalidOperationException("Nie można edytować danych zamówienia, które posiada płatności. Zmień tylko status.");
             }
+
+            var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
+            var preparedItems = await BuildOrderItems(request.Items);
 
             var subtotalAmount = preparedItems.Sum(item => item.LineTotal);
             var totalAmount = subtotalAmount - request.DiscountAmount;
@@ -128,6 +128,23 @@ namespace Sklep.Services.Services
             {
                 order.OrderItems.Add(item);
             }
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateOrderStatus(UpdateOrderStatusRequest request)
+        {
+            var order = await _context.Orders
+                .FirstOrDefaultAsync(item => item.Id == request.Id && !item.IsDeleted);
+
+            if (order is null)
+            {
+                return;
+            }
+
+            order.Status = (OrderStatus)request.Status;
+            order.PaidAt = request.PaidAt;
+            order.EditDatetimeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
         }
@@ -251,7 +268,7 @@ namespace Sklep.Services.Services
                 BuyerFullName = BuildBuyerFullName(order.BuyerProfile),
                 BuyerEmail = order.User?.Email ?? order.BuyerProfile?.ContactEmail ?? string.Empty,
                 Status = (int)order.Status,
-                StatusLabel = order.Status.ToString(),
+                StatusLabel = GetOrderStatusLabel(order.Status),
                 Currency = order.Currency,
                 SubtotalAmount = order.SubtotalAmount,
                 DiscountAmount = order.DiscountAmount,
@@ -287,6 +304,20 @@ namespace Sklep.Services.Services
                 new[] { buyer.FirstName, buyer.MiddleName, buyer.LastName }
                     .Where(value => !string.IsNullOrWhiteSpace(value))
                     .Select(value => value.Trim()));
+        }
+
+        private static string GetOrderStatusLabel(OrderStatus status)
+        {
+            return status switch
+            {
+                OrderStatus.Draft => "Szkic",
+                OrderStatus.PendingPayment => "Oczekuje na platnosc",
+                OrderStatus.Paid => "Oplacone",
+                OrderStatus.Cancelled => "Anulowane",
+                OrderStatus.Refunded => "Zwrocone",
+                OrderStatus.Completed => "Zakonczone",
+                _ => "Nieznany"
+            };
         }
     }
 }

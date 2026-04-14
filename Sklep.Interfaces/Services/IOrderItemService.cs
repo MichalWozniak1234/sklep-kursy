@@ -1,5 +1,4 @@
 using Sklep.Models.DTO.OrderItems;
-using Sklep.Models.Requests.OrderItems;
 
 namespace Sklep.Interfaces.Services
 {
@@ -7,8 +6,5 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<OrderItemDto>> GetAllOrderItems();
         Task<OrderItemDto?> GetOrderItem(int id);
-        Task CreateOrderItem(CreateOrderItemRequest request);
-        Task UpdateOrderItem(UpdateOrderItemRequest request);
-        Task DeleteOrderItem(int id);
     }
 }

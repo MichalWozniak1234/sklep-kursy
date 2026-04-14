@@ -215,12 +215,12 @@ namespace Sklep.Services.Services
                 FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
                 Pesel = buyer.Pesel,
                 Gender = (int)buyer.Gender,
-                GenderLabel = buyer.Gender.ToString(),
+                GenderLabel = GetGenderLabel(buyer.Gender),
                 BirthDate = buyer.BirthDate,
                 ContactPhoneNumber = buyer.ContactPhoneNumber,
                 ContactEmail = buyer.ContactEmail,
                 IdentityDocumentType = (int)buyer.IdentityDocumentType,
-                IdentityDocumentTypeLabel = buyer.IdentityDocumentType.ToString(),
+                IdentityDocumentTypeLabel = GetIdentityDocumentTypeLabel(buyer.IdentityDocumentType),
                 IdentityDocumentNumber = buyer.IdentityDocumentNumber,
                 Country = buyer.Country,
                 City = buyer.City,
@@ -257,6 +257,29 @@ namespace Sklep.Services.Services
             }
 
             return "Nowy";
+        }
+
+        private static string GetGenderLabel(Gender gender)
+        {
+            return gender switch
+            {
+                Gender.Female => "Kobieta",
+                Gender.Male => "Mezczyzna",
+                Gender.NonBinary => "Niebinarna",
+                _ => "Nieznana"
+            };
+        }
+
+        private static string GetIdentityDocumentTypeLabel(IdentityDocumentType identityDocumentType)
+        {
+            return identityDocumentType switch
+            {
+                IdentityDocumentType.NationalIdCard => "Dowod osobisty",
+                IdentityDocumentType.Passport => "Paszport",
+                IdentityDocumentType.ResidenceCard => "Karta pobytu",
+                IdentityDocumentType.DrivingLicense => "Prawo jazdy",
+                _ => "Inny"
+            };
         }
     }
 }

@@ -11,6 +11,15 @@ interface OrderFiltersProps {
   onRefresh: () => void;
 }
 
+const orderStatusOptions = [
+  { value: "0", label: "Szkic" },
+  { value: "1", label: "Oczekuje na platnosc" },
+  { value: "2", label: "Oplacone" },
+  { value: "3", label: "Anulowane" },
+  { value: "4", label: "Zwrocone" },
+  { value: "5", label: "Zakonczone" },
+];
+
 export default function OrderFilters({
   searchText,
   onSearchTextChange,
@@ -38,12 +47,11 @@ export default function OrderFilters({
           <label htmlFor="orderStatus">Status</label>
           <select id="orderStatus" value={status} onChange={(event) => onStatusChange(event.target.value)}>
             <option value="">Wszystkie</option>
-            <option value="0">Draft</option>
-            <option value="1">PendingPayment</option>
-            <option value="2">Paid</option>
-            <option value="3">Cancelled</option>
-            <option value="4">Refunded</option>
-            <option value="5">Completed</option>
+            {orderStatusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -62,7 +70,7 @@ export default function OrderFilters({
 
       <div className="actions-row actions-row-end">
         <button className="btn btn-primary" onClick={onRefresh}>
-          Odswiez
+          Filtruj
         </button>
       </div>
     </div>

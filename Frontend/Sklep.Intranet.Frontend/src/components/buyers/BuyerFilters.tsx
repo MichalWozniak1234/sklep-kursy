@@ -57,7 +57,7 @@ export default function BuyerFilters({
 
       <div className="actions-row actions-row-end">
         <button className="btn btn-primary" onClick={onRefresh}>
-          Odswiez
+          Filtruj
         </button>
       </div>
     </div>

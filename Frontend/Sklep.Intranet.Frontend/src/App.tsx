@@ -4,10 +4,14 @@ import AppShell from "./components/layout/AppShell";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CoursesPage from "./pages/CoursesPage";
+import EnrollmentsPage from "./pages/EnrollmentsPage";
 import LecturersPage from "./pages/LecturersPage";
+import OrderItemsPage from "./pages/OrderItemsPage";
+import OrdersPage from "./pages/OrdersPage";
+import PaymentsPage from "./pages/PaymentsPage";
 import "./styles/admin-theme.css";
 
-type PageKey = "courses" | "categories" | "lecturers" | "buyers";
+type PageKey = "courses" | "categories" | "lecturers" | "buyers" | "orders" | "order-items" | "payments" | "enrollments";
 
 const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
   courses: {
@@ -26,6 +30,22 @@ const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
     label: "Kupujacy",
     render: () => <BuyersPage />,
   },
+  orders: {
+    label: "Zamowienia",
+    render: () => <OrdersPage />,
+  },
+  "order-items": {
+    label: "Pozycje zamowien",
+    render: () => <OrderItemsPage />,
+  },
+  payments: {
+    label: "Platnosci",
+    render: () => <PaymentsPage />,
+  },
+  enrollments: {
+    label: "Zapisy",
+    render: () => <EnrollmentsPage />,
+  },
 };
 
 function getPageFromHash(): PageKey {
@@ -35,7 +55,11 @@ function getPageFromHash(): PageKey {
     hash === "categories" ||
     hash === "lecturers" ||
     hash === "courses" ||
-    hash === "buyers"
+    hash === "buyers" ||
+    hash === "orders" ||
+    hash === "order-items" ||
+    hash === "payments" ||
+    hash === "enrollments"
   ) {
     return hash;
   }

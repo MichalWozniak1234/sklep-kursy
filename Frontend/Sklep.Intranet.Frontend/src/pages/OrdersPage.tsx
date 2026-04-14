@@ -8,6 +8,7 @@ import AdminPageLayout from "../components/layout/AdminPageLayout";
 import type { Buyer } from "../types/buyer";
 import type { Course } from "../types/course";
 import type { CreateOrderRequest, Order, OrderItemRequest, UpdateOrderRequest } from "../types/order";
+import type { UpdateOrderStatusRequest } from "../types/orderStatus";
 
 type OrderSortKey = "id" | "orderNumber" | "buyerFullName" | "statusLabel" | "orderedAt" | "totalAmount";
 type SortDirection = "asc" | "desc";
@@ -43,6 +44,15 @@ const emptyFormState: OrderFormState = {
 
 const numericOrderSortKeys: OrderSortKey[] = ["id", "totalAmount"];
 
+const orderStatusOptions = [
+  { value: "0", label: "Szkic" },
+  { value: "1", label: "Oczekuje na platnosc" },
+  { value: "2", label: "Oplacone" },
+  { value: "3", label: "Anulowane" },
+  { value: "4", label: "Zwrocone" },
+  { value: "5", label: "Zakonczone" },
+];
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -56,6 +66,7 @@ export default function OrdersPage() {
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   async function loadOrders() {
@@ -218,6 +229,35 @@ export default function OrdersPage() {
     }
   }
 
+  async function handleUpdateStatus() {
+    if (formState.id === null) {
+      return;
+    }
+
+    setIsUpdatingStatus(true);
+    setErrorMessage("");
+
+    try {
+      const request: UpdateOrderStatusRequest = {
+        id: formState.id,
+        status: Number(formState.status),
+        paidAt: formState.paidAt ? new Date(formState.paidAt).toISOString() : null,
+      };
+
+      await orderApi.updateOrderStatus(request);
+      await loadOrders();
+    } catch (error) {
+      console.error("Error while updating order status:", error);
+      if (axios.isAxiosError<{ message?: string }>(error)) {
+        setErrorMessage(error.response?.data?.message ?? "Nie udalo sie zaktualizowac statusu zamowienia.");
+      } else {
+        setErrorMessage("Nie udalo sie zaktualizowac statusu zamowienia.");
+      }
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  }
+
   async function handleDelete() {
     if (formState.id === null) {
       return;
@@ -287,6 +327,8 @@ export default function OrdersPage() {
   }, [orders, searchText, statusFilter, buyerFilter, sortKey, sortDirection]);
 
   const selectedOrder = orders.find((order) => order.id === selectedOrderId) ?? null;
+  const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
+  const isEditingLocked = formState.id !== null && hasPayments;
 
   return (
     <AdminPageLayout
@@ -339,6 +381,10 @@ export default function OrdersPage() {
       }
       details={
         <div className="details-form">
+          {isEditingLocked ? (
+            <div className="empty-box">To zamowienie ma platnosci. Mozesz zmienic tylko status i date platnosci.</div>
+          ) : null}
+
           <div className="form-grid-2">
             <div className="field">
               <label htmlFor="orderNumber">Numer</label>
@@ -346,7 +392,7 @@ export default function OrdersPage() {
             </div>
             <div className="field">
               <label htmlFor="buyerProfileId">Kupujacy</label>
-              <select id="buyerProfileId" name="buyerProfileId" value={formState.buyerProfileId} onChange={handleInputChange}>
+              <select id="buyerProfileId" name="buyerProfileId" value={formState.buyerProfileId} onChange={handleInputChange} disabled={isEditingLocked}>
                 <option value="">Wybierz kupujacego</option>
                 {buyers.map((buyer) => (
                   <option key={buyer.id} value={buyer.id}>{buyer.fullName}</option>
@@ -359,24 +405,23 @@ export default function OrdersPage() {
             <div className="field">
               <label htmlFor="status">Status</label>
               <select id="status" name="status" value={formState.status} onChange={handleInputChange}>
-                <option value="0">Draft</option>
-                <option value="1">PendingPayment</option>
-                <option value="2">Paid</option>
-                <option value="3">Cancelled</option>
-                <option value="4">Refunded</option>
-                <option value="5">Completed</option>
+                {orderStatusOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">
               <label htmlFor="currency">Waluta</label>
-              <input id="currency" name="currency" value={formState.currency} onChange={handleInputChange} />
+              <input id="currency" name="currency" value={formState.currency} onChange={handleInputChange} disabled={isEditingLocked} />
             </div>
           </div>
 
           <div className="form-grid-2">
             <div className="field">
               <label htmlFor="orderedAt">Data zamowienia</label>
-              <input id="orderedAt" name="orderedAt" type="datetime-local" value={formState.orderedAt} onChange={handleInputChange} />
+              <input id="orderedAt" name="orderedAt" type="datetime-local" value={formState.orderedAt} onChange={handleInputChange} disabled={isEditingLocked} />
             </div>
             <div className="field">
               <label htmlFor="paidAt">Data platnosci</label>
@@ -386,7 +431,7 @@ export default function OrdersPage() {
 
           <div className="field">
             <label htmlFor="discountAmount">Rabat</label>
-            <input id="discountAmount" name="discountAmount" value={formState.discountAmount} onChange={handleInputChange} />
+            <input id="discountAmount" name="discountAmount" value={formState.discountAmount} onChange={handleInputChange} disabled={isEditingLocked} />
           </div>
 
           <div className="field">
@@ -394,7 +439,7 @@ export default function OrdersPage() {
             <div className="filters-stack">
               {formState.items.map((item, index) => (
                 <div key={index} className="form-grid-2">
-                  <select value={item.courseId} onChange={(event) => handleItemChange(index, "courseId", event.target.value)}>
+                  <select value={item.courseId} onChange={(event) => handleItemChange(index, "courseId", event.target.value)} disabled={isEditingLocked}>
                     <option value="">Wybierz kurs</option>
                     {courses.map((course) => (
                       <option key={course.id} value={course.id}>
@@ -403,15 +448,15 @@ export default function OrdersPage() {
                     ))}
                   </select>
                   <div className="actions-row">
-                    <input value={item.quantity} onChange={(event) => handleItemChange(index, "quantity", event.target.value)} />
-                    <button className="btn btn-danger" onClick={() => handleRemoveItem(index)} type="button" disabled={formState.items.length === 1}>
+                    <input value={item.quantity} onChange={(event) => handleItemChange(index, "quantity", event.target.value)} disabled={isEditingLocked} />
+                    <button className="btn btn-danger" onClick={() => handleRemoveItem(index)} type="button" disabled={isEditingLocked || formState.items.length === 1}>
                       Usun
                     </button>
                   </div>
                 </div>
               ))}
               <div className="actions-row actions-row-end">
-                <button className="btn btn-primary" onClick={handleAddItem} type="button">
+                <button className="btn btn-primary" onClick={handleAddItem} type="button" disabled={isEditingLocked}>
                   Dodaj pozycje
                 </button>
               </div>
@@ -427,13 +472,18 @@ export default function OrdersPage() {
           ) : null}
 
           <div className="actions-row">
-            <button className="btn btn-success" onClick={() => void handleSave()} disabled={isSaving}>
-              {isSaving ? "Zapisywanie..." : "Zapisz"}
+            <button className="btn btn-success" onClick={() => void handleSave()} disabled={isSaving || isEditingLocked}>
+              {isSaving ? "Zapisywanie..." : "Zapisz dane"}
             </button>
-            <button className="btn btn-secondary" onClick={handleCancel} disabled={isSaving}>Anuluj</button>
-            <button className="btn btn-primary" onClick={handleNewOrder} disabled={isSaving}>Nowe</button>
+            <button className="btn btn-primary" onClick={() => void handleUpdateStatus()} disabled={isUpdatingStatus || formState.id === null}>
+              {isUpdatingStatus ? "Zmiana statusu..." : "Zmien status"}
+            </button>
+            <button className="btn btn-secondary" onClick={handleCancel} disabled={isSaving || isUpdatingStatus}>Anuluj</button>
+            <button className="btn btn-primary" onClick={handleNewOrder} disabled={isSaving || isUpdatingStatus}>Nowe</button>
             {formState.id !== null ? (
-              <button className="btn btn-danger" onClick={() => void handleDelete()} disabled={isSaving}>Usun</button>
+              <button className="btn btn-danger" onClick={() => void handleDelete()} disabled={isSaving || isUpdatingStatus}>
+                Usun
+              </button>
             ) : null}
           </div>
         </div>

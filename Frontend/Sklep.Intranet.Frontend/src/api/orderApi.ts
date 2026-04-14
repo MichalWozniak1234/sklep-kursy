@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { CreateOrderRequest, Order, UpdateOrderRequest } from "../types/order";
+import type { UpdateOrderStatusRequest } from "../types/orderStatus";
 
 const apiClient = axios.create({
   baseURL: "https://localhost:7279/api",
@@ -25,6 +26,10 @@ export const orderApi = {
 
   async updateOrder(request: UpdateOrderRequest): Promise<void> {
     await apiClient.put(`/orders/${request.id}`, request);
+  },
+
+  async updateOrderStatus(request: UpdateOrderStatusRequest): Promise<void> {
+    await apiClient.patch(`/orders/${request.id}/status`, request);
   },
 
   async deleteOrder(orderId: number): Promise<void> {

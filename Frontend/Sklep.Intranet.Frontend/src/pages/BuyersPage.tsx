@@ -46,6 +46,21 @@ interface BuyerFormState {
 
 const numericBuyerSortKeys: BuyerSortKey[] = ["id", "orderCount", "totalSpent"];
 
+const genderOptions = [
+  { value: "0", label: "Nieznana" },
+  { value: "1", label: "Kobieta" },
+  { value: "2", label: "Mezczyzna" },
+  { value: "3", label: "Niebinarna" },
+];
+
+const identityDocumentTypeOptions = [
+  { value: "0", label: "Dowod osobisty" },
+  { value: "1", label: "Paszport" },
+  { value: "2", label: "Karta pobytu" },
+  { value: "3", label: "Prawo jazdy" },
+  { value: "4", label: "Inny" },
+];
+
 const emptyFormState: BuyerFormState = {
   id: null,
   userName: "",
@@ -465,10 +480,11 @@ export default function BuyersPage() {
                 <div className="field">
                   <label htmlFor="gender">Plec</label>
                   <select id="gender" name="gender" value={formState.gender} onChange={handleInputChange}>
-                    <option value="0">Unknown</option>
-                    <option value="1">Female</option>
-                    <option value="2">Male</option>
-                    <option value="3">NonBinary</option>
+                    {genderOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field">
@@ -486,11 +502,11 @@ export default function BuyersPage() {
                 <div className="field">
                   <label htmlFor="identityDocumentType">Typ dokumentu</label>
                   <select id="identityDocumentType" name="identityDocumentType" value={formState.identityDocumentType} onChange={handleInputChange}>
-                    <option value="0">NationalIdCard</option>
-                    <option value="1">Passport</option>
-                    <option value="2">ResidenceCard</option>
-                    <option value="3">DrivingLicense</option>
-                    <option value="4">Other</option>
+                    {identityDocumentTypeOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field field-wide">

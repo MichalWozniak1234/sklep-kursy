@@ -68,6 +68,18 @@ public class OrdersController : ControllerBase
         }
     }
 
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateOrderStatusRequest request)
+    {
+        if (id != request.Id)
+        {
+            return BadRequest();
+        }
+
+        await _orderService.UpdateOrderStatus(request);
+        return Ok();
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

@@ -9,6 +9,7 @@ namespace Sklep.Interfaces.Services
         Task<OrderDto?> GetOrder(int id);
         Task CreateOrder(CreateOrderRequest request);
         Task UpdateOrder(UpdateOrderRequest request);
+        Task UpdateOrderStatus(UpdateOrderStatusRequest request);
         Task DeleteOrder(int id);
     }
 }

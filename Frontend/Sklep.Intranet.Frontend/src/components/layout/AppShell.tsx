@@ -23,7 +23,7 @@ export default function AppShell({
         <div className="app-brand">
           <span className="app-brand-mark">CloudA</span>
           <div className="app-brand-meta">
-            <strong className="app-brand-title">Sklep.Intranet</strong>
+            <strong className="app-brand-title">SklepKursy</strong>
             <span className="app-brand-copy">Zarzadzaj studiami, kursami i prowadzacymi</span>
           </div>
         </div>
