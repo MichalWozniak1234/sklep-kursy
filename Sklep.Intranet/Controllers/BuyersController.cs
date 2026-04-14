@@ -1,0 +1,84 @@
+using Microsoft.AspNetCore.Mvc;
+using Sklep.Interfaces.Services;
+using Sklep.Models.Requests.Buyers;
+
+namespace Sklep.Intranet.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class BuyersController : ControllerBase
+{
+    private readonly IBuyerService _buyerService;
+
+    public BuyersController(IBuyerService buyerService)
+    {
+        _buyerService = buyerService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
+    {
+        var buyers = await _buyerService.GetAllBuyers();
+        return Ok(buyers);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var buyer = await _buyerService.GetBuyer(id);
+
+        if (buyer is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(buyer);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateBuyerRequest request)
+    {
+        try
+        {
+            await _buyerService.CreateBuyer(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateBuyerRequest request)
+    {
+        if (id != request.Id)
+        {
+            return BadRequest();
+        }
+
+        try
+        {
+            await _buyerService.UpdateBuyer(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        try
+        {
+            await _buyerService.DeleteBuyer(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+}
