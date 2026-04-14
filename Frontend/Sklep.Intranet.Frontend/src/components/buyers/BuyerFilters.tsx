@@ -19,14 +19,14 @@ export default function BuyerFilters({
 }: BuyerFiltersProps) {
   return (
     <div className="filters-stack">
-      <div className="filters-grid filters-grid-buyers">
-        <div className="field">
+      <div className="filters-grid filters-grid-lecturers">
+        <div className="field field-wide">
           <label htmlFor="buyerSearchText">Wyszukiwanie</label>
           <input
             id="buyerSearchText"
             value={searchText}
             onChange={(event) => onSearchTextChange(event.target.value)}
-            placeholder="Imie, nazwisko, email..."
+            placeholder="Imie, nazwisko, email, login..."
           />
         </div>
 
@@ -37,7 +37,7 @@ export default function BuyerFilters({
             value={status}
             onChange={(event) => onStatusChange(event.target.value)}
           >
-            <option value="">Wszystkie statusy</option>
+            <option value="">Wszystkie</option>
             <option value="Nowy">Nowy</option>
             <option value="Aktywny">Aktywny</option>
             <option value="VIP">VIP</option>

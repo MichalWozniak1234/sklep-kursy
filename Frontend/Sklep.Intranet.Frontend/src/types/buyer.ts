@@ -1,13 +1,59 @@
 export interface Buyer {
   id: number;
+  userId: number;
+  userName: string;
+  email: string;
+  isEmailConfirmed: boolean;
+  isActive: boolean;
   firstName: string;
   middleName: string;
   lastName: string;
-  email: string;
-  phone: string;
-  city: string;
+  fullName: string;
+  pesel: string;
+  gender: number;
+  genderLabel: string;
+  birthDate: string | null;
+  contactPhoneNumber: string;
+  contactEmail: string;
+  identityDocumentType: number;
+  identityDocumentTypeLabel: string;
+  identityDocumentNumber: string;
   country: string;
-  status: "Nowy" | "Aktywny" | "VIP";
+  city: string;
+  street: string;
+  houseNumber: string;
+  apartmentNumber: string;
+  postalCode: string;
+  postOffice: string;
   orderCount: number;
   totalSpent: number;
+  status: "Nowy" | "Aktywny" | "VIP";
+}
+
+export interface CreateBuyerRequest {
+  userName: string;
+  email: string;
+  isEmailConfirmed: boolean;
+  isActive: boolean;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  pesel: string;
+  gender: number;
+  birthDate: string | null;
+  contactPhoneNumber: string;
+  contactEmail: string;
+  identityDocumentType: number;
+  identityDocumentNumber: string;
+  country: string;
+  city: string;
+  street: string;
+  houseNumber: string;
+  apartmentNumber: string;
+  postalCode: string;
+  postOffice: string;
+}
+
+export interface UpdateBuyerRequest extends CreateBuyerRequest {
+  id: number;
 }
