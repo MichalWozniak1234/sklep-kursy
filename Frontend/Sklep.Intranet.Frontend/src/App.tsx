@@ -5,15 +5,27 @@ import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
+import HomePage from "./pages/HomePage";
 import LecturersPage from "./pages/LecturersPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import UsersPage from "./pages/UsersPage";
 
-type PageKey = "courses" | "categories" | "lecturers" | "buyers" | "users" | "orders" | "order-items" | "payments" | "enrollments";
+type ModulePageKey =
+  | "courses"
+  | "categories"
+  | "lecturers"
+  | "buyers"
+  | "users"
+  | "orders"
+  | "order-items"
+  | "payments"
+  | "enrollments";
 
-const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
+type AppPageKey = "home" | ModulePageKey;
+
+const modulePages: Record<ModulePageKey, { label: string; render: () => ReactElement }> = {
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
@@ -52,8 +64,12 @@ const pages: Record<PageKey, { label: string; render: () => ReactElement }> = {
   },
 };
 
-function getPageFromHash(): PageKey {
+function getPageFromHash(): AppPageKey {
   const hash = window.location.hash.replace("#", "");
+
+  if (hash === "" || hash === "home") {
+    return "home";
+  }
 
   if (
     hash === "categories" ||
@@ -69,11 +85,11 @@ function getPageFromHash(): PageKey {
     return hash;
   }
 
-  return "courses";
+  return "home";
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<PageKey>(getPageFromHash());
+  const [activePage, setActivePage] = useState<AppPageKey>(getPageFromHash());
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -87,18 +103,39 @@ export default function App() {
     };
   }, []);
 
-  const activeView = pages[activePage].render();
+  const navigationItems = (Object.entries(modulePages) as [ModulePageKey, (typeof modulePages)[ModulePageKey]][]).map(
+    ([key, page]) => ({
+      key,
+      label: page.label,
+      href: `#${key}`,
+    })
+  );
+
+  const activeView =
+    activePage === "home" ? <HomePage navigationItems={navigationItems} /> : modulePages[activePage].render();
+
+  const breadcrumbs =
+    activePage === "home" ? (
+      <>
+        <a className="app-breadcrumb-link" href="#home">
+          Strona glowna
+        </a>{" "}
+        / Moduly
+      </>
+    ) : (
+      <>
+        <a className="app-breadcrumb-link" href="#home">
+          Strona glowna
+        </a>{" "}
+        / Zarzadzanie / {modulePages[activePage].label}
+      </>
+    );
 
   return (
     <AppShell
       activeKey={activePage}
-      navigationItems={(Object.entries(pages) as [PageKey, (typeof pages)[PageKey]][]).map(
-        ([key, page]) => ({
-          key,
-          label: page.label,
-          href: `#${key}`,
-        })
-      )}
+      breadcrumbs={breadcrumbs}
+      navigationItems={navigationItems}
     >
       {activeView}
     </AppShell>

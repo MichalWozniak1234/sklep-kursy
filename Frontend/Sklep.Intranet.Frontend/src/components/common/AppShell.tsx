@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import cloudaLogo from "@/assets/images/CloudaLogo.png";
 
 interface NavigationItem {
   key: string;
@@ -10,23 +11,27 @@ interface AppShellProps {
   children: ReactNode;
   navigationItems: NavigationItem[];
   activeKey: string;
+  breadcrumbs?: ReactNode;
 }
 
 export default function AppShell({
   children,
   navigationItems,
   activeKey,
+  breadcrumbs,
 }: AppShellProps) {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-brand">
-          <span className="app-brand-mark">CloudA</span>
-          <div className="app-brand-meta">
-            <strong className="app-brand-title">SklepKursy</strong>
-            <span className="app-brand-copy">Zarzadzaj studiami, kursami i prowadzacymi</span>
+        <a className="app-brand-link" href="#home" aria-label="Przejdz do strony glownej">
+          <div className="app-brand">
+            <img className="app-brand-mark" src={cloudaLogo} alt="CloudA" />
+            <div className="app-brand-meta">
+              <strong className="app-brand-title">SklepKursy</strong>
+              <span className="app-brand-copy">Zarzadzaj studiami, kursami i prowadzacymi</span>
+            </div>
           </div>
-        </div>
+        </a>
 
         <div className="app-user-pill">Panel administratora</div>
       </header>
@@ -44,7 +49,7 @@ export default function AppShell({
           ))}
         </nav>
 
-        <div className="app-breadcrumbs">Strona glowna / Zarzadzanie / Moduly</div>
+        <div className="app-breadcrumbs">{breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}</div>
       </div>
 
       <main className="app-main">{children}</main>
