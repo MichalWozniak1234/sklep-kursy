@@ -1,3 +1,5 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import type {
   BuyerSortDirection,
@@ -14,13 +16,13 @@ interface BuyerTableProps {
   sortKey: BuyerSortKey;
 }
 
-const sortableColumns: { key: BuyerSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "fullName", label: "Kupujacy" },
-  { key: "email", label: "E-mail" },
-  { key: "city", label: "Miasto" },
-  { key: "status", label: "Status" },
-  { key: "orderCount", label: "Zamowienia" },
+const sortableColumns = [
+  sortableColumn<Buyer, BuyerSortKey>("id", "Id", (buyer) => buyer.id),
+  sortableColumn<Buyer, BuyerSortKey>("fullName", "Kupujacy", (buyer) => buyer.fullName),
+  sortableColumn<Buyer, BuyerSortKey>("email", "E-mail", (buyer) => buyer.email),
+  sortableColumn<Buyer, BuyerSortKey>("city", "Miasto", (buyer) => buyer.city || "-"),
+  sortableColumn<Buyer, BuyerSortKey>("status", "Status", (buyer) => buyer.status),
+  sortableColumn<Buyer, BuyerSortKey>("orderCount", "Zamowienia", (buyer) => buyer.orderCount),
 ];
 
 export default function BuyerTable({
@@ -32,42 +34,17 @@ export default function BuyerTable({
   sortDirection,
   sortKey,
 }: BuyerTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {buyers.map((buyer) => (
-          <tr
-            key={buyer.id}
-            className={selectedBuyerId === buyer.id ? "selected-row" : ""}
-            onClick={() => onSelectBuyer(buyer)}
-          >
-            <td>{buyer.id}</td>
-            <td>{buyer.fullName}</td>
-            <td>{buyer.email}</td>
-            <td>{buyer.city || "-"}</td>
-            <td>{buyer.status}</td>
-            <td>{buyer.orderCount}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(buyer) => buyer.id}
+      isLoading={isLoading}
+      items={buyers}
+      onSelectRow={onSelectBuyer}
+      onSortChange={onSortChange}
+      selectedRowId={selectedBuyerId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

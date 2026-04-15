@@ -10,6 +10,7 @@ import {
   type EditableOrderItemField,
   type OrderFormState,
 } from "@/features/orders/types/orderForm";
+import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
   buyers: Buyer[];
@@ -184,13 +185,13 @@ export default function OrderForm({
           <div className="summary-card">
             <span>Suma</span>
             <strong>
-              {selectedOrder.subtotalAmount.toFixed(2)} {selectedOrder.currency}
+              {formatMoney(selectedOrder.subtotalAmount, selectedOrder.currency)}
             </strong>
           </div>
           <div className="summary-card">
             <span>Do zaplaty</span>
             <strong>
-              {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currency}
+              {formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}
             </strong>
           </div>
         </div>

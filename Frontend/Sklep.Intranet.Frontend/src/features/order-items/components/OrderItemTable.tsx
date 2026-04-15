@@ -1,8 +1,11 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type {
   OrderItemSortDirection,
   OrderItemSortKey,
 } from "@/features/order-items/types/orderItemForm";
+import { formatMoney } from "@/utils/format";
 
 interface OrderItemTableProps {
   isLoading: boolean;
@@ -14,13 +17,21 @@ interface OrderItemTableProps {
   sortKey: OrderItemSortKey;
 }
 
-const sortableColumns: { key: OrderItemSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "orderNumber", label: "Zamowienie" },
-  { key: "courseCode", label: "Kod kursu" },
-  { key: "courseTitle", label: "Kurs" },
-  { key: "quantity", label: "Ilosc" },
-  { key: "lineTotal", label: "Wartosc" },
+const sortableColumns = [
+  sortableColumn<OrderItem, OrderItemSortKey>("id", "Id", (item) => item.id),
+  sortableColumn<OrderItem, OrderItemSortKey>("orderNumber", "Zamowienie", (item) =>
+    item.orderNumber
+  ),
+  sortableColumn<OrderItem, OrderItemSortKey>("courseCode", "Kod kursu", (item) =>
+    item.courseCode
+  ),
+  sortableColumn<OrderItem, OrderItemSortKey>("courseTitle", "Kurs", (item) =>
+    item.courseTitle
+  ),
+  sortableColumn<OrderItem, OrderItemSortKey>("quantity", "Ilosc", (item) => item.quantity),
+  sortableColumn<OrderItem, OrderItemSortKey>("lineTotal", "Wartosc", (item) =>
+    formatMoney(item.lineTotal, "zl")
+  ),
 ];
 
 export default function OrderItemTable({
@@ -32,42 +43,17 @@ export default function OrderItemTable({
   sortDirection,
   sortKey,
 }: OrderItemTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {orderItems.map((item) => (
-          <tr
-            key={item.id}
-            className={selectedOrderItemId === item.id ? "selected-row" : ""}
-            onClick={() => onSelectOrderItem(item)}
-          >
-            <td>{item.id}</td>
-            <td>{item.orderNumber}</td>
-            <td>{item.courseCode}</td>
-            <td>{item.courseTitle}</td>
-            <td>{item.quantity}</td>
-            <td>{item.lineTotal.toFixed(2)} zl</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(item) => item.id}
+      isLoading={isLoading}
+      items={orderItems}
+      onSelectRow={onSelectOrderItem}
+      onSortChange={onSortChange}
+      selectedRowId={selectedOrderItemId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

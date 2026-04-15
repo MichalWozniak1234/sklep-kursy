@@ -1,8 +1,11 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type {
   CourseSortDirection,
   CourseSortKey,
 } from "@/features/courses/types/courseForm";
 import type { Course } from "@/features/courses/types/course";
+import { formatMoney } from "@/utils/format";
 
 interface CourseTableProps {
   courses: Course[];
@@ -14,13 +17,19 @@ interface CourseTableProps {
   sortKey: CourseSortKey;
 }
 
-const tableColumns: { key: CourseSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "code", label: "Kod" },
-  { key: "title", label: "Nazwa" },
-  { key: "price", label: "Cena" },
-  { key: "categoryName", label: "Kategoria" },
-  { key: "lecturerFullName", label: "Prowadzacy" },
+const tableColumns = [
+  sortableColumn<Course, CourseSortKey>("id", "Id", (course) => course.id),
+  sortableColumn<Course, CourseSortKey>("code", "Kod", (course) => course.code),
+  sortableColumn<Course, CourseSortKey>("title", "Nazwa", (course) => course.title),
+  sortableColumn<Course, CourseSortKey>("price", "Cena", (course) =>
+    formatMoney(course.price, "zl")
+  ),
+  sortableColumn<Course, CourseSortKey>("categoryName", "Kategoria", (course) =>
+    course.categoryName || "-"
+  ),
+  sortableColumn<Course, CourseSortKey>("lecturerFullName", "Prowadzacy", (course) =>
+    course.lecturerFullName || "-"
+  ),
 ];
 
 export default function CourseTable({
@@ -32,42 +41,17 @@ export default function CourseTable({
   sortDirection,
   sortKey,
 }: CourseTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {tableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {courses.map((course) => (
-          <tr
-            key={course.id}
-            className={selectedCourseId === course.id ? "selected-row" : ""}
-            onClick={() => onSelectCourse(course)}
-          >
-            <td>{course.id}</td>
-            <td>{course.code}</td>
-            <td>{course.title}</td>
-            <td>{course.price.toFixed(2)} zl</td>
-            <td>{course.categoryName || "-"}</td>
-            <td>{course.lecturerFullName || "-"}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={tableColumns}
+      getRowId={(course) => course.id}
+      isLoading={isLoading}
+      items={courses}
+      onSelectRow={onSelectCourse}
+      onSortChange={onSortChange}
+      selectedRowId={selectedCourseId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

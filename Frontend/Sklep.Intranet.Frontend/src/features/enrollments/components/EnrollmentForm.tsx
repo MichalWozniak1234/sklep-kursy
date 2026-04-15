@@ -7,6 +7,7 @@ import {
   type EditableEnrollmentStatusField,
   type EnrollmentStatusFormState,
 } from "@/features/enrollments/types/enrollmentForm";
+import { formatDateTime, formatPercentage } from "@/utils/format";
 
 interface EnrollmentFormProps {
   formState: EnrollmentStatusFormState;
@@ -57,7 +58,7 @@ export default function EnrollmentForm({
         <Input
           label="Postep"
           readOnly
-          value={`${selectedEnrollment.progressPercentage.toFixed(2)}%`}
+          value={formatPercentage(selectedEnrollment.progressPercentage)}
         />
       </div>
 
@@ -65,12 +66,12 @@ export default function EnrollmentForm({
         <Input
           label="Aktywowano"
           readOnly
-          value={new Date(selectedEnrollment.activatedAt).toLocaleString()}
+          value={formatDateTime(selectedEnrollment.activatedAt)}
         />
         <Input
           label="Data utworzenia"
           readOnly
-          value={new Date(selectedEnrollment.createDatetimeAt).toLocaleString()}
+          value={formatDateTime(selectedEnrollment.createDatetimeAt)}
         />
       </div>
 

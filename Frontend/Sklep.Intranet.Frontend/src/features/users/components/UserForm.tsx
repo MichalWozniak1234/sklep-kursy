@@ -7,6 +7,7 @@ import type {
   UserFormState,
   UserTab,
 } from "@/features/users/types/userForm";
+import { formatDate, formatDateTime } from "@/utils/format";
 
 interface UserFormProps {
   activeTab: UserTab;
@@ -233,11 +234,7 @@ export default function UserForm({
             </div>
             <div className="summary-card">
               <span>Ostatnie logowanie</span>
-              <strong>
-                {selectedUser?.lastLoginAt
-                  ? new Date(selectedUser.lastLoginAt).toLocaleDateString()
-                  : "-"}
-              </strong>
+              <strong>{formatDate(selectedUser?.lastLoginAt)}</strong>
             </div>
             <div className="summary-card">
               <span>Profil kupujacego</span>
@@ -249,7 +246,7 @@ export default function UserForm({
             <Input
               label="Data utworzenia"
               readOnly
-              value={selectedUser ? new Date(selectedUser.createDatetimeAt).toLocaleString() : "-"}
+              value={formatDateTime(selectedUser?.createDatetimeAt)}
             />
             <Input
               label="Powiazany profil kupujacego"

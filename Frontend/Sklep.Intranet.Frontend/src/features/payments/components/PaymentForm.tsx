@@ -1,6 +1,7 @@
 import Input from "@/components/ui/Input";
 import type { Order } from "@/features/orders/types/order";
 import type { Payment } from "@/features/payments/types/payment";
+import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface PaymentFormProps {
   selectedOrder: Order | null;
@@ -43,19 +44,19 @@ export default function PaymentForm({
         <Input
           label="Kwota"
           readOnly
-          value={`${selectedPayment.amount.toFixed(2)} ${selectedPayment.currency}`}
+          value={formatMoney(selectedPayment.amount, selectedPayment.currency)}
         />
         <Input
           label="Data platnosci"
           readOnly
-          value={selectedPayment.paidAt ? new Date(selectedPayment.paidAt).toLocaleString() : "-"}
+          value={formatDateTime(selectedPayment.paidAt)}
         />
       </div>
 
       <Input
         label="Data utworzenia wpisu"
         readOnly
-        value={new Date(selectedPayment.createDatetimeAt).toLocaleString()}
+        value={formatDateTime(selectedPayment.createDatetimeAt)}
       />
 
       {selectedOrder ? (
@@ -67,7 +68,7 @@ export default function PaymentForm({
           <div className="summary-card">
             <span>Kwota zamowienia</span>
             <strong>
-              {selectedOrder.totalAmount.toFixed(2)} {selectedOrder.currency}
+              {formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}
             </strong>
           </div>
           <div className="summary-card">

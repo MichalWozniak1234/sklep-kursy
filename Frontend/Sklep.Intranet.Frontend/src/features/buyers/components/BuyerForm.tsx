@@ -9,6 +9,7 @@ import {
   type BuyerTab,
   type EditableBuyerField,
 } from "@/features/buyers/types/buyerForm";
+import { formatMoney } from "@/utils/format";
 
 interface BuyerFormProps {
   activeTab: BuyerTab;
@@ -62,7 +63,7 @@ export default function BuyerForm({
           </div>
           <div className="editor-stat-card">
             <span>Wartosc</span>
-            <strong>{formState.totalSpent.toFixed(2)} zl</strong>
+            <strong>{formatMoney(formState.totalSpent, "zl")}</strong>
           </div>
         </div>
       </div>
@@ -274,7 +275,7 @@ export default function BuyerForm({
             </div>
             <div className="summary-card">
               <span>Laczna wartosc</span>
-              <strong>{formState.totalSpent.toFixed(2)} zl</strong>
+              <strong>{formatMoney(formState.totalSpent, "zl")}</strong>
             </div>
             <div className="summary-card">
               <span>Status</span>

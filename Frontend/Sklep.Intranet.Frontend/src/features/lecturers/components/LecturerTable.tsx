@@ -1,3 +1,5 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { Lecturer } from "@/features/lecturers/types/lecturer";
 import type {
   LecturerSortDirection,
@@ -14,11 +16,17 @@ interface LecturerTableProps {
   sortKey: LecturerSortKey;
 }
 
-const sortableColumns: { key: LecturerSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "firstName", label: "Imie" },
-  { key: "lastName", label: "Nazwisko" },
-  { key: "fullName", label: "Pelne imie i nazwisko" },
+const sortableColumns = [
+  sortableColumn<Lecturer, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
+  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imie", (lecturer) =>
+    lecturer.firstName
+  ),
+  sortableColumn<Lecturer, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>
+    lecturer.lastName
+  ),
+  sortableColumn<Lecturer, LecturerSortKey>("fullName", "Pelne imie i nazwisko", (lecturer) =>
+    lecturer.fullName
+  ),
 ];
 
 export default function LecturerTable({
@@ -30,40 +38,17 @@ export default function LecturerTable({
   sortDirection,
   sortKey,
 }: LecturerTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {lecturers.map((lecturer) => (
-          <tr
-            key={lecturer.id}
-            className={selectedLecturerId === lecturer.id ? "selected-row" : ""}
-            onClick={() => onSelectLecturer(lecturer)}
-          >
-            <td>{lecturer.id}</td>
-            <td>{lecturer.firstName}</td>
-            <td>{lecturer.lastName}</td>
-            <td>{lecturer.fullName}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(lecturer) => lecturer.id}
+      isLoading={isLoading}
+      items={lecturers}
+      onSelectRow={onSelectLecturer}
+      onSortChange={onSortChange}
+      selectedRowId={selectedLecturerId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

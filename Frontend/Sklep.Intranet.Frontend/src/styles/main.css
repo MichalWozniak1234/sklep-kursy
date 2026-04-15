@@ -420,12 +420,22 @@ textarea {
   background: white;
 }
 
-.admin-table tbody tr:hover {
+.admin-table tbody tr:hover td {
   background: var(--color-row-hover);
 }
 
-.selected-row {
-  background: var(--color-row-selected);
+.admin-table tbody tr.selected-row td {
+  background: linear-gradient(180deg, #e1f2fd 0%, var(--color-row-selected) 100%);
+  color: #163447;
+}
+
+.admin-table tbody tr.selected-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--color-primary-dark);
+  font-weight: 700;
+}
+
+.admin-table tbody tr.selected-row:hover td {
+  background: linear-gradient(180deg, #d7edfb 0%, #b7def5 100%);
 }
 
 .actions-row {
@@ -551,3 +561,4 @@ textarea {
     flex-wrap: wrap;
   }
 }
+

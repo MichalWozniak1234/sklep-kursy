@@ -1,3 +1,5 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { Category } from "@/features/categories/types/category";
 import type {
   CategorySortDirection,
@@ -14,9 +16,9 @@ interface CategoryTableProps {
   sortKey: CategorySortKey;
 }
 
-const sortableColumns: { key: CategorySortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "name", label: "Nazwa" },
+const sortableColumns = [
+  sortableColumn<Category, CategorySortKey>("id", "Id", (category) => category.id),
+  sortableColumn<Category, CategorySortKey>("name", "Nazwa", (category) => category.name),
 ];
 
 export default function CategoryTable({
@@ -28,38 +30,17 @@ export default function CategoryTable({
   sortDirection,
   sortKey,
 }: CategoryTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {categories.map((category) => (
-          <tr
-            key={category.id}
-            className={selectedCategoryId === category.id ? "selected-row" : ""}
-            onClick={() => onSelectCategory(category)}
-          >
-            <td>{category.id}</td>
-            <td>{category.name}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(category) => category.id}
+      isLoading={isLoading}
+      items={categories}
+      onSelectRow={onSelectCategory}
+      onSortChange={onSortChange}
+      selectedRowId={selectedCategoryId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

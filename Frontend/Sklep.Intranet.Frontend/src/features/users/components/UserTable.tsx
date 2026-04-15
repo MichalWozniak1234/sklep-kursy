@@ -1,9 +1,15 @@
+import EntityTable from "@/components/common/EntityTable";
+import {
+  sortableColumn,
+  textColumn,
+} from "@/components/common/entityTableColumns";
 import { getUserStatusLabel } from "@/features/users/mappers/userMappers";
 import type { User } from "@/features/users/types/user";
 import type {
   UserSortDirection,
   UserSortKey,
 } from "@/features/users/types/userForm";
+import { formatDateTime } from "@/utils/format";
 
 interface UserTableProps {
   isLoading: boolean;
@@ -15,12 +21,22 @@ interface UserTableProps {
   users: User[];
 }
 
-const sortableColumns: { key: UserSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "userName", label: "Login" },
-  { key: "email", label: "E-mail" },
-  { key: "emailConfirmationLabel", label: "Potwierdzenie" },
-  { key: "status", label: "Status" },
+const sortableColumns = [
+  sortableColumn<User, UserSortKey>("id", "Id", (user) => user.id),
+  sortableColumn<User, UserSortKey>("userName", "Login", (user) => user.userName),
+  sortableColumn<User, UserSortKey>("email", "E-mail", (user) => user.email),
+  sortableColumn<User, UserSortKey>(
+    "emailConfirmationLabel",
+    "Potwierdzenie",
+    (user) => user.emailConfirmationLabel
+  ),
+  sortableColumn<User, UserSortKey>("status", "Status", (user) => getUserStatusLabel(user)),
+  textColumn<User, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
+    formatDateTime(user.lastLoginAt)
+  ),
+  textColumn<User, UserSortKey>("buyerProfile", "Profil kupujacego", (user) =>
+    user.hasBuyerProfile ? user.buyerProfileFullName || "Tak" : "Nie"
+  ),
 ];
 
 export default function UserTable({
@@ -32,45 +48,17 @@ export default function UserTable({
   sortKey,
   users,
 }: UserTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-          <th>Ostatnie logowanie</th>
-          <th>Profil kupujacego</th>
-        </tr>
-      </thead>
-      <tbody>
-        {users.map((user) => (
-          <tr
-            key={user.id}
-            className={selectedUserId === user.id ? "selected-row" : ""}
-            onClick={() => onSelectUser(user)}
-          >
-            <td>{user.id}</td>
-            <td>{user.userName}</td>
-            <td>{user.email}</td>
-            <td>{user.emailConfirmationLabel}</td>
-            <td>{getUserStatusLabel(user)}</td>
-            <td>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "-"}</td>
-            <td>{user.hasBuyerProfile ? user.buyerProfileFullName || "Tak" : "Nie"}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(user) => user.id}
+      isLoading={isLoading}
+      items={users}
+      onSelectRow={onSelectUser}
+      onSortChange={onSortChange}
+      selectedRowId={selectedUserId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

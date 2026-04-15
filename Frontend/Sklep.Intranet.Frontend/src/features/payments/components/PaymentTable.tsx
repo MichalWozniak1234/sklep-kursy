@@ -1,8 +1,11 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { Payment } from "@/features/payments/types/payment";
 import type {
   PaymentSortDirection,
   PaymentSortKey,
 } from "@/features/payments/types/paymentForm";
+import { formatMoney } from "@/utils/format";
 
 interface PaymentTableProps {
   isLoading: boolean;
@@ -14,13 +17,21 @@ interface PaymentTableProps {
   sortKey: PaymentSortKey;
 }
 
-const sortableColumns: { key: PaymentSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "orderNumber", label: "Zamowienie" },
-  { key: "buyerFullName", label: "Kupujacy" },
-  { key: "provider", label: "Provider" },
-  { key: "statusLabel", label: "Status" },
-  { key: "amount", label: "Kwota" },
+const sortableColumns = [
+  sortableColumn<Payment, PaymentSortKey>("id", "Id", (payment) => payment.id),
+  sortableColumn<Payment, PaymentSortKey>("orderNumber", "Zamowienie", (payment) =>
+    payment.orderNumber
+  ),
+  sortableColumn<Payment, PaymentSortKey>("buyerFullName", "Kupujacy", (payment) =>
+    payment.buyerFullName
+  ),
+  sortableColumn<Payment, PaymentSortKey>("provider", "Provider", (payment) => payment.provider),
+  sortableColumn<Payment, PaymentSortKey>("statusLabel", "Status", (payment) =>
+    payment.statusLabel
+  ),
+  sortableColumn<Payment, PaymentSortKey>("amount", "Kwota", (payment) =>
+    formatMoney(payment.amount, payment.currency)
+  ),
 ];
 
 export default function PaymentTable({
@@ -32,44 +43,17 @@ export default function PaymentTable({
   sortDirection,
   sortKey,
 }: PaymentTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {payments.map((payment) => (
-          <tr
-            key={payment.id}
-            className={selectedPaymentId === payment.id ? "selected-row" : ""}
-            onClick={() => onSelectPayment(payment)}
-          >
-            <td>{payment.id}</td>
-            <td>{payment.orderNumber}</td>
-            <td>{payment.buyerFullName}</td>
-            <td>{payment.provider}</td>
-            <td>{payment.statusLabel}</td>
-            <td>
-              {payment.amount.toFixed(2)} {payment.currency}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(payment) => payment.id}
+      isLoading={isLoading}
+      items={payments}
+      onSelectRow={onSelectPayment}
+      onSortChange={onSortChange}
+      selectedRowId={selectedPaymentId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

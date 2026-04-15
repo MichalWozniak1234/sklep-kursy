@@ -1,8 +1,11 @@
+import EntityTable from "@/components/common/EntityTable";
+import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { Enrollment } from "@/features/enrollments/types/enrollment";
 import type {
   EnrollmentSortDirection,
   EnrollmentSortKey,
 } from "@/features/enrollments/types/enrollmentForm";
+import { formatPercentage } from "@/utils/format";
 
 interface EnrollmentTableProps {
   enrollments: Enrollment[];
@@ -14,13 +17,23 @@ interface EnrollmentTableProps {
   sortKey: EnrollmentSortKey;
 }
 
-const sortableColumns: { key: EnrollmentSortKey; label: string }[] = [
-  { key: "id", label: "Id" },
-  { key: "buyerFullName", label: "Kupujacy" },
-  { key: "courseCode", label: "Kod kursu" },
-  { key: "courseTitle", label: "Kurs" },
-  { key: "statusLabel", label: "Status" },
-  { key: "progressPercentage", label: "Postep" },
+const sortableColumns = [
+  sortableColumn<Enrollment, EnrollmentSortKey>("id", "Id", (enrollment) => enrollment.id),
+  sortableColumn<Enrollment, EnrollmentSortKey>("buyerFullName", "Kupujacy", (enrollment) =>
+    enrollment.buyerFullName
+  ),
+  sortableColumn<Enrollment, EnrollmentSortKey>("courseCode", "Kod kursu", (enrollment) =>
+    enrollment.courseCode
+  ),
+  sortableColumn<Enrollment, EnrollmentSortKey>("courseTitle", "Kurs", (enrollment) =>
+    enrollment.courseTitle
+  ),
+  sortableColumn<Enrollment, EnrollmentSortKey>("statusLabel", "Status", (enrollment) =>
+    enrollment.statusLabel
+  ),
+  sortableColumn<Enrollment, EnrollmentSortKey>("progressPercentage", "Postep", (enrollment) =>
+    formatPercentage(enrollment.progressPercentage)
+  ),
 ];
 
 export default function EnrollmentTable({
@@ -32,42 +45,17 @@ export default function EnrollmentTable({
   sortDirection,
   sortKey,
 }: EnrollmentTableProps) {
-  if (isLoading) {
-    return <div className="empty-box">Ladowanie...</div>;
-  }
-
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {sortableColumns.map((column) => (
-            <th key={column.key}>
-              <button className="sort-button" onClick={() => onSortChange(column.key)}>
-                {column.label}
-                {sortKey === column.key
-                  ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                  : ""}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {enrollments.map((enrollment) => (
-          <tr
-            key={enrollment.id}
-            className={selectedEnrollmentId === enrollment.id ? "selected-row" : ""}
-            onClick={() => onSelectEnrollment(enrollment)}
-          >
-            <td>{enrollment.id}</td>
-            <td>{enrollment.buyerFullName}</td>
-            <td>{enrollment.courseCode}</td>
-            <td>{enrollment.courseTitle}</td>
-            <td>{enrollment.statusLabel}</td>
-            <td>{enrollment.progressPercentage.toFixed(2)}%</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <EntityTable
+      columns={sortableColumns}
+      getRowId={(enrollment) => enrollment.id}
+      isLoading={isLoading}
+      items={enrollments}
+      onSelectRow={onSelectEnrollment}
+      onSortChange={onSortChange}
+      selectedRowId={selectedEnrollmentId}
+      sortDirection={sortDirection}
+      sortKey={sortKey}
+    />
   );
 }

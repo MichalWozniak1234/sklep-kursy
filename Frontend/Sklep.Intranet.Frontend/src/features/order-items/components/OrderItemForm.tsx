@@ -2,6 +2,7 @@ import Input from "@/components/ui/Input";
 import type { Course } from "@/features/courses/types/course";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type { Order } from "@/features/orders/types/order";
+import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
   selectedCourse: Course | null;
@@ -32,7 +33,7 @@ export default function OrderItemForm({
         <Input
           label="Cena jednostkowa"
           readOnly
-          value={selectedOrderItem.unitPrice.toFixed(2)}
+          value={formatMoney(selectedOrderItem.unitPrice)}
         />
       </div>
 
@@ -40,7 +41,7 @@ export default function OrderItemForm({
         <Input
           label="Wartosc pozycji"
           readOnly
-          value={selectedOrderItem.lineTotal.toFixed(2)}
+          value={formatMoney(selectedOrderItem.lineTotal)}
         />
         <Input
           label="Liczba zapisow"
@@ -56,7 +57,7 @@ export default function OrderItemForm({
         <Input
           label="Aktualna cena kursu"
           readOnly
-          value={selectedCourse.price.toFixed(2)}
+          value={formatMoney(selectedCourse.price)}
         />
       ) : null}
     </div>
