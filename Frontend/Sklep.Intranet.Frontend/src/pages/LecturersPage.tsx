@@ -17,6 +17,8 @@ export default function LecturersPage() {
       filters={
         <LecturerFilters
           searchText={lecturerPage.searchText}
+          isCreateDisabled={lecturerPage.isSaving}
+          onCreate={lecturerPage.handleCreate}
           onSearchTextChange={lecturerPage.setSearchText}
           firstNameText={lecturerPage.firstNameText}
           onFirstNameTextChange={lecturerPage.setFirstNameText}
@@ -43,7 +45,6 @@ export default function LecturersPage() {
           formState={lecturerPage.formState}
           isSaving={lecturerPage.isSaving}
           onCancel={lecturerPage.handleCancel}
-          onCreate={lecturerPage.handleCreate}
           onDelete={() => void lecturerPage.handleDelete()}
           onSave={() => void lecturerPage.handleSave()}
           onUpdateField={lecturerPage.updateField}

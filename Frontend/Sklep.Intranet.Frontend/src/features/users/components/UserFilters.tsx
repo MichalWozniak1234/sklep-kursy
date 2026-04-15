@@ -4,6 +4,7 @@ import Select from "@/components/ui/Select";
 
 interface UserFiltersProps {
   searchText: string;
+  isCreateDisabled?: boolean;
   onSearchTextChange: (value: string) => void;
   activityStatus: string;
   onActivityStatusChange: (value: string) => void;
@@ -12,12 +13,14 @@ interface UserFiltersProps {
   hasBuyerProfile: string;
   onHasBuyerProfileChange: (value: string) => void;
   includeDeleted: boolean;
+  onCreate: () => void;
   onIncludeDeletedChange: (value: boolean) => void;
   onRefresh: () => void;
 }
 
 export default function UserFilters({
   searchText,
+  isCreateDisabled = false,
   onSearchTextChange,
   activityStatus,
   onActivityStatusChange,
@@ -26,6 +29,7 @@ export default function UserFilters({
   hasBuyerProfile,
   onHasBuyerProfileChange,
   includeDeleted,
+  onCreate,
   onIncludeDeletedChange,
   onRefresh,
 }: UserFiltersProps) {
@@ -75,17 +79,21 @@ export default function UserFilters({
         </Select>
       </div>
 
-      <div className="actions-row">
-        <label className="checkbox-field">
-          <input
-            type="checkbox"
-            checked={includeDeleted}
-            onChange={(event) => onIncludeDeletedChange(event.target.checked)}
-          />
-          Pokaz usunietych
-        </label>
-
-        <div className="actions-row actions-row-end">
+      <div className="actions-row filters-actions-row">
+        <div className="filters-actions-group">
+          <Button onClick={onCreate} disabled={isCreateDisabled}>
+            Dodaj
+          </Button>
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={includeDeleted}
+              onChange={(event) => onIncludeDeletedChange(event.target.checked)}
+            />
+            Pokaz usunietych
+          </label>
+        </div>
+        <div className="filters-actions-group">
           <Button onClick={onRefresh}>Odswiez</Button>
         </div>
       </div>

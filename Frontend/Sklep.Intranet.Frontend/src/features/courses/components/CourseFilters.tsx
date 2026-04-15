@@ -6,7 +6,9 @@ import type { Lecturer } from "@/features/lecturers/types/lecturer";
 
 interface CourseFiltersProps {
   searchText: string;
+  isCreateDisabled?: boolean;
   onSearchTextChange: (value: string) => void;
+  onCreate: () => void;
   selectedCategoryId: string;
   onSelectedCategoryIdChange: (value: string) => void;
   selectedLecturerId: string;
@@ -22,7 +24,9 @@ interface CourseFiltersProps {
 
 export default function CourseFilters({
   searchText,
+  isCreateDisabled = false,
   onSearchTextChange,
+  onCreate,
   selectedCategoryId,
   onSelectedCategoryIdChange,
   selectedLecturerId,
@@ -92,8 +96,13 @@ export default function CourseFilters({
         />
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
+      <div className="actions-row filters-actions-row">
+        <Button onClick={onCreate} disabled={isCreateDisabled}>
+          Dodaj
+        </Button>
+        <div className="filters-actions-group">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
     </div>
   );

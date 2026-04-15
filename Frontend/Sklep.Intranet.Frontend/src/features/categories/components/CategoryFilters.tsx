@@ -4,7 +4,9 @@ import Select from "@/components/ui/Select";
 
 interface CategoryFiltersProps {
   letters: string[];
+  isCreateDisabled?: boolean;
   nameLength: string;
+  onCreate: () => void;
   onNameLengthChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
@@ -15,7 +17,9 @@ interface CategoryFiltersProps {
 
 export default function CategoryFilters({
   letters,
+  isCreateDisabled = false,
   nameLength,
+  onCreate,
   onNameLengthChange,
   onRefresh,
   onSearchTextChange,
@@ -61,8 +65,13 @@ export default function CategoryFilters({
         </Select>
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
+      <div className="actions-row filters-actions-row">
+        <Button onClick={onCreate} disabled={isCreateDisabled}>
+          Dodaj
+        </Button>
+        <div className="filters-actions-group">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
     </div>
   );

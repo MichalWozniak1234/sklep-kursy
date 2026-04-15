@@ -17,6 +17,8 @@ export default function OrdersPage() {
       filters={
         <OrderFilters
           searchText={orderPage.searchText}
+          isCreateDisabled={orderPage.isSaving || orderPage.isUpdatingStatus}
+          onCreate={orderPage.handleCreate}
           onSearchTextChange={orderPage.setSearchText}
           status={orderPage.statusFilter}
           onStatusChange={orderPage.setStatusFilter}
@@ -47,7 +49,6 @@ export default function OrdersPage() {
           isUpdatingStatus={orderPage.isUpdatingStatus}
           onAddItem={orderPage.handleAddItem}
           onCancel={orderPage.handleCancel}
-          onCreate={orderPage.handleCreate}
           onDelete={() => void orderPage.handleDelete()}
           onRemoveItem={orderPage.handleRemoveItem}
           onSave={() => void orderPage.handleSave()}

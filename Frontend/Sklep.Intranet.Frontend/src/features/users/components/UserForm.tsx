@@ -17,7 +17,6 @@ interface UserFormProps {
   onActivate: () => void;
   onCancel: () => void;
   onConfirmEmail: () => void;
-  onCreate: () => void;
   onDeactivate: () => void;
   onDelete: () => void;
   onRestore: () => void;
@@ -46,7 +45,6 @@ export default function UserForm({
   onActivate,
   onCancel,
   onConfirmEmail,
-  onCreate,
   onDeactivate,
   onDelete,
   onRestore,
@@ -271,9 +269,6 @@ export default function UserForm({
           disabled={isSaving || isChangingPassword}
         >
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving || isChangingPassword}>
-          Nowy
         </Button>
         {formState.id !== null && !formState.isDeleted ? (
           <Button

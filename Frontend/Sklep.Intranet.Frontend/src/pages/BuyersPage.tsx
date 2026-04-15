@@ -17,6 +17,8 @@ export default function BuyersPage() {
       filters={
         <BuyerFilters
           searchText={buyerPage.searchText}
+          isCreateDisabled={buyerPage.isSaving}
+          onCreate={buyerPage.handleCreate}
           onSearchTextChange={buyerPage.setSearchText}
           status={buyerPage.statusFilter}
           onStatusChange={buyerPage.setStatusFilter}
@@ -42,7 +44,6 @@ export default function BuyersPage() {
           formState={buyerPage.formState}
           isSaving={buyerPage.isSaving}
           onCancel={buyerPage.handleCancel}
-          onCreate={buyerPage.handleCreate}
           onDelete={() => void buyerPage.handleDelete()}
           onSave={() => void buyerPage.handleSave()}
           onTabChange={buyerPage.setActiveTab}

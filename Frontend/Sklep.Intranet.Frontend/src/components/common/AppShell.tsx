@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import cloudaLogo from "@/assets/images/CloudaLogo.png";
+import cloudaLogo from "@/assets/images/CloudaLogo2.svg";
 
 interface NavigationItem {
   key: string;

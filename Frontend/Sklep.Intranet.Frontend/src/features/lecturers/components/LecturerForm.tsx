@@ -6,7 +6,6 @@ interface LecturerFormProps {
   formState: LecturerFormState;
   isSaving: boolean;
   onCancel: () => void;
-  onCreate: () => void;
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: "firstName" | "lastName", value: string) => void;
@@ -16,7 +15,6 @@ export default function LecturerForm({
   formState,
   isSaving,
   onCancel,
-  onCreate,
   onDelete,
   onSave,
   onUpdateField,
@@ -43,9 +41,6 @@ export default function LecturerForm({
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving}>
-          Nowy
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>

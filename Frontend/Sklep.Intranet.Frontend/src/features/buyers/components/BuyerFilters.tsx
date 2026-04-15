@@ -5,7 +5,9 @@ import { buyerStatusOptions } from "@/features/buyers/types/buyerForm";
 
 interface BuyerFiltersProps {
   city: string;
+  isCreateDisabled?: boolean;
   onCityChange: (value: string) => void;
+  onCreate: () => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
@@ -15,7 +17,9 @@ interface BuyerFiltersProps {
 
 export default function BuyerFilters({
   city,
+  isCreateDisabled = false,
   onCityChange,
+  onCreate,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
@@ -57,8 +61,13 @@ export default function BuyerFilters({
         />
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
+      <div className="actions-row filters-actions-row">
+        <Button onClick={onCreate} disabled={isCreateDisabled}>
+          Dodaj
+        </Button>
+        <div className="filters-actions-group">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
     </div>
   );

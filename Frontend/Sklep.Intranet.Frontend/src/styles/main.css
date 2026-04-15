@@ -91,7 +91,7 @@ textarea {
 .app-brand-mark {
   display: block;
   width: auto;
-  height: 42px;
+  height: 55px;
   object-fit: contain;
 }
 
@@ -545,6 +545,17 @@ textarea {
   justify-content: flex-end;
 }
 
+.filters-actions-row {
+  justify-content: space-between;
+}
+
+.filters-actions-group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .btn {
   border: none;
   border-radius: 8px;
@@ -683,4 +694,3 @@ textarea {
     font-size: 22px;
   }
 }
-

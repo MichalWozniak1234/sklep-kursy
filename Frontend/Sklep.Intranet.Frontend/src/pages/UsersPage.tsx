@@ -17,6 +17,8 @@ export default function UsersPage() {
       filters={
         <UserFilters
           searchText={userPage.searchText}
+          isCreateDisabled={userPage.isSaving || userPage.isChangingPassword}
+          onCreate={userPage.handleCreate}
           onSearchTextChange={userPage.setSearchText}
           activityStatus={userPage.activityStatus}
           onActivityStatusChange={userPage.setActivityStatus}
@@ -49,7 +51,6 @@ export default function UsersPage() {
           onActivate={() => void userPage.handleActivate()}
           onCancel={userPage.handleCancel}
           onConfirmEmail={() => void userPage.handleConfirmEmail()}
-          onCreate={userPage.handleCreate}
           onDeactivate={() => void userPage.handleDeactivate()}
           onDelete={() => void userPage.handleDelete()}
           onRestore={() => void userPage.handleRestore()}

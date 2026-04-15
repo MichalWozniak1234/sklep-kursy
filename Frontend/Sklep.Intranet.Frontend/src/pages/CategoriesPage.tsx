@@ -17,6 +17,8 @@ export default function CategoriesPage() {
       filters={
         <CategoryFilters
           searchText={categoryPage.searchText}
+          isCreateDisabled={categoryPage.isSaving}
+          onCreate={categoryPage.handleCreate}
           onSearchTextChange={categoryPage.setSearchText}
           startsWith={categoryPage.startsWith}
           onStartsWithChange={categoryPage.setStartsWith}
@@ -42,7 +44,6 @@ export default function CategoriesPage() {
           formState={categoryPage.formState}
           isSaving={categoryPage.isSaving}
           onCancel={categoryPage.handleCancel}
-          onCreate={categoryPage.handleCreate}
           onDelete={() => void categoryPage.handleDelete()}
           onSave={() => void categoryPage.handleSave()}
           onUpdateField={categoryPage.updateField}

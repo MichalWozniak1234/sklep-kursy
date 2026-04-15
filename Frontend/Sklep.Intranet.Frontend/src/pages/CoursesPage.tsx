@@ -17,6 +17,8 @@ export default function CoursesPage() {
       filters={
         <CourseFilters
           searchText={coursePage.searchText}
+          isCreateDisabled={coursePage.isSaving}
+          onCreate={coursePage.handleCreate}
           onSearchTextChange={coursePage.setSearchText}
           selectedCategoryId={coursePage.selectedCategoryId}
           onSelectedCategoryIdChange={coursePage.setSelectedCategoryId}
@@ -49,7 +51,6 @@ export default function CoursesPage() {
           isSaving={coursePage.isSaving}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
-          onCreate={coursePage.handleCreate}
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
           onUpdateField={coursePage.updateFormField}

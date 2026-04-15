@@ -15,7 +15,6 @@ interface CourseFormProps {
   isSaving: boolean;
   lecturers: Lecturer[];
   onCancel: () => void;
-  onCreate: () => void;
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
@@ -27,7 +26,6 @@ export default function CourseForm({
   isSaving,
   lecturers,
   onCancel,
-  onCreate,
   onDelete,
   onSave,
   onUpdateField,
@@ -106,9 +104,6 @@ export default function CourseForm({
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving}>
-          Nowy
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>

@@ -7,7 +7,9 @@ import { orderStatusOptions } from "@/features/orders/types/orderForm";
 interface OrderFiltersProps {
   buyerId: string;
   buyers: Buyer[];
+  isCreateDisabled?: boolean;
   onBuyerIdChange: (value: string) => void;
+  onCreate: () => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
@@ -18,7 +20,9 @@ interface OrderFiltersProps {
 export default function OrderFilters({
   buyerId,
   buyers,
+  isCreateDisabled = false,
   onBuyerIdChange,
+  onCreate,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
@@ -66,8 +70,13 @@ export default function OrderFilters({
         </Select>
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
+      <div className="actions-row filters-actions-row">
+        <Button onClick={onCreate} disabled={isCreateDisabled}>
+          Dodaj
+        </Button>
+        <div className="filters-actions-group">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
     </div>
   );

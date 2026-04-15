@@ -21,7 +21,6 @@ interface OrderFormProps {
   isUpdatingStatus: boolean;
   onAddItem: () => void;
   onCancel: () => void;
-  onCreate: () => void;
   onDelete: () => void;
   onRemoveItem: (index: number) => void;
   onSave: () => void;
@@ -47,7 +46,6 @@ export default function OrderForm({
   isUpdatingStatus,
   onAddItem,
   onCancel,
-  onCreate,
   onDelete,
   onRemoveItem,
   onSave,
@@ -217,9 +215,6 @@ export default function OrderForm({
           disabled={isSaving || isUpdatingStatus}
         >
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving || isUpdatingStatus}>
-          Nowe
         </Button>
         {formState.id !== null ? (
           <Button

@@ -16,7 +16,6 @@ interface BuyerFormProps {
   formState: BuyerFormState;
   isSaving: boolean;
   onCancel: () => void;
-  onCreate: () => void;
   onDelete: () => void;
   onSave: () => void;
   onTabChange: (tab: BuyerTab) => void;
@@ -39,7 +38,6 @@ export default function BuyerForm({
   formState,
   isSaving,
   onCancel,
-  onCreate,
   onDelete,
   onSave,
   onTabChange,
@@ -291,9 +289,6 @@ export default function BuyerForm({
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving}>
-          Nowy
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>

@@ -6,7 +6,6 @@ interface CategoryFormProps {
   formState: CategoryFormState;
   isSaving: boolean;
   onCancel: () => void;
-  onCreate: () => void;
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: "name", value: string) => void;
@@ -16,7 +15,6 @@ export default function CategoryForm({
   formState,
   isSaving,
   onCancel,
-  onCreate,
   onDelete,
   onSave,
   onUpdateField,
@@ -36,9 +34,6 @@ export default function CategoryForm({
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
           Anuluj
-        </Button>
-        <Button onClick={onCreate} disabled={isSaving}>
-          Nowa
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>

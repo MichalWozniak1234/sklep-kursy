@@ -5,7 +5,9 @@ import type { LecturerSortKey } from "@/features/lecturers/types/lecturerForm";
 
 interface LecturerFiltersProps {
   firstNameText: string;
+  isCreateDisabled?: boolean;
   lastNameText: string;
+  onCreate: () => void;
   onFirstNameTextChange: (value: string) => void;
   onLastNameTextChange: (value: string) => void;
   onRefresh: () => void;
@@ -17,7 +19,9 @@ interface LecturerFiltersProps {
 
 export default function LecturerFilters({
   firstNameText,
+  isCreateDisabled = false,
   lastNameText,
+  onCreate,
   onFirstNameTextChange,
   onLastNameTextChange,
   onRefresh,
@@ -67,8 +71,13 @@ export default function LecturerFilters({
         </Select>
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
+      <div className="actions-row filters-actions-row">
+        <Button onClick={onCreate} disabled={isCreateDisabled}>
+          Dodaj
+        </Button>
+        <div className="filters-actions-group">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
     </div>
   );
