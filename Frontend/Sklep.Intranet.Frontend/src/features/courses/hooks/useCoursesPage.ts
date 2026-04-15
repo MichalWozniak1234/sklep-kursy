@@ -51,6 +51,7 @@ export function useCoursesPage() {
 
   const {
     formState,
+    isCreating,
     restoreFormState,
     resetSelection,
     selectEntity,
@@ -105,7 +106,6 @@ export function useCoursesPage() {
   } = useSortableList<Course, CourseSortKey>({
     compareMap: courseSortComparators,
     filterItem: filterCourse,
-    initialSortDirection: "asc",
     initialSortKey: "id",
     items: courses,
     numericKeys: numericCourseSortKeys,
@@ -119,9 +119,11 @@ export function useCoursesPage() {
       const data = await courseApi.getAllCourses();
       setCourses(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading courses:", error);
       setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -168,11 +170,22 @@ export function useCoursesPage() {
   }, [courses, restoreFormState]);
 
   const handleCreate = useCallback(() => {
-    resetSelection();
+    resetSelection(true);
   }, [resetSelection]);
 
   const handleSave = useCallback(async () => {
     const validationError = getCourseValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdCourseSnapshot = isCreating
+      ? {
+          code: formState.code.trim().toLowerCase(),
+          title: formState.title.trim().toLowerCase(),
+          description: formState.description.trim(),
+          price: Number(formState.price),
+          categoryId: Number(formState.categoryId),
+          lecturerId: Number(formState.lecturerId),
+        }
+      : null;
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -189,9 +202,25 @@ export function useCoursesPage() {
     });
 
     if (wasSaved) {
-      await loadCourses();
+      const loadedCourses = await loadCourses();
+
+      if (createdCourseSnapshot) {
+        const createdCourse = loadedCourses.find(
+          (course) =>
+            course.code.trim().toLowerCase() === createdCourseSnapshot.code &&
+            course.title.trim().toLowerCase() === createdCourseSnapshot.title &&
+            course.description.trim() === createdCourseSnapshot.description &&
+            course.price === createdCourseSnapshot.price &&
+            course.categoryId === createdCourseSnapshot.categoryId &&
+            course.lecturerId === createdCourseSnapshot.lecturerId
+        );
+
+        if (createdCourse) {
+          selectEntity(createdCourse);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadCourses]);
+  }, [executeCrudAction, formState, loadCourses, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -224,6 +253,7 @@ export function useCoursesPage() {
     handleDelete,
     handleSave,
     handleSortChange,
+    isCreating,
     isLoading,
     isSaving,
     lecturers,

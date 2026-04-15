@@ -12,6 +12,7 @@ import type {
 interface CourseFormProps {
   categories: Category[];
   formState: CourseFormState;
+  isCreating: boolean;
   isSaving: boolean;
   lecturers: Lecturer[];
   onCancel: () => void;
@@ -23,6 +24,7 @@ interface CourseFormProps {
 export default function CourseForm({
   categories,
   formState,
+  isCreating,
   isSaving,
   lecturers,
   onCancel,
@@ -30,6 +32,10 @@ export default function CourseForm({
   onSave,
   onUpdateField,
 }: CourseFormProps) {
+  if (formState.id === null && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="details-form">
       <Input

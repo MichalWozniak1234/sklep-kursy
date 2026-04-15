@@ -12,6 +12,7 @@ import { formatDate, formatDateTime } from "@/utils/format";
 interface UserFormProps {
   activeTab: UserTab;
   formState: UserFormState;
+  isCreating: boolean;
   isChangingPassword: boolean;
   isSaving: boolean;
   onActivate: () => void;
@@ -40,6 +41,7 @@ const tabs: { key: UserTab; label: string }[] = [
 export default function UserForm({
   activeTab,
   formState,
+  isCreating,
   isChangingPassword,
   isSaving,
   onActivate,
@@ -55,6 +57,10 @@ export default function UserForm({
   onUpdateField,
   selectedUser,
 }: UserFormProps) {
+  if (!selectedUser && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="entity-editor">
       <div className="entity-editor-summary">

@@ -9,8 +9,6 @@ export default function CoursesPage() {
 
   return (
     <AdminPageLayout
-      title="Panel kursow"
-      description="Przegladaj oferte, aktualizuj dane kursow i przypisuj kategorie oraz prowadzacych."
       errorMessage={coursePage.errorMessage}
       detailsTitle={coursePage.formState.id === null ? "Nowy kurs" : "Edycja kursu"}
       listTitle="Kursy"
@@ -48,6 +46,7 @@ export default function CoursesPage() {
         <CourseForm
           categories={coursePage.categories}
           formState={coursePage.formState}
+          isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}

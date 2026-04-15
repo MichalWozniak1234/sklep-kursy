@@ -16,6 +16,7 @@ interface OrderFormProps {
   buyers: Buyer[];
   courses: Course[];
   formState: OrderFormState;
+  isCreating: boolean;
   isEditingLocked: boolean;
   isSaving: boolean;
   isUpdatingStatus: boolean;
@@ -41,6 +42,7 @@ export default function OrderForm({
   buyers,
   courses,
   formState,
+  isCreating,
   isEditingLocked,
   isSaving,
   isUpdatingStatus,
@@ -54,6 +56,10 @@ export default function OrderForm({
   onUpdateStatus,
   selectedOrder,
 }: OrderFormProps) {
+  if (!selectedOrder && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="details-form">
       {isEditingLocked ? (

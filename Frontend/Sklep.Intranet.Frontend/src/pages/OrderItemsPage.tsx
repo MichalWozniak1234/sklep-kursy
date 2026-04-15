@@ -9,8 +9,6 @@ export default function OrderItemsPage() {
 
   return (
     <AdminPageLayout
-      title="Panel pozycji zamowien"
-      description="Przegladaj pozycje przypisane do zamowien. Edycja odbywa sie z poziomu panelu zamowien."
       errorMessage={orderItemPage.errorMessage}
       detailsTitle="Szczegoly pozycji"
       listTitle="Pozycje zamowien"
@@ -18,11 +16,8 @@ export default function OrderItemsPage() {
         <OrderItemFilters
           searchText={orderItemPage.searchText}
           onSearchTextChange={orderItemPage.setSearchText}
-          orderId={orderItemPage.orderFilter}
-          onOrderIdChange={orderItemPage.setOrderFilter}
           courseId={orderItemPage.courseFilter}
           onCourseIdChange={orderItemPage.setCourseFilter}
-          orders={orderItemPage.orders}
           courses={orderItemPage.courses}
           onRefresh={() => void orderItemPage.loadOrderItems()}
         />

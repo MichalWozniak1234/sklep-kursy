@@ -36,7 +36,6 @@ export function usePaymentsPage() {
   const [statusFilter, setStatusFilter] = useState(
     initialPaymentFiltersState.statusFilter
   );
-  const [orderFilter, setOrderFilter] = useState(initialPaymentFiltersState.orderFilter);
   const [buyerFilter, setBuyerFilter] = useState(initialPaymentFiltersState.buyerFilter);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -66,12 +65,11 @@ export function usePaymentsPage() {
         .toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
       const matchesStatus = !statusFilter || payment.status === Number(statusFilter);
-      const matchesOrder = !orderFilter || payment.orderId === Number(orderFilter);
       const matchesBuyer = !buyerFilter || payment.buyerProfileId === Number(buyerFilter);
 
-      return matchesText && matchesStatus && matchesOrder && matchesBuyer;
+      return matchesText && matchesStatus && matchesBuyer;
     },
-    [buyerFilter, orderFilter, searchText, statusFilter]
+    [buyerFilter, searchText, statusFilter]
   );
 
   const {
@@ -148,14 +146,12 @@ export function usePaymentsPage() {
     isLoading,
     loadPayments,
     onSelectPayment: selectEntity,
-    orderFilter,
     orders,
     searchText,
     selectedOrder,
     selectedPayment,
     selectedPaymentId: selectedId,
     setBuyerFilter,
-    setOrderFilter,
     setSearchText,
     setStatusFilter,
     sortDirection,

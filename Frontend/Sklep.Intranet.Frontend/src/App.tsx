@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
-import AppShell from "@/components/common/AppShell";
+import AppShell, {
+  type NavigationGroup,
+  type NavigationItem,
+} from "@/components/common/AppShell";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CoursesPage from "./pages/CoursesPage";
@@ -103,13 +106,35 @@ export default function App() {
     };
   }, []);
 
-  const navigationItems = (Object.entries(modulePages) as [ModulePageKey, (typeof modulePages)[ModulePageKey]][]).map(
-    ([key, page]) => ({
-      key,
-      label: page.label,
-      href: `#${key}`,
-    })
-  );
+  const navigationItems: NavigationItem[] = (
+    Object.entries(modulePages) as [ModulePageKey, (typeof modulePages)[ModulePageKey]][]
+  ).map(([key, page]) => ({
+    key,
+    label: page.label,
+    href: `#${key}`,
+  }));
+
+  const navigationGroups: NavigationGroup[] = [
+    {
+      key: "offer",
+      label: "Oferta",
+      items: navigationItems.filter((item) =>
+        ["courses", "categories", "lecturers", "enrollments"].includes(item.key)
+      ),
+    },
+    {
+      key: "sales",
+      label: "Sprzedaz",
+      items: navigationItems.filter((item) =>
+        ["buyers", "orders", "order-items", "payments"].includes(item.key)
+      ),
+    },
+    {
+      key: "admin",
+      label: "Administracja",
+      items: navigationItems.filter((item) => item.key === "users"),
+    },
+  ];
 
   const activeView =
     activePage === "home" ? <HomePage navigationItems={navigationItems} /> : modulePages[activePage].render();
@@ -135,7 +160,7 @@ export default function App() {
     <AppShell
       activeKey={activePage}
       breadcrumbs={breadcrumbs}
-      navigationItems={navigationItems}
+      navigationGroups={navigationGroups}
     >
       {activeView}
     </AppShell>

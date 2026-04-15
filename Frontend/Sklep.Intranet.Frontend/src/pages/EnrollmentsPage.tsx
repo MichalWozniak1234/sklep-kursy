@@ -9,8 +9,6 @@ export default function EnrollmentsPage() {
 
   return (
     <AdminPageLayout
-      title="Panel zapisow"
-      description="Przegladaj zapisy na kursy i zmieniaj ich status."
       errorMessage={enrollmentPage.errorMessage}
       detailsTitle="Szczegoly zapisu"
       listTitle="Zapisy"

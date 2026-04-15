@@ -9,8 +9,6 @@ export default function PaymentsPage() {
 
   return (
     <AdminPageLayout
-      title="Panel platnosci"
-      description="Przegladaj platnosci przypisane do zamowien. Modul jest tylko do odczytu."
       errorMessage={paymentPage.errorMessage}
       detailsTitle="Szczegoly platnosci"
       listTitle="Platnosci"
@@ -20,11 +18,8 @@ export default function PaymentsPage() {
           onSearchTextChange={paymentPage.setSearchText}
           status={paymentPage.statusFilter}
           onStatusChange={paymentPage.setStatusFilter}
-          orderId={paymentPage.orderFilter}
-          onOrderIdChange={paymentPage.setOrderFilter}
           buyerId={paymentPage.buyerFilter}
           onBuyerIdChange={paymentPage.setBuyerFilter}
-          orders={paymentPage.orders}
           buyers={paymentPage.buyers}
           onRefresh={() => void paymentPage.loadPayments()}
         />

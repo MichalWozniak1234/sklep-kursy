@@ -12,6 +12,7 @@ export function useSelectedEntity<TEntity, TFormState, TId>({
   toFormState,
 }: UseSelectedEntityOptions<TEntity, TFormState, TId>) {
   const [selectedId, setSelectedIdState] = useState<TId | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
   const [formState, setFormState] = useState<TFormState>(emptyFormState);
   const selectedIdRef = useRef<TId | null>(null);
   const optionsRef = useRef({
@@ -35,13 +36,15 @@ export function useSelectedEntity<TEntity, TFormState, TId>({
 
   const selectEntity = useCallback(
     (entity: TEntity) => {
+      setIsCreating(false);
       setSelectedId(optionsRef.current.getId(entity));
       setFormState(optionsRef.current.toFormState(entity));
     },
     [setSelectedId]
   );
 
-  const resetSelection = useCallback(() => {
+  const resetSelection = useCallback((createMode = false) => {
+    setIsCreating(createMode);
     setSelectedId(null);
     setFormState(optionsRef.current.emptyFormState);
   }, [setSelectedId]);
@@ -53,12 +56,22 @@ export function useSelectedEntity<TEntity, TFormState, TId>({
         return null;
       }
 
-      const selectedEntity =
-        entities.find(
-          (entity) => optionsRef.current.getId(entity) === selectedIdRef.current
-        ) ?? entities[0];
+      if (selectedIdRef.current === null) {
+        resetSelection();
+        return null;
+      }
+
+      const selectedEntity = entities.find(
+        (entity) => optionsRef.current.getId(entity) === selectedIdRef.current
+      );
+
+      if (!selectedEntity) {
+        resetSelection();
+        return null;
+      }
 
       setSelectedId(optionsRef.current.getId(selectedEntity));
+      setIsCreating(false);
       setFormState(optionsRef.current.toFormState(selectedEntity));
 
       return selectedEntity;
@@ -73,10 +86,12 @@ export function useSelectedEntity<TEntity, TFormState, TId>({
       );
 
       if (selectedEntity) {
+        setIsCreating(false);
         setFormState(optionsRef.current.toFormState(selectedEntity));
         return selectedEntity;
       }
 
+      setIsCreating(false);
       setFormState(optionsRef.current.emptyFormState);
       return null;
     },
@@ -85,6 +100,7 @@ export function useSelectedEntity<TEntity, TFormState, TId>({
 
   return {
     formState,
+    isCreating,
     selectedId,
     restoreFormState,
     resetSelection,

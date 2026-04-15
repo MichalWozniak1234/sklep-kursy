@@ -14,6 +14,7 @@ import { formatMoney } from "@/utils/format";
 interface BuyerFormProps {
   activeTab: BuyerTab;
   formState: BuyerFormState;
+  isCreating: boolean;
   isSaving: boolean;
   onCancel: () => void;
   onDelete: () => void;
@@ -36,6 +37,7 @@ const tabs: { key: BuyerTab; label: string }[] = [
 export default function BuyerForm({
   activeTab,
   formState,
+  isCreating,
   isSaving,
   onCancel,
   onDelete,
@@ -44,6 +46,10 @@ export default function BuyerForm({
   onUpdateField,
   selectedBuyer,
 }: BuyerFormProps) {
+  if (!selectedBuyer && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="entity-editor">
       <div className="entity-editor-summary">

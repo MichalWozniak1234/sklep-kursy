@@ -4,6 +4,7 @@ import type { CategoryFormState } from "@/features/categories/types/categoryForm
 
 interface CategoryFormProps {
   formState: CategoryFormState;
+  isCreating: boolean;
   isSaving: boolean;
   onCancel: () => void;
   onDelete: () => void;
@@ -13,12 +14,17 @@ interface CategoryFormProps {
 
 export default function CategoryForm({
   formState,
+  isCreating,
   isSaving,
   onCancel,
   onDelete,
   onSave,
   onUpdateField,
 }: CategoryFormProps) {
+  if (formState.id === null && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="details-form">
       <Input

@@ -4,6 +4,7 @@ import type { LecturerFormState } from "@/features/lecturers/types/lecturerForm"
 
 interface LecturerFormProps {
   formState: LecturerFormState;
+  isCreating: boolean;
   isSaving: boolean;
   onCancel: () => void;
   onDelete: () => void;
@@ -13,12 +14,17 @@ interface LecturerFormProps {
 
 export default function LecturerForm({
   formState,
+  isCreating,
   isSaving,
   onCancel,
   onDelete,
   onSave,
   onUpdateField,
 }: LecturerFormProps) {
+  if (formState.id === null && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
   return (
     <div className="details-form">
       <Input

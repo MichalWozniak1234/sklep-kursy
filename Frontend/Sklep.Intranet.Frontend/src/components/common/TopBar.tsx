@@ -1,14 +1,18 @@
 interface TopBarProps {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
 }
 
 export default function TopBar({ title, description }: TopBarProps) {
+  if (!title && !description) {
+    return null;
+  }
+
   return (
     <header className="topbar">
       <div>
-        <h1>{title}</h1>
-        <p className="topbar-description">{description}</p>
+        {title ? <h1>{title}</h1> : null}
+        {description ? <p className="topbar-description">{description}</p> : null}
       </div>
     </header>
   );

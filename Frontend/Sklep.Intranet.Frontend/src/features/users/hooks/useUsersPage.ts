@@ -53,6 +53,7 @@ export function useUsersPage() {
 
   const {
     formState,
+    isCreating,
     resetSelection,
     restoreFormState,
     selectEntity,
@@ -121,9 +122,11 @@ export function useUsersPage() {
       const data = await userApi.getAllUsers(includeDeleted);
       setUsers(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading users:", error);
       setErrorMessage("Nie udalo sie pobrac uzytkownikow z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -153,7 +156,7 @@ export function useUsersPage() {
 
   const handleCreate = useCallback(() => {
     setActiveTab("account");
-    resetSelection();
+    resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
@@ -165,6 +168,13 @@ export function useUsersPage() {
       formState.id === null
         ? getCreateUserValidationError(formState)
         : getUserValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdUserSnapshot = isCreating
+      ? {
+          userName: formState.userName.trim().toLowerCase(),
+          email: formState.email.trim().toLowerCase(),
+        }
+      : null;
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -183,9 +193,22 @@ export function useUsersPage() {
     });
 
     if (wasSaved) {
-      await loadUsers();
+      const loadedUsers = await loadUsers();
+
+      if (createdUserSnapshot) {
+        const createdUser = loadedUsers.find(
+          (user) =>
+            user.userName.trim().toLowerCase() === createdUserSnapshot.userName &&
+            user.email.trim().toLowerCase() === createdUserSnapshot.email
+        );
+
+        if (createdUser) {
+          setActiveTab("account");
+          selectEntity(createdUser);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadUsers]);
+  }, [executeCrudAction, formState, loadUsers, selectEntity]);
 
   const handleSetPassword = useCallback(async () => {
     if (formState.id === null) {
@@ -320,6 +343,7 @@ export function useUsersPage() {
     handleUnconfirmEmail,
     hasBuyerProfile,
     includeDeleted,
+    isCreating,
     isChangingPassword,
     isLoading,
     isSaving,

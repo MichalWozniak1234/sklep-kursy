@@ -9,8 +9,6 @@ export default function LecturersPage() {
 
   return (
     <AdminPageLayout
-      title="Panel prowadzacych"
-      description="Aktualizuj baze ekspertow i utrzymuj przypisania prowadzacych do kursow."
       errorMessage={lecturerPage.errorMessage}
       detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
       listTitle="Prowadzacy"
@@ -43,6 +41,7 @@ export default function LecturersPage() {
       details={
         <LecturerForm
           formState={lecturerPage.formState}
+          isCreating={lecturerPage.isCreating}
           isSaving={lecturerPage.isSaving}
           onCancel={lecturerPage.handleCancel}
           onDelete={() => void lecturerPage.handleDelete()}

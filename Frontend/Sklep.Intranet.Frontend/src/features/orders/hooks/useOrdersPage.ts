@@ -49,6 +49,7 @@ export function useOrdersPage() {
 
   const {
     formState,
+    isCreating,
     restoreFormState,
     resetSelection,
     selectEntity,
@@ -93,7 +94,7 @@ export function useOrdersPage() {
     compareMap: orderSortComparators,
     filterItem: filterOrder,
     initialSortDirection: "desc",
-    initialSortKey: "orderedAt",
+    initialSortKey: "id",
     items: orders,
     numericKeys: numericOrderSortKeys,
   });
@@ -106,9 +107,11 @@ export function useOrdersPage() {
       const data = await orderApi.getAllOrders();
       setOrders(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading orders:", error);
       setErrorMessage("Nie udalo sie pobrac zamowien z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -190,7 +193,7 @@ export function useOrdersPage() {
   );
 
   const handleCreate = useCallback(() => {
-    resetSelection();
+    resetSelection(true);
     setFormState(createEmptyOrderFormState());
   }, [resetSelection, setFormState]);
 
@@ -203,6 +206,8 @@ export function useOrdersPage() {
 
   const handleSave = useCallback(async () => {
     const validationError = getOrderValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdOrderSnapshot = isCreating ? toCreateOrderRequest(formState) : null;
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -221,9 +226,33 @@ export function useOrdersPage() {
     });
 
     if (wasSaved) {
-      await loadOrders();
+      const loadedOrders = await loadOrders();
+
+      if (createdOrderSnapshot) {
+        const createdOrder = loadedOrders.find(
+          (order) =>
+            order.buyerProfileId === createdOrderSnapshot.buyerProfileId &&
+            order.status === createdOrderSnapshot.status &&
+            order.currency === createdOrderSnapshot.currency &&
+            order.discountAmount === createdOrderSnapshot.discountAmount &&
+            order.orderedAt === createdOrderSnapshot.orderedAt &&
+            order.paidAt === createdOrderSnapshot.paidAt &&
+            order.items.length === createdOrderSnapshot.items.length &&
+            order.items.every((item, index) => {
+              const createdItem = createdOrderSnapshot.items[index];
+              return (
+                item.courseId === createdItem.courseId &&
+                item.quantity === createdItem.quantity
+              );
+            })
+        );
+
+        if (createdOrder) {
+          selectEntity(createdOrder);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadOrders]);
+  }, [executeCrudAction, formState, loadOrders, selectEntity]);
 
   const handleUpdateStatus = useCallback(async () => {
     if (formState.id === null) {
@@ -292,6 +321,7 @@ export function useOrdersPage() {
     handleSelectOrder,
     handleSortChange,
     handleUpdateStatus,
+    isCreating,
     isEditingLocked,
     isLoading,
     isSaving,

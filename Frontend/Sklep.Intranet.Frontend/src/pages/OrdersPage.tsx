@@ -9,8 +9,6 @@ export default function OrdersPage() {
 
   return (
     <AdminPageLayout
-      title="Panel zamowien"
-      description="Zarzadzaj zamowieniami, pozycjami oraz statusem rozliczenia."
       errorMessage={orderPage.errorMessage}
       detailsTitle={orderPage.formState.id === null ? "Nowe zamowienie" : "Edycja zamowienia"}
       listTitle="Zamowienia"
@@ -44,6 +42,7 @@ export default function OrdersPage() {
           buyers={orderPage.buyers}
           courses={orderPage.courses}
           formState={orderPage.formState}
+          isCreating={orderPage.isCreating}
           isEditingLocked={orderPage.isEditingLocked}
           isSaving={orderPage.isSaving}
           isUpdatingStatus={orderPage.isUpdatingStatus}

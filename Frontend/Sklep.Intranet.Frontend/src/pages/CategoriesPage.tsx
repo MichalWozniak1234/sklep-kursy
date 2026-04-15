@@ -9,8 +9,6 @@ export default function CategoriesPage() {
 
   return (
     <AdminPageLayout
-      title="Panel kategorii"
-      description="Utrzymuj porzadek w ofercie i szybko zarzadzaj slownikiem kategorii."
       errorMessage={categoryPage.errorMessage}
       detailsTitle={categoryPage.formState.id === null ? "Nowa kategoria" : "Edycja kategorii"}
       listTitle="Kategorie"
@@ -42,6 +40,7 @@ export default function CategoriesPage() {
       details={
         <CategoryForm
           formState={categoryPage.formState}
+          isCreating={categoryPage.isCreating}
           isSaving={categoryPage.isSaving}
           onCancel={categoryPage.handleCancel}
           onDelete={() => void categoryPage.handleDelete()}

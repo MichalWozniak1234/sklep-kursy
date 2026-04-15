@@ -9,8 +9,6 @@ export default function BuyersPage() {
 
   return (
     <AdminPageLayout
-      title="Panel kupujacych"
-      description="Zarzadzaj profilami kupujacych, danymi kontaktowymi i statusem konta."
       errorMessage={buyerPage.errorMessage}
       detailsTitle={buyerPage.formState.id === null ? "Nowy kupujacy" : "Edycja kupujacego"}
       listTitle="Kupujacy"
@@ -42,6 +40,7 @@ export default function BuyersPage() {
         <BuyerForm
           activeTab={buyerPage.activeTab}
           formState={buyerPage.formState}
+          isCreating={buyerPage.isCreating}
           isSaving={buyerPage.isSaving}
           onCancel={buyerPage.handleCancel}
           onDelete={() => void buyerPage.handleDelete()}

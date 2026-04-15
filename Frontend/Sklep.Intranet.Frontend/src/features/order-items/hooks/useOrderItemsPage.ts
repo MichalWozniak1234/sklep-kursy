@@ -35,9 +35,6 @@ export function useOrderItemsPage() {
   const [searchText, setSearchText] = useState(
     initialOrderItemFiltersState.searchText
   );
-  const [orderFilter, setOrderFilter] = useState(
-    initialOrderItemFiltersState.orderFilter
-  );
   const [courseFilter, setCourseFilter] = useState(
     initialOrderItemFiltersState.courseFilter
   );
@@ -60,12 +57,11 @@ export function useOrderItemsPage() {
         .join(" ")
         .toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesOrder = !orderFilter || item.orderId === Number(orderFilter);
       const matchesCourse = !courseFilter || item.courseId === Number(courseFilter);
 
-      return matchesText && matchesOrder && matchesCourse;
+      return matchesText && matchesCourse;
     },
-    [courseFilter, orderFilter, searchText]
+    [courseFilter, searchText]
   );
 
   const {
@@ -147,7 +143,6 @@ export function useOrderItemsPage() {
     isLoading,
     loadOrderItems,
     onSelectOrderItem: selectEntity,
-    orderFilter,
     orders,
     searchText,
     selectedCourse,
@@ -155,7 +150,6 @@ export function useOrderItemsPage() {
     selectedOrderItem,
     selectedOrderItemId: selectedId,
     setCourseFilter,
-    setOrderFilter,
     setSearchText,
     sortDirection,
     sortKey,

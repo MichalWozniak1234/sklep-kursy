@@ -44,6 +44,7 @@ export function useCategoriesPage() {
 
   const {
     formState,
+    isCreating,
     restoreFormState,
     resetSelection,
     selectEntity,
@@ -82,7 +83,6 @@ export function useCategoriesPage() {
   } = useSortableList<Category, CategorySortKey>({
     compareMap: categorySortComparators,
     filterItem: filterCategory,
-    initialSortDirection: "asc",
     initialSortKey: "id",
     items: categories,
     numericKeys: numericCategorySortKeys,
@@ -96,9 +96,11 @@ export function useCategoriesPage() {
       const data = await categoryApi.getAllCategories();
       setCategories(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading categories:", error);
       setErrorMessage("Nie udalo sie pobrac kategorii z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -126,11 +128,13 @@ export function useCategoriesPage() {
   }, [categories, restoreFormState]);
 
   const handleCreate = useCallback(() => {
-    resetSelection();
+    resetSelection(true);
   }, [resetSelection]);
 
   const handleSave = useCallback(async () => {
     const validationError = getCategoryValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdCategoryName = formState.name.trim();
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -149,9 +153,19 @@ export function useCategoriesPage() {
     });
 
     if (wasSaved) {
-      await loadCategories();
+      const loadedCategories = await loadCategories();
+
+      if (isCreating) {
+        const createdCategory = loadedCategories.find(
+          (category) => category.name.trim().toLowerCase() === createdCategoryName.toLowerCase()
+        );
+
+        if (createdCategory) {
+          selectEntity(createdCategory);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadCategories]);
+  }, [executeCrudAction, formState, loadCategories, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -192,6 +206,7 @@ export function useCategoriesPage() {
     handleDelete,
     handleSave,
     handleSortChange,
+    isCreating,
     isLoading,
     isSaving,
     loadCategories,

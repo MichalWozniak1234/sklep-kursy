@@ -46,6 +46,7 @@ export function useLecturersPage() {
 
   const {
     formState,
+    isCreating,
     restoreFormState,
     resetSelection,
     selectEntity,
@@ -83,8 +84,7 @@ export function useLecturersPage() {
   } = useSortableList<Lecturer, LecturerSortKey>({
     compareMap: lecturerSortComparators,
     filterItem: filterLecturer,
-    initialSortDirection: "asc",
-    initialSortKey: "fullName",
+    initialSortKey: "id",
     items: lecturers,
     numericKeys: numericLecturerSortKeys,
   });
@@ -97,9 +97,11 @@ export function useLecturersPage() {
       const data = await lecturerApi.getAllLecturers();
       setLecturers(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading lecturers:", error);
       setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -127,11 +129,18 @@ export function useLecturersPage() {
   }, [lecturers, restoreFormState]);
 
   const handleCreate = useCallback(() => {
-    resetSelection();
+    resetSelection(true);
   }, [resetSelection]);
 
   const handleSave = useCallback(async () => {
     const validationError = getLecturerValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdLecturerSnapshot = isCreating
+      ? {
+          firstName: formState.firstName.trim().toLowerCase(),
+          lastName: formState.lastName.trim().toLowerCase(),
+        }
+      : null;
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -150,9 +159,21 @@ export function useLecturersPage() {
     });
 
     if (wasSaved) {
-      await loadLecturers();
+      const loadedLecturers = await loadLecturers();
+
+      if (createdLecturerSnapshot) {
+        const createdLecturer = loadedLecturers.find(
+          (lecturer) =>
+            lecturer.firstName.trim().toLowerCase() === createdLecturerSnapshot.firstName &&
+            lecturer.lastName.trim().toLowerCase() === createdLecturerSnapshot.lastName
+        );
+
+        if (createdLecturer) {
+          selectEntity(createdLecturer);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadLecturers]);
+  }, [executeCrudAction, formState, loadLecturers, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -187,6 +208,7 @@ export function useLecturersPage() {
     handleDelete,
     handleSave,
     handleSortChange,
+    isCreating,
     isLoading,
     isSaving,
     lastNameText,

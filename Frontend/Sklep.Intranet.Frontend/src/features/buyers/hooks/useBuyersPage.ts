@@ -44,6 +44,7 @@ export function useBuyersPage() {
 
   const {
     formState,
+    isCreating,
     restoreFormState,
     resetSelection,
     selectEntity,
@@ -100,9 +101,11 @@ export function useBuyersPage() {
       const data = await buyerApi.getAllBuyers();
       setBuyers(data);
       syncSelection(data);
+      return data;
     } catch (error) {
       console.error("Error while loading buyers:", error);
       setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -132,7 +135,7 @@ export function useBuyersPage() {
 
   const handleCreate = useCallback(() => {
     setActiveTab("personal");
-    resetSelection();
+    resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
@@ -141,6 +144,15 @@ export function useBuyersPage() {
 
   const handleSave = useCallback(async () => {
     const validationError = getBuyerValidationError(formState);
+    const isCreating = formState.id === null;
+    const createdBuyerSnapshot = isCreating
+      ? {
+          userName: formState.userName.trim().toLowerCase(),
+          email: formState.email.trim().toLowerCase(),
+          firstName: formState.firstName.trim().toLowerCase(),
+          lastName: formState.lastName.trim().toLowerCase(),
+        }
+      : null;
 
     if (validationError) {
       setErrorMessage(validationError);
@@ -159,9 +171,24 @@ export function useBuyersPage() {
     });
 
     if (wasSaved) {
-      await loadBuyers();
+      const loadedBuyers = await loadBuyers();
+
+      if (createdBuyerSnapshot) {
+        const createdBuyer = loadedBuyers.find(
+          (buyer) =>
+            buyer.userName.trim().toLowerCase() === createdBuyerSnapshot.userName &&
+            buyer.email.trim().toLowerCase() === createdBuyerSnapshot.email &&
+            buyer.firstName.trim().toLowerCase() === createdBuyerSnapshot.firstName &&
+            buyer.lastName.trim().toLowerCase() === createdBuyerSnapshot.lastName
+        );
+
+        if (createdBuyer) {
+          setActiveTab("personal");
+          selectEntity(createdBuyer);
+        }
+      }
     }
-  }, [executeCrudAction, formState, loadBuyers]);
+  }, [executeCrudAction, formState, loadBuyers, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -200,6 +227,7 @@ export function useBuyersPage() {
     handleSave,
     handleSelectBuyer,
     handleSortChange,
+    isCreating,
     isLoading,
     isSaving,
     loadBuyers,

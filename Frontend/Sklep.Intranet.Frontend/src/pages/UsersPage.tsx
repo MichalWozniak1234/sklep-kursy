@@ -9,8 +9,6 @@ export default function UsersPage() {
 
   return (
     <AdminPageLayout
-      title="Panel uzytkownikow"
-      description="Zarzadzaj kontami systemowymi, aktywnoscia, potwierdzeniem e-maila i haslami."
       errorMessage={userPage.errorMessage}
       detailsTitle={userPage.formState.id === null ? "Nowy uzytkownik" : "Edycja uzytkownika"}
       listTitle="Uzytkownicy"
@@ -46,6 +44,7 @@ export default function UsersPage() {
         <UserForm
           activeTab={userPage.activeTab}
           formState={userPage.formState}
+          isCreating={userPage.isCreating}
           isChangingPassword={userPage.isChangingPassword}
           isSaving={userPage.isSaving}
           onActivate={() => void userPage.handleActivate()}

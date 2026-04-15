@@ -3,8 +3,8 @@ import Panel from "./Panel";
 import TopBar from "./TopBar";
 
 interface AdminPageLayoutProps {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   filters: ReactNode;
   detailsTitle: string;
   details: ReactNode;

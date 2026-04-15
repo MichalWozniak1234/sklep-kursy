@@ -19,9 +19,15 @@ export function useSortableList<TItem, TSortKey extends string>({
   items,
   numericKeys = [],
 }: UseSortableListOptions<TItem, TSortKey>) {
+  const getDefaultSortDirection = useCallback(
+    (sortKey: TSortKey): SortDirection =>
+      sortKey === ("id" as TSortKey) || numericKeys.includes(sortKey) ? "desc" : "asc",
+    [numericKeys]
+  );
+
   const [sortKey, setSortKey] = useState<TSortKey>(initialSortKey);
   const [sortDirection, setSortDirection] = useState<SortDirection>(
-    initialSortDirection ?? (numericKeys.includes(initialSortKey) ? "desc" : "asc")
+    initialSortDirection ?? getDefaultSortDirection(initialSortKey)
   );
 
   const sortedItems = useMemo(() => {
@@ -43,9 +49,9 @@ export function useSortableList<TItem, TSortKey extends string>({
       }
 
       setSortKey(nextSortKey);
-      setSortDirection(numericKeys.includes(nextSortKey) ? "desc" : "asc");
+      setSortDirection(getDefaultSortDirection(nextSortKey));
     },
-    [numericKeys, sortKey]
+    [getDefaultSortDirection, sortKey]
   );
 
   return {

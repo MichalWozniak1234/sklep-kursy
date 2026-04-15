@@ -2,19 +2,15 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
-import type { Order } from "@/features/orders/types/order";
 import { paymentStatusOptions } from "@/features/payments/types/paymentForm";
 
 interface PaymentFiltersProps {
   buyerId: string;
   buyers: Buyer[];
   onBuyerIdChange: (value: string) => void;
-  onOrderIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
-  orderId: string;
-  orders: Order[];
   searchText: string;
   status: string;
 }
@@ -23,12 +19,9 @@ export default function PaymentFilters({
   buyerId,
   buyers,
   onBuyerIdChange,
-  onOrderIdChange,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
-  orderId,
-  orders,
   searchText,
   status,
 }: PaymentFiltersProps) {
@@ -54,20 +47,6 @@ export default function PaymentFilters({
           {paymentStatusOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          id="paymentOrderId"
-          label="Zamowienie"
-          onValueChange={onOrderIdChange}
-          value={orderId}
-        >
-          <option value="">Wszystkie</option>
-          {orders.map((order) => (
-            <option key={order.id} value={order.id}>
-              {order.orderNumber}
             </option>
           ))}
         </Select>
