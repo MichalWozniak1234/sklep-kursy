@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,13 +25,21 @@ namespace Sklep.PortalWWW
 
             // Add services to the container.
             builder.Services.AddControllers();
+            builder.Services.Configure<RequestLocalizationOptions>(options =>
+            {
+                var supportedCultures = new[] { new CultureInfo("pl-PL") };
+
+                options.DefaultRequestCulture = new RequestCulture("pl-PL");
+                options.SupportedCultures = supportedCultures;
+                options.SupportedUICultures = supportedCultures;
+            });
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("SklepDBContext")
-                        ?? throw new InvalidOperationException("Connection string 'SklepDBContext' not found."),
+                        ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
 
             return builder.Build();
@@ -68,6 +78,8 @@ namespace Sklep.PortalWWW
 
         private static void ConfigureHttpPipeline(WebApplication app)
         {
+            app.UseRequestLocalization();
+
             var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
             if (!runningInContainer)

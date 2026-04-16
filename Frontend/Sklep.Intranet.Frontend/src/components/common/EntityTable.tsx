@@ -20,7 +20,7 @@ interface EntityTableProps<TItem, TSortKey extends string> {
 
 export default function EntityTable<TItem, TSortKey extends string>({
   columns,
-  emptyMessage = "Ladowanie...",
+  emptyMessage = "Ładowanie...",
   getRowId,
   isLoading,
   items,
@@ -45,7 +45,7 @@ export default function EntityTable<TItem, TSortKey extends string>({
   }
 
   if (items.length === 0) {
-    return <div className="empty-box">Brak rekordow do wyswietlenia.</div>;
+    return <div className="empty-box">Brak rekordów do wyświetlenia.</div>;
   }
 
   return (

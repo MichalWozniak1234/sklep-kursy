@@ -9,8 +9,8 @@ export default function CourseEditionsPage() {
 
   return (
     <AdminPageLayout
-      title="Wydania kursow"
-      description="Zarzadzanie konkretnymi edycjami kursow, semestrami i prowadzacymi."
+      title="Wydania kursów"
+      description="Zarządzanie konkretnymi edycjami kursów, semestrami i prowadzącymi."
       errorMessage={courseEditionPage.errorMessage}
       successMessage={courseEditionPage.successMessage}
       detailsTitle={
@@ -18,7 +18,7 @@ export default function CourseEditionsPage() {
           ? "Nowe wydanie kursu"
           : "Edycja wydania kursu"
       }
-      listTitle="Wydania kursow"
+      listTitle="Wydania kursów"
       filters={
         <CourseEditionFilters
           activeFilter={courseEditionPage.activeFilter}

@@ -10,7 +10,7 @@ export default function SemestersPage() {
   return (
     <AdminPageLayout
       title="Semestry"
-      description="Zarzadzanie semestrami akademickimi wykorzystywanymi w wydaniach kursow."
+      description="Zarządzanie semestrami akademickimi wykorzystywanymi w wydaniach kursów."
       errorMessage={semesterPage.errorMessage}
       successMessage={semesterPage.successMessage}
       detailsTitle={semesterPage.formState.id === null ? "Nowy semestr" : "Edycja semestru"}

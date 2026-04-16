@@ -38,7 +38,7 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     render: () => <CoursesPage />,
   },
   "course-editions": {
-    label: "Wydania kursow",
+    label: "Wydania kursów",
     render: () => <CourseEditionsPage />,
   },
   categories: {
@@ -46,27 +46,27 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     render: () => <CategoriesPage />,
   },
   lecturers: {
-    label: "Prowadzacy",
+    label: "Prowadzący",
     render: () => <LecturersPage />,
   },
   buyers: {
-    label: "Kupujacy",
+    label: "Kupujący",
     render: () => <BuyersPage />,
   },
   users: {
-    label: "Uzytkownicy",
+    label: "Użytkownicy",
     render: () => <UsersPage />,
   },
   orders: {
-    label: "Zamowienia",
+    label: "Zamówienia",
     render: () => <OrdersPage />,
   },
   "order-items": {
-    label: "Pozycje zamowien",
+    label: "Pozycje zamówień",
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Platnosci",
+    label: "Płatności",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -140,7 +140,7 @@ export default function App() {
     },
     {
       key: "sales",
-      label: "Sprzedaz",
+      label: "Sprzedaż",
       items: navigationItems.filter((item) =>
         ["buyers", "orders", "order-items", "payments"].includes(item.key)
       ),
@@ -159,16 +159,16 @@ export default function App() {
     activePage === "home" ? (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona glowna
+          Strona główna
         </a>{" "}
-        / Moduly
+        / Moduły
       </>
     ) : (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona glowna
+          Strona główna
         </a>{" "}
-        / Zarzadzanie / {modulePages[activePage].label}
+        / Zarządzanie / {modulePages[activePage].label}
       </>
     );
 

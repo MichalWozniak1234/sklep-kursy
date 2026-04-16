@@ -88,7 +88,7 @@ export default function AppShell({
       />
 
       <aside className={`app-sidebar ${isSidebarOpen ? "is-open" : ""}`}>
-        <a className="app-brand-link" href="#home" aria-label="Przejdz do strony glownej">
+        <a className="app-brand-link" href="#home" aria-label="Przejdź do strony głównej">
           <div className="app-brand">
             <img className="app-brand-mark" src={cloudaLogo} alt="CloudA" />
             <div className="app-brand-meta">
@@ -141,7 +141,7 @@ export default function AppShell({
       <div className="app-content">
         <div className="app-toolbar">
           <div className="app-breadcrumbs">
-            {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
+            {breadcrumbs ?? "Strona główna / Zarządzanie / Moduły"}
           </div>
         </div>
 

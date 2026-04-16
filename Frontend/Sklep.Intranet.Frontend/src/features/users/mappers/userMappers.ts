@@ -22,7 +22,7 @@ export function toUserFormState(user: User): UserFormState {
 
 export function getUserStatusLabel(user: Pick<UserFormState, "isActive" | "isDeleted">) {
   if (user.isDeleted) {
-    return "Usuniety";
+    return "Usuńiety";
   }
 
   return user.isActive ? "Aktywny" : "Nieaktywny";
@@ -30,7 +30,7 @@ export function getUserStatusLabel(user: Pick<UserFormState, "isActive" | "isDel
 
 export function getUserValidationError(formState: UserFormState) {
   if (!formState.userName.trim() || !formState.email.trim()) {
-    return "Login i e-mail sa wymagane.";
+    return "Login i e-mail są wymagane.";
   }
 
   return "";
@@ -43,11 +43,11 @@ export function getCreateUserValidationError(formState: UserFormState) {
   }
 
   if (!formState.password || !formState.confirmPassword) {
-    return "Haslo i potwierdzenie hasla sa wymagane przy tworzeniu.";
+    return "Hasło i potwierdzenie hasła są wymagane przy tworzeniu.";
   }
 
   if (formState.password !== formState.confirmPassword) {
-    return "Hasla nie sa takie same.";
+    return "Hasla nie są takie same.";
   }
 
   return "";
@@ -55,11 +55,11 @@ export function getCreateUserValidationError(formState: UserFormState) {
 
 export function getPasswordValidationError(formState: UserFormState) {
   if (!formState.password || !formState.confirmPassword) {
-    return "Podaj nowe haslo i jego potwierdzenie.";
+    return "Podaj nowe hasło i jego potwierdzenie.";
   }
 
   if (formState.password !== formState.confirmPassword) {
-    return "Hasla nie sa takie same.";
+    return "Hasla nie są takie same.";
   }
 
   return "";

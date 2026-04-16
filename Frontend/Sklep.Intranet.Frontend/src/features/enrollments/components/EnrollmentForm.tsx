@@ -33,9 +33,9 @@ export default function EnrollmentForm({
 
   return (
     <div className="details-form">
-      <Input label="Kupujacy" readOnly value={selectedEnrollment.buyerFullName} />
-      <Input label="Email kupujacego" readOnly value={selectedEnrollment.buyerEmail} />
-      <Input label="Zamowienie" readOnly value={selectedEnrollment.orderNumber} />
+      <Input label="Kupujący" readOnly value={selectedEnrollment.buyerFullName} />
+      <Input label="Email kupującego" readOnly value={selectedEnrollment.buyerEmail} />
+      <Input label="Zamówienie" readOnly value={selectedEnrollment.orderNumber} />
       <Input
         label="Kurs"
         readOnly
@@ -73,7 +73,7 @@ export default function EnrollmentForm({
           value={formatDateTime(selectedEnrollment.activatedAt)}
         />
         <Input
-          label="Data utworzenia"
+          label="Data utwórzenia"
           readOnly
           value={formatDateTime(selectedEnrollment.createDatetimeAt)}
         />

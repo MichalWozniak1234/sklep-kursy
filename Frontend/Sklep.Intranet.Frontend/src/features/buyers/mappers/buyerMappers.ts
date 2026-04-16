@@ -43,7 +43,7 @@ export function getBuyerValidationError(formState: BuyerFormState) {
     !formState.firstName.trim() ||
     !formState.lastName.trim()
   ) {
-    return "Login, e-mail, imie i nazwisko sa wymagane.";
+    return "Login, e-mail, imie i nazwisko są wymagane.";
   }
 
   return "";

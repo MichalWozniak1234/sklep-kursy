@@ -108,7 +108,7 @@ namespace Sklep.Services.Services
             if (isAssignedToEdition)
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac prowadzacego, ktory jest przypisany do wydan kursow.");
+                    "Nie można usunąć prowadzącego, który jest przypisany do wydań kursów.");
             }
 
             var isAssignedToMeeting = await _context.CourseMeetings
@@ -121,7 +121,7 @@ namespace Sklep.Services.Services
             if (isAssignedToMeeting)
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac prowadzacego, ktory jest przypisany do harmonogramu.");
+                    "Nie można usunąć prowadzącego, który jest przypisany do harmonogramu.");
             }
 
             lecturer.IsDeleted = true;

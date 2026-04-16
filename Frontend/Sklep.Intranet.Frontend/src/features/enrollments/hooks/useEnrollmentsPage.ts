@@ -115,7 +115,7 @@ export function useEnrollmentsPage() {
       syncSelection(data);
     } catch (error) {
       console.error("Error while loading enrollments:", error);
-      setErrorMessage("Nie udalo sie pobrac zapisow z API.");
+      setErrorMessage("Nie udało się pobrać zapisów z API.");
     } finally {
       setIsLoading(false);
     }
@@ -131,14 +131,14 @@ export function useEnrollmentsPage() {
       setBuyers(buyersResult.value);
     } else {
       console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
+      setErrorMessage("Nie udało się pobrać kupujących z API.");
     }
 
     if (coursesResult.status === "fulfilled") {
       setCourses(coursesResult.value);
     } else {
       console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      setErrorMessage("Nie udało się pobrać kursów z API.");
     }
   }, []);
 
@@ -168,9 +168,9 @@ export function useEnrollmentsPage() {
     const wasUpdated = await executeCrudAction({
       action: async () =>
         enrollmentApi.updateEnrollmentStatus(toUpdateEnrollmentStatusRequest(formState)),
-      errorMessage: "Nie udalo sie zaktualizowac statusu zapisu.",
+      errorMessage: "Nie udało się zaktualizować statusu zapisu.",
       getErrorMessage: (error) =>
-        getEnrollmentsApiErrorMessage(error, "Nie udalo sie zaktualizowac statusu zapisu."),
+        getEnrollmentsApiErrorMessage(error, "Nie udało się zaktualizować statusu zapisu."),
       logLabel: "updating enrollment status",
     });
 

@@ -96,7 +96,7 @@ export function usePaymentsPage() {
       syncSelection(data);
     } catch (error) {
       console.error("Error while loading payments:", error);
-      setErrorMessage("Nie udalo sie pobrac platnosci z API.");
+      setErrorMessage("Nie udało się pobrać płatności z API.");
     } finally {
       setIsLoading(false);
     }
@@ -112,14 +112,14 @@ export function usePaymentsPage() {
       setOrders(ordersResult.value);
     } else {
       console.error("Error while loading orders:", ordersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
+      setErrorMessage("Nie udało się pobrać zamówień z API.");
     }
 
     if (buyersResult.status === "fulfilled") {
       setBuyers(buyersResult.value);
     } else {
       console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
+      setErrorMessage("Nie udało się pobrać kupujących z API.");
     }
   }, []);
 

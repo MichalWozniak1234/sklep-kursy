@@ -68,7 +68,7 @@ export const numericOrderSortKeys: OrderSortKey[] = ["id", "totalAmount"];
 
 export const orderStatusOptions = [
   { value: "0", label: "Szkic" },
-  { value: "1", label: "Oczekuje na platnosc" },
+  { value: "1", label: "Oczekuje na płatność" },
   { value: "2", label: "Oplacone" },
   { value: "3", label: "Anulowane" },
   { value: "4", label: "Zwrocone" },

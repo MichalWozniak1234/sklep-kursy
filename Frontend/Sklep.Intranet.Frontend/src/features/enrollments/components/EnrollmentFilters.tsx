@@ -49,7 +49,7 @@ export default function EnrollmentFilters({
             id="enrollmentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kupujacy, email, kurs, numer zamowienia..."
+            placeholder="Kupujący, email, kurs, numer zamówienia..."
             value={searchText}
           />
 
@@ -68,7 +68,7 @@ export default function EnrollmentFilters({
           </Select>
 
           <div className="field">
-            <label htmlFor="enrollmentBuyerIdTrigger">Kupujacy</label>
+            <label htmlFor="enrollmentBuyerIdTrigger">Kupujący</label>
             <button
               className="field-trigger-button"
               id="enrollmentBuyerIdTrigger"

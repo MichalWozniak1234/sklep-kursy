@@ -65,8 +65,8 @@ export default function UserForm({
     <div className="entity-editor">
       <div className="entity-editor-summary">
         <div>
-          <p className="entity-editor-kicker">Uzytkownik</p>
-          <h2 className="entity-editor-title">{formState.userName || "Nowy uzytkownik"}</h2>
+          <p className="entity-editor-kicker">Użtkownik</p>
+          <h2 className="entity-editor-title">{formState.userName || "Nowy użtkownik"}</h2>
         </div>
 
         <div className="entity-editor-stats">
@@ -86,7 +86,7 @@ export default function UserForm({
         </div>
       </div>
 
-      <div className="editor-tabs" role="tablist" aria-label="Sekcje uzytkownika">
+      <div className="editor-tabs" role="tablist" aria-label="Sekcje użtkownika">
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -141,14 +141,14 @@ export default function UserForm({
             <div className="form-grid-2">
               <Input
                 id="password"
-                label="Haslo"
+                label="Hasło"
                 onValueChange={(value) => onUpdateField("password", value)}
                 type="password"
                 value={formState.password}
               />
               <Input
                 id="confirmPassword"
-                label="Potwierdz haslo"
+                label="Potwierdz hasło"
                 onValueChange={(value) => onUpdateField("confirmPassword", value)}
                 type="password"
                 value={formState.confirmPassword}
@@ -161,8 +161,8 @@ export default function UserForm({
       {activeTab === "security" ? (
         <section className="editor-section">
           <div className="editor-section-heading">
-            <h3>Haslo i akcje</h3>
-            <p>Status zmieniasz przez pole aktywnosci oraz akcje Usun i Przywroc.</p>
+            <h3>Hasło i akcje</h3>
+            <p>Status zmieniasz przez pole aktywności oraz akcje Usuń i Przywróć.</p>
           </div>
 
           {formState.id !== null ? (
@@ -170,14 +170,14 @@ export default function UserForm({
               <div className="form-grid-2">
                 <Input
                   id="securityPassword"
-                  label="Nowe haslo"
+                  label="Nowe hasło"
                   onValueChange={(value) => onUpdateField("password", value)}
                   type="password"
                   value={formState.password}
                 />
                 <Input
                   id="securityConfirmPassword"
-                  label="Potwierdz haslo"
+                  label="Potwierdz hasło"
                   onValueChange={(value) => onUpdateField("confirmPassword", value)}
                   type="password"
                   value={formState.confirmPassword}
@@ -186,7 +186,7 @@ export default function UserForm({
 
               <div className="actions-row">
                 <Button onClick={onSetPassword} disabled={isChangingPassword}>
-                  {isChangingPassword ? "Ustawianie..." : "Ustaw haslo"}
+                  {isChangingPassword ? "Ustawianie..." : "Ustaw hasło"}
                 </Button>
                 <Button
                   onClick={onActivate}
@@ -218,7 +218,7 @@ export default function UserForm({
             </>
           ) : (
             <div className="empty-box">
-              Najpierw utworz uzytkownika, aby korzystac z akcji specjalnych.
+              Najpierw utwórz użytkownika, aby korzystać z akcji specjalnych.
             </div>
           )}
         </section>
@@ -228,7 +228,7 @@ export default function UserForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najwazniejsze informacje i powiazania konta.</p>
+            <p>Najwaźniejsze informacje i powiązania konta.</p>
           </div>
 
           <div className="summary-grid">
@@ -241,19 +241,19 @@ export default function UserForm({
               <strong>{formatDate(selectedUser?.lastLoginAt)}</strong>
             </div>
             <div className="summary-card">
-              <span>Profil kupujacego</span>
+              <span>Profil kupującego</span>
               <strong>{selectedUser?.hasBuyerProfile ? "Tak" : "Nie"}</strong>
             </div>
           </div>
 
           <div className="form-grid-2">
             <Input
-              label="Data utworzenia"
+              label="Data utwórzenia"
               readOnly
               value={formatDateTime(selectedUser?.createDatetimeAt)}
             />
             <Input
-              label="Powiazany profil kupujacego"
+              label="Powiązany profil kupującego"
               readOnly
               value={selectedUser?.buyerProfileFullName || "-"}
             />
@@ -282,7 +282,7 @@ export default function UserForm({
             onClick={onDelete}
             disabled={isSaving || isChangingPassword}
           >
-            Usun
+            Usuń
           </Button>
         ) : null}
         {formState.id !== null && formState.isDeleted ? (
@@ -290,7 +290,7 @@ export default function UserForm({
             onClick={onRestore}
             disabled={isSaving || isChangingPassword}
           >
-            Przywroc
+            Przywróć
           </Button>
         ) : null}
       </div>

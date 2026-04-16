@@ -37,13 +37,13 @@ export default function EnrollmentBuyerFilterModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kupujacego">
+    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kupującego">
       <div className="course-filter-modal">
         <Input
           id="enrollmentBuyerModalSearch"
-          label="Szukaj kupujacego"
+          label="Szukaj kupującego"
           onValueChange={setSearchText}
-          placeholder="Imie, nazwisko lub email"
+          placeholder="Imię, nazwisko lub email"
           value={searchText}
         />
 
@@ -55,8 +55,8 @@ export default function EnrollmentBuyerFilterModal({
             onClick={() => handleSelect("")}
             type="button"
           >
-            <span className="course-filter-option-title">Wszyscy kupujacy</span>
-            <span className="course-filter-option-meta">Wyczysc filtr kupujacego</span>
+            <span className="course-filter-option-title">Wszyscy kupujący</span>
+            <span className="course-filter-option-meta">Wyczyść filtr kupującego</span>
           </button>
 
           {filteredBuyers.map((buyer) => (
@@ -70,13 +70,13 @@ export default function EnrollmentBuyerFilterModal({
             >
               <span className="course-filter-option-title">{buyer.fullName}</span>
               <span className="course-filter-option-meta">
-                {buyer.email || buyer.contactEmail} | Zamowienia: {buyer.orderCount}
+                {buyer.email || buyer.contactEmail} | Zamówienia: {buyer.orderCount}
               </span>
             </button>
           ))}
 
           {filteredBuyers.length === 0 ? (
-            <div className="empty-box">Brak kupujacych pasujacych do wyszukiwania.</div>
+            <div className="empty-box">Brak kupujących pasujących do wyszukiwania.</div>
           ) : null}
         </div>
       </div>

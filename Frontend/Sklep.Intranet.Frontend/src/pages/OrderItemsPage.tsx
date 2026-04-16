@@ -10,8 +10,8 @@ export default function OrderItemsPage() {
   return (
     <AdminPageLayout
       errorMessage={orderItemPage.errorMessage}
-      detailsTitle="Szczegoly pozycji"
-      listTitle="Pozycje zamowien"
+      detailsTitle="Szczegóły pozycji"
+      listTitle="Pozycje zamówień"
       filters={
         <OrderItemFilters
           searchText={orderItemPage.searchText}

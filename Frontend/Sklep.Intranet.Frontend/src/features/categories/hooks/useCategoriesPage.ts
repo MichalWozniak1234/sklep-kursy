@@ -101,7 +101,7 @@ export function useCategoriesPage() {
       return data;
     } catch (error) {
       console.error("Error while loading categories:", error);
-      setErrorMessage("Nie udalo sie pobrac kategorii z API.");
+      setErrorMessage("Nie udało się pobrać kategorii z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -148,11 +148,11 @@ export function useCategoriesPage() {
         formState.id === null
           ? async () => categoryApi.createCategory(toCreateCategoryRequest(formState))
           : async () => categoryApi.updateCategory(toUpdateCategoryRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac kategorii.",
+      errorMessage: "Nie udało się zapisać kategorii.",
       getErrorMessage: (error) =>
-        getCategoriesApiErrorMessage(error, "Nie udalo sie zapisac kategorii."),
+        getCategoriesApiErrorMessage(error, "Nie udało się zapisać kategorii."),
       logLabel: "saving category",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -175,16 +175,16 @@ export function useCategoriesPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac te kategorie?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć te kategorie?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => categoryApi.deleteCategory(formState.id!),
-      errorMessage: "Nie udalo sie usunac kategorii.",
+      errorMessage: "Nie udało się usunąć kategorii.",
       getErrorMessage: (error) =>
-        getCategoriesApiErrorMessage(error, "Nie udalo sie usunac kategorii."),
+        getCategoriesApiErrorMessage(error, "Nie udało się usunąć kategorii."),
       logLabel: "deleting category",
     });
 

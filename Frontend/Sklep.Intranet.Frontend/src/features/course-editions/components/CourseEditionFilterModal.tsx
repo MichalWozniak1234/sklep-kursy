@@ -69,8 +69,8 @@ export default function CourseEditionFilterModal({
             onClick={() => handleSelect("")}
             type="button"
           >
-            <span className="course-filter-option-title">Wszystkie wydania kursow</span>
-            <span className="course-filter-option-meta">Wyczysc filtr wydania kursu</span>
+            <span className="course-filter-option-title">Wszystkie wydania kursów</span>
+            <span className="course-filter-option-meta">Wyczyść filtr wydania kursu</span>
           </button>
 
           {filteredCourseEditions.map((courseEdition) => (
@@ -93,7 +93,7 @@ export default function CourseEditionFilterModal({
           ))}
 
           {filteredCourseEditions.length === 0 ? (
-            <div className="empty-box">Brak wydan kursow pasujacych do wyszukiwania.</div>
+            <div className="empty-box">Brak wydań kursów pasujących do wyszukiwania.</div>
           ) : null}
         </div>
       </div>

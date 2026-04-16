@@ -18,11 +18,11 @@ interface BuyerTableProps {
 
 const sortableColumns = [
   sortableColumn<Buyer, BuyerSortKey>("id", "Id", (buyer) => buyer.id),
-  sortableColumn<Buyer, BuyerSortKey>("fullName", "Kupujacy", (buyer) => buyer.fullName),
+  sortableColumn<Buyer, BuyerSortKey>("fullName", "Kupujący", (buyer) => buyer.fullName),
   sortableColumn<Buyer, BuyerSortKey>("email", "E-mail", (buyer) => buyer.email),
   sortableColumn<Buyer, BuyerSortKey>("city", "Miasto", (buyer) => buyer.city || "-"),
   sortableColumn<Buyer, BuyerSortKey>("status", "Status", (buyer) => buyer.status),
-  sortableColumn<Buyer, BuyerSortKey>("orderCount", "Zamowienia", (buyer) => buyer.orderCount),
+  sortableColumn<Buyer, BuyerSortKey>("orderCount", "Zamówienia", (buyer) => buyer.orderCount),
 ];
 
 export default function BuyerTable({

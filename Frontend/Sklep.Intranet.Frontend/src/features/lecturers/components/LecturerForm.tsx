@@ -36,7 +36,7 @@ export default function LecturerForm({
 
       <Input
         id="firstName"
-        label="Imie"
+        label="Imię"
         onValueChange={(value) => onUpdateField("firstName", value)}
         value={formState.firstName}
       />
@@ -57,7 +57,7 @@ export default function LecturerForm({
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>
-            Usun
+            Usuń
           </Button>
         ) : null}
       </div>

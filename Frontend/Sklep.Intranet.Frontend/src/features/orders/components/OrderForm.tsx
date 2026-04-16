@@ -68,7 +68,7 @@ export default function OrderForm({
     <div className="details-form">
       {isEditingLocked ? (
         <div className="empty-box">
-          To zamowienie ma platnosci. Mozesz zmienic tylko status i date platnosci.
+          To zamówieńie ma płatności. Moźesz zmienić tylko status i date płatności.
         </div>
       ) : null}
 
@@ -81,12 +81,12 @@ export default function OrderForm({
         />
         <Select
           id="buyerProfileId"
-          label="Kupujacy"
+          label="Kupujący"
           onValueChange={(value) => onUpdateField("buyerProfileId", value)}
           value={formState.buyerProfileId}
           disabled={isEditingLocked}
         >
-          <option value="">Wybierz kupujacego</option>
+          <option value="">Wybierz kupującego</option>
           {buyers.map((buyer) => (
             <option key={buyer.id} value={buyer.id}>
               {buyer.fullName}
@@ -120,7 +120,7 @@ export default function OrderForm({
       <div className="form-grid-2">
         <Input
           id="orderedAt"
-          label="Data zamowienia"
+          label="Data zamówienia"
           onValueChange={(value) => onUpdateField("orderedAt", value)}
           type="datetime-local"
           value={formState.orderedAt}
@@ -128,7 +128,7 @@ export default function OrderForm({
         />
         <Input
           id="paidAt"
-          label="Data platnosci"
+          label="Data płatności"
           onValueChange={(value) => onUpdateField("paidAt", value)}
           type="datetime-local"
           value={formState.paidAt}
@@ -144,7 +144,7 @@ export default function OrderForm({
       />
 
       <div className="field">
-        <label>Pozycje zamowienia</label>
+        <label>Pozycje zamówienia</label>
         <div className="filters-stack">
           {formState.items.map((item, index) => (
             <div key={index} className="form-grid-2">
@@ -180,7 +180,7 @@ export default function OrderForm({
                   onClick={() => onRemoveItem(index)}
                   disabled={isEditingLocked || formState.items.length === 1}
                 >
-                  Usun
+                  Usuń
                 </Button>
               </div>
             </div>
@@ -241,7 +241,7 @@ export default function OrderForm({
             onClick={onDelete}
             disabled={isSaving || isUpdatingStatus}
           >
-            Usun
+            Usuń
           </Button>
         ) : null}
       </div>

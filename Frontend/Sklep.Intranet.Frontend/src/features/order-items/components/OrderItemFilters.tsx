@@ -38,7 +38,7 @@ export default function OrderItemFilters({
             id="orderItemSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamowienia, kod kursu, nazwa kursu..."
+            placeholder="Numer zamówienia, kod kursu, nazwa kursu..."
             value={searchText}
           />
 

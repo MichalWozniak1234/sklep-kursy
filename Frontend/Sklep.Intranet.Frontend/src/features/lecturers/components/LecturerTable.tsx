@@ -21,7 +21,7 @@ const sortableColumns = [
   sortableColumn<Lecturer, LecturerSortKey>("titlePrefix", "Tytul", (lecturer) =>
     lecturer.titlePrefix || "-"
   ),
-  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imie", (lecturer) =>
+  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imię", (lecturer) =>
     lecturer.firstName
   ),
   sortableColumn<Lecturer, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>

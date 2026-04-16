@@ -85,7 +85,7 @@ export default function Pagination({
           onClick={() => onPageChange(currentPage + 1)}
           type="button"
         >
-          Nastepna
+          Następna
         </button>
       </div>
     </div>

@@ -89,7 +89,7 @@ export function useOrderItemsPage() {
       syncSelection(data);
     } catch (error) {
       console.error("Error while loading order items:", error);
-      setErrorMessage("Nie udalo sie pobrac pozycji zamowien z API.");
+      setErrorMessage("Nie udało się pobrać pozycji zamówień z API.");
     } finally {
       setIsLoading(false);
     }
@@ -105,14 +105,14 @@ export function useOrderItemsPage() {
       setOrders(ordersResult.value);
     } else {
       console.error("Error while loading orders:", ordersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
+      setErrorMessage("Nie udało się pobrać zamówień z API.");
     }
 
     if (courseEditionsResult.status === "fulfilled") {
       setCourseEditions(courseEditionsResult.value);
     } else {
       console.error("Error while loading course editions:", courseEditionsResult.reason);
-      setErrorMessage("Nie udalo sie pobrac wydan kursow z API.");
+      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
     }
   }, []);
 

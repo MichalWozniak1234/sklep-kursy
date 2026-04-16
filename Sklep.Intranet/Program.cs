@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -27,11 +29,19 @@ namespace Sklep.Intranet
             builder.Services.AddControllers();
             builder.Services.AddProblemDetails();
             builder.Services.AddOpenApi();
+            builder.Services.Configure<RequestLocalizationOptions>(options =>
+            {
+                var supportedCultures = new[] { new CultureInfo("pl-PL") };
+
+                options.DefaultRequestCulture = new RequestCulture("pl-PL");
+                options.SupportedCultures = supportedCultures;
+                options.SupportedUICultures = supportedCultures;
+            });
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("SklepDBContext")
-                        ?? throw new InvalidOperationException("Connection string 'SklepDBContext' not found."),
+                        ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
 
             builder.Services.AddCors(options =>
@@ -63,7 +73,7 @@ namespace Sklep.Intranet
             catch (Exception ex)
             {
                 var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Error during database migration.");
+                logger.LogError(ex, "Wystąpił błąd podczas migracji bazy danych.");
             }
         }
 
@@ -80,7 +90,7 @@ namespace Sklep.Intranet
             catch (Exception ex)
             {
                 var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Error during database seeding.");
+                logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
             }
         }
 
@@ -99,6 +109,8 @@ namespace Sklep.Intranet
 
         private static void ConfigureHttpPipeline(WebApplication app)
         {
+            app.UseRequestLocalization();
+
             var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
             if (!runningInContainer)

@@ -11,8 +11,8 @@ export default function BuyersPage() {
     <AdminPageLayout
       errorMessage={buyerPage.errorMessage}
       successMessage={buyerPage.successMessage}
-      detailsTitle={buyerPage.formState.id === null ? "Nowy kupujacy" : "Edycja kupujacego"}
-      listTitle="Kupujacy"
+      detailsTitle={buyerPage.formState.id === null ? "Nowy kupujący" : "Edycja kupującego"}
+      listTitle="Kupujący"
       filters={
         <BuyerFilters
           searchText={buyerPage.searchText}

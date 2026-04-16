@@ -110,7 +110,7 @@ namespace Sklep.Services.Services
             if (hasEditions)
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac kursu, ktory posiada przypisane wydania.");
+                    "Nie można usunąć kursu, który posiada przypisane wydania.");
             }
 
             course.IsDeleted = true;

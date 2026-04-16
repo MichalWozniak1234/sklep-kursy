@@ -13,14 +13,14 @@ export default function PaymentForm({
   selectedPayment,
 }: PaymentFormProps) {
   if (!selectedPayment) {
-    return <div className="empty-box">Wybierz platnosc z listy.</div>;
+    return <div className="empty-box">Wybierz płatność z listy.</div>;
   }
 
   return (
     <div className="details-form">
-      <Input label="Zamowienie" readOnly value={selectedPayment.orderNumber} />
-      <Input label="Kupujacy" readOnly value={selectedPayment.buyerFullName} />
-      <Input label="Email kupujacego" readOnly value={selectedPayment.buyerEmail} />
+      <Input label="Zamówienie" readOnly value={selectedPayment.orderNumber} />
+      <Input label="Kupujący" readOnly value={selectedPayment.buyerFullName} />
+      <Input label="Email kupującego" readOnly value={selectedPayment.buyerEmail} />
 
       <div className="form-grid-2">
         <Input label="Provider" readOnly value={selectedPayment.provider} />
@@ -29,7 +29,7 @@ export default function PaymentForm({
 
       <div className="form-grid-2">
         <Input
-          label="Id platnosci providera"
+          label="Id płatności providera"
           readOnly
           value={selectedPayment.providerPaymentId}
         />
@@ -47,14 +47,14 @@ export default function PaymentForm({
           value={formatMoney(selectedPayment.amount, selectedPayment.currency)}
         />
         <Input
-          label="Data platnosci"
+          label="Data płatności"
           readOnly
           value={formatDateTime(selectedPayment.paidAt)}
         />
       </div>
 
       <Input
-        label="Data utworzenia wpisu"
+        label="Data utwórzenia wpisu"
         readOnly
         value={formatDateTime(selectedPayment.createDatetimeAt)}
       />
@@ -62,11 +62,11 @@ export default function PaymentForm({
       {selectedOrder ? (
         <div className="summary-grid">
           <div className="summary-card">
-            <span>Status zamowienia</span>
+            <span>Status zamówienia</span>
             <strong>{selectedOrder.statusLabel}</strong>
           </div>
           <div className="summary-card">
-            <span>Kwota zamowienia</span>
+            <span>Kwota zamówienia</span>
             <strong>
               {formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}
             </strong>

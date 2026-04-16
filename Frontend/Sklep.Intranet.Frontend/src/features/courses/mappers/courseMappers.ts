@@ -32,7 +32,7 @@ export function getCourseValidationError(formState: CourseFormState) {
     parseCourseFormState(formState);
     return null;
   } catch {
-    return "Uzupelnij poprawnie kod, tytul i kategorie kursu.";
+    return "Uzupełnij poprawnie kod, tytuł i kategorie kursu.";
   }
 }
 

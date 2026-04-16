@@ -55,7 +55,7 @@ export default function CourseEditionFilters({
             id="courseEditionSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kod wydania, kurs, semestr, prowadzacy..."
+            placeholder="Kod wydania, kurs, semestr, prowadzący..."
             value={searchText}
           />
 
@@ -103,7 +103,7 @@ export default function CourseEditionFilters({
 
           <Select
             id="courseEditionActiveFilter"
-            label="Aktywnosc"
+            label="Aktywność"
             onValueChange={onActiveFilterChange}
             value={activeFilter}
           >

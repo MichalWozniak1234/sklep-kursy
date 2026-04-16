@@ -11,8 +11,8 @@ export default function LecturersPage() {
     <AdminPageLayout
       errorMessage={lecturerPage.errorMessage}
       successMessage={lecturerPage.successMessage}
-      detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
-      listTitle="Prowadzacy"
+      detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzący" : "Edycja prowadzącego"}
+      listTitle="Prowadzący"
       filters={
         <LecturerFilters
           searchText={lecturerPage.searchText}

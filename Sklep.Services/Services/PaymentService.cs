@@ -87,10 +87,10 @@ namespace Sklep.Services.Services
         {
             return status switch
             {
-                PaymentStatus.Pending => "Oczekujaca",
-                PaymentStatus.Succeeded => "Oplacona",
+                PaymentStatus.Pending => "Oczekująca",
+                PaymentStatus.Succeeded => "Opłacona",
                 PaymentStatus.Failed => "Nieudana",
-                PaymentStatus.Refunded => "Zwrocona",
+                PaymentStatus.Refunded => "Zwrócona",
                 PaymentStatus.Cancelled => "Anulowana",
                 _ => "Nieznany"
             };

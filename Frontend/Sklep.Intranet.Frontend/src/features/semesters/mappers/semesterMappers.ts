@@ -25,7 +25,7 @@ export function getSemesterValidationError(formState: SemesterFormState) {
   } catch (error) {
     return error instanceof Error
       ? error.message
-      : "Uzupelnij poprawnie wszystkie pola semestru.";
+      : "Uzupełnij poprawnie wszystkie pola semestru.";
   }
 }
 

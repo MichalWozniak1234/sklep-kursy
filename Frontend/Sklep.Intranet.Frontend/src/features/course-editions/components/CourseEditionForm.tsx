@@ -246,7 +246,7 @@ export default function CourseEditionForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Organizacja</h3>
-            <p>Daty, prowadzacy, tryb zajec i czasy do sylabusa.</p>
+            <p>Daty, prowadzący, tryb zajęć i czasy do sylabusa.</p>
           </div>
 
           <Input
@@ -259,7 +259,7 @@ export default function CourseEditionForm({
           <div className="form-grid-2">
             <Input
               id="courseEditionEnrollmentStartAt"
-              label="Start zapisow"
+              label="Start zapisów"
               onValueChange={(value) => onUpdateField("enrollmentStartAt", value)}
               type="datetime-local"
               value={formState.enrollmentStartAt}
@@ -267,7 +267,7 @@ export default function CourseEditionForm({
 
             <Input
               id="courseEditionEnrollmentEndAt"
-              label="Koniec zapisow"
+              label="Koniec zapisów"
               onValueChange={(value) => onUpdateField("enrollmentEndAt", value)}
               type="datetime-local"
               value={formState.enrollmentEndAt}
@@ -295,11 +295,11 @@ export default function CourseEditionForm({
           <div className="form-grid-2">
             <Select
               id="courseEditionMainLecturerId"
-              label="Glowny prowadzacy"
+              label="Główny prowadzący"
               onValueChange={(value) => onUpdateField("mainLecturerId", value)}
               value={formState.mainLecturerId}
             >
-              <option value="">Wybierz prowadzacego</option>
+              <option value="">Wybierz prowadzącego</option>
               {lecturers.map((lecturer) => (
                 <option key={lecturer.id} value={lecturer.id}>
                   {lecturer.fullName}
@@ -309,7 +309,7 @@ export default function CourseEditionForm({
 
             <Select
               id="courseEditionExerciseLecturerId"
-              label="Prowadzacy cwiczenia"
+              label="Prowadzący ćwiczenia"
               onValueChange={(value) => onUpdateField("exerciseLecturerId", value)}
               value={formState.exerciseLecturerId}
             >
@@ -324,7 +324,7 @@ export default function CourseEditionForm({
 
           <Select
             id="courseEditionProjectSupervisorId"
-            label="Prowadzacy projekt"
+            label="Prowadzący projekt"
             onValueChange={(value) => onUpdateField("projectSupervisorId", value)}
             value={formState.projectSupervisorId}
           >
@@ -386,7 +386,7 @@ export default function CourseEditionForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najwazniejsze dane operacyjne i statystyki wydania kursu.</p>
+            <p>Najwaźniejsze dane operacyjne i statystyki wydania kursu.</p>
           </div>
 
           <div className="summary-grid">
@@ -408,17 +408,17 @@ export default function CourseEditionForm({
             <Input label="Kurs" readOnly value={currentCourseDisplayName} />
             <Input label="Semestr" readOnly value={currentSemesterName} />
             <Input
-              label="Glowny prowadzacy"
+              label="Główny prowadzący"
               readOnly
               value={currentMainLecturerFullName}
             />
             <Input
-              label="Prowadzacy cwiczenia"
+              label="Prowadzący ćwiczenia"
               readOnly
               value={currentExerciseLecturerFullName}
             />
             <Input
-              label="Prowadzacy projekt"
+              label="Prowadzący projekt"
               readOnly
               value={currentProjectSupervisorFullName}
             />
@@ -426,12 +426,12 @@ export default function CourseEditionForm({
             <Input label="Lokalizacja" readOnly value={formState.defaultLocation || "-"} />
             <Input label="Status" readOnly value={currentStatusLabel} />
             <Input
-              label="Start zapisow"
+              label="Start zapisów"
               readOnly
               value={formatDateTime(formState.enrollmentStartAt)}
             />
             <Input
-              label="Koniec zapisow"
+              label="Koniec zapisów"
               readOnly
               value={formatDateTime(formState.enrollmentEndAt)}
             />
@@ -468,7 +468,7 @@ export default function CourseEditionForm({
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>
-            Usun
+            Usuń
           </Button>
         ) : null}
       </div>

@@ -76,7 +76,7 @@ export function getCourseEditionValidationError(formState: CourseEditionFormStat
   } catch (error) {
     return error instanceof Error
       ? error.message
-      : "Uzupelnij poprawnie formularz wydania kursu.";
+      : "Uzupełnij poprawnie formularz wydania kursu.";
   }
 }
 
@@ -140,7 +140,7 @@ function parseCourseEditionFormState(
   }
 
   if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
-    throw new Error("Cena wydania kursu nie moze byc ujemna.");
+    throw new Error("Cena wydania kursu nie moźe być ujemna.");
   }
 
   if (Number.isNaN(parsedCapacity) || parsedCapacity <= 0) {
@@ -148,11 +148,11 @@ function parseCourseEditionFormState(
   }
 
   if (!formState.startDate || !formState.endDate) {
-    throw new Error("Daty rozpoczecia i zakonczenia sa wymagane.");
+    throw new Error("Daty rozpoczecia i zakonczenia są wymagane.");
   }
 
   if (Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0) {
-    throw new Error("Glowny prowadzacy jest wymagany.");
+    throw new Error("Główny prowadzący jest wymagany.");
   }
 
   if (
@@ -208,7 +208,7 @@ function parseDurationHours(value: string) {
   const normalizedValue = value.trim().replace(",", ".");
 
   if (!normalizedValue) {
-    throw new Error("Uzupelnij poprawnie czasy trwania w godzinach.");
+    throw new Error("Uzupełnij poprawnie czasy trwania w godzinach.");
   }
 
   const parsedHours = Number(normalizedValue);

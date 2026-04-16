@@ -111,7 +111,7 @@ export function useOrdersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading orders:", error);
-      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
+      setErrorMessage("Nie udało się pobrać zamówień z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -128,14 +128,14 @@ export function useOrdersPage() {
       setBuyers(buyersResult.value);
     } else {
       console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
+      setErrorMessage("Nie udało się pobrać kupujących z API.");
     }
 
     if (courseEditionsResult.status === "fulfilled") {
       setCourseEditions(courseEditionsResult.value);
     } else {
       console.error("Error while loading course editions:", courseEditionsResult.reason);
-      setErrorMessage("Nie udalo sie pobrac wydan kursow z API.");
+      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
     }
   }, []);
 
@@ -220,11 +220,11 @@ export function useOrdersPage() {
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
           : async () => orderApi.updateOrder(toUpdateOrderRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac zamowienia.",
+      errorMessage: "Nie udało się zapisać zamówienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
+        getOrdersApiErrorMessage(error, "Nie udało się zapisać zamówienia."),
       logLabel: "saving order",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -263,11 +263,11 @@ export function useOrdersPage() {
 
     const wasUpdated = await executeStatusAction({
       action: async () => orderApi.updateOrderStatus(toUpdateOrderStatusRequest(formState)),
-      errorMessage: "Nie udalo sie zaktualizowac statusu zamowienia.",
+      errorMessage: "Nie udało się zaktualizować statusu zamówienia.",
       getErrorMessage: (error) =>
         getOrdersApiErrorMessage(
           error,
-          "Nie udalo sie zaktualizowac statusu zamowienia."
+          "Nie udało się zaktualizować statusu zamówienia."
         ),
       logLabel: "updating order status",
     });
@@ -282,16 +282,16 @@ export function useOrdersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac to zamowienie?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć to zamówieńie?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => orderApi.deleteOrder(formState.id!),
-      errorMessage: "Nie udalo sie usunac zamowienia.",
+      errorMessage: "Nie udało się usunąć zamówienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udalo sie usunac zamowienia."),
+        getOrdersApiErrorMessage(error, "Nie udało się usunąć zamówienia."),
       logLabel: "deleting order",
     });
 

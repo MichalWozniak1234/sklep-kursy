@@ -19,10 +19,10 @@ interface PaymentTableProps {
 
 const sortableColumns = [
   sortableColumn<Payment, PaymentSortKey>("id", "Id", (payment) => payment.id),
-  sortableColumn<Payment, PaymentSortKey>("orderNumber", "Zamowienie", (payment) =>
+  sortableColumn<Payment, PaymentSortKey>("orderNumber", "Zamówienie", (payment) =>
     payment.orderNumber
   ),
-  sortableColumn<Payment, PaymentSortKey>("buyerFullName", "Kupujacy", (payment) =>
+  sortableColumn<Payment, PaymentSortKey>("buyerFullName", "Kupujący", (payment) =>
     payment.buyerFullName
   ),
   sortableColumn<Payment, PaymentSortKey>("provider", "Provider", (payment) => payment.provider),

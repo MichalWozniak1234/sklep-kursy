@@ -39,7 +39,7 @@ export default function PaymentFilters({
             id="paymentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamowienia, kupujacy, provider, referencja..."
+            placeholder="Numer zamówienia, kupujący, provider, referencja..."
             value={searchText}
           />
 
@@ -58,7 +58,7 @@ export default function PaymentFilters({
           </Select>
 
           <div className="field">
-            <label htmlFor="paymentBuyerIdTrigger">Kupujacy</label>
+            <label htmlFor="paymentBuyerIdTrigger">Kupujący</label>
             <button
               className="field-trigger-button"
               id="paymentBuyerIdTrigger"

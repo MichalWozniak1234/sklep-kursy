@@ -21,7 +21,7 @@ export default function OrderItemForm({
 
   return (
     <div className="details-form">
-      <Input label="Zamowienie" readOnly value={selectedOrderItem.orderNumber} />
+      <Input label="Zamówienie" readOnly value={selectedOrderItem.orderNumber} />
       <Input
         label="Kurs"
         readOnly
@@ -29,7 +29,7 @@ export default function OrderItemForm({
       />
       <Input label="Semestr" readOnly value={selectedOrderItem.semesterName} />
       <Input
-        label="Glowny prowadzacy"
+        label="Główny prowadzący"
         readOnly
         value={selectedOrderItem.mainLecturerFullName || "-"}
       />
@@ -50,14 +50,14 @@ export default function OrderItemForm({
           value={formatMoney(selectedOrderItem.lineTotal)}
         />
         <Input
-          label="Liczba zapisow"
+          label="Liczba zapisów"
           readOnly
           value={selectedOrderItem.enrollmentCount.toString()}
         />
       </div>
 
       {selectedOrder ? (
-        <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
+        <Input label="Status zamówienia" readOnly value={selectedOrder.statusLabel} />
       ) : null}
       {selectedCourseEdition ? (
         <Input

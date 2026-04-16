@@ -34,7 +34,7 @@ const sortableColumns = [
   textColumn<User, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
     formatDateTime(user.lastLoginAt)
   ),
-  textColumn<User, UserSortKey>("buyerProfile", "Profil kupujacego", (user) =>
+  textColumn<User, UserSortKey>("buyerProfile", "Profil kupującego", (user) =>
     user.hasBuyerProfile ? user.buyerProfileFullName || "Tak" : "Nie"
   ),
 ];

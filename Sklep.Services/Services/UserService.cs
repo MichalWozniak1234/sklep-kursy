@@ -98,7 +98,7 @@ namespace Sklep.Services.Services
 
             if (request.NewPassword != request.ConfirmPassword)
             {
-                throw new InvalidOperationException("Hasla nie sa takie same.");
+                throw new InvalidOperationException("Hasła nie są takie same.");
             }
 
             ValidatePassword(request.NewPassword);
@@ -119,7 +119,7 @@ namespace Sklep.Services.Services
 
             if (user.IsDeleted)
             {
-                throw new InvalidOperationException("Nie mozna aktywowac usunietego uzytkownika. Najpierw go przywroc.");
+                throw new InvalidOperationException("Nie można aktywować usuniętego użytkownika. Najpierw go przywróć.");
             }
 
             user.IsActive = true;
@@ -213,7 +213,7 @@ namespace Sklep.Services.Services
 
             if (userNameExists)
             {
-                throw new InvalidOperationException("Podana nazwa uzytkownika juz istnieje.");
+                throw new InvalidOperationException("Podana nazwa użytkownika już istnieje.");
             }
 
             var emailExists = await _context.Users.AnyAsync(user =>
@@ -222,7 +222,7 @@ namespace Sklep.Services.Services
 
             if (emailExists)
             {
-                throw new InvalidOperationException("Podany adres e-mail juz istnieje.");
+                throw new InvalidOperationException("Podany adres e-mail już istnieje.");
             }
         }
 
@@ -230,17 +230,17 @@ namespace Sklep.Services.Services
         {
             if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
             {
-                throw new InvalidOperationException("Haslo musi miec co najmniej 8 znakow.");
+                throw new InvalidOperationException("Hasło musi mieć co najmniej 8 znaków.");
             }
 
             if (!password.Any(char.IsLetter))
             {
-                throw new InvalidOperationException("Haslo musi zawierac co najmniej jedna litere.");
+                throw new InvalidOperationException("Hasło musi zawierać co najmniej jedną literę.");
             }
 
             if (!password.Any(char.IsDigit))
             {
-                throw new InvalidOperationException("Haslo musi zawierac co najmniej jedna cyfre.");
+                throw new InvalidOperationException("Hasło musi zawierać co najmniej jedną cyfrę.");
             }
         }
 
@@ -283,7 +283,7 @@ namespace Sklep.Services.Services
         {
             if (user.IsDeleted)
             {
-                return "Usuniety";
+                return "Usunięty";
             }
 
             return user.IsActive ? "Aktywny" : "Nieaktywny";

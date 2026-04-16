@@ -127,7 +127,7 @@ export function useUsersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading users:", error);
-      setErrorMessage("Nie udalo sie pobrac uzytkownikow z API.");
+      setErrorMessage("Nie udało się pobrać użtkowników z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -188,11 +188,11 @@ export function useUsersPage() {
         formState.id === null
           ? async () => userApi.createUser(toCreateUserRequest(formState))
           : async () => userApi.updateUser(toUpdateUserRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac uzytkownika.",
+      errorMessage: "Nie udało się zapisać użtkownika.",
       getErrorMessage: (error) =>
-        getUsersApiErrorMessage(error, "Nie udalo sie zapisac uzytkownika."),
+        getUsersApiErrorMessage(error, "Nie udało się zapisać użtkownika."),
       logLabel: "saving user",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -226,9 +226,9 @@ export function useUsersPage() {
 
     const wasSaved = await executePasswordAction({
       action: async () => userApi.setPassword(toSetUserPasswordRequest(formState)),
-      errorMessage: "Nie udalo sie ustawic hasla.",
+      errorMessage: "Nie udało się ustawić hasła.",
       getErrorMessage: (error) =>
-        getUsersApiErrorMessage(error, "Nie udalo sie ustawic hasla."),
+        getUsersApiErrorMessage(error, "Nie udało się ustawić hasła."),
       logLabel: "setting user password",
     });
 
@@ -264,7 +264,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.activateUser(formState.id!),
-      "Nie udalo sie aktywowac uzytkownika."
+      "Nie udało się aktywować użtkownika."
     );
   }, [executeUserAction, formState.id]);
 
@@ -275,7 +275,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.deactivateUser(formState.id!),
-      "Nie udalo sie dezaktywowac uzytkownika."
+      "Nie udało się dezaktywować użtkownika."
     );
   }, [executeUserAction, formState.id]);
 
@@ -286,7 +286,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.confirmEmail(formState.id!),
-      "Nie udalo sie potwierdzic adresu e-mail."
+      "Nie udało się potwierdzić adresu e-mail."
     );
   }, [executeUserAction, formState.id]);
 
@@ -297,7 +297,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.unconfirmEmail(formState.id!),
-      "Nie udalo sie cofnac potwierdzenia e-mail."
+      "Nie udało się cofnąć potwierdzenia e-mail."
     );
   }, [executeUserAction, formState.id]);
 
@@ -308,7 +308,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.deleteUser(formState.id!),
-      "Nie udalo sie usunac uzytkownika."
+      "Nie udało się usunąć użtkownika."
     );
   }, [executeUserAction, formState.id]);
 
@@ -319,7 +319,7 @@ export function useUsersPage() {
 
     await executeUserAction(
       () => userApi.restoreUser(formState.id!),
-      "Nie udalo sie przywrocic uzytkownika."
+      "Nie udało się przywrócić użtkownika."
     );
   }, [executeUserAction, formState.id]);
 

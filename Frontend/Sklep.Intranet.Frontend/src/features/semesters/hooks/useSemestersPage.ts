@@ -97,7 +97,7 @@ export function useSemestersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading semesters:", error);
-      setErrorMessage("Nie udalo sie pobrac semestrow z API.");
+      setErrorMessage("Nie udało się pobrać semestrów z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -144,11 +144,11 @@ export function useSemestersPage() {
         formState.id === null
           ? async () => semesterApi.createSemester(toCreateSemesterRequest(formState))
           : async () => semesterApi.updateSemester(toUpdateSemesterRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac semestru.",
+      errorMessage: "Nie udało się zapisać semestru.",
       getErrorMessage: (error) =>
-        getSemestersApiErrorMessage(error, "Nie udalo sie zapisac semestru."),
+        getSemestersApiErrorMessage(error, "Nie udało się zapisać semestru."),
       logLabel: "saving semester",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -171,16 +171,16 @@ export function useSemestersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac ten semestr?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć ten semestr?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => semesterApi.deleteSemester(formState.id!),
-      errorMessage: "Nie udalo sie usunac semestru.",
+      errorMessage: "Nie udało się usunąć semestru.",
       getErrorMessage: (error) =>
-        getSemestersApiErrorMessage(error, "Nie udalo sie usunac semestru."),
+        getSemestersApiErrorMessage(error, "Nie udało się usunąć semestru."),
       logLabel: "deleting semester",
     });
 

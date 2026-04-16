@@ -43,7 +43,7 @@ export default function CategoryForm({
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>
-            Usun
+            Usuń
           </Button>
         ) : null}
       </div>

@@ -19,7 +19,7 @@ interface EnrollmentTableProps {
 
 const sortableColumns = [
   sortableColumn<Enrollment, EnrollmentSortKey>("id", "Id", (enrollment) => enrollment.id),
-  sortableColumn<Enrollment, EnrollmentSortKey>("buyerFullName", "Kupujacy", (enrollment) =>
+  sortableColumn<Enrollment, EnrollmentSortKey>("buyerFullName", "Kupujący", (enrollment) =>
     enrollment.buyerFullName
   ),
   sortableColumn<Enrollment, EnrollmentSortKey>("courseCode", "Kod kursu", (enrollment) =>

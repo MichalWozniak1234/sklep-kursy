@@ -38,13 +38,13 @@ export default function LecturerFilters({
           id="lecturerSearchText"
           label="Wyszukiwanie ogolne"
           onValueChange={onSearchTextChange}
-          placeholder="Imie i nazwisko..."
+          placeholder="Imię i nazwisko..."
           value={searchText}
         />
 
         <Input
           id="lecturerFirstNameText"
-          label="Imie"
+          label="Imię"
           onValueChange={onFirstNameTextChange}
           placeholder="np. Jan"
           value={firstNameText}
@@ -66,7 +66,7 @@ export default function LecturerFilters({
         >
           <option value="id">Id</option>
           <option value="fullName">Pelne imie i nazwisko</option>
-          <option value="firstName">Imie</option>
+          <option value="firstName">Imię</option>
           <option value="lastName">Nazwisko</option>
         </Select>
       </div>

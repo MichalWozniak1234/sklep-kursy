@@ -17,7 +17,7 @@ export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
 
 export function getLecturerValidationError(formState: LecturerFormState) {
   if (!formState.firstName.trim() || !formState.lastName.trim()) {
-    return "Imie i nazwisko prowadzacego sa wymagane.";
+    return "Imię i nazwisko prowadzącego są wymagane.";
   }
 
   return "";

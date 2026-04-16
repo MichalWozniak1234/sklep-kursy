@@ -56,7 +56,7 @@ namespace Sklep.Services.Services
             if (totalAmount < 0m)
             {
                 throw new InvalidOperationException(
-                    "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
+                    "Rabat nie może być większy niż suma pozycji zamówienia.");
             }
 
             var order = new Order
@@ -95,7 +95,7 @@ namespace Sklep.Services.Services
             if (order.Payments.Any(payment => !payment.IsDeleted))
             {
                 throw new InvalidOperationException(
-                    "Nie mozna edytowac danych zamowienia, ktore posiada platnosci. Zmien tylko status.");
+                    "Nie można edytować danych zamówienia, które posiada płatności. Zmień tylko status.");
             }
 
             var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
@@ -107,7 +107,7 @@ namespace Sklep.Services.Services
             if (totalAmount < 0m)
             {
                 throw new InvalidOperationException(
-                    "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
+                    "Rabat nie może być większy niż suma pozycji zamówienia.");
             }
 
             foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
@@ -167,12 +167,12 @@ namespace Sklep.Services.Services
 
             if (order.Payments.Any(payment => !payment.IsDeleted))
             {
-                throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada platnosci.");
+                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada płatności.");
             }
 
             if (order.OrderItems.Any(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted)))
             {
-                throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada aktywne zapisy.");
+                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada aktywne zapisy.");
             }
 
             var utcNow = DateTime.UtcNow;
@@ -196,7 +196,7 @@ namespace Sklep.Services.Services
 
             if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
             {
-                throw new InvalidOperationException("Wybrany kupujacy nie istnieje.");
+                throw new InvalidOperationException("Wybrany kupujący nie istnieje.");
             }
 
             return buyer;
@@ -224,7 +224,7 @@ namespace Sklep.Services.Services
                     courseEdition.Semester.IsDeleted)
                 {
                     throw new InvalidOperationException(
-                        "Jedna z wybranych pozycji odnosi sie do nieistniejacego wydania kursu.");
+                        "Jedna z wybranych pozycji odnosi się do nieistniejącego wydania kursu.");
                 }
 
                 if (!courseEdition.IsActive ||
@@ -232,7 +232,7 @@ namespace Sklep.Services.Services
                     courseEdition.Status == CourseEditionStatus.Archived)
                 {
                     throw new InvalidOperationException(
-                        "Jedna z wybranych pozycji odnosi sie do nieaktywnego wydania kursu.");
+                        "Jedna z wybranych pozycji odnosi się do nieaktywnego wydania kursu.");
                 }
 
                 var lineTotal = courseEdition.Price * request.Quantity;
@@ -358,11 +358,11 @@ namespace Sklep.Services.Services
             return status switch
             {
                 OrderStatus.Draft => "Szkic",
-                OrderStatus.PendingPayment => "Oczekuje na platnosc",
-                OrderStatus.Paid => "Oplacone",
+                OrderStatus.PendingPayment => "Oczekuje na płatność",
+                OrderStatus.Paid => "Opłacone",
                 OrderStatus.Cancelled => "Anulowane",
-                OrderStatus.Refunded => "Zwrocone",
-                OrderStatus.Completed => "Zakonczone",
+                OrderStatus.Refunded => "Zwrócone",
+                OrderStatus.Completed => "Zakończone",
                 _ => "Nieznany"
             };
         }

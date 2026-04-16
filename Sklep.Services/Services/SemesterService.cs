@@ -104,7 +104,7 @@ namespace Sklep.Services.Services
             if (semester.CourseEditions.Any(item => !item.IsDeleted))
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac semestru, ktory ma przypisane wydania kursow."
+                    "Nie można usunąć semestru, który ma przypisane wydania kursów."
                 );
             }
 

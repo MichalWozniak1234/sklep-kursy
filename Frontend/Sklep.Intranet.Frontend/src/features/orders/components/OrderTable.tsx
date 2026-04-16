@@ -20,7 +20,7 @@ interface OrderTableProps {
 const sortableColumns = [
   sortableColumn<Order, OrderSortKey>("id", "Id", (order) => order.id),
   sortableColumn<Order, OrderSortKey>("orderNumber", "Numer", (order) => order.orderNumber),
-  sortableColumn<Order, OrderSortKey>("buyerFullName", "Kupujacy", (order) => order.buyerFullName),
+  sortableColumn<Order, OrderSortKey>("buyerFullName", "Kupujący", (order) => order.buyerFullName),
   sortableColumn<Order, OrderSortKey>("statusLabel", "Status", (order) => order.statusLabel),
   sortableColumn<Order, OrderSortKey>("orderedAt", "Data", (order) =>
     formatDateTime(order.orderedAt)

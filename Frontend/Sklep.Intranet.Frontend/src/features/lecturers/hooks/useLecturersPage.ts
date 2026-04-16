@@ -103,7 +103,7 @@ export function useLecturersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading lecturers:", error);
-      setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
+      setErrorMessage("Nie udało się pobrać prowadzących z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -156,11 +156,11 @@ export function useLecturersPage() {
         formState.id === null
           ? async () => lecturerApi.createLecturer(toCreateLecturerRequest(formState))
           : async () => lecturerApi.updateLecturer(toUpdateLecturerRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac prowadzacego.",
+      errorMessage: "Nie udało się zapisać prowadzącego.",
       getErrorMessage: (error) =>
-        getLecturersApiErrorMessage(error, "Nie udalo sie zapisac prowadzacego."),
+        getLecturersApiErrorMessage(error, "Nie udało się zapisać prowadzącego."),
       logLabel: "saving lecturer",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -187,16 +187,16 @@ export function useLecturersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac tego prowadzacego?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć tego prowadzącego?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => lecturerApi.deleteLecturer(formState.id!),
-      errorMessage: "Nie udalo sie usunac prowadzacego.",
+      errorMessage: "Nie udało się usunąć prowadzącego.",
       getErrorMessage: (error) =>
-        getLecturersApiErrorMessage(error, "Nie udalo sie usunac prowadzacego."),
+        getLecturersApiErrorMessage(error, "Nie udało się usunąć prowadzącego."),
       logLabel: "deleting lecturer",
     });
 

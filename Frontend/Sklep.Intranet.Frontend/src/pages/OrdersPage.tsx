@@ -11,8 +11,8 @@ export default function OrdersPage() {
     <AdminPageLayout
       errorMessage={orderPage.errorMessage}
       successMessage={orderPage.successMessage}
-      detailsTitle={orderPage.formState.id === null ? "Nowe zamowienie" : "Edycja zamowienia"}
-      listTitle="Zamowienia"
+      detailsTitle={orderPage.formState.id === null ? "Nowe zamówieńie" : "Edycja zamówienia"}
+      listTitle="Zamówienia"
       filters={
         <OrderFilters
           searchText={orderPage.searchText}

@@ -138,13 +138,13 @@ namespace Sklep.Services.Services
             if (courseEdition.OrderItems.Any(item => !item.IsDeleted))
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac wydania kursu, ktore posiada pozycje zamowien.");
+                    "Nie można usunąć wydania kursu, które posiada pozycje zamówień.");
             }
 
             if (courseEdition.Enrollments.Any(item => !item.IsDeleted))
             {
                 throw new InvalidOperationException(
-                    "Nie mozna usunac wydania kursu, ktore posiada aktywne zapisy.");
+                    "Nie można usunąć wydania kursu, które posiada aktywne zapisy.");
             }
 
             var utcNow = DateTime.UtcNow;
@@ -196,12 +196,12 @@ namespace Sklep.Services.Services
 
             if (request.MainLecturerId <= 0)
             {
-                throw new InvalidOperationException("Glowny prowadzacy jest wymagany.");
+                throw new InvalidOperationException("Główny prowadzący jest wymagany.");
             }
 
             if (!Enum.IsDefined(typeof(CourseEditionStatus), request.Status))
             {
-                throw new InvalidOperationException("Wybrany status wydania kursu jest nieprawidlowy.");
+                throw new InvalidOperationException("Wybrany status wydania kursu jest nieprawidłowy.");
             }
 
             if (string.IsNullOrWhiteSpace(request.EditionCode))
@@ -211,24 +211,24 @@ namespace Sklep.Services.Services
 
             if (request.Price < 0m)
             {
-                throw new InvalidOperationException("Cena wydania kursu nie moze byc ujemna.");
+                throw new InvalidOperationException("Cena wydania kursu nie może być ujemna.");
             }
 
             if (request.Capacity <= 0)
             {
-                throw new InvalidOperationException("Limit miejsc musi byc wiekszy od zera.");
+                throw new InvalidOperationException("Limit miejsc musi być większy od zera.");
             }
 
             if (request.StartDate > request.EndDate)
             {
-                throw new InvalidOperationException("Data rozpoczecia nie moze byc pozniejsza niz data zakonczenia.");
+                throw new InvalidOperationException("Data rozpoczęcia nie może być późniejsza niż data zakończenia.");
             }
 
             if (request.EnrollmentStartAt.HasValue &&
                 request.EnrollmentEndAt.HasValue &&
                 request.EnrollmentStartAt > request.EnrollmentEndAt)
             {
-                throw new InvalidOperationException("Okno zapisow jest nieprawidlowe.");
+                throw new InvalidOperationException("Okno zapisów jest nieprawidłowe.");
             }
 
             if (request.TotalDurationMinutes < 0 ||
@@ -236,7 +236,7 @@ namespace Sklep.Services.Services
                 request.ExerciseDurationMinutes < 0 ||
                 request.ProjectDurationMinutes < 0)
             {
-                throw new InvalidOperationException("Czasy trwania nie moga byc ujemne.");
+                throw new InvalidOperationException("Czasy trwania nie mogą być ujemne.");
             }
 
             if (request.TotalDurationMinutes !=
@@ -245,7 +245,7 @@ namespace Sklep.Services.Services
                 request.ProjectDurationMinutes)
             {
                 throw new InvalidOperationException(
-                    "Laczny czas musi byc rowny sumie wykladow, cwiczen i projektu.");
+                    "Łączny czas musi być równy sumie wykładów, ćwiczeń i projektu.");
             }
 
             if (!await _context.Courses.AnyAsync(item => item.Id == request.CourseId && !item.IsDeleted))
@@ -274,7 +274,7 @@ namespace Sklep.Services.Services
 
             if (existingLecturerCount != lecturerIds.Count)
             {
-                throw new InvalidOperationException("Jeden z wybranych prowadzacych nie istnieje.");
+                throw new InvalidOperationException("Jeden z wybranych prowadzących nie istnieje.");
             }
 
             var editionCode = request.EditionCode.Trim();
@@ -286,7 +286,7 @@ namespace Sklep.Services.Services
 
             if (codeExists)
             {
-                throw new InvalidOperationException("Kod wydania kursu musi byc unikalny.");
+                throw new InvalidOperationException("Kod wydania kursu musi być unikalny.");
             }
         }
 
@@ -415,9 +415,9 @@ namespace Sklep.Services.Services
                 CourseEditionStatus.Draft => "Szkic",
                 CourseEditionStatus.Published => "Opublikowane",
                 CourseEditionStatus.EnrollmentOpen => "Zapisy otwarte",
-                CourseEditionStatus.EnrollmentClosed => "Zapisy zamkniete",
+                CourseEditionStatus.EnrollmentClosed => "Zapisy zamknięte",
                 CourseEditionStatus.InProgress => "W trakcie",
-                CourseEditionStatus.Completed => "Zakonczone",
+                CourseEditionStatus.Completed => "Zakończone",
                 CourseEditionStatus.Archived => "Archiwalne",
                 CourseEditionStatus.Cancelled => "Anulowane",
                 _ => "Nieznany"

@@ -56,7 +56,7 @@ export default function CourseEditionCourseFilterModal({
             type="button"
           >
             <span className="course-filter-option-title">Wszystkie kursy</span>
-            <span className="course-filter-option-meta">Wyczysc filtr kursu</span>
+            <span className="course-filter-option-meta">Wyczyść filtr kursu</span>
           </button>
 
           {filteredCourses.map((course) => (
@@ -78,7 +78,7 @@ export default function CourseEditionCourseFilterModal({
           ))}
 
           {filteredCourses.length === 0 ? (
-            <div className="empty-box">Brak kursow pasujacych do wyszukiwania.</div>
+            <div className="empty-box">Brak kursów pasujących do wyszukiwania.</div>
           ) : null}
         </div>
       </div>

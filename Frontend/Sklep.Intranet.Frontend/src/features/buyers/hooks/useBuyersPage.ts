@@ -106,7 +106,7 @@ export function useBuyersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading buyers:", error);
-      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
+      setErrorMessage("Nie udało się pobrać kupujących z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -166,11 +166,11 @@ export function useBuyersPage() {
         formState.id === null
           ? async () => buyerApi.createBuyer(toCreateBuyerRequest(formState))
           : async () => buyerApi.updateBuyer(toUpdateBuyerRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac kupujacego.",
+      errorMessage: "Nie udało się zapisać kupującego.",
       getErrorMessage: (error) =>
-        getBuyersApiErrorMessage(error, "Nie udalo sie zapisac kupujacego."),
+        getBuyersApiErrorMessage(error, "Nie udało się zapisać kupującego."),
       logLabel: "saving buyer",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -198,16 +198,16 @@ export function useBuyersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac tego kupujacego?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć tego kupującego?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => buyerApi.deleteBuyer(formState.id!),
-      errorMessage: "Nie udalo sie usunac kupujacego.",
+      errorMessage: "Nie udało się usunąć kupującego.",
       getErrorMessage: (error) =>
-        getBuyersApiErrorMessage(error, "Nie udalo sie usunac kupujacego."),
+        getBuyersApiErrorMessage(error, "Nie udało się usunąć kupującego."),
       logLabel: "deleting buyer",
     });
 

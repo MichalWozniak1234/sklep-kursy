@@ -41,13 +41,13 @@ export default function UserFilters({
           id="userSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Login, e-mail, status, profil kupujacego..."
+          placeholder="Login, e-mail, status, profil kupującego..."
           value={searchText}
         />
 
         <Select
           id="userActivityStatus"
-          label="Aktywnosc"
+          label="Aktywność"
           onValueChange={onActivityStatusChange}
           value={activityStatus}
         >
@@ -69,12 +69,12 @@ export default function UserFilters({
 
         <Select
           id="userHasBuyerProfile"
-          label="Profil kupujacego"
+          label="Profil kupującego"
           onValueChange={onHasBuyerProfileChange}
           value={hasBuyerProfile}
         >
           <option value="">Wszystkie</option>
-          <option value="yes">Powiazane</option>
+          <option value="yes">Powiązane</option>
           <option value="no">Bez profilu</option>
         </Select>
       </div>
@@ -90,7 +90,7 @@ export default function UserFilters({
               checked={includeDeleted}
               onChange={(event) => onIncludeDeletedChange(event.target.checked)}
             />
-            Pokaz usunietych
+            Pokaż usuniętych
           </label>
         </div>
         <div className="filters-actions-group">

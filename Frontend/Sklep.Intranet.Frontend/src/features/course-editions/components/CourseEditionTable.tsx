@@ -56,7 +56,7 @@ const tableColumns = [
   ),
   sortableColumn<CourseEdition, CourseEditionSortKey>(
     "mainLecturerFullName",
-    "Glowny prowadzacy",
+    "Główny prowadzący",
     (courseEdition) => courseEdition.mainLecturerFullName || "-"
   ),
 ];

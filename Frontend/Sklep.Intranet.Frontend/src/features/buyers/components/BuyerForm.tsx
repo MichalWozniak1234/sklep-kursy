@@ -54,7 +54,7 @@ export default function BuyerForm({
     <div className="entity-editor">
       <div className="entity-editor-summary">
         <div>
-          <p className="entity-editor-kicker">Kupujacy</p>
+          <p className="entity-editor-kicker">Kupujący</p>
           <h2 className="entity-editor-title">
             {formState.firstName || "Nowy"} {formState.lastName}
           </h2>
@@ -72,7 +72,7 @@ export default function BuyerForm({
         </div>
       </div>
 
-      <div className="editor-tabs" role="tablist" aria-label="Sekcje kupujacego">
+      <div className="editor-tabs" role="tablist" aria-label="Sekcje kupującego">
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -88,13 +88,13 @@ export default function BuyerForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Dane podstawowe</h3>
-            <p>Glowne dane kupujacego i dokument tozsamosci.</p>
+            <p>Główne dane kupującego i dokument toźsamości.</p>
           </div>
 
           <div className="form-grid-2 form-grid-3-xl">
             <Input
               id="firstName"
-              label="Imie"
+              label="Imię"
               onValueChange={(value) => onUpdateField("firstName", value)}
               value={formState.firstName}
             />
@@ -174,7 +174,7 @@ export default function BuyerForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Adres</h3>
-            <p>Dane adresowe z profilu kupujacego.</p>
+            <p>Dane adresowe z profilu kupującego.</p>
           </div>
 
           <div className="form-grid-2">
@@ -229,7 +229,7 @@ export default function BuyerForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Konto</h3>
-            <p>Parametry konta powiazanego z profilem kupujacego.</p>
+            <p>Parametry konta powiązanego z profilem kupującego.</p>
           </div>
 
           <div className="form-grid-2">
@@ -269,12 +269,12 @@ export default function BuyerForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Podstawowe statystyki zakupowe kupujacego.</p>
+            <p>Podstawowe statystyki zakupowe kupującego.</p>
           </div>
 
           <div className="summary-grid">
             <div className="summary-card">
-              <span>Liczba zamowien</span>
+              <span>Liczba zamówień</span>
               <strong>{formState.orderCount}</strong>
             </div>
             <div className="summary-card">
@@ -298,7 +298,7 @@ export default function BuyerForm({
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>
-            Usun
+            Usuń
           </Button>
         ) : null}
       </div>

@@ -10,8 +10,8 @@ export default function PaymentsPage() {
   return (
     <AdminPageLayout
       errorMessage={paymentPage.errorMessage}
-      detailsTitle="Szczegoly platnosci"
-      listTitle="Platnosci"
+      detailsTitle="Szczegóły płatności"
+      listTitle="Płatności"
       filters={
         <PaymentFilters
           searchText={paymentPage.searchText}

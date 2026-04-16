@@ -36,7 +36,7 @@ export default function CourseFilters({
           id="courseSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, tytul, opis, kategoria..."
+          placeholder="Kod, tytuł, opis, kategoria..."
           value={searchText}
         />
 

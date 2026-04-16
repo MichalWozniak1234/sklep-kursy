@@ -264,7 +264,7 @@ namespace Sklep.Services.Services
             return gender switch
             {
                 Gender.Female => "Kobieta",
-                Gender.Male => "Mezczyzna",
+                Gender.Male => "Mężczyzna",
                 Gender.NonBinary => "Niebinarna",
                 _ => "Nieznana"
             };
@@ -274,7 +274,7 @@ namespace Sklep.Services.Services
         {
             return identityDocumentType switch
             {
-                IdentityDocumentType.NationalIdCard => "Dowod osobisty",
+                IdentityDocumentType.NationalIdCard => "Dowód osobisty",
                 IdentityDocumentType.Passport => "Paszport",
                 IdentityDocumentType.ResidenceCard => "Karta pobytu",
                 IdentityDocumentType.DrivingLicense => "Prawo jazdy",

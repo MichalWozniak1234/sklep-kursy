@@ -148,7 +148,7 @@ export function useCourseEditionsPage() {
       return data;
     } catch (error) {
       console.error("Error while loading course editions:", error);
-      setErrorMessage("Nie udalo sie pobrac wydan kursow z API.");
+      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -166,21 +166,21 @@ export function useCourseEditionsPage() {
       setCourses(coursesResult.value);
     } else {
       console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      setErrorMessage("Nie udało się pobrać kursów z API.");
     }
 
     if (semestersResult.status === "fulfilled") {
       setSemesters(semestersResult.value);
     } else {
       console.error("Error while loading semesters:", semestersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac semestrow z API.");
+      setErrorMessage("Nie udało się pobrać semestrów z API.");
     }
 
     if (lecturersResult.status === "fulfilled") {
       setLecturers(lecturersResult.value);
     } else {
       console.error("Error while loading lecturers:", lecturersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
+      setErrorMessage("Nie udało się pobrać prowadzących z API.");
     }
   }, []);
 
@@ -224,14 +224,14 @@ export function useCourseEditionsPage() {
               courseEditionApi.createCourseEdition(toCreateCourseEditionRequest(formState))
           : async () =>
               courseEditionApi.updateCourseEdition(toUpdateCourseEditionRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac wydania kursu.",
+      errorMessage: "Nie udało się zapisać wydania kursu.",
       getErrorMessage: (error) =>
         getCourseEditionsApiErrorMessage(
           error,
-          "Nie udalo sie zapisac wydania kursu."
+          "Nie udało się zapisać wydania kursu."
         ),
       logLabel: "saving course edition",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -267,7 +267,7 @@ export function useCourseEditionsPage() {
     }
 
     const confirmed = window.confirm(
-      "Czy na pewno chcesz usunac to wydanie kursu?"
+      "Czy na pewno chcesz usunąć to wydanie kursu?"
     );
     if (!confirmed) {
       return;
@@ -275,11 +275,11 @@ export function useCourseEditionsPage() {
 
     const wasDeleted = await executeCrudAction({
       action: async () => courseEditionApi.deleteCourseEdition(formState.id!),
-      errorMessage: "Nie udalo sie usunac wydania kursu.",
+      errorMessage: "Nie udało się usunąć wydania kursu.",
       getErrorMessage: (error) =>
         getCourseEditionsApiErrorMessage(
           error,
-          "Nie udalo sie usunac wydania kursu."
+          "Nie udało się usunąć wydania kursu."
         ),
       logLabel: "deleting course edition",
     });

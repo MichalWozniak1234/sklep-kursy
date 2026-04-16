@@ -112,7 +112,7 @@ export function useCoursesPage() {
       return data;
     } catch (error) {
       console.error("Error while loading courses:", error);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      setErrorMessage("Nie udało się pobrać kursów z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -125,7 +125,7 @@ export function useCoursesPage() {
       setCategories(data);
     } catch (error) {
       console.error("Error while loading categories:", error);
-      setErrorMessage("Nie udalo sie pobrac kategorii z API.");
+      setErrorMessage("Nie udało się pobrać kategorii z API.");
     }
   }, []);
 
@@ -176,9 +176,9 @@ export function useCoursesPage() {
         formState.id === null
           ? async () => courseApi.createCourse(toCreateCourseRequest(formState))
           : async () => courseApi.updateCourse(toUpdateCourseRequest(formState)),
-      errorMessage: "Nie udalo sie zapisac kursu.",
+      errorMessage: "Nie udało się zapisać kursu.",
       logLabel: "saving course",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (wasSaved) {
@@ -217,14 +217,14 @@ export function useCoursesPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac ten kurs?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć ten kurs?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => courseApi.deleteCourse(formState.id!),
-      errorMessage: "Nie udalo sie usunac kursu.",
+      errorMessage: "Nie udało się usunąć kursu.",
       logLabel: "deleting course",
     });
 

@@ -43,7 +43,7 @@ export default function OrderFilters({
             id="orderSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamowienia, kupujacy, email..."
+            placeholder="Numer zamówienia, kupujący, email..."
             value={searchText}
           />
 
@@ -62,7 +62,7 @@ export default function OrderFilters({
           </Select>
 
           <div className="field">
-            <label htmlFor="orderBuyerTrigger">Kupujacy</label>
+            <label htmlFor="orderBuyerTrigger">Kupujący</label>
             <button
               className="field-trigger-button"
               id="orderBuyerTrigger"

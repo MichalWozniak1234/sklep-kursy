@@ -47,11 +47,11 @@ export function getOrderValidationError(formState: OrderFormState) {
     Number.isNaN(parsedStatus) ||
     !formState.currency.trim()
   ) {
-    return "Uzupelnij poprawnie kupujacego, walute, rabat i status zamowienia.";
+    return "Uzupełnij poprawnie kupującego, walutę, rabat i status zamówienia.";
   }
 
   if (!formState.orderedAt) {
-    return "Data zamowienia jest wymagana.";
+    return "Data zamówienia jest wymagana.";
   }
 
   if (
@@ -64,7 +64,7 @@ export function getOrderValidationError(formState: OrderFormState) {
         item.quantity <= 0
     )
   ) {
-    return "Uzupelnij poprawnie pozycje zamowienia.";
+    return "Uzupełnij poprawnie pozycje zamówienia.";
   }
 
   return "";

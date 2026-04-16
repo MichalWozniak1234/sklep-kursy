@@ -10,7 +10,7 @@ export default function EnrollmentsPage() {
   return (
     <AdminPageLayout
       errorMessage={enrollmentPage.errorMessage}
-      detailsTitle="Szczegoly zapisu"
+      detailsTitle="Szczegóły zapisu"
       listTitle="Zapisy"
       filters={
         <EnrollmentFilters
