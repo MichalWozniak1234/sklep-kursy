@@ -1,5 +1,9 @@
+import { useEffect, useState } from "react";
+import Pagination from "@/components/common/Pagination";
 import type { SortDirection } from "@/hooks/useSortableList";
 import type { EntityTableColumn } from "@/components/common/entityTableColumns";
+
+const PAGE_SIZE = 10;
 
 interface EntityTableProps<TItem, TSortKey extends string> {
   columns: EntityTableColumn<TItem, TSortKey>[];
@@ -26,50 +30,74 @@ export default function EntityTable<TItem, TSortKey extends string>({
   sortDirection,
   sortKey,
 }: EntityTableProps<TItem, TSortKey>) {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const pagedItems = items.slice(startIndex, startIndex + PAGE_SIZE);
+
+  useEffect(() => {
+    setCurrentPage((previousPage) => Math.min(previousPage, totalPages));
+  }, [totalPages]);
+
   if (isLoading) {
     return <div className="empty-box">{emptyMessage}</div>;
   }
 
-  return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          {columns.map((column) => (
-            <th key={column.id}>
-              {column.sortKey ? (
-                <button
-                  className="sort-button"
-                  onClick={() => onSortChange(column.sortKey!)}
-                >
-                  {column.label}
-                  {sortKey === column.sortKey
-                    ? ` ${sortDirection === "asc" ? "^" : "v"}`
-                    : ""}
-                </button>
-              ) : (
-                column.label
-              )}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => {
-          const rowId = getRowId(item);
+  if (items.length === 0) {
+    return <div className="empty-box">Brak rekordow do wyswietlenia.</div>;
+  }
 
-          return (
-            <tr
-              key={rowId}
-              className={selectedRowId === rowId ? "selected-row" : ""}
-              onClick={() => onSelectRow(item)}
-            >
-              {columns.map((column) => (
-                <td key={column.id}>{column.getCellValue(item)}</td>
-              ))}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+  return (
+    <div className="entity-table-wrapper">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column.id}>
+                {column.sortKey ? (
+                  <button
+                    className="sort-button"
+                    onClick={() => onSortChange(column.sortKey!)}
+                  >
+                    {column.label}
+                    {sortKey === column.sortKey
+                      ? ` ${sortDirection === "asc" ? "^" : "v"}`
+                      : ""}
+                  </button>
+                ) : (
+                  column.label
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {pagedItems.map((item) => {
+            const rowId = getRowId(item);
+
+            return (
+              <tr
+                key={rowId}
+                className={selectedRowId === rowId ? "selected-row" : ""}
+                onClick={() => onSelectRow(item)}
+              >
+                {columns.map((column) => (
+                  <td key={column.id}>{column.getCellValue(item)}</td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <Pagination
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={PAGE_SIZE}
+        totalItems={items.length}
+        totalPages={totalPages}
+      />
+    </div>
   );
 }
