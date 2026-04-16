@@ -18,6 +18,9 @@ interface LecturerTableProps {
 
 const sortableColumns = [
   sortableColumn<Lecturer, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
+  sortableColumn<Lecturer, LecturerSortKey>("titlePrefix", "Tytul", (lecturer) =>
+    lecturer.titlePrefix || "-"
+  ),
   sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imie", (lecturer) =>
     lecturer.firstName
   ),

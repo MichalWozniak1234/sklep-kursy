@@ -20,14 +20,9 @@ export default function CoursesPage() {
           onSearchTextChange={coursePage.setSearchText}
           selectedCategoryId={coursePage.selectedCategoryId}
           onSelectedCategoryIdChange={coursePage.setSelectedCategoryId}
-          selectedLecturerId={coursePage.selectedLecturerId}
-          onSelectedLecturerIdChange={coursePage.setSelectedLecturerId}
-          minPrice={coursePage.minPrice}
-          onMinPriceChange={coursePage.setMinPrice}
-          maxPrice={coursePage.maxPrice}
-          onMaxPriceChange={coursePage.setMaxPrice}
+          promotionFilter={coursePage.promotionFilter}
+          onPromotionFilterChange={coursePage.setPromotionFilter}
           categories={coursePage.categories}
-          lecturers={coursePage.lecturers}
           onRefresh={() => void coursePage.loadCourses()}
         />
       }
@@ -48,7 +43,6 @@ export default function CoursesPage() {
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
-          lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}

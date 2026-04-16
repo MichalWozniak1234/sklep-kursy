@@ -57,7 +57,14 @@ public class CoursesController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await _courseService.DeleteCourse(id);
-        return Ok();
+        try
+        {
+            await _courseService.DeleteCourse(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

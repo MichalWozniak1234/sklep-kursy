@@ -9,6 +9,7 @@ import type { LecturerFormState } from "@/features/lecturers/types/lecturerForm"
 export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
   return {
     id: lecturer.id,
+    titlePrefix: lecturer.titlePrefix,
     firstName: lecturer.firstName,
     lastName: lecturer.lastName,
   };
@@ -26,6 +27,7 @@ export function toCreateLecturerRequest(
   formState: LecturerFormState
 ): CreateLecturerRequest {
   return {
+    titlePrefix: formState.titlePrefix.trim(),
     firstName: formState.firstName.trim(),
     lastName: formState.lastName.trim(),
   };
@@ -36,6 +38,7 @@ export function toUpdateLecturerRequest(
 ): UpdateLecturerRequest {
   return {
     id: formState.id!,
+    titlePrefix: formState.titlePrefix.trim(),
     firstName: formState.firstName.trim(),
     lastName: formState.lastName.trim(),
   };

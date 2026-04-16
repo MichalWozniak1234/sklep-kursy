@@ -28,6 +28,9 @@ const sortableColumns = [
   sortableColumn<OrderItem, OrderItemSortKey>("courseTitle", "Kurs", (item) =>
     item.courseTitle
   ),
+  sortableColumn<OrderItem, OrderItemSortKey>("courseTitle", "Semestr", (item) =>
+    item.semesterName
+  ),
   sortableColumn<OrderItem, OrderItemSortKey>("quantity", "Ilosc", (item) => item.quantity),
   sortableColumn<OrderItem, OrderItemSortKey>("lineTotal", "Wartosc", (item) =>
     formatMoney(item.lineTotal, "zl")

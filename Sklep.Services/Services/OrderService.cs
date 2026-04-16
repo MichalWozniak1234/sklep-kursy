@@ -55,7 +55,8 @@ namespace Sklep.Services.Services
 
             if (totalAmount < 0m)
             {
-                throw new InvalidOperationException("Rabat nie może być większy niż suma pozycji zamówienia.");
+                throw new InvalidOperationException(
+                    "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
             }
 
             var order = new Order
@@ -93,7 +94,8 @@ namespace Sklep.Services.Services
 
             if (order.Payments.Any(payment => !payment.IsDeleted))
             {
-                throw new InvalidOperationException("Nie można edytować danych zamówienia, które posiada płatności. Zmień tylko status.");
+                throw new InvalidOperationException(
+                    "Nie mozna edytowac danych zamowienia, ktore posiada platnosci. Zmien tylko status.");
             }
 
             var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
@@ -104,7 +106,8 @@ namespace Sklep.Services.Services
 
             if (totalAmount < 0m)
             {
-                throw new InvalidOperationException("Rabat nie może być większy niż suma pozycji zamówienia.");
+                throw new InvalidOperationException(
+                    "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
             }
 
             foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
@@ -164,12 +167,12 @@ namespace Sklep.Services.Services
 
             if (order.Payments.Any(payment => !payment.IsDeleted))
             {
-                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada płatności.");
+                throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada platnosci.");
             }
 
             if (order.OrderItems.Any(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted)))
             {
-                throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada aktywne zapisy.");
+                throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada aktywne zapisy.");
             }
 
             var utcNow = DateTime.UtcNow;
@@ -193,7 +196,7 @@ namespace Sklep.Services.Services
 
             if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
             {
-                throw new InvalidOperationException("Wybrany kupujący nie istnieje.");
+                throw new InvalidOperationException("Wybrany kupujacy nie istnieje.");
             }
 
             return buyer;
@@ -201,30 +204,52 @@ namespace Sklep.Services.Services
 
         private async Task<List<OrderItem>> BuildOrderItems(IList<OrderItemRequest> requests)
         {
-            var courseIds = requests.Select(item => item.CourseId).Distinct().ToList();
-            var courses = await _context.Courses
-                .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
-                .ToDictionaryAsync(course => course.Id);
+            var courseEditionIds = requests.Select(item => item.CourseEditionId).Distinct().ToList();
+            var courseEditions = await _context.CourseEditions
+                .Include(courseEdition => courseEdition.Course)
+                .Include(courseEdition => courseEdition.Semester)
+                .Include(courseEdition => courseEdition.LecturerAssignments.Where(item => !item.IsDeleted))
+                    .ThenInclude(assignment => assignment.Lecturer)
+                .Where(courseEdition => courseEditionIds.Contains(courseEdition.Id) && !courseEdition.IsDeleted)
+                .ToDictionaryAsync(courseEdition => courseEdition.Id);
 
             var items = new List<OrderItem>();
 
             foreach (var request in requests)
             {
-                if (!courses.TryGetValue(request.CourseId, out var course))
+                if (!courseEditions.TryGetValue(request.CourseEditionId, out var courseEdition) ||
+                    courseEdition.Course is null ||
+                    courseEdition.Course.IsDeleted ||
+                    courseEdition.Semester is null ||
+                    courseEdition.Semester.IsDeleted)
                 {
-                    throw new InvalidOperationException("Jedna z wybranych pozycji odnosi się do nieistniejącego kursu.");
+                    throw new InvalidOperationException(
+                        "Jedna z wybranych pozycji odnosi sie do nieistniejacego wydania kursu.");
                 }
 
-                var lineTotal = course.Price * request.Quantity;
+                if (!courseEdition.IsActive ||
+                    courseEdition.Status == CourseEditionStatus.Cancelled ||
+                    courseEdition.Status == CourseEditionStatus.Archived)
+                {
+                    throw new InvalidOperationException(
+                        "Jedna z wybranych pozycji odnosi sie do nieaktywnego wydania kursu.");
+                }
+
+                var lineTotal = courseEdition.Price * request.Quantity;
 
                 items.Add(new OrderItem
                 {
-                    CourseId = course.Id,
+                    CourseEditionId = courseEdition.Id,
                     Quantity = request.Quantity,
-                    UnitPrice = course.Price,
+                    UnitPrice = courseEdition.Price,
                     LineTotal = lineTotal,
-                    CourseCodeSnapshot = course.Code,
-                    CourseTitleSnapshot = course.Title,
+                    CourseCodeSnapshot = courseEdition.Course.Code,
+                    CourseTitleSnapshot = courseEdition.Course.Title,
+                    SemesterNameSnapshot = courseEdition.Semester.Name,
+                    MainLecturerSnapshot = BuildMainLecturerSnapshot(courseEdition),
+                    DeliveryModeSnapshot = courseEdition.DefaultDeliveryMode,
+                    StartDateSnapshot = courseEdition.StartDate,
+                    EndDateSnapshot = courseEdition.EndDate,
                     CreateDatetimeAt = DateTime.UtcNow,
                     IsDeleted = false
                 });
@@ -281,9 +306,11 @@ namespace Sklep.Services.Services
                     .Select(item => new OrderItemDto
                     {
                         Id = item.Id,
-                        CourseId = item.CourseId,
+                        CourseEditionId = item.CourseEditionId,
                         CourseCode = item.CourseCodeSnapshot,
                         CourseTitle = item.CourseTitleSnapshot,
+                        SemesterName = item.SemesterNameSnapshot,
+                        MainLecturerFullName = item.MainLecturerSnapshot,
                         Quantity = item.Quantity,
                         UnitPrice = item.UnitPrice,
                         LineTotal = item.LineTotal
@@ -304,6 +331,26 @@ namespace Sklep.Services.Services
                 new[] { buyer.FirstName, buyer.MiddleName, buyer.LastName }
                     .Where(value => !string.IsNullOrWhiteSpace(value))
                     .Select(value => value.Trim()));
+        }
+
+        private static string BuildMainLecturerSnapshot(CourseEdition courseEdition)
+        {
+            var mainLecturer = courseEdition.LecturerAssignments
+                .Where(item => item.Lecturer != null && !item.Lecturer.IsDeleted)
+                .OrderBy(item => item.RoleType == LecturerRoleType.MainLecturer ? 0 : 1)
+                .Select(item => item.Lecturer)
+                .FirstOrDefault();
+
+            if (mainLecturer is null)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(
+                " ",
+                new[] { mainLecturer.TitlePrefix, mainLecturer.FirstName, mainLecturer.LastName }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value!.Trim()));
         }
 
         private static string GetOrderStatusLabel(OrderStatus status)

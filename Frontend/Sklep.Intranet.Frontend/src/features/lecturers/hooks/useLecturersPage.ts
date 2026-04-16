@@ -25,6 +25,7 @@ const lecturerSortComparators: Record<
   (left: Lecturer, right: Lecturer) => number
 > = {
   id: (left, right) => left.id - right.id,
+  titlePrefix: (left, right) => left.titlePrefix.localeCompare(right.titlePrefix),
   firstName: (left, right) => left.firstName.localeCompare(right.firstName),
   lastName: (left, right) => left.lastName.localeCompare(right.lastName),
   fullName: (left, right) => left.fullName.localeCompare(right.fullName),
@@ -137,6 +138,7 @@ export function useLecturersPage() {
     const isCreating = formState.id === null;
     const createdLecturerSnapshot = isCreating
       ? {
+          titlePrefix: formState.titlePrefix.trim().toLowerCase(),
           firstName: formState.firstName.trim().toLowerCase(),
           lastName: formState.lastName.trim().toLowerCase(),
         }
@@ -164,6 +166,8 @@ export function useLecturersPage() {
       if (createdLecturerSnapshot) {
         const createdLecturer = loadedLecturers.find(
           (lecturer) =>
+            lecturer.titlePrefix.trim().toLowerCase() ===
+              createdLecturerSnapshot.titlePrefix &&
             lecturer.firstName.trim().toLowerCase() === createdLecturerSnapshot.firstName &&
             lecturer.lastName.trim().toLowerCase() === createdLecturerSnapshot.lastName
         );

@@ -16,9 +16,9 @@ export default function OrderItemsPage() {
         <OrderItemFilters
           searchText={orderItemPage.searchText}
           onSearchTextChange={orderItemPage.setSearchText}
-          courseId={orderItemPage.courseFilter}
-          onCourseIdChange={orderItemPage.setCourseFilter}
-          courses={orderItemPage.courses}
+          courseEditionId={orderItemPage.courseEditionFilter}
+          onCourseEditionIdChange={orderItemPage.setCourseEditionFilter}
+          courseEditions={orderItemPage.courseEditions}
           onRefresh={() => void orderItemPage.loadOrderItems()}
         />
       }
@@ -35,7 +35,7 @@ export default function OrderItemsPage() {
       }
       details={
         <OrderItemForm
-          selectedCourse={orderItemPage.selectedCourse}
+          selectedCourseEdition={orderItemPage.selectedCourseEdition}
           selectedOrder={orderItemPage.selectedOrder}
           selectedOrderItem={orderItemPage.selectedOrderItem}
         />

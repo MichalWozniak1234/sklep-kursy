@@ -16,6 +16,8 @@ namespace Sklep.Intranet
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IEnrollmentService, EnrollmentService>();
             services.AddScoped<ICourseService, CourseService>();
+            services.AddScoped<ICourseEditionService, CourseEditionService>();
+            services.AddScoped<ISemesterService, SemesterService>();
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILecturerService, LecturerService>();
         }

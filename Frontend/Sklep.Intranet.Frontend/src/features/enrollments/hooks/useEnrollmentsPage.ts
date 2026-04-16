@@ -74,6 +74,8 @@ export function useEnrollmentsPage() {
         enrollment.buyerEmail,
         enrollment.courseCode,
         enrollment.courseTitle,
+        enrollment.courseEditionCode,
+        enrollment.semesterName,
         enrollment.orderNumber,
         enrollment.statusLabel,
       ]

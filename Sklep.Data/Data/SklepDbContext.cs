@@ -10,8 +10,12 @@ public class SklepDbContext : DbContext
     }
 
     public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseEdition> CourseEditions => Set<CourseEdition>();
+    public DbSet<CourseEditionLecturer> CourseEditionLecturers => Set<CourseEditionLecturer>();
+    public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
+    public DbSet<Semester> Semesters => Set<Semester>();
     public DbSet<User> Users => Set<User>();
     public DbSet<BuyerProfile> BuyerProfiles => Set<BuyerProfile>();
     public DbSet<Address> Addresses => Set<Address>();
@@ -22,8 +26,8 @@ public class SklepDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Course>()
-            .Property(course => course.Price)
+        modelBuilder.Entity<CourseEdition>()
+            .Property(courseEdition => courseEdition.Price)
             .HasPrecision(10, 2);
 
         modelBuilder.Entity<Order>()
@@ -66,11 +70,73 @@ public class SklepDbContext : DbContext
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
 
+        modelBuilder.Entity<Course>()
+            .HasIndex(course => course.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseEdition>()
+            .HasIndex(courseEdition => courseEdition.EditionCode)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Semester>()
+            .HasIndex(semester => semester.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseEditionLecturer>()
+            .HasIndex(assignment => new { assignment.CourseEditionId, assignment.RoleType })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<User>()
             .HasOne(user => user.BuyerProfile)
             .WithOne(profile => profile.User)
             .HasForeignKey<BuyerProfile>(profile => profile.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<CourseEdition>()
+            .HasOne(courseEdition => courseEdition.Course)
+            .WithMany(course => course.Editions)
+            .HasForeignKey(courseEdition => courseEdition.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseEdition>()
+            .HasOne(courseEdition => courseEdition.Semester)
+            .WithMany(semester => semester.CourseEditions)
+            .HasForeignKey(courseEdition => courseEdition.SemesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseEditionLecturer>()
+            .HasOne(assignment => assignment.CourseEdition)
+            .WithMany(courseEdition => courseEdition.LecturerAssignments)
+            .HasForeignKey(assignment => assignment.CourseEditionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseEditionLecturer>()
+            .HasOne(assignment => assignment.Lecturer)
+            .WithMany(lecturer => lecturer.CourseEditionLecturers)
+            .HasForeignKey(assignment => assignment.LecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.CourseEdition)
+            .WithMany(courseEdition => courseEdition.Meetings)
+            .HasForeignKey(meeting => meeting.CourseEditionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.Lecturer)
+            .WithMany(lecturer => lecturer.CourseMeetings)
+            .HasForeignKey(meeting => meeting.LecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.RescheduledFromMeeting)
+            .WithMany(meeting => meeting.RescheduledMeetings)
+            .HasForeignKey(meeting => meeting.RescheduledFromMeetingId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Address>()
             .HasOne(address => address.User)
@@ -103,9 +169,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<OrderItem>()
-            .HasOne(orderItem => orderItem.Course)
-            .WithMany(course => course.OrderItems)
-            .HasForeignKey(orderItem => orderItem.CourseId)
+            .HasOne(orderItem => orderItem.CourseEdition)
+            .WithMany(courseEdition => courseEdition.OrderItems)
+            .HasForeignKey(orderItem => orderItem.CourseEditionId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Payment>()
@@ -121,9 +187,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()
-            .HasOne(enrollment => enrollment.Course)
-            .WithMany(course => course.Enrollments)
-            .HasForeignKey(enrollment => enrollment.CourseId)
+            .HasOne(enrollment => enrollment.CourseEdition)
+            .WithMany(courseEdition => courseEdition.Enrollments)
+            .HasForeignKey(enrollment => enrollment.CourseEditionId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()

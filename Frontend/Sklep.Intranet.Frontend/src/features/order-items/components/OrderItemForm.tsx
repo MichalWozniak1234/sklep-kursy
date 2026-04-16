@@ -1,17 +1,17 @@
 import Input from "@/components/ui/Input";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type { Order } from "@/features/orders/types/order";
 import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
-  selectedCourse: Course | null;
+  selectedCourseEdition: CourseEdition | null;
   selectedOrder: Order | null;
   selectedOrderItem: OrderItem | null;
 }
 
 export default function OrderItemForm({
-  selectedCourse,
+  selectedCourseEdition,
   selectedOrder,
   selectedOrderItem,
 }: OrderItemFormProps) {
@@ -26,6 +26,12 @@ export default function OrderItemForm({
         label="Kurs"
         readOnly
         value={`${selectedOrderItem.courseCode} - ${selectedOrderItem.courseTitle}`}
+      />
+      <Input label="Semestr" readOnly value={selectedOrderItem.semesterName} />
+      <Input
+        label="Glowny prowadzacy"
+        readOnly
+        value={selectedOrderItem.mainLecturerFullName || "-"}
       />
 
       <div className="form-grid-2">
@@ -53,11 +59,11 @@ export default function OrderItemForm({
       {selectedOrder ? (
         <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
       ) : null}
-      {selectedCourse ? (
+      {selectedCourseEdition ? (
         <Input
-          label="Aktualna cena kursu"
+          label="Aktualna cena wydania"
           readOnly
-          value={formatMoney(selectedCourse.price)}
+          value={formatMoney(selectedCourseEdition.price)}
         />
       ) : null}
     </div>

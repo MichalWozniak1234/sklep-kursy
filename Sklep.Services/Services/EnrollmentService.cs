@@ -23,7 +23,10 @@ namespace Sklep.Services.Services
                 .Where(enrollment => !enrollment.IsDeleted)
                 .Include(enrollment => enrollment.User)
                     .ThenInclude(user => user!.BuyerProfile)
-                .Include(enrollment => enrollment.Course)
+                .Include(enrollment => enrollment.CourseEdition)
+                    .ThenInclude(courseEdition => courseEdition!.Course)
+                .Include(enrollment => enrollment.CourseEdition)
+                    .ThenInclude(courseEdition => courseEdition!.Semester)
                 .Include(enrollment => enrollment.OrderItem)
                     .ThenInclude(orderItem => orderItem!.Order)
                 .OrderByDescending(enrollment => enrollment.ActivatedAt)
@@ -40,7 +43,10 @@ namespace Sklep.Services.Services
                 .Where(enrollment => !enrollment.IsDeleted && enrollment.Id == id)
                 .Include(enrollment => enrollment.User)
                     .ThenInclude(user => user!.BuyerProfile)
-                .Include(enrollment => enrollment.Course)
+                .Include(enrollment => enrollment.CourseEdition)
+                    .ThenInclude(courseEdition => courseEdition!.Course)
+                .Include(enrollment => enrollment.CourseEdition)
+                    .ThenInclude(courseEdition => courseEdition!.Semester)
                 .Include(enrollment => enrollment.OrderItem)
                     .ThenInclude(orderItem => orderItem!.Order)
                 .FirstOrDefaultAsync();
@@ -65,8 +71,10 @@ namespace Sklep.Services.Services
 
             var status = (EnrollmentStatus)request.Status;
             enrollment.Status = status;
-            enrollment.CompletedAt = status == EnrollmentStatus.Completed ? request.CompletedAt ?? DateTime.UtcNow : request.CompletedAt;
-            enrollment.ExpiresAt = status == EnrollmentStatus.Expired ? request.ExpiresAt ?? DateTime.UtcNow : request.ExpiresAt;
+            enrollment.CompletedAt =
+                status == EnrollmentStatus.Completed ? request.CompletedAt ?? DateTime.UtcNow : request.CompletedAt;
+            enrollment.ExpiresAt =
+                status == EnrollmentStatus.Expired ? request.ExpiresAt ?? DateTime.UtcNow : request.ExpiresAt;
 
             if (status != EnrollmentStatus.Completed && request.CompletedAt is null)
             {
@@ -91,9 +99,12 @@ namespace Sklep.Services.Services
                 BuyerProfileId = enrollment.User?.BuyerProfile?.Id ?? 0,
                 BuyerFullName = BuildBuyerFullName(enrollment.User?.BuyerProfile),
                 BuyerEmail = enrollment.User?.Email ?? string.Empty,
-                CourseId = enrollment.CourseId,
-                CourseCode = enrollment.Course?.Code ?? string.Empty,
-                CourseTitle = enrollment.Course?.Title ?? string.Empty,
+                CourseEditionId = enrollment.CourseEditionId,
+                CourseEditionCode = enrollment.CourseEdition?.EditionCode ?? string.Empty,
+                CourseId = enrollment.CourseEdition?.CourseId ?? 0,
+                CourseCode = enrollment.CourseEdition?.Course?.Code ?? string.Empty,
+                CourseTitle = enrollment.CourseEdition?.Course?.Title ?? string.Empty,
+                SemesterName = enrollment.CourseEdition?.Semester?.Name ?? string.Empty,
                 OrderItemId = enrollment.OrderItemId,
                 OrderNumber = enrollment.OrderItem?.Order?.OrderNumber ?? string.Empty,
                 Status = (int)enrollment.Status,

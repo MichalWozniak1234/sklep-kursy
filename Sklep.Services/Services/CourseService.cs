@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Interfaces.Services;
@@ -18,22 +18,20 @@ namespace Sklep.Services.Services
         public async Task<IList<CourseDto>> GetAllCourses()
         {
             return await _context.Courses
+                .AsNoTracking()
                 .Where(course => !course.IsDeleted)
-                .Include(course => course.Category)
-                .Include(course => course.Lecturer)
                 .Select(course => new CourseDto
                 {
                     Id = course.Id,
                     Code = course.Code,
                     Title = course.Title,
                     Description = course.Description,
-                    Price = course.Price,
+                    IsPromoted = course.IsPromoted,
                     CategoryId = course.CategoryId,
                     CategoryName = course.Category != null ? course.Category.Name : string.Empty,
-                    LecturerId = course.LecturerId,
-                    LecturerFullName = course.Lecturer != null
-                        ? course.Lecturer.FirstName + " " + course.Lecturer.LastName
-                        : string.Empty
+                    EditionCount = course.Editions.Count(edition => !edition.IsDeleted),
+                    ActiveEditionCount = course.Editions.Count(
+                        edition => !edition.IsDeleted && edition.IsActive)
                 })
                 .ToListAsync();
         }
@@ -41,22 +39,20 @@ namespace Sklep.Services.Services
         public async Task<CourseDto?> GetCourse(int id)
         {
             return await _context.Courses
+                .AsNoTracking()
                 .Where(course => !course.IsDeleted && course.Id == id)
-                .Include(course => course.Category)
-                .Include(course => course.Lecturer)
                 .Select(course => new CourseDto
                 {
                     Id = course.Id,
                     Code = course.Code,
                     Title = course.Title,
                     Description = course.Description,
-                    Price = course.Price,
+                    IsPromoted = course.IsPromoted,
                     CategoryId = course.CategoryId,
                     CategoryName = course.Category != null ? course.Category.Name : string.Empty,
-                    LecturerId = course.LecturerId,
-                    LecturerFullName = course.Lecturer != null
-                        ? course.Lecturer.FirstName + " " + course.Lecturer.LastName
-                        : string.Empty
+                    EditionCount = course.Editions.Count(edition => !edition.IsDeleted),
+                    ActiveEditionCount = course.Editions.Count(
+                        edition => !edition.IsDeleted && edition.IsActive)
                 })
                 .FirstOrDefaultAsync();
         }
@@ -65,12 +61,11 @@ namespace Sklep.Services.Services
         {
             var course = new Course
             {
-                Code = request.Code,
-                Title = request.Title,
-                Description = request.Description,
-                Price = request.Price,
+                Code = request.Code.Trim(),
+                Title = request.Title.Trim(),
+                Description = request.Description.Trim(),
+                IsPromoted = request.IsPromoted,
                 CategoryId = request.CategoryId,
-                LecturerId = request.LecturerId,
                 CreateDatetimeAt = DateTime.UtcNow,
                 IsDeleted = false
             };
@@ -89,12 +84,11 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            courseFromDb.Code = request.Code;
-            courseFromDb.Title = request.Title;
-            courseFromDb.Description = request.Description;
-            courseFromDb.Price = request.Price;
+            courseFromDb.Code = request.Code.Trim();
+            courseFromDb.Title = request.Title.Trim();
+            courseFromDb.Description = request.Description.Trim();
+            courseFromDb.IsPromoted = request.IsPromoted;
             courseFromDb.CategoryId = request.CategoryId;
-            courseFromDb.LecturerId = request.LecturerId;
             courseFromDb.EditDatetimeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
@@ -108,6 +102,15 @@ namespace Sklep.Services.Services
             if (course is null)
             {
                 return;
+            }
+
+            var hasEditions = await _context.CourseEditions
+                .AnyAsync(courseEdition => courseEdition.CourseId == id && !courseEdition.IsDeleted);
+
+            if (hasEditions)
+            {
+                throw new InvalidOperationException(
+                    "Nie mozna usunac kursu, ktory posiada przypisane wydania.");
             }
 
             course.IsDeleted = true;

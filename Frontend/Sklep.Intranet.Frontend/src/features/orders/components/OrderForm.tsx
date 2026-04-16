@@ -2,7 +2,11 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
-import type { Course } from "@/features/courses/types/course";
+import {
+  formatCourseEditionOptionLabel,
+  isCourseEditionAvailableForOrder,
+  type CourseEdition,
+} from "@/features/course-editions/types/courseEdition";
 import type { Order } from "@/features/orders/types/order";
 import {
   orderStatusOptions,
@@ -14,7 +18,7 @@ import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
   buyers: Buyer[];
-  courses: Course[];
+  courseEditions: CourseEdition[];
   formState: OrderFormState;
   isCreating: boolean;
   isEditingLocked: boolean;
@@ -40,7 +44,7 @@ interface OrderFormProps {
 
 export default function OrderForm({
   buyers,
-  courses,
+  courseEditions,
   formState,
   isCreating,
   isEditingLocked,
@@ -145,14 +149,23 @@ export default function OrderForm({
           {formState.items.map((item, index) => (
             <div key={index} className="form-grid-2">
               <Select
-                onValueChange={(value) => onUpdateItemField(index, "courseId", value)}
-                value={item.courseId}
+                onValueChange={(value) =>
+                  onUpdateItemField(index, "courseEditionId", value)
+                }
+                value={item.courseEditionId}
                 disabled={isEditingLocked}
               >
-                <option value="">Wybierz kurs</option>
-                {courses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.code} - {course.title}
+                <option value="">Wybierz wydanie kursu</option>
+                {courseEditions.map((courseEdition) => (
+                  <option
+                    key={courseEdition.id}
+                    value={courseEdition.id}
+                    disabled={
+                      !isCourseEditionAvailableForOrder(courseEdition) &&
+                      item.courseEditionId !== courseEdition.id.toString()
+                    }
+                  >
+                    {formatCourseEditionOptionLabel(courseEdition)}
                   </option>
                 ))}
               </Select>

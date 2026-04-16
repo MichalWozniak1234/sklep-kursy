@@ -1,8 +1,10 @@
 export interface OrderItem {
   id: number;
-  courseId: number;
+  courseEditionId: number;
   courseCode: string;
   courseTitle: string;
+  semesterName: string;
+  mainLecturerFullName: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -28,7 +30,7 @@ export interface Order {
 }
 
 export interface OrderItemRequest {
-  courseId: number;
+  courseEditionId: number;
   quantity: number;
 }
 

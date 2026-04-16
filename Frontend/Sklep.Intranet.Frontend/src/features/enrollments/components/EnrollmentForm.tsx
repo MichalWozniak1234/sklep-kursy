@@ -41,6 +41,10 @@ export default function EnrollmentForm({
         readOnly
         value={`${selectedEnrollment.courseCode} - ${selectedEnrollment.courseTitle}`}
       />
+      <div className="form-grid-2">
+        <Input label="Kod wydania" readOnly value={selectedEnrollment.courseEditionCode} />
+        <Input label="Semestr" readOnly value={selectedEnrollment.semesterName} />
+      </div>
 
       <div className="form-grid-2">
         <Select

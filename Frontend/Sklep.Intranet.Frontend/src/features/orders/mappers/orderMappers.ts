@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
 import type {
   CreateOrderRequest,
   Order,
@@ -19,7 +20,7 @@ export function toOrderFormState(order: Order): OrderFormState {
     orderedAt: order.orderedAt.slice(0, 16),
     paidAt: order.paidAt ? order.paidAt.slice(0, 16) : "",
     items: order.items.map((item) => ({
-      courseId: item.courseId.toString(),
+      courseEditionId: item.courseEditionId.toString(),
       quantity: item.quantity.toString(),
     })),
   };
@@ -27,7 +28,7 @@ export function toOrderFormState(order: Order): OrderFormState {
 
 function toOrderItemRequests(formState: OrderFormState): OrderItemRequest[] {
   return formState.items.map((item) => ({
-    courseId: Number(item.courseId),
+    courseEditionId: Number(item.courseEditionId),
     quantity: Number(item.quantity),
   }));
 }
@@ -57,8 +58,8 @@ export function getOrderValidationError(formState: OrderFormState) {
     parsedItems.length === 0 ||
     parsedItems.some(
       (item) =>
-        Number.isNaN(item.courseId) ||
-        item.courseId <= 0 ||
+        Number.isNaN(item.courseEditionId) ||
+        item.courseEditionId <= 0 ||
         Number.isNaN(item.quantity) ||
         item.quantity <= 0
     )
@@ -104,4 +105,13 @@ export function getOrdersApiErrorMessage(error: unknown, fallbackMessage: string
   }
 
   return fallbackMessage;
+}
+
+export function findCourseEditionById(
+  courseEditions: CourseEdition[],
+  courseEditionId: string
+) {
+  return courseEditions.find(
+    (courseEdition) => courseEdition.id === Number(courseEditionId)
+  ) ?? null;
 }

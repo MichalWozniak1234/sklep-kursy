@@ -9,7 +9,7 @@ export type OrderSortKey =
 export type OrderSortDirection = "asc" | "desc";
 
 export interface OrderItemFormState {
-  courseId: string;
+  courseEditionId: string;
   quantity: string;
 }
 
@@ -39,7 +39,7 @@ function createInitialOrderedAt() {
 }
 
 export function createEmptyOrderItemFormState(): OrderItemFormState {
-  return { courseId: "", quantity: "1" };
+  return { courseEditionId: "", quantity: "1" };
 }
 
 export function createEmptyOrderFormState(): OrderFormState {

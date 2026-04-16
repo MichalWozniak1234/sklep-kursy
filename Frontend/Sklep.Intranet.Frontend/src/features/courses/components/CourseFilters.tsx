@@ -2,7 +2,6 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Category } from "@/features/categories/types/category";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
 
 interface CourseFiltersProps {
   searchText: string;
@@ -11,14 +10,9 @@ interface CourseFiltersProps {
   onCreate: () => void;
   selectedCategoryId: string;
   onSelectedCategoryIdChange: (value: string) => void;
-  selectedLecturerId: string;
-  onSelectedLecturerIdChange: (value: string) => void;
-  minPrice: string;
-  onMinPriceChange: (value: string) => void;
-  maxPrice: string;
-  onMaxPriceChange: (value: string) => void;
+  promotionFilter: string;
+  onPromotionFilterChange: (value: string) => void;
   categories: Category[];
-  lecturers: Lecturer[];
   onRefresh: () => void;
 }
 
@@ -29,14 +23,9 @@ export default function CourseFilters({
   onCreate,
   selectedCategoryId,
   onSelectedCategoryIdChange,
-  selectedLecturerId,
-  onSelectedLecturerIdChange,
-  minPrice,
-  onMinPriceChange,
-  maxPrice,
-  onMaxPriceChange,
+  promotionFilter,
+  onPromotionFilterChange,
   categories,
-  lecturers,
   onRefresh,
 }: CourseFiltersProps) {
   return (
@@ -47,7 +36,7 @@ export default function CourseFilters({
           id="courseSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, tytul, opis..."
+          placeholder="Kod, tytul, opis, kategoria..."
           value={searchText}
         />
 
@@ -66,34 +55,15 @@ export default function CourseFilters({
         </Select>
 
         <Select
-          id="courseLecturerFilter"
-          label="Prowadzacy"
-          onValueChange={onSelectedLecturerIdChange}
-          value={selectedLecturerId}
+          id="coursePromotionFilter"
+          label="Promocja"
+          onValueChange={onPromotionFilterChange}
+          value={promotionFilter}
         >
-          <option value="">Wszyscy</option>
-          {lecturers.map((lecturer) => (
-            <option key={lecturer.id} value={lecturer.id}>
-              {lecturer.fullName}
-            </option>
-          ))}
+          <option value="">Wszystkie</option>
+          <option value="true">Tylko promowane</option>
+          <option value="false">Tylko standardowe</option>
         </Select>
-
-        <Input
-          id="courseMinPrice"
-          label="Cena od"
-          onValueChange={onMinPriceChange}
-          placeholder="0"
-          value={minPrice}
-        />
-
-        <Input
-          id="courseMaxPrice"
-          label="Cena do"
-          onValueChange={onMaxPriceChange}
-          placeholder="999"
-          value={maxPrice}
-        />
       </div>
 
       <div className="actions-row filters-actions-row">

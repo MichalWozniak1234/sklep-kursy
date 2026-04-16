@@ -1,5 +1,6 @@
 export interface LecturerFormState {
   id: number | null;
+  titlePrefix: string;
   firstName: string;
   lastName: string;
 }
@@ -10,12 +11,13 @@ export interface LecturerFiltersState {
   lastNameText: string;
 }
 
-export type LecturerSortKey = "id" | "firstName" | "lastName" | "fullName";
+export type LecturerSortKey = "id" | "titlePrefix" | "firstName" | "lastName" | "fullName";
 export type LecturerSortDirection = "asc" | "desc";
 export type EditableLecturerField = keyof LecturerFormState;
 
 export const emptyLecturerFormState: LecturerFormState = {
   id: null,
+  titlePrefix: "",
   firstName: "",
   lastName: "",
 };

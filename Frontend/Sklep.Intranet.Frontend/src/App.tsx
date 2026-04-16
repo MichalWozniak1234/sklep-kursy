@@ -6,6 +6,7 @@ import AppShell, {
 } from "@/components/common/AppShell";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
+import CourseEditionsPage from "./pages/CourseEditionsPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
@@ -17,6 +18,7 @@ import UsersPage from "./pages/UsersPage";
 
 type ModulePageKey =
   | "courses"
+  | "course-editions"
   | "categories"
   | "lecturers"
   | "buyers"
@@ -32,6 +34,10 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
+  },
+  "course-editions": {
+    label: "Wydania kursow",
+    render: () => <CourseEditionsPage />,
   },
   categories: {
     label: "Kategorie",
@@ -78,6 +84,7 @@ function getPageFromHash(): AppPageKey {
     hash === "categories" ||
     hash === "lecturers" ||
     hash === "courses" ||
+    hash === "course-editions" ||
     hash === "buyers" ||
     hash === "users" ||
     hash === "orders" ||
@@ -119,7 +126,9 @@ export default function App() {
       key: "offer",
       label: "Oferta",
       items: navigationItems.filter((item) =>
-        ["courses", "categories", "lecturers", "enrollments"].includes(item.key)
+        ["courses", "course-editions", "categories", "lecturers", "enrollments"].includes(
+          item.key
+        )
       ),
     },
     {

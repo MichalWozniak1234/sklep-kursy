@@ -18,15 +18,20 @@ namespace Sklep.Services.Services
         public async Task<IList<LecturerDto>> GetAllLecturers()
         {
             return await _context.Lecturers
+                .AsNoTracking()
                 .Where(lecturer => !lecturer.IsDeleted)
                 .OrderBy(lecturer => lecturer.LastName)
                 .ThenBy(lecturer => lecturer.FirstName)
                 .Select(lecturer => new LecturerDto
                 {
                     Id = lecturer.Id,
+                    TitlePrefix = lecturer.TitlePrefix,
                     FirstName = lecturer.FirstName,
                     LastName = lecturer.LastName,
-                    FullName = lecturer.FirstName + " " + lecturer.LastName
+                    FullName = BuildLecturerFullName(
+                        lecturer.TitlePrefix,
+                        lecturer.FirstName,
+                        lecturer.LastName)
                 })
                 .ToListAsync();
         }
@@ -34,13 +39,18 @@ namespace Sklep.Services.Services
         public async Task<LecturerDto?> GetLecturer(int id)
         {
             return await _context.Lecturers
+                .AsNoTracking()
                 .Where(lecturer => !lecturer.IsDeleted && lecturer.Id == id)
                 .Select(lecturer => new LecturerDto
                 {
                     Id = lecturer.Id,
+                    TitlePrefix = lecturer.TitlePrefix,
                     FirstName = lecturer.FirstName,
                     LastName = lecturer.LastName,
-                    FullName = lecturer.FirstName + " " + lecturer.LastName
+                    FullName = BuildLecturerFullName(
+                        lecturer.TitlePrefix,
+                        lecturer.FirstName,
+                        lecturer.LastName)
                 })
                 .FirstOrDefaultAsync();
         }
@@ -49,8 +59,9 @@ namespace Sklep.Services.Services
         {
             var lecturer = new Lecturer
             {
-                FirstName = request.FirstName,
-                LastName = request.LastName,
+                TitlePrefix = request.TitlePrefix.Trim(),
+                FirstName = request.FirstName.Trim(),
+                LastName = request.LastName.Trim(),
                 CreateDatetimeAt = DateTime.UtcNow,
                 IsDeleted = false
             };
@@ -69,8 +80,9 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            lecturerFromDb.FirstName = request.FirstName;
-            lecturerFromDb.LastName = request.LastName;
+            lecturerFromDb.TitlePrefix = request.TitlePrefix.Trim();
+            lecturerFromDb.FirstName = request.FirstName.Trim();
+            lecturerFromDb.LastName = request.LastName.Trim();
             lecturerFromDb.EditDatetimeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
@@ -79,7 +91,6 @@ namespace Sklep.Services.Services
         public async Task DeleteLecturer(int id)
         {
             var lecturer = await _context.Lecturers
-                .Include(item => item.Courses)
                 .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
 
             if (lecturer is null)
@@ -87,15 +98,48 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            if (lecturer.Courses.Any(course => !course.IsDeleted))
+            var isAssignedToEdition = await _context.CourseEditionLecturers
+                .AnyAsync(item =>
+                    item.LecturerId == id &&
+                    !item.IsDeleted &&
+                    item.CourseEdition != null &&
+                    !item.CourseEdition.IsDeleted);
+
+            if (isAssignedToEdition)
             {
-                throw new InvalidOperationException("Nie można usunąć prowadzącego, który jest przypisany do kursów.");
+                throw new InvalidOperationException(
+                    "Nie mozna usunac prowadzacego, ktory jest przypisany do wydan kursow.");
+            }
+
+            var isAssignedToMeeting = await _context.CourseMeetings
+                .AnyAsync(item =>
+                    item.LecturerId == id &&
+                    !item.IsDeleted &&
+                    item.CourseEdition != null &&
+                    !item.CourseEdition.IsDeleted);
+
+            if (isAssignedToMeeting)
+            {
+                throw new InvalidOperationException(
+                    "Nie mozna usunac prowadzacego, ktory jest przypisany do harmonogramu.");
             }
 
             lecturer.IsDeleted = true;
             lecturer.DeleteDatetimeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+        }
+
+        private static string BuildLecturerFullName(
+            string? titlePrefix,
+            string? firstName,
+            string? lastName)
+        {
+            return string.Join(
+                " ",
+                new[] { titlePrefix, firstName, lastName }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value!.Trim()));
         }
     }
 }

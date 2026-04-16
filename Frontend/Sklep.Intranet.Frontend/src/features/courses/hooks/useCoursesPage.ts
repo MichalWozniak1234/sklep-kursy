@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { categoryApi } from "@/features/categories/api/categoryApi";
 import { courseApi } from "@/features/courses/api/courseApi";
-import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 import type { Category } from "@/features/categories/types/category";
 import type { Course } from "@/features/courses/types/course";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
 import {
   emptyCourseFormState,
   initialCourseFiltersState,
@@ -27,25 +25,23 @@ const courseSortComparators: Record<CourseSortKey, (left: Course, right: Course)
   id: (left, right) => left.id - right.id,
   code: (left, right) => left.code.localeCompare(right.code),
   title: (left, right) => left.title.localeCompare(right.title),
-  price: (left, right) => left.price - right.price,
   categoryName: (left, right) => left.categoryName.localeCompare(right.categoryName),
-  lecturerFullName: (left, right) =>
-    left.lecturerFullName.localeCompare(right.lecturerFullName),
+  isPromoted: (left, right) => Number(left.isPromoted) - Number(right.isPromoted),
+  editionCount: (left, right) => left.editionCount - right.editionCount,
+  activeEditionCount: (left, right) =>
+    left.activeEditionCount - right.activeEditionCount,
 };
 
 export function useCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     initialCourseFiltersState.selectedCategoryId
   );
-  const [selectedLecturerId, setSelectedLecturerId] = useState(
-    initialCourseFiltersState.selectedLecturerId
+  const [promotionFilter, setPromotionFilter] = useState(
+    initialCourseFiltersState.promotionFilter
   );
-  const [minPrice, setMinPrice] = useState(initialCourseFiltersState.minPrice);
-  const [maxPrice, setMaxPrice] = useState(initialCourseFiltersState.maxPrice);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -68,34 +64,24 @@ export function useCoursesPage() {
 
   const filterCourse = useCallback(
     (course: Course) => {
-      const parsedMinPrice = minPrice.trim() ? Number(minPrice) : Number.NaN;
-      const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : Number.NaN;
       const matchesText = [
         course.code,
         course.title,
         course.description,
         course.categoryName,
-        course.lecturerFullName,
+        course.isPromoted ? "promowany" : "standardowy",
       ]
         .join(" ")
         .toLowerCase()
         .includes(searchText.toLowerCase());
       const matchesCategory =
         !selectedCategoryId || course.categoryId === Number(selectedCategoryId);
-      const matchesLecturer =
-        !selectedLecturerId || course.lecturerId === Number(selectedLecturerId);
-      const matchesMinPrice = Number.isNaN(parsedMinPrice) || course.price >= parsedMinPrice;
-      const matchesMaxPrice = Number.isNaN(parsedMaxPrice) || course.price <= parsedMaxPrice;
+      const matchesPromotion =
+        !promotionFilter || course.isPromoted === (promotionFilter === "true");
 
-      return (
-        matchesText &&
-        matchesCategory &&
-        matchesLecturer &&
-        matchesMinPrice &&
-        matchesMaxPrice
-      );
+      return matchesText && matchesCategory && matchesPromotion;
     },
-    [maxPrice, minPrice, searchText, selectedCategoryId, selectedLecturerId]
+    [promotionFilter, searchText, selectedCategoryId]
   );
 
   const {
@@ -130,23 +116,12 @@ export function useCoursesPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [categoriesResult, lecturersResult] = await Promise.allSettled([
-      categoryApi.getAllCategories(),
-      lecturerApi.getAllLecturers(),
-    ]);
-
-    if (categoriesResult.status === "fulfilled") {
-      setCategories(categoriesResult.value);
-    } else {
-      console.error("Error while loading categories:", categoriesResult.reason);
+    try {
+      const data = await categoryApi.getAllCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error("Error while loading categories:", error);
       setErrorMessage("Nie udalo sie pobrac kategorii z API.");
-    }
-
-    if (lecturersResult.status === "fulfilled") {
-      setLecturers(lecturersResult.value);
-    } else {
-      console.error("Error while loading lecturers:", lecturersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
     }
   }, []);
 
@@ -181,9 +156,8 @@ export function useCoursesPage() {
           code: formState.code.trim().toLowerCase(),
           title: formState.title.trim().toLowerCase(),
           description: formState.description.trim(),
-          price: Number(formState.price),
+          isPromoted: formState.isPromoted === "true",
           categoryId: Number(formState.categoryId),
-          lecturerId: Number(formState.lecturerId),
         }
       : null;
 
@@ -210,9 +184,8 @@ export function useCoursesPage() {
             course.code.trim().toLowerCase() === createdCourseSnapshot.code &&
             course.title.trim().toLowerCase() === createdCourseSnapshot.title &&
             course.description.trim() === createdCourseSnapshot.description &&
-            course.price === createdCourseSnapshot.price &&
-            course.categoryId === createdCourseSnapshot.categoryId &&
-            course.lecturerId === createdCourseSnapshot.lecturerId
+            course.isPromoted === createdCourseSnapshot.isPromoted &&
+            course.categoryId === createdCourseSnapshot.categoryId
         );
 
         if (createdCourse) {
@@ -256,22 +229,17 @@ export function useCoursesPage() {
     isCreating,
     isLoading,
     isSaving,
-    lecturers,
     loadCourses,
+    promotionFilter,
     searchText,
     selectedCategoryId,
     selectedCourseId: selectedId,
-    selectedLecturerId,
-    setMaxPrice,
-    setMinPrice,
+    setPromotionFilter,
     setSearchText,
     setSelectedCategoryId,
-    setSelectedLecturerId,
     sortDirection,
     sortKey,
     updateFormField,
     onSelectCourse: selectEntity,
-    maxPrice,
-    minPrice,
   };
 }

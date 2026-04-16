@@ -40,7 +40,7 @@ export default function OrdersPage() {
       details={
         <OrderForm
           buyers={orderPage.buyers}
-          courses={orderPage.courses}
+          courseEditions={orderPage.courseEditions}
           formState={orderPage.formState}
           isCreating={orderPage.isCreating}
           isEditingLocked={orderPage.isEditingLocked}

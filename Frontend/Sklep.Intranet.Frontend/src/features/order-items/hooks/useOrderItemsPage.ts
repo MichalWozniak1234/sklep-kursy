@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { courseApi } from "@/features/courses/api/courseApi";
-import type { Course } from "@/features/courses/types/course";
+import { courseEditionApi } from "@/features/course-editions/api/courseEditionApi";
+import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
 import { orderItemApi } from "@/features/order-items/api/orderItemApi";
 import { toOrderItemDetailsFormState } from "@/features/order-items/mappers/orderItemMappers";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
@@ -31,12 +31,12 @@ const orderItemSortComparators: Record<
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courseEditions, setCourseEditions] = useState<CourseEdition[]>([]);
   const [searchText, setSearchText] = useState(
     initialOrderItemFiltersState.searchText
   );
-  const [courseFilter, setCourseFilter] = useState(
-    initialOrderItemFiltersState.courseFilter
+  const [courseEditionFilter, setCourseEditionFilter] = useState(
+    initialOrderItemFiltersState.courseEditionFilter
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -57,11 +57,12 @@ export function useOrderItemsPage() {
         .join(" ")
         .toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesCourse = !courseFilter || item.courseId === Number(courseFilter);
+      const matchesCourseEdition =
+        !courseEditionFilter || item.courseEditionId === Number(courseEditionFilter);
 
-      return matchesText && matchesCourse;
+      return matchesText && matchesCourseEdition;
     },
-    [courseFilter, searchText]
+    [courseEditionFilter, searchText]
   );
 
   const {
@@ -94,9 +95,9 @@ export function useOrderItemsPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [ordersResult, coursesResult] = await Promise.allSettled([
+    const [ordersResult, courseEditionsResult] = await Promise.allSettled([
       orderApi.getAllOrders(),
-      courseApi.getAllCourses(),
+      courseEditionApi.getAllCourseEditions(),
     ]);
 
     if (ordersResult.status === "fulfilled") {
@@ -106,11 +107,11 @@ export function useOrderItemsPage() {
       setErrorMessage("Nie udalo sie pobrac zamowien z API.");
     }
 
-    if (coursesResult.status === "fulfilled") {
-      setCourses(coursesResult.value);
+    if (courseEditionsResult.status === "fulfilled") {
+      setCourseEditions(courseEditionsResult.value);
     } else {
-      console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      console.error("Error while loading course editions:", courseEditionsResult.reason);
+      setErrorMessage("Nie udalo sie pobrac wydan kursow z API.");
     }
   }, []);
 
@@ -129,14 +130,17 @@ export function useOrderItemsPage() {
     [orders, selectedOrderItem?.orderId]
   );
 
-  const selectedCourse = useMemo(
-    () => courses.find((course) => course.id === selectedOrderItem?.courseId) ?? null,
-    [courses, selectedOrderItem?.courseId]
+  const selectedCourseEdition = useMemo(
+    () =>
+      courseEditions.find(
+        (courseEdition) => courseEdition.id === selectedOrderItem?.courseEditionId
+      ) ?? null,
+    [courseEditions, selectedOrderItem?.courseEditionId]
   );
 
   return {
-    courses,
-    courseFilter,
+    courseEditionFilter,
+    courseEditions,
     errorMessage,
     filteredOrderItems,
     handleSortChange,
@@ -145,11 +149,11 @@ export function useOrderItemsPage() {
     onSelectOrderItem: selectEntity,
     orders,
     searchText,
-    selectedCourse,
+    selectedCourseEdition,
     selectedOrder,
     selectedOrderItem,
     selectedOrderItemId: selectedId,
-    setCourseFilter,
+    setCourseEditionFilter,
     setSearchText,
     sortDirection,
     sortKey,

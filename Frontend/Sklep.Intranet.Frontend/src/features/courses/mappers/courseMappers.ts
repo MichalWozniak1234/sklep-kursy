@@ -9,8 +9,7 @@ interface ParsedCourseFormState {
   categoryId: number;
   code: string;
   description: string;
-  lecturerId: number;
-  price: number;
+  isPromoted: boolean;
   title: string;
 }
 
@@ -20,11 +19,11 @@ export function toCourseFormState(course: Course): CourseFormState {
     code: course.code,
     title: course.title,
     description: course.description,
-    price: course.price.toString(),
+    isPromoted: course.isPromoted ? "true" : "false",
     categoryId: course.categoryId.toString(),
-    lecturerId: course.lecturerId.toString(),
     categoryName: course.categoryName,
-    lecturerFullName: course.lecturerFullName,
+    editionCount: course.editionCount.toString(),
+    activeEditionCount: course.activeEditionCount.toString(),
   };
 }
 
@@ -33,7 +32,7 @@ export function getCourseValidationError(formState: CourseFormState) {
     parseCourseFormState(formState);
     return null;
   } catch {
-    return "Uzupelnij poprawnie kod, tytul, cene, kategorie i prowadzacego.";
+    return "Uzupelnij poprawnie kod, tytul i kategorie kursu.";
   }
 }
 
@@ -57,19 +56,13 @@ export function toUpdateCourseRequest(
 }
 
 function parseCourseFormState(formState: CourseFormState): ParsedCourseFormState {
-  const parsedPrice = Number(formState.price);
   const parsedCategoryId = Number(formState.categoryId);
-  const parsedLecturerId = Number(formState.lecturerId);
 
   if (
     !formState.code.trim() ||
     !formState.title.trim() ||
-    Number.isNaN(parsedPrice) ||
-    parsedPrice <= 0 ||
     Number.isNaN(parsedCategoryId) ||
-    parsedCategoryId <= 0 ||
-    Number.isNaN(parsedLecturerId) ||
-    parsedLecturerId <= 0
+    parsedCategoryId <= 0
   ) {
     throw new Error(
       "Course form state is invalid and cannot be converted into a request."
@@ -80,8 +73,7 @@ function parseCourseFormState(formState: CourseFormState): ParsedCourseFormState
     code: formState.code.trim(),
     title: formState.title.trim(),
     description: formState.description.trim(),
-    price: parsedPrice,
+    isPromoted: formState.isPromoted === "true",
     categoryId: parsedCategoryId,
-    lecturerId: parsedLecturerId,
   };
 }

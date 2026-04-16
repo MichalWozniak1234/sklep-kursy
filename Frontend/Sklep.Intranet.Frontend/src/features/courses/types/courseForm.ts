@@ -5,34 +5,33 @@ export interface CourseFormState {
   code: string;
   title: string;
   description: string;
-  price: string;
+  isPromoted: string;
   categoryId: string;
-  lecturerId: string;
   categoryName: string;
-  lecturerFullName: string;
+  editionCount: string;
+  activeEditionCount: string;
 }
 
 export interface CourseFiltersState {
-  maxPrice: string;
-  minPrice: string;
   searchText: string;
   selectedCategoryId: string;
-  selectedLecturerId: string;
+  promotionFilter: string;
 }
 
 export type CourseSortKey =
   | "id"
   | "code"
   | "title"
-  | "price"
   | "categoryName"
-  | "lecturerFullName";
+  | "isPromoted"
+  | "editionCount"
+  | "activeEditionCount";
 
 export type CourseSortDirection = SortDirection;
 
 export type EditableCourseField = Exclude<
   keyof CourseFormState,
-  "id" | "categoryName" | "lecturerFullName"
+  "id" | "categoryName" | "editionCount" | "activeEditionCount"
 >;
 
 export const emptyCourseFormState: CourseFormState = {
@@ -40,19 +39,21 @@ export const emptyCourseFormState: CourseFormState = {
   code: "",
   title: "",
   description: "",
-  price: "",
+  isPromoted: "false",
   categoryId: "",
-  lecturerId: "",
   categoryName: "",
-  lecturerFullName: "",
+  editionCount: "",
+  activeEditionCount: "",
 };
 
 export const initialCourseFiltersState: CourseFiltersState = {
-  maxPrice: "",
-  minPrice: "",
   searchText: "",
   selectedCategoryId: "",
-  selectedLecturerId: "",
+  promotionFilter: "",
 };
 
-export const numericCourseSortKeys: readonly CourseSortKey[] = ["id", "price"];
+export const numericCourseSortKeys: readonly CourseSortKey[] = [
+  "id",
+  "editionCount",
+  "activeEditionCount",
+];

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import { courseApi } from "@/features/courses/api/courseApi";
+import { courseEditionApi } from "@/features/course-editions/api/courseEditionApi";
+import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationError,
@@ -22,7 +23,6 @@ import {
   type OrderSortKey,
 } from "@/features/orders/types/orderForm";
 import type { Buyer } from "@/features/buyers/types/buyer";
-import type { Course } from "@/features/courses/types/course";
 import type { Order } from "@/features/orders/types/order";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
@@ -40,7 +40,7 @@ const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => 
 export function useOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courseEditions, setCourseEditions] = useState<CourseEdition[]>([]);
   const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
   const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);
@@ -118,9 +118,9 @@ export function useOrdersPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [buyersResult, coursesResult] = await Promise.allSettled([
+    const [buyersResult, courseEditionsResult] = await Promise.allSettled([
       buyerApi.getAllBuyers(),
-      courseApi.getAllCourses(),
+      courseEditionApi.getAllCourseEditions(),
     ]);
 
     if (buyersResult.status === "fulfilled") {
@@ -130,11 +130,11 @@ export function useOrdersPage() {
       setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
     }
 
-    if (coursesResult.status === "fulfilled") {
-      setCourses(coursesResult.value);
+    if (courseEditionsResult.status === "fulfilled") {
+      setCourseEditions(courseEditionsResult.value);
     } else {
-      console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
+      console.error("Error while loading course editions:", courseEditionsResult.reason);
+      setErrorMessage("Nie udalo sie pobrac wydan kursow z API.");
     }
   }, []);
 
@@ -241,7 +241,7 @@ export function useOrdersPage() {
             order.items.every((item, index) => {
               const createdItem = createdOrderSnapshot.items[index];
               return (
-                item.courseId === createdItem.courseId &&
+                item.courseEditionId === createdItem.courseEditionId &&
                 item.quantity === createdItem.quantity
               );
             })
@@ -308,7 +308,7 @@ export function useOrdersPage() {
   return {
     buyers,
     buyerFilter,
-    courses,
+    courseEditions,
     errorMessage,
     filteredOrders,
     formState,

@@ -9,7 +9,7 @@ interface LecturerFormProps {
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
-  onUpdateField: (field: "firstName" | "lastName", value: string) => void;
+  onUpdateField: (field: "titlePrefix" | "firstName" | "lastName", value: string) => void;
 }
 
 export default function LecturerForm({
@@ -27,6 +27,13 @@ export default function LecturerForm({
 
   return (
     <div className="details-form">
+      <Input
+        id="titlePrefix"
+        label="Tytul"
+        onValueChange={(value) => onUpdateField("titlePrefix", value)}
+        value={formState.titlePrefix}
+      />
+
       <Input
         id="firstName"
         label="Imie"

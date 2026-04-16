@@ -3,20 +3,19 @@ export interface Course {
   code: string;
   title: string;
   description: string;
-  price: number;
+  isPromoted: boolean;
   categoryId: number;
   categoryName: string;
-  lecturerId: number;
-  lecturerFullName: string;
+  editionCount: number;
+  activeEditionCount: number;
 }
 
 export interface CreateCourseRequest {
   code: string;
   title: string;
   description: string;
-  price: number;
+  isPromoted: boolean;
   categoryId: number;
-  lecturerId: number;
 }
 
 export interface UpdateCourseRequest {
@@ -24,7 +23,6 @@ export interface UpdateCourseRequest {
   code: string;
   title: string;
   description: string;
-  price: number;
+  isPromoted: boolean;
   categoryId: number;
-  lecturerId: number;
 }

@@ -8,8 +8,8 @@ namespace Sklep.Data.Data.Sklep
         public int Id { get; set; }
         public int UserId { get; set; }
         public User? User { get; set; }
-        public int CourseId { get; set; }
-        public Course? Course { get; set; }
+        public int CourseEditionId { get; set; }
+        public CourseEdition? CourseEdition { get; set; }
         public int OrderItemId { get; set; }
         public OrderItem? OrderItem { get; set; }
         public EnrollmentStatus Status { get; set; } = EnrollmentStatus.Active;

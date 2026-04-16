@@ -1,21 +1,24 @@
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Course } from "@/features/courses/types/course";
+import {
+  formatCourseEditionOptionLabel,
+  type CourseEdition,
+} from "@/features/course-editions/types/courseEdition";
 
 interface OrderItemFiltersProps {
-  courseId: string;
-  courses: Course[];
-  onCourseIdChange: (value: string) => void;
+  courseEditionId: string;
+  courseEditions: CourseEdition[];
+  onCourseEditionIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   searchText: string;
 }
 
 export default function OrderItemFilters({
-  courseId,
-  courses,
-  onCourseIdChange,
+  courseEditionId,
+  courseEditions,
+  onCourseEditionIdChange,
   onRefresh,
   onSearchTextChange,
   searchText,
@@ -33,15 +36,15 @@ export default function OrderItemFilters({
         />
 
         <Select
-          id="orderItemCourseId"
-          label="Kurs"
-          onValueChange={onCourseIdChange}
-          value={courseId}
+          id="orderItemCourseEditionId"
+          label="Wydanie kursu"
+          onValueChange={onCourseEditionIdChange}
+          value={courseEditionId}
         >
           <option value="">Wszystkie</option>
-          {courses.map((course) => (
-            <option key={course.id} value={course.id}>
-              {course.code} - {course.title}
+          {courseEditions.map((courseEdition) => (
+            <option key={courseEdition.id} value={courseEdition.id}>
+              {formatCourseEditionOptionLabel(courseEdition)}
             </option>
           ))}
         </Select>

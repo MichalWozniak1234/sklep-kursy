@@ -2,9 +2,11 @@ export interface OrderItem {
   id: number;
   orderId: number;
   orderNumber: string;
-  courseId: number;
+  courseEditionId: number;
   courseCode: string;
   courseTitle: string;
+  semesterName: string;
+  mainLecturerFullName: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -13,7 +15,7 @@ export interface OrderItem {
 
 export interface CreateOrderItemRequest {
   orderId: number;
-  courseId: number;
+  courseEditionId: number;
   quantity: number;
 }
 

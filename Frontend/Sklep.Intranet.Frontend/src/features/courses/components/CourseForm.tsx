@@ -3,7 +3,6 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import TextArea from "@/components/ui/TextArea";
 import type { Category } from "@/features/categories/types/category";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
 import type {
   CourseFormState,
   EditableCourseField,
@@ -14,7 +13,6 @@ interface CourseFormProps {
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
-  lecturers: Lecturer[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -26,7 +24,6 @@ export default function CourseForm({
   formState,
   isCreating,
   isSaving,
-  lecturers,
   onCancel,
   onDelete,
   onSave,
@@ -61,13 +58,6 @@ export default function CourseForm({
       />
 
       <div className="form-grid-2">
-        <Input
-          id="price"
-          label="Cena"
-          onValueChange={(value) => onUpdateField("price", value)}
-          value={formState.price}
-        />
-
         <Select
           id="categoryId"
           label="Kategoria"
@@ -81,26 +71,29 @@ export default function CourseForm({
             </option>
           ))}
         </Select>
-      </div>
 
-      <Select
-        id="lecturerId"
-        label="Prowadzacy"
-        onValueChange={(value) => onUpdateField("lecturerId", value)}
-        value={formState.lecturerId}
-      >
-        <option value="">Wybierz prowadzacego</option>
-        {lecturers.map((lecturer) => (
-          <option key={lecturer.id} value={lecturer.id}>
-            {lecturer.fullName}
-          </option>
-        ))}
-      </Select>
+        <Select
+          id="isPromoted"
+          label="Promowany"
+          onValueChange={(value) => onUpdateField("isPromoted", value)}
+          value={formState.isPromoted}
+        >
+          <option value="false">Nie</option>
+          <option value="true">Tak</option>
+        </Select>
+      </div>
 
       {formState.id !== null ? (
         <div className="form-grid-2">
           <Input label="Kategoria" readOnly value={formState.categoryName} />
-          <Input label="Prowadzacy" readOnly value={formState.lecturerFullName} />
+          <Input label="Promowany" readOnly value={formState.isPromoted === "true" ? "Tak" : "Nie"} />
+        </div>
+      ) : null}
+
+      {formState.id !== null ? (
+        <div className="form-grid-2">
+          <Input label="Liczba wydan" readOnly value={formState.editionCount} />
+          <Input label="Aktywne wydania" readOnly value={formState.activeEditionCount} />
         </div>
       ) : null}
 
