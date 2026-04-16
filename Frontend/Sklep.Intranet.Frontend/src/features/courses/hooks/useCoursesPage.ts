@@ -95,6 +95,7 @@ export function useCoursesPage() {
   } = useSortableList<Course, CourseSortKey>({
     compareMap: courseSortComparators,
     filterItem: filterCourse,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: courses,
     numericKeys: numericCourseSortKeys,

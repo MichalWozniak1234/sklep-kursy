@@ -73,6 +73,7 @@ export function useOrderItemsPage() {
   } = useSortableList<OrderItem, OrderItemSortKey>({
     compareMap: orderItemSortComparators,
     filterItem: filterOrderItem,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: orderItems,
     numericKeys: numericOrderItemSortKeys,

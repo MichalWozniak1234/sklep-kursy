@@ -7,3 +7,25 @@ export interface Semester {
   startDate: string;
   endDate: string;
 }
+
+export interface CreateSemesterRequest {
+  name: string;
+  type: number;
+  academicYearStart: number;
+  academicYearEnd: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface UpdateSemesterRequest extends CreateSemesterRequest {
+  id: number;
+}
+
+export const semesterTypeOptions = [
+  { value: "0", label: "Zimowy" },
+  { value: "1", label: "Letni" },
+] as const;
+
+export function getSemesterTypeLabel(type: number | string) {
+  return semesterTypeOptions.find((option) => option.value === String(type))?.label ?? "-";
+}

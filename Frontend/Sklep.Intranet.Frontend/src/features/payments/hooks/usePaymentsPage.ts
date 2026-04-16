@@ -80,6 +80,7 @@ export function usePaymentsPage() {
   } = useSortableList<Payment, PaymentSortKey>({
     compareMap: paymentSortComparators,
     filterItem: filterPayment,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: payments,
     numericKeys: numericPaymentSortKeys,

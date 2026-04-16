@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
+using Sklep.Models.Requests.Semesters;
 
 namespace Sklep.Intranet.Controllers;
 
@@ -32,5 +33,38 @@ public class SemestersController : ControllerBase
         }
 
         return Ok(semester);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateSemesterRequest request)
+    {
+        await _semesterService.CreateSemester(request);
+        return Ok();
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateSemesterRequest request)
+    {
+        if (id != request.Id)
+        {
+            return BadRequest();
+        }
+
+        await _semesterService.UpdateSemester(request);
+        return Ok();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        try
+        {
+            await _semesterService.DeleteSemester(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

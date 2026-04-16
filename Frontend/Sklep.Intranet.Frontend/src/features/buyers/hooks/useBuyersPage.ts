@@ -89,6 +89,7 @@ export function useBuyersPage() {
   } = useSortableList<Buyer, BuyerSortKey>({
     compareMap: buyerSortComparators,
     filterItem: filterBuyer,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: buyers,
     numericKeys: numericBuyerSortKeys,

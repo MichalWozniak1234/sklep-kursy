@@ -99,6 +99,7 @@ export function useEnrollmentsPage() {
   } = useSortableList<Enrollment, EnrollmentSortKey>({
     compareMap: enrollmentSortComparators,
     filterItem: filterEnrollment,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: enrollments,
     numericKeys: numericEnrollmentSortKeys,

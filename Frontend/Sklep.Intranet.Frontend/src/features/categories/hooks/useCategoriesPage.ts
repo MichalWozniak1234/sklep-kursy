@@ -84,6 +84,7 @@ export function useCategoriesPage() {
   } = useSortableList<Category, CategorySortKey>({
     compareMap: categorySortComparators,
     filterItem: filterCategory,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: categories,
     numericKeys: numericCategorySortKeys,

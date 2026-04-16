@@ -86,6 +86,7 @@ export function useLecturersPage() {
   } = useSortableList<Lecturer, LecturerSortKey>({
     compareMap: lecturerSortComparators,
     filterItem: filterLecturer,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: lecturers,
     numericKeys: numericLecturerSortKeys,

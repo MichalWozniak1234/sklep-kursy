@@ -1,0 +1,147 @@
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Select from "@/components/ui/Select";
+import {
+  getSemesterTypeLabel,
+  semesterTypeOptions,
+} from "@/features/semesters/types/semester";
+import type { SemesterFormState } from "@/features/semesters/types/semesterForm";
+import { formatDate } from "@/utils/format";
+
+interface SemesterFormProps {
+  formState: SemesterFormState;
+  isCreating: boolean;
+  isSaving: boolean;
+  onCancel: () => void;
+  onDelete: () => void;
+  onSave: () => void;
+  onUpdateField: (field: keyof SemesterFormState, value: string) => void;
+}
+
+export default function SemesterForm({
+  formState,
+  isCreating,
+  isSaving,
+  onCancel,
+  onDelete,
+  onSave,
+  onUpdateField,
+}: SemesterFormProps) {
+  if (formState.id === null && !isCreating) {
+    return <div className="empty-box">Wybierz pozycje z listy.</div>;
+  }
+
+  return (
+    <div className="entity-editor">
+      <div className="entity-editor-summary">
+        <div>
+          <p className="entity-editor-kicker">Semestr</p>
+          <h2 className="entity-editor-title">{formState.name || "Nowy semestr"}</h2>
+        </div>
+
+        <div className="entity-editor-stats">
+          <div className="editor-stat-card">
+            <span>Typ</span>
+            <strong>{getSemesterTypeLabel(formState.type)}</strong>
+          </div>
+          <div className="editor-stat-card">
+            <span>Rok akademicki</span>
+            <strong>
+              {formState.academicYearStart || "-"} / {formState.academicYearEnd || "-"}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <section className="editor-section">
+        <div className="editor-section-heading">
+          <h3>Dane semestru</h3>
+          <p>Podstawowe informacje organizacyjne semestru akademickiego.</p>
+        </div>
+
+        <Input
+          id="semesterName"
+          label="Nazwa"
+          onValueChange={(value) => onUpdateField("name", value)}
+          value={formState.name}
+        />
+
+        <div className="form-grid-2">
+          <Select
+            id="semesterType"
+            label="Typ"
+            onValueChange={(value) => onUpdateField("type", value)}
+            value={formState.type}
+          >
+            {semesterTypeOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+
+          <Input
+            id="semesterAcademicYearStart"
+            label="Rok akademicki od"
+            onValueChange={(value) => onUpdateField("academicYearStart", value)}
+            type="number"
+            value={formState.academicYearStart}
+          />
+        </div>
+
+        <div className="form-grid-2">
+          <Input
+            id="semesterAcademicYearEnd"
+            label="Rok akademicki do"
+            onValueChange={(value) => onUpdateField("academicYearEnd", value)}
+            type="number"
+            value={formState.academicYearEnd}
+          />
+
+          <Input
+            label="Zakres"
+            readOnly
+            value={`${formState.academicYearStart || "-"} / ${formState.academicYearEnd || "-"}`}
+          />
+        </div>
+
+        <div className="form-grid-2">
+          <Input
+            id="semesterStartDate"
+            label="Data startu"
+            onValueChange={(value) => onUpdateField("startDate", value)}
+            type="date"
+            value={formState.startDate}
+          />
+
+          <Input
+            id="semesterEndDate"
+            label="Data zakonczenia"
+            onValueChange={(value) => onUpdateField("endDate", value)}
+            type="date"
+            value={formState.endDate}
+          />
+        </div>
+
+        <div className="form-grid-2">
+          <Input label="Start podglad" readOnly value={formatDate(formState.startDate)} />
+          <Input label="Koniec podglad" readOnly value={formatDate(formState.endDate)} />
+        </div>
+      </section>
+
+      <div className="editor-footer-actions">
+        <Button variant="success" onClick={onSave} disabled={isSaving}>
+          {isSaving ? "Zapisywanie..." : "Zapisz"}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
+          Anuluj
+        </Button>
+        {formState.id !== null ? (
+          <Button variant="danger" onClick={onDelete} disabled={isSaving}>
+            Usun
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

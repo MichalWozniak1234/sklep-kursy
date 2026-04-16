@@ -110,6 +110,7 @@ export function useUsersPage() {
   } = useSortableList<User, UserSortKey>({
     compareMap: userSortComparators,
     filterItem: filterUser,
+    initialSortDirection: "desc",
     initialSortKey: "id",
     items: users,
     numericKeys: numericUserSortKeys,

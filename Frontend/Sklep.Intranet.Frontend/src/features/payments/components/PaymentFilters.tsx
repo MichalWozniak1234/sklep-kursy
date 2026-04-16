@@ -1,7 +1,9 @@
+import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
+import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
 import { paymentStatusOptions } from "@/features/payments/types/paymentForm";
 
 interface PaymentFiltersProps {
@@ -25,50 +27,61 @@ export default function PaymentFilters({
   searchText,
   status,
 }: PaymentFiltersProps) {
+  const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
+  const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
+
   return (
-    <div className="filters-stack">
-      <div className="filters-grid filters-grid-courses">
-        <Input
-          containerClassName="field-wide"
-          id="paymentSearchText"
-          label="Wyszukiwanie"
-          onValueChange={onSearchTextChange}
-          placeholder="Numer zamowienia, kupujacy, provider, referencja..."
-          value={searchText}
-        />
+    <>
+      <div className="filters-stack">
+        <div className="filters-grid filters-grid-courses">
+          <Input
+            containerClassName="field-wide"
+            id="paymentSearchText"
+            label="Wyszukiwanie"
+            onValueChange={onSearchTextChange}
+            placeholder="Numer zamowienia, kupujacy, provider, referencja..."
+            value={searchText}
+          />
 
-        <Select
-          id="paymentStatus"
-          label="Status"
-          onValueChange={onStatusChange}
-          value={status}
-        >
-          <option value="">Wszystkie</option>
-          {paymentStatusOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+          <Select
+            id="paymentStatus"
+            label="Status"
+            onValueChange={onStatusChange}
+            value={status}
+          >
+            <option value="">Wszystkie</option>
+            {paymentStatusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
 
-        <Select
-          id="paymentBuyerId"
-          label="Kupujacy"
-          onValueChange={onBuyerIdChange}
-          value={buyerId}
-        >
-          <option value="">Wszyscy</option>
-          {buyers.map((buyer) => (
-            <option key={buyer.id} value={buyer.id}>
-              {buyer.fullName}
-            </option>
-          ))}
-        </Select>
+          <div className="field">
+            <label htmlFor="paymentBuyerIdTrigger">Kupujacy</label>
+            <button
+              className="field-trigger-button"
+              id="paymentBuyerIdTrigger"
+              onClick={() => setIsBuyerModalOpen(true)}
+              type="button"
+            >
+              {selectedBuyer ? selectedBuyer.fullName : "Wszyscy"}
+            </button>
+          </div>
+        </div>
+
+        <div className="actions-row actions-row-end">
+          <Button onClick={onRefresh}>Odswiez</Button>
+        </div>
       </div>
 
-      <div className="actions-row actions-row-end">
-        <Button onClick={onRefresh}>Odswiez</Button>
-      </div>
-    </div>
+      <EnrollmentBuyerFilterModal
+        buyers={buyers}
+        isOpen={isBuyerModalOpen}
+        onClose={() => setIsBuyerModalOpen(false)}
+        onSelectBuyerId={onBuyerIdChange}
+        selectedBuyerId={buyerId}
+      />
+    </>
   );
 }
