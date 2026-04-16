@@ -28,6 +28,7 @@ export type CourseSortKey =
   | "activeEditionCount";
 
 export type CourseSortDirection = SortDirection;
+export type CourseTab = "details" | "summary";
 
 export type EditableCourseField = Exclude<
   keyof CourseFormState,

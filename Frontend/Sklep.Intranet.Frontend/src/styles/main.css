@@ -760,6 +760,15 @@ textarea {
   border-radius: 14px;
 }
 
+.success-box {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid #bfe6c2;
+  background: #effaf1;
+  color: var(--color-success);
+  border-radius: 14px;
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

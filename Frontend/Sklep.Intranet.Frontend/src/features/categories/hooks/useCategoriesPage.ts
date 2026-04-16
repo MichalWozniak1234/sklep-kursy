@@ -41,6 +41,7 @@ export function useCategoriesPage() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -57,7 +58,7 @@ export function useCategoriesPage() {
     toFormState: toCategoryFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
 
   const filterCategory = useCallback(
     (category: Category) => {
@@ -150,6 +151,7 @@ export function useCategoriesPage() {
       getErrorMessage: (error) =>
         getCategoriesApiErrorMessage(error, "Nie udalo sie zapisac kategorii."),
       logLabel: "saving category",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -199,6 +201,7 @@ export function useCategoriesPage() {
   return {
     availableLetters,
     errorMessage,
+    successMessage,
     filteredCategories,
     formState,
     handleCancel,

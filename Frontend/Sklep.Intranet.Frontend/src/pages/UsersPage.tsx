@@ -10,6 +10,7 @@ export default function UsersPage() {
   return (
     <AdminPageLayout
       errorMessage={userPage.errorMessage}
+      successMessage={userPage.successMessage}
       detailsTitle={userPage.formState.id === null ? "Nowy uzytkownik" : "Edycja uzytkownika"}
       listTitle="Uzytkownicy"
       filters={

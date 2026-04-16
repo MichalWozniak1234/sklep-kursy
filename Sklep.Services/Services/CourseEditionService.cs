@@ -239,6 +239,15 @@ namespace Sklep.Services.Services
                 throw new InvalidOperationException("Czasy trwania nie moga byc ujemne.");
             }
 
+            if (request.TotalDurationMinutes !=
+                request.LectureDurationMinutes +
+                request.ExerciseDurationMinutes +
+                request.ProjectDurationMinutes)
+            {
+                throw new InvalidOperationException(
+                    "Laczny czas musi byc rowny sumie wykladow, cwiczen i projektu.");
+            }
+
             if (!await _context.Courses.AnyAsync(item => item.Id == request.CourseId && !item.IsDeleted))
             {
                 throw new InvalidOperationException("Wybrany kurs nie istnieje.");

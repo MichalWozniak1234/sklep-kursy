@@ -12,6 +12,7 @@ import {
   numericCourseSortKeys,
   type CourseFormState,
   type CourseSortKey,
+  type CourseTab,
   type EditableCourseField,
 } from "@/features/courses/types/courseForm";
 import {
@@ -35,6 +36,7 @@ const courseSortComparators: Record<CourseSortKey, (left: Course, right: Course)
 export function useCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [activeTab, setActiveTab] = useState<CourseTab>("details");
   const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     initialCourseFiltersState.selectedCategoryId
@@ -44,6 +46,7 @@ export function useCoursesPage() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -60,7 +63,7 @@ export function useCoursesPage() {
     toFormState: toCourseFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
 
   const filterCourse = useCallback(
     (course: Course) => {
@@ -145,6 +148,7 @@ export function useCoursesPage() {
   }, [courses, restoreFormState]);
 
   const handleCreate = useCallback(() => {
+    setActiveTab("details");
     resetSelection(true);
   }, [resetSelection]);
 
@@ -173,6 +177,7 @@ export function useCoursesPage() {
           : async () => courseApi.updateCourse(toUpdateCourseRequest(formState)),
       errorMessage: "Nie udalo sie zapisac kursu.",
       logLabel: "saving course",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -189,11 +194,22 @@ export function useCoursesPage() {
         );
 
         if (createdCourse) {
+          setActiveTab("details");
           selectEntity(createdCourse);
         }
       }
     }
   }, [executeCrudAction, formState, loadCourses, selectEntity]);
+
+  const handleSelectCourse = useCallback(
+    (course: Course) => {
+      setActiveTab("details");
+      selectEntity(course);
+    },
+    [selectEntity]
+  );
+
+  const selectedCourse = courses.find((course) => course.id === selectedId) ?? null;
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -217,6 +233,7 @@ export function useCoursesPage() {
   }, [executeCrudAction, formState.id, loadCourses]);
 
   return {
+    activeTab,
     categories,
     errorMessage,
     filteredCourses,
@@ -230,16 +247,19 @@ export function useCoursesPage() {
     isLoading,
     isSaving,
     loadCourses,
+    selectedCourse,
     promotionFilter,
     searchText,
     selectedCategoryId,
     selectedCourseId: selectedId,
+    setActiveTab,
     setPromotionFilter,
     setSearchText,
     setSelectedCategoryId,
     sortDirection,
     sortKey,
     updateFormField,
-    onSelectCourse: selectEntity,
+    onSelectCourse: handleSelectCourse,
+    successMessage,
   };
 }

@@ -41,6 +41,7 @@ export function useBuyersPage() {
   const [cityFilter, setCityFilter] = useState(initialBuyerFiltersState.cityFilter);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -57,7 +58,7 @@ export function useBuyersPage() {
     toFormState: toBuyerFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
 
   const filterBuyer = useCallback(
     (buyer: Buyer) => {
@@ -168,6 +169,7 @@ export function useBuyersPage() {
       getErrorMessage: (error) =>
         getBuyersApiErrorMessage(error, "Nie udalo sie zapisac kupujacego."),
       logLabel: "saving buyer",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -219,6 +221,7 @@ export function useBuyersPage() {
     activeTab,
     cityFilter,
     errorMessage,
+    successMessage,
     filteredBuyers,
     formState,
     handleCancel,

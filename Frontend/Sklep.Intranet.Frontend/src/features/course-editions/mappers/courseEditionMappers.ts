@@ -49,10 +49,10 @@ export function toCourseEditionFormState(courseEdition: CourseEdition): CourseEd
     isCertified: courseEdition.isCertified ? "true" : "false",
     isTranscriptAvailable: courseEdition.isTranscriptAvailable ? "true" : "false",
     isSubsidized: courseEdition.isSubsidized ? "true" : "false",
-    totalDurationMinutes: courseEdition.totalDurationMinutes.toString(),
-    lectureDurationMinutes: courseEdition.lectureDurationMinutes.toString(),
-    exerciseDurationMinutes: courseEdition.exerciseDurationMinutes.toString(),
-    projectDurationMinutes: courseEdition.projectDurationMinutes.toString(),
+    totalDurationHours: toDurationHoursValue(courseEdition.totalDurationMinutes),
+    lectureDurationHours: toDurationHoursValue(courseEdition.lectureDurationMinutes),
+    exerciseDurationHours: toDurationHoursValue(courseEdition.exerciseDurationMinutes),
+    projectDurationHours: toDurationHoursValue(courseEdition.projectDurationMinutes),
     defaultLocation: courseEdition.defaultLocation,
     defaultDeliveryMode: courseEdition.defaultDeliveryMode,
     mainLecturerId: courseEdition.mainLecturerId?.toString() ?? "",
@@ -73,8 +73,10 @@ export function getCourseEditionValidationError(formState: CourseEditionFormStat
   try {
     parseCourseEditionFormState(formState);
     return "";
-  } catch {
-    return "Uzupelnij poprawnie kurs, semestr, kod wydania, prowadzacego i podstawowe daty.";
+  } catch (error) {
+    return error instanceof Error
+      ? error.message
+      : "Uzupelnij poprawnie formularz wydania kursu.";
   }
 }
 
@@ -113,39 +115,53 @@ function parseCourseEditionFormState(
   const parsedStatus = Number(formState.status);
   const parsedPrice = Number(formState.price);
   const parsedCapacity = Number(formState.capacity);
-  const parsedTotalDuration = Number(formState.totalDurationMinutes);
-  const parsedLectureDuration = Number(formState.lectureDurationMinutes);
-  const parsedExerciseDuration = Number(formState.exerciseDurationMinutes);
-  const parsedProjectDuration = Number(formState.projectDurationMinutes);
+  const parsedTotalDuration = parseDurationHours(formState.totalDurationHours);
+  const parsedLectureDuration = parseDurationHours(formState.lectureDurationHours);
+  const parsedExerciseDuration = parseDurationHours(formState.exerciseDurationHours);
+  const parsedProjectDuration = parseDurationHours(formState.projectDurationHours);
   const parsedMainLecturerId = Number(formState.mainLecturerId);
   const parsedExerciseLecturerId = parseOptionalNumber(formState.exerciseLecturerId);
   const parsedProjectSupervisorId = parseOptionalNumber(formState.projectSupervisorId);
 
+  if (Number.isNaN(parsedCourseId) || parsedCourseId <= 0) {
+    throw new Error("Kurs jest wymagany.");
+  }
+
+  if (Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0) {
+    throw new Error("Semestr jest wymagany.");
+  }
+
+  if (!formState.editionCode.trim()) {
+    throw new Error("Kod wydania kursu jest wymagany.");
+  }
+
+  if (Number.isNaN(parsedStatus)) {
+    throw new Error("Status wydania kursu jest wymagany.");
+  }
+
+  if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+    throw new Error("Cena wydania kursu nie moze byc ujemna.");
+  }
+
+  if (Number.isNaN(parsedCapacity) || parsedCapacity <= 0) {
+    throw new Error("Limit miejsc musi byc wiekszy od zera.");
+  }
+
+  if (!formState.startDate || !formState.endDate) {
+    throw new Error("Daty rozpoczecia i zakonczenia sa wymagane.");
+  }
+
+  if (Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0) {
+    throw new Error("Glowny prowadzacy jest wymagany.");
+  }
+
   if (
-    Number.isNaN(parsedCourseId) ||
-    parsedCourseId <= 0 ||
-    Number.isNaN(parsedSemesterId) ||
-    parsedSemesterId <= 0 ||
-    !formState.editionCode.trim() ||
-    Number.isNaN(parsedStatus) ||
-    Number.isNaN(parsedPrice) ||
-    parsedPrice < 0 ||
-    Number.isNaN(parsedCapacity) ||
-    parsedCapacity <= 0 ||
-    !formState.startDate ||
-    !formState.endDate ||
-    Number.isNaN(parsedTotalDuration) ||
-    parsedTotalDuration < 0 ||
-    Number.isNaN(parsedLectureDuration) ||
-    parsedLectureDuration < 0 ||
-    Number.isNaN(parsedExerciseDuration) ||
-    parsedExerciseDuration < 0 ||
-    Number.isNaN(parsedProjectDuration) ||
-    parsedProjectDuration < 0 ||
-    Number.isNaN(parsedMainLecturerId) ||
-    parsedMainLecturerId <= 0
+    parsedTotalDuration !==
+    parsedLectureDuration + parsedExerciseDuration + parsedProjectDuration
   ) {
-    throw new Error("Course edition form state is invalid.");
+    throw new Error(
+      "Laczny czas musi byc rowny sumie wykladow, cwiczen i projektu."
+    );
   }
 
   return {
@@ -186,6 +202,27 @@ function parseOptionalNumber(value: string) {
 
 function toDateTimeLocalValue(value: string | null) {
   return value ? value.slice(0, 16) : "";
+}
+
+function parseDurationHours(value: string) {
+  const normalizedValue = value.trim().replace(",", ".");
+
+  if (!normalizedValue) {
+    throw new Error("Uzupelnij poprawnie czasy trwania w godzinach.");
+  }
+
+  const parsedHours = Number(normalizedValue);
+
+  if (!Number.isFinite(parsedHours) || parsedHours < 0) {
+    throw new Error("Czasy trwania nie moga byc ujemne.");
+  }
+
+  return Math.round(parsedHours * 60);
+}
+
+function toDurationHoursValue(minutes: number) {
+  const hours = minutes / 60;
+  return hours.toFixed(2).replace(/\.?0+$/, "");
 }
 
 function toIsoDateTime(value: string) {

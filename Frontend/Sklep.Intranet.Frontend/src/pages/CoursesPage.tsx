@@ -10,6 +10,7 @@ export default function CoursesPage() {
   return (
     <AdminPageLayout
       errorMessage={coursePage.errorMessage}
+      successMessage={coursePage.successMessage}
       detailsTitle={coursePage.formState.id === null ? "Nowy kurs" : "Edycja kursu"}
       listTitle="Kursy"
       filters={
@@ -39,6 +40,7 @@ export default function CoursesPage() {
       }
       details={
         <CourseForm
+          activeTab={coursePage.activeTab}
           categories={coursePage.categories}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
@@ -46,7 +48,9 @@ export default function CoursesPage() {
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
+          onTabChange={coursePage.setActiveTab}
           onUpdateField={coursePage.updateFormField}
+          selectedCourse={coursePage.selectedCourse}
         />
       }
     />

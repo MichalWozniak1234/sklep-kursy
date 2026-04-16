@@ -44,6 +44,7 @@ export function useLecturersPage() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -60,7 +61,7 @@ export function useLecturersPage() {
     toFormState: toLecturerFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
 
   const filterLecturer = useCallback(
     (lecturer: Lecturer) => {
@@ -158,6 +159,7 @@ export function useLecturersPage() {
       getErrorMessage: (error) =>
         getLecturersApiErrorMessage(error, "Nie udalo sie zapisac prowadzacego."),
       logLabel: "saving lecturer",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -204,6 +206,7 @@ export function useLecturersPage() {
 
   return {
     errorMessage,
+    successMessage,
     filteredLecturers,
     firstNameText,
     formState,

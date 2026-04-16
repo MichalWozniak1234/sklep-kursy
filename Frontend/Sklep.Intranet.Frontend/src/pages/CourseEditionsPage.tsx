@@ -12,6 +12,7 @@ export default function CourseEditionsPage() {
       title="Wydania kursow"
       description="Zarzadzanie konkretnymi edycjami kursow, semestrami i prowadzacymi."
       errorMessage={courseEditionPage.errorMessage}
+      successMessage={courseEditionPage.successMessage}
       detailsTitle={
         courseEditionPage.formState.id === null
           ? "Nowe wydanie kursu"
@@ -50,6 +51,7 @@ export default function CourseEditionsPage() {
       }
       details={
         <CourseEditionForm
+          activeTab={courseEditionPage.activeTab}
           courses={courseEditionPage.courses}
           formState={courseEditionPage.formState}
           isCreating={courseEditionPage.isCreating}
@@ -58,7 +60,9 @@ export default function CourseEditionsPage() {
           onCancel={courseEditionPage.handleCancel}
           onDelete={() => void courseEditionPage.handleDelete()}
           onSave={() => void courseEditionPage.handleSave()}
+          onTabChange={courseEditionPage.setActiveTab}
           onUpdateField={courseEditionPage.updateFormField}
+          selectedCourseEdition={courseEditionPage.selectedCourseEdition}
           semesters={courseEditionPage.semesters}
         />
       }

@@ -10,6 +10,7 @@ export default function LecturersPage() {
   return (
     <AdminPageLayout
       errorMessage={lecturerPage.errorMessage}
+      successMessage={lecturerPage.successMessage}
       detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
       listTitle="Prowadzacy"
       filters={

@@ -5,18 +5,32 @@ interface CrudActionConfig {
   errorMessage: string;
   getErrorMessage?: (error: unknown) => string;
   logLabel: string;
+  successMessage?: string;
 }
 
-export function useCrudActions(setErrorMessage: (message: string) => void) {
+export function useCrudActions(
+  setErrorMessage: (message: string) => void,
+  setSuccessMessage?: (message: string) => void
+) {
   const [isSaving, setIsSaving] = useState(false);
 
   const executeCrudAction = useCallback(
-    async ({ action, errorMessage, getErrorMessage, logLabel }: CrudActionConfig) => {
+    async ({
+      action,
+      errorMessage,
+      getErrorMessage,
+      logLabel,
+      successMessage,
+    }: CrudActionConfig) => {
       setIsSaving(true);
       setErrorMessage("");
+      setSuccessMessage?.("");
 
       try {
         await action();
+        if (successMessage) {
+          setSuccessMessage?.(successMessage);
+        }
         return true;
       } catch (error) {
         console.error(`Error while ${logLabel}:`, error);

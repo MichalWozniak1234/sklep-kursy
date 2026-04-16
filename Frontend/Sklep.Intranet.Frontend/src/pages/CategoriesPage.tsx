@@ -10,6 +10,7 @@ export default function CategoriesPage() {
   return (
     <AdminPageLayout
       errorMessage={categoryPage.errorMessage}
+      successMessage={categoryPage.successMessage}
       detailsTitle={categoryPage.formState.id === null ? "Nowa kategoria" : "Edycja kategorii"}
       listTitle="Kategorie"
       filters={

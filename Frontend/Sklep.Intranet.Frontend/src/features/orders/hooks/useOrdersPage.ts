@@ -46,6 +46,7 @@ export function useOrdersPage() {
   const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -62,7 +63,7 @@ export function useOrdersPage() {
     toFormState: toOrderFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
   const { isSaving: isUpdatingStatus, executeCrudAction: executeStatusAction } =
     useCrudActions(setErrorMessage);
 
@@ -223,6 +224,7 @@ export function useOrdersPage() {
       getErrorMessage: (error) =>
         getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
       logLabel: "saving order",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -310,6 +312,7 @@ export function useOrdersPage() {
     buyerFilter,
     courseEditions,
     errorMessage,
+    successMessage,
     filteredOrders,
     formState,
     handleAddItem,

@@ -50,6 +50,7 @@ export function useUsersPage() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -66,7 +67,7 @@ export function useUsersPage() {
     toFormState: toUserFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
   const { isSaving: isChangingPassword, executeCrudAction: executePasswordAction } =
     useCrudActions(setErrorMessage);
 
@@ -190,6 +191,7 @@ export function useUsersPage() {
       getErrorMessage: (error) =>
         getUsersApiErrorMessage(error, "Nie udalo sie zapisac uzytkownika."),
       logLabel: "saving user",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -327,6 +329,7 @@ export function useUsersPage() {
     activityStatus,
     emailStatus,
     errorMessage,
+    successMessage,
     filteredUsers,
     formState,
     handleActivate,

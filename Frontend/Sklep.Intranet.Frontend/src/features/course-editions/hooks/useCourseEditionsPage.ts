@@ -14,6 +14,7 @@ import {
   numericCourseEditionSortKeys,
   type CourseEditionFormState,
   type CourseEditionSortKey,
+  type CourseEditionTab,
   type EditableCourseEditionField,
 } from "@/features/course-editions/types/courseEditionForm";
 import { courseApi } from "@/features/courses/api/courseApi";
@@ -47,6 +48,7 @@ export function useCourseEditionsPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
+  const [activeTab, setActiveTab] = useState<CourseEditionTab>("details");
   const [searchText, setSearchText] = useState(
     initialCourseEditionFiltersState.searchText
   );
@@ -64,6 +66,7 @@ export function useCourseEditionsPage() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const {
     formState,
@@ -80,7 +83,7 @@ export function useCourseEditionsPage() {
     toFormState: toCourseEditionFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage);
+  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
 
   const filterCourseEdition = useCallback(
     (courseEdition: CourseEdition) => {
@@ -200,6 +203,7 @@ export function useCourseEditionsPage() {
   }, [courseEditions, restoreFormState]);
 
   const handleCreate = useCallback(() => {
+    setActiveTab("details");
     resetSelection(true);
   }, [resetSelection]);
 
@@ -226,6 +230,7 @@ export function useCourseEditionsPage() {
           "Nie udalo sie zapisac wydania kursu."
         ),
       logLabel: "saving course edition",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -237,11 +242,23 @@ export function useCourseEditionsPage() {
         );
 
         if (createdCourseEdition) {
+          setActiveTab("details");
           selectEntity(createdCourseEdition);
         }
       }
     }
   }, [executeCrudAction, formState, loadCourseEditions, selectEntity]);
+
+  const handleSelectCourseEdition = useCallback(
+    (courseEdition: CourseEdition) => {
+      setActiveTab("details");
+      selectEntity(courseEdition);
+    },
+    [selectEntity]
+  );
+
+  const selectedCourseEdition =
+    courseEditions.find((courseEdition) => courseEdition.id === selectedId) ?? null;
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -272,6 +289,7 @@ export function useCourseEditionsPage() {
   }, [executeCrudAction, formState.id, loadCourseEditions]);
 
   return {
+    activeTab,
     activeFilter,
     courses,
     courseEditions: filteredCourseEditions,
@@ -287,13 +305,15 @@ export function useCourseEditionsPage() {
     isSaving,
     lecturers,
     loadCourseEditions,
-    onSelectCourseEdition: selectEntity,
+    onSelectCourseEdition: handleSelectCourseEdition,
     searchText,
+    selectedCourseEdition,
     selectedCourseEditionId: selectedId,
     selectedCourseId,
     selectedSemesterId,
     selectedStatus,
     semesters,
+    setActiveTab,
     setActiveFilter,
     setSearchText,
     setSelectedCourseId,
@@ -302,5 +322,6 @@ export function useCourseEditionsPage() {
     sortDirection,
     sortKey,
     updateFormField,
+    successMessage,
   };
 }

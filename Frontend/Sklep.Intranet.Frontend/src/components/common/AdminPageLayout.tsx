@@ -11,6 +11,7 @@ interface AdminPageLayoutProps {
   listTitle: string;
   list: ReactNode;
   errorMessage?: string;
+  successMessage?: string;
 }
 
 export default function AdminPageLayout({
@@ -22,12 +23,14 @@ export default function AdminPageLayout({
   listTitle,
   list,
   errorMessage,
+  successMessage,
 }: AdminPageLayoutProps) {
   return (
     <div className="admin-page">
       <TopBar title={title} description={description} />
 
       <div className="admin-content">
+        {successMessage ? <div className="success-box">{successMessage}</div> : null}
         {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
 
         <div className="workspace-layout">

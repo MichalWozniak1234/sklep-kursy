@@ -10,6 +10,7 @@ export default function OrdersPage() {
   return (
     <AdminPageLayout
       errorMessage={orderPage.errorMessage}
+      successMessage={orderPage.successMessage}
       detailsTitle={orderPage.formState.id === null ? "Nowe zamowienie" : "Edycja zamowienia"}
       listTitle="Zamowienia"
       filters={

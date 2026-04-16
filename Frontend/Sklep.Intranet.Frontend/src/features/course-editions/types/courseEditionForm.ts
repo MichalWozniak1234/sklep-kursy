@@ -16,10 +16,10 @@ export interface CourseEditionFormState {
   isCertified: string;
   isTranscriptAvailable: string;
   isSubsidized: string;
-  totalDurationMinutes: string;
-  lectureDurationMinutes: string;
-  exerciseDurationMinutes: string;
-  projectDurationMinutes: string;
+  totalDurationHours: string;
+  lectureDurationHours: string;
+  exerciseDurationHours: string;
+  projectDurationHours: string;
   defaultLocation: string;
   defaultDeliveryMode: string;
   mainLecturerId: string;
@@ -55,6 +55,7 @@ export type CourseEditionSortKey =
   | "isActive";
 
 export type CourseEditionSortDirection = SortDirection;
+export type CourseEditionTab = "details" | "organization" | "summary";
 
 export type EditableCourseEditionField = Exclude<
   keyof CourseEditionFormState,
@@ -85,10 +86,10 @@ export const emptyCourseEditionFormState: CourseEditionFormState = {
   isCertified: "false",
   isTranscriptAvailable: "false",
   isSubsidized: "false",
-  totalDurationMinutes: "0",
-  lectureDurationMinutes: "0",
-  exerciseDurationMinutes: "0",
-  projectDurationMinutes: "0",
+  totalDurationHours: "0",
+  lectureDurationHours: "0",
+  exerciseDurationHours: "0",
+  projectDurationHours: "0",
   defaultLocation: "",
   defaultDeliveryMode: "",
   mainLecturerId: "",
