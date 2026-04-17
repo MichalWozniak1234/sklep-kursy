@@ -6,7 +6,6 @@ import {
   semesterTypeOptions,
 } from "@/features/semesters/types/semester";
 import type { SemesterFormState } from "@/features/semesters/types/semesterForm";
-import { formatDate } from "@/utils/format";
 
 interface SemesterFormProps {
   formState: SemesterFormState;
@@ -121,11 +120,6 @@ export default function SemesterForm({
             type="date"
             value={formState.endDate}
           />
-        </div>
-
-        <div className="form-grid-2">
-          <Input label="Start podglad" readOnly value={formatDate(formState.startDate)} />
-          <Input label="Koniec podglad" readOnly value={formatDate(formState.endDate)} />
         </div>
       </section>
 

@@ -58,7 +58,7 @@ export default function OrderItemFilters({
         </div>
 
         <div className="actions-row actions-row-end">
-          <Button onClick={onRefresh}>Odswiez</Button>
+          <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
 

@@ -139,7 +139,7 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najwaźniejsze informacje o kursie i jego wydaniach.</p>
+            <p>Najważniejsze informacje o kursie i jego wydaniach.</p>
           </div>
 
           <div className="summary-grid">

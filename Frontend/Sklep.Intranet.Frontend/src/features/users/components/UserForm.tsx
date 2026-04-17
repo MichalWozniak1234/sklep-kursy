@@ -228,7 +228,7 @@ export default function UserForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najwaźniejsze informacje i powiązania konta.</p>
+            <p>Najważniejsze informacje i powiązania konta.</p>
           </div>
 
           <div className="summary-grid">

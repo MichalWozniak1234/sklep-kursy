@@ -54,7 +54,7 @@ export default function SemesterFilters({
           Dodaj
         </Button>
         <div className="filters-actions-group">
-          <Button onClick={onRefresh}>Odswiez</Button>
+          <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
     </div>

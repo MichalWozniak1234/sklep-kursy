@@ -94,7 +94,7 @@ export default function UserFilters({
           </label>
         </div>
         <div className="filters-actions-group">
-          <Button onClick={onRefresh}>Odswiez</Button>
+          <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
     </div>

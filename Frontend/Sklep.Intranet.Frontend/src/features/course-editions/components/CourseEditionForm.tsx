@@ -386,7 +386,7 @@ export default function CourseEditionForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najwaźniejsze dane operacyjne i statystyki wydania kursu.</p>
+            <p>Najważniejsze dane operacyjne i statystyki wydania kursu.</p>
           </div>
 
           <div className="summary-grid">
