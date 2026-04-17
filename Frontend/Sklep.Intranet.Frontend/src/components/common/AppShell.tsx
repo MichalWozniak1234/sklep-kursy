@@ -27,6 +27,7 @@ export default function AppShell({
   breadcrumbs,
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(navigationGroups.map((group) => [group.key, true]))
   );
@@ -54,6 +55,23 @@ export default function AppShell({
   }, [navigationGroups]);
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 1100px)");
+
+    const updateViewport = (event?: MediaQueryListEvent) => {
+      const matches = event?.matches ?? mediaQuery.matches;
+      setIsMobileViewport(matches);
+      setIsSidebarOpen(false);
+    };
+
+    updateViewport();
+    mediaQuery.addEventListener("change", updateViewport);
+
+    return () => {
+      mediaQuery.removeEventListener("change", updateViewport);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!activeGroupKey) {
       return;
     }
@@ -62,8 +80,11 @@ export default function AppShell({
       ...currentState,
       [activeGroupKey]: true,
     }));
-    setIsSidebarOpen(false);
-  }, [activeGroupKey]);
+
+    if (isMobileViewport) {
+      setIsSidebarOpen(false);
+    }
+  }, [activeGroupKey, isMobileViewport]);
 
   const toggleGroup = (groupKey: string) => {
     setExpandedGroups((currentState) => ({
@@ -74,21 +95,16 @@ export default function AppShell({
 
   return (
     <div className="app-shell">
-      <button
-        className="app-sidebar-toggle"
-        type="button"
-        onClick={() => setIsSidebarOpen((currentState) => !currentState)}
-      >
-        Menu
-      </button>
-
       <div
         className={`app-sidebar-overlay ${isSidebarOpen ? "is-open" : ""}`}
         onClick={() => setIsSidebarOpen(false)}
       />
 
-      <aside className={`app-sidebar ${isSidebarOpen ? "is-open" : ""}`}>
-        <a className="app-brand-link" href="#home" aria-label="Przejdź do strony głównej">
+      <aside
+        id="app-sidebar"
+        className={`app-sidebar ${isSidebarOpen ? "is-open" : ""}`}
+      >
+        <a className="app-brand-link" href="#home" aria-label="Przejdz do strony glownej">
           <div className="app-brand">
             <img className="app-brand-mark" src={cloudaLogo} alt="CloudA" />
             <div className="app-brand-meta">
@@ -97,6 +113,19 @@ export default function AppShell({
             </div>
           </div>
         </a>
+
+        <button
+          className="app-sidebar-toggle"
+          type="button"
+          onClick={() => setIsSidebarOpen((currentState) => !currentState)}
+          aria-expanded={isSidebarOpen}
+          aria-controls="app-sidebar"
+          aria-label={isSidebarOpen ? "Zwin nawigacje boczna" : "Rozwin nawigacje boczna"}
+        >
+          <span className="app-sidebar-toggle-icon" aria-hidden="true">
+            {isSidebarOpen ? "\u2039" : "\u203A"}
+          </span>
+        </button>
 
         <nav className="app-nav" aria-label="Nawigacja panelu">
           {navigationGroups.map((group) => {
@@ -141,7 +170,7 @@ export default function AppShell({
       <div className="app-content">
         <div className="app-toolbar">
           <div className="app-breadcrumbs">
-            {breadcrumbs ?? "Strona główna / Zarządzanie / Moduły"}
+            {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
           </div>
         </div>
 

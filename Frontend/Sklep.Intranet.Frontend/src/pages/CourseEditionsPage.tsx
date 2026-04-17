@@ -9,8 +9,8 @@ export default function CourseEditionsPage() {
 
   return (
     <AdminPageLayout
-      title="Wydania kursów"
-      description="Zarządzanie konkretnymi edycjami kursów, semestrami i prowadzącymi."
+      // title="Wydania kursów"
+      // description="Zarządzanie konkretnymi edycjami kursów, semestrami i prowadzącymi."
       errorMessage={courseEditionPage.errorMessage}
       successMessage={courseEditionPage.successMessage}
       detailsTitle={
