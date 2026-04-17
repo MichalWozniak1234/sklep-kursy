@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import {
   getSemestersApiErrorMessage,
-  getSemesterValidationError,
+  getSemesterValidationResult,
   toCreateSemesterRequest,
   toSemesterFormState,
   toUpdateSemesterRequest,
@@ -40,6 +40,7 @@ export function useSemestersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -113,29 +114,49 @@ export function useSemestersPage() {
       field: TField,
       value: SemesterFormState[TField]
     ) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getSemesterValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(semesters);
   }, [restoreFormState, semesters]);
 
   const handleCreate = useCallback(() => {
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
+  const handleSelectSemester = useCallback(
+    (semester: Semester) => {
+      setValidationErrors({});
+      selectEntity(semester);
+    },
+    [selectEntity]
+  );
+
   const handleSave = useCallback(async () => {
-    const validationError = getSemesterValidationError(formState);
+    const validationResult = getSemesterValidationResult(formState);
     const isCreatingNow = formState.id === null;
     const createdSemesterName = formState.name.trim().toLowerCase();
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
       return;
     }
 
@@ -152,6 +173,7 @@ export function useSemestersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedSemesters = await loadSemesters();
 
       if (isCreatingNow) {
@@ -203,7 +225,7 @@ export function useSemestersPage() {
     isLoading,
     isSaving,
     loadSemesters,
-    onSelectSemester: selectEntity,
+    onSelectSemester: handleSelectSemester,
     searchText,
     selectedSemesterId: selectedId,
     setSearchText,
@@ -212,5 +234,6 @@ export function useSemestersPage() {
     sortKey,
     typeFilter,
     updateField,
+    validationErrors,
   };
 }

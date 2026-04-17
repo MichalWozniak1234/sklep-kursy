@@ -4,7 +4,7 @@ import { courseEditionApi } from "@/features/course-editions/api/courseEditionAp
 import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
-  getOrderValidationError,
+  getOrderValidationResult,
   getOrdersApiErrorMessage,
   toCreateOrderRequest,
   toOrderFormState,
@@ -47,6 +47,7 @@ export function useOrdersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -146,24 +147,42 @@ export function useOrdersPage() {
 
   const updateField = useCallback(
     <TField extends EditableOrderField>(field: TField, value: OrderFormState[TField]) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getOrderValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const updateItemField = useCallback(
     (index: number, field: EditableOrderItemField, value: string) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        items: currentFormState.items.map((item, itemIndex) =>
-          itemIndex === index ? { ...item, [field]: value } : item
-        ),
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          items: currentFormState.items.map((item, itemIndex) =>
+            itemIndex === index ? { ...item, [field]: value } : item
+          ),
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getOrderValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleAddItem = useCallback(() => {
@@ -188,17 +207,20 @@ export function useOrdersPage() {
 
   const handleSelectOrder = useCallback(
     (order: Order) => {
+      setValidationErrors({});
       selectEntity(order);
     },
     [selectEntity]
   );
 
   const handleCreate = useCallback(() => {
+    setValidationErrors({});
     resetSelection(true);
     setFormState(createEmptyOrderFormState());
   }, [resetSelection, setFormState]);
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     const restoredOrder = restoreFormState(orders);
     if (!restoredOrder) {
       setFormState(createEmptyOrderFormState());
@@ -206,12 +228,13 @@ export function useOrdersPage() {
   }, [orders, restoreFormState, setFormState]);
 
   const handleSave = useCallback(async () => {
-    const validationError = getOrderValidationError(formState);
+    const validationResult = getOrderValidationResult(formState);
     const isCreating = formState.id === null;
     const createdOrderSnapshot = isCreating ? toCreateOrderRequest(formState) : null;
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
       return;
     }
 
@@ -228,6 +251,7 @@ export function useOrdersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedOrders = await loadOrders();
 
       if (createdOrderSnapshot) {
@@ -341,5 +365,6 @@ export function useOrdersPage() {
     statusFilter,
     updateField,
     updateItemField,
+    validationErrors,
   };
 }

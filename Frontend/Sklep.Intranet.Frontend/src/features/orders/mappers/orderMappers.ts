@@ -8,6 +8,7 @@ import type {
 } from "@/features/orders/types/order";
 import type { UpdateOrderStatusRequest } from "@/features/orders/types/orderStatus";
 import type { OrderFormState } from "@/features/orders/types/orderForm";
+import { createValidationResult } from "@/utils/validation";
 
 export function toOrderFormState(order: Order): OrderFormState {
   return {
@@ -33,28 +34,17 @@ function toOrderItemRequests(formState: OrderFormState): OrderItemRequest[] {
   }));
 }
 
-export function getOrderValidationError(formState: OrderFormState) {
+export function getOrderValidationResult(formState: OrderFormState) {
   const parsedBuyerProfileId = Number(formState.buyerProfileId);
   const parsedDiscountAmount = Number(formState.discountAmount);
   const parsedStatus = Number(formState.status);
   const parsedItems = toOrderItemRequests(formState);
-
-  if (
-    Number.isNaN(parsedBuyerProfileId) ||
-    parsedBuyerProfileId <= 0 ||
-    Number.isNaN(parsedDiscountAmount) ||
-    parsedDiscountAmount < 0 ||
-    Number.isNaN(parsedStatus) ||
-    !formState.currency.trim()
-  ) {
-    return "Uzupełnij poprawnie kupującego, walutę, rabat i status zamówienia.";
-  }
-
-  if (!formState.orderedAt) {
-    return "Data zamówienia jest wymagana.";
-  }
-
-  if (
+  const buyerInvalid = Number.isNaN(parsedBuyerProfileId) || parsedBuyerProfileId <= 0;
+  const discountInvalid = Number.isNaN(parsedDiscountAmount) || parsedDiscountAmount < 0;
+  const statusInvalid = Number.isNaN(parsedStatus);
+  const currencyMissing = !formState.currency.trim();
+  const orderedAtMissing = !formState.orderedAt;
+  const itemsInvalid =
     parsedItems.length === 0 ||
     parsedItems.some(
       (item) =>
@@ -62,12 +52,30 @@ export function getOrderValidationError(formState: OrderFormState) {
         item.courseEditionId <= 0 ||
         Number.isNaN(item.quantity) ||
         item.quantity <= 0
-    )
-  ) {
-    return "Uzupełnij poprawnie pozycje zamówienia.";
-  }
+    );
 
-  return "";
+  return createValidationResult(
+    [
+      ["buyerProfileId", buyerInvalid ? "Wybierz kupującego." : null],
+      ["status", statusInvalid ? "Wybierz status zamówienia." : null],
+      ["currency", currencyMissing ? "Uzupełnij walutę." : null],
+      ["discountAmount", discountInvalid ? "Podaj poprawny rabat." : null],
+      ["orderedAt", orderedAtMissing ? "Uzupełnij datę zamówienia." : null],
+      ["items", itemsInvalid ? "Uzupełnij poprawnie pozycje zamówienia." : null],
+    ],
+    [
+      ...(buyerInvalid ? ["Kupujący"] : []),
+      ...(statusInvalid ? ["Status"] : []),
+      ...(currencyMissing ? ["Waluta"] : []),
+      ...(discountInvalid ? ["Rabat"] : []),
+      ...(orderedAtMissing ? ["Data zamówienia"] : []),
+      ...(itemsInvalid ? ["Pozycje zamówienia"] : []),
+    ]
+  );
+}
+
+export function getOrderValidationError(formState: OrderFormState) {
+  return getOrderValidationResult(formState).message;
 }
 
 export function toCreateOrderRequest(formState: OrderFormState): CreateOrderRequest {

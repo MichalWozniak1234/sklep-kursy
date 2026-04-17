@@ -5,6 +5,7 @@ import type {
   UpdateCategoryRequest,
 } from "@/features/categories/types/category";
 import type { CategoryFormState } from "@/features/categories/types/categoryForm";
+import { createValidationResult } from "@/utils/validation";
 
 export function toCategoryFormState(category: Category): CategoryFormState {
   return {
@@ -13,12 +14,17 @@ export function toCategoryFormState(category: Category): CategoryFormState {
   };
 }
 
-export function getCategoryValidationError(formState: CategoryFormState) {
-  if (!formState.name.trim()) {
-    return "Nazwa kategorii jest wymagana.";
-  }
+export function getCategoryValidationResult(formState: CategoryFormState) {
+  const nameMissing = !formState.name.trim();
 
-  return "";
+  return createValidationResult(
+    [["name", nameMissing ? "Uzupełnij nazwę kategorii." : null]],
+    nameMissing ? ["Nazwa"] : []
+  );
+}
+
+export function getCategoryValidationError(formState: CategoryFormState) {
+  return getCategoryValidationResult(formState).message;
 }
 
 export function toCreateCategoryRequest(

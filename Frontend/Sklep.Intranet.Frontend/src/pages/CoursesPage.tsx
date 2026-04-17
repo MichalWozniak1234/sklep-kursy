@@ -51,6 +51,7 @@ export default function CoursesPage() {
           onTabChange={coursePage.setActiveTab}
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
+          validationErrors={coursePage.validationErrors}
         />
       }
     />

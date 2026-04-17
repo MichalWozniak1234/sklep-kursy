@@ -48,6 +48,7 @@ export default function LecturersPage() {
           onDelete={() => void lecturerPage.handleDelete()}
           onSave={() => void lecturerPage.handleSave()}
           onUpdateField={lecturerPage.updateField}
+          validationErrors={lecturerPage.validationErrors}
         />
       }
     />

@@ -49,6 +49,7 @@ export default function BuyersPage() {
           onTabChange={buyerPage.setActiveTab}
           onUpdateField={buyerPage.updateField}
           selectedBuyer={buyerPage.selectedBuyer}
+          validationErrors={buyerPage.validationErrors}
         />
       }
     />

@@ -47,6 +47,7 @@ export default function CategoriesPage() {
           onDelete={() => void categoryPage.handleDelete()}
           onSave={() => void categoryPage.handleSave()}
           onUpdateField={categoryPage.updateField}
+          validationErrors={categoryPage.validationErrors}
         />
       }
     />

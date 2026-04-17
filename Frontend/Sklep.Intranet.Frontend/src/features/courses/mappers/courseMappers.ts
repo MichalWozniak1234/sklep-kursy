@@ -4,6 +4,7 @@ import type {
   UpdateCourseRequest,
 } from "@/features/courses/types/course";
 import type { CourseFormState } from "@/features/courses/types/courseForm";
+import { createValidationResult } from "@/utils/validation";
 
 interface ParsedCourseFormState {
   categoryId: number;
@@ -27,13 +28,28 @@ export function toCourseFormState(course: Course): CourseFormState {
   };
 }
 
+export function getCourseValidationResult(formState: CourseFormState) {
+  const parsedCategoryId = Number(formState.categoryId);
+  const codeMissing = !formState.code.trim();
+  const titleMissing = !formState.title.trim();
+  const categoryInvalid = Number.isNaN(parsedCategoryId) || parsedCategoryId <= 0;
+
+  return createValidationResult(
+    [
+      ["code", codeMissing ? "Uzupełnij kod kursu." : null],
+      ["title", titleMissing ? "Uzupełnij nazwę kursu." : null],
+      ["categoryId", categoryInvalid ? "Wybierz kategorię kursu." : null],
+    ],
+    [
+      ...(codeMissing ? ["Kod"] : []),
+      ...(titleMissing ? ["Nazwa"] : []),
+      ...(categoryInvalid ? ["Kategoria"] : []),
+    ]
+  );
+}
+
 export function getCourseValidationError(formState: CourseFormState) {
-  try {
-    parseCourseFormState(formState);
-    return null;
-  } catch {
-    return "Uzupełnij poprawnie kod, tytuł i kategorie kursu.";
-  }
+  return getCourseValidationResult(formState).message;
 }
 
 export function toCreateCourseRequest(

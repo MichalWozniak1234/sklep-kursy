@@ -5,6 +5,7 @@ import type {
   UpdateBuyerRequest,
 } from "@/features/buyers/types/buyer";
 import type { BuyerFormState } from "@/features/buyers/types/buyerForm";
+import { createValidationResult } from "@/utils/validation";
 
 export function toBuyerFormState(buyer: Buyer): BuyerFormState {
   return {
@@ -36,17 +37,30 @@ export function toBuyerFormState(buyer: Buyer): BuyerFormState {
   };
 }
 
-export function getBuyerValidationError(formState: BuyerFormState) {
-  if (
-    !formState.userName.trim() ||
-    !formState.email.trim() ||
-    !formState.firstName.trim() ||
-    !formState.lastName.trim()
-  ) {
-    return "Login, e-mail, imie i nazwisko są wymagane.";
-  }
+export function getBuyerValidationResult(formState: BuyerFormState) {
+  const userNameMissing = !formState.userName.trim();
+  const emailMissing = !formState.email.trim();
+  const firstNameMissing = !formState.firstName.trim();
+  const lastNameMissing = !formState.lastName.trim();
 
-  return "";
+  return createValidationResult(
+    [
+      ["userName", userNameMissing ? "Uzupełnij login." : null],
+      ["email", emailMissing ? "Uzupełnij adres e-mail." : null],
+      ["firstName", firstNameMissing ? "Uzupełnij imię." : null],
+      ["lastName", lastNameMissing ? "Uzupełnij nazwisko." : null],
+    ],
+    [
+      ...(userNameMissing ? ["Login"] : []),
+      ...(emailMissing ? ["E-mail"] : []),
+      ...(firstNameMissing ? ["Imię"] : []),
+      ...(lastNameMissing ? ["Nazwisko"] : []),
+    ]
+  );
+}
+
+export function getBuyerValidationError(formState: BuyerFormState) {
+  return getBuyerValidationResult(formState).message;
 }
 
 export function toCreateBuyerRequest(formState: BuyerFormState): CreateBuyerRequest {

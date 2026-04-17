@@ -16,7 +16,7 @@ import {
   type EditableCourseField,
 } from "@/features/courses/types/courseForm";
 import {
-  getCourseValidationError,
+  getCourseValidationResult,
   toCourseFormState,
   toCreateCourseRequest,
   toUpdateCourseRequest,
@@ -47,6 +47,7 @@ export function useCoursesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -136,25 +137,36 @@ export function useCoursesPage() {
 
   const updateFormField = useCallback(
     (field: EditableCourseField, value: string) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getCourseValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(courses);
   }, [courses, restoreFormState]);
 
   const handleCreate = useCallback(() => {
     setActiveTab("details");
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
   const handleSave = useCallback(async () => {
-    const validationError = getCourseValidationError(formState);
+    const validationResult = getCourseValidationResult(formState);
     const isCreating = formState.id === null;
     const createdCourseSnapshot = isCreating
       ? {
@@ -166,8 +178,10 @@ export function useCoursesPage() {
         }
       : null;
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
+      setActiveTab("details");
       return;
     }
 
@@ -182,6 +196,7 @@ export function useCoursesPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedCourses = await loadCourses();
 
       if (createdCourseSnapshot) {
@@ -205,6 +220,7 @@ export function useCoursesPage() {
   const handleSelectCourse = useCallback(
     (course: Course) => {
       setActiveTab("details");
+      setValidationErrors({});
       selectEntity(course);
     },
     [selectEntity]
@@ -260,6 +276,7 @@ export function useCoursesPage() {
     sortDirection,
     sortKey,
     updateFormField,
+    validationErrors,
     onSelectCourse: handleSelectCourse,
     successMessage,
   };

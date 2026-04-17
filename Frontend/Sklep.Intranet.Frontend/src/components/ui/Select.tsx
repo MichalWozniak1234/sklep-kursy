@@ -4,6 +4,7 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "onC
   children: ReactNode;
   label?: string;
   containerClassName?: string;
+  error?: string;
   onValueChange?: (value: string) => void;
 }
 
@@ -12,14 +13,20 @@ export default function Select({
   label,
   id,
   containerClassName,
+  error,
   onValueChange,
   className,
   ...props
 }: SelectProps) {
+  const selectClasses = [className, error ? "field-control-error" : ""]
+    .filter(Boolean)
+    .join(" ");
+
   const select = (
     <select
       id={id}
-      className={className}
+      aria-invalid={Boolean(error)}
+      className={selectClasses}
       onChange={(event) => onValueChange?.(event.target.value)}
       {...props}
     >
@@ -31,12 +38,15 @@ export default function Select({
     return select;
   }
 
-  const classes = ["field", containerClassName].filter(Boolean).join(" ");
+  const classes = ["field", error ? "field-has-error" : "", containerClassName]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className={classes}>
       <label htmlFor={id}>{label}</label>
       {select}
+      {error ? <span className="field-error">{error}</span> : null}
     </div>
   );
 }

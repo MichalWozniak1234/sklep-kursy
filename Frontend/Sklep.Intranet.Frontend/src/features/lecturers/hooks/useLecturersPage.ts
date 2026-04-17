@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
 import {
   getLecturersApiErrorMessage,
-  getLecturerValidationError,
+  getLecturerValidationResult,
   toCreateLecturerRequest,
   toLecturerFormState,
   toUpdateLecturerRequest,
@@ -45,6 +45,7 @@ export function useLecturersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -119,24 +120,43 @@ export function useLecturersPage() {
       field: TField,
       value: LecturerFormState[TField]
     ) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getLecturerValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(lecturers);
   }, [lecturers, restoreFormState]);
 
   const handleCreate = useCallback(() => {
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
+  const handleSelectLecturer = useCallback(
+    (lecturer: Lecturer) => {
+      setValidationErrors({});
+      selectEntity(lecturer);
+    },
+    [selectEntity]
+  );
+
   const handleSave = useCallback(async () => {
-    const validationError = getLecturerValidationError(formState);
+    const validationResult = getLecturerValidationResult(formState);
     const isCreating = formState.id === null;
     const createdLecturerSnapshot = isCreating
       ? {
@@ -146,8 +166,9 @@ export function useLecturersPage() {
         }
       : null;
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
       return;
     }
 
@@ -164,6 +185,7 @@ export function useLecturersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedLecturers = await loadLecturers();
 
       if (createdLecturerSnapshot) {
@@ -221,7 +243,7 @@ export function useLecturersPage() {
     isSaving,
     lastNameText,
     loadLecturers,
-    onSelectLecturer: selectEntity,
+    onSelectLecturer: handleSelectLecturer,
     searchText,
     selectedLecturerId: selectedId,
     setFirstNameText,
@@ -230,5 +252,6 @@ export function useLecturersPage() {
     sortDirection,
     sortKey,
     updateField,
+    validationErrors,
   };
 }

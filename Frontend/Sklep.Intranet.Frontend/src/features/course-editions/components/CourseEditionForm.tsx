@@ -1,4 +1,5 @@
 import Button from "@/components/ui/Button";
+import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
@@ -174,15 +175,14 @@ export default function CourseEditionForm({
           </div>
 
           <div className="form-grid-2">
-            <Select
+            <Checkbox
               id="courseEditionIsActive"
+              checked={formState.isActive === "true"}
               label="Aktywne"
-              onValueChange={(value) => onUpdateField("isActive", value)}
-              value={formState.isActive}
-            >
-              <option value="true">Tak</option>
-              <option value="false">Nie</option>
-            </Select>
+              onCheckedChange={(checked) =>
+                onUpdateField("isActive", checked ? "true" : "false")
+              }
+            />
 
             <Input
               id="courseEditionPrice"
@@ -208,36 +208,33 @@ export default function CourseEditionForm({
             />
           </div>
 
-          <div className="form-grid-3-xl">
-            <Select
+          <div className="form-grid-3-xl checkbox-row">
+            <Checkbox
               id="courseEditionIsCertified"
+              checked={formState.isCertified === "true"}
               label="Certyfikat"
-              onValueChange={(value) => onUpdateField("isCertified", value)}
-              value={formState.isCertified}
-            >
-              <option value="false">Nie</option>
-              <option value="true">Tak</option>
-            </Select>
+              onCheckedChange={(checked) =>
+                onUpdateField("isCertified", checked ? "true" : "false")
+              }
+            />
 
-            <Select
+            <Checkbox
               id="courseEditionIsTranscriptAvailable"
+              checked={formState.isTranscriptAvailable === "true"}
               label="Transkrypt"
-              onValueChange={(value) => onUpdateField("isTranscriptAvailable", value)}
-              value={formState.isTranscriptAvailable}
-            >
-              <option value="false">Nie</option>
-              <option value="true">Tak</option>
-            </Select>
+              onCheckedChange={(checked) =>
+                onUpdateField("isTranscriptAvailable", checked ? "true" : "false")
+              }
+            />
 
-            <Select
+            <Checkbox
               id="courseEditionIsSubsidized"
+              checked={formState.isSubsidized === "true"}
               label="Dofinansowanie"
-              onValueChange={(value) => onUpdateField("isSubsidized", value)}
-              value={formState.isSubsidized}
-            >
-              <option value="false">Nie</option>
-              <option value="true">Tak</option>
-            </Select>
+              onCheckedChange={(checked) =>
+                onUpdateField("isSubsidized", checked ? "true" : "false")
+              }
+            />
           </div>
         </section>
       ) : null}

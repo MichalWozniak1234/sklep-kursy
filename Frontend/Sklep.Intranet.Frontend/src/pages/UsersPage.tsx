@@ -60,6 +60,7 @@ export default function UsersPage() {
           onUnconfirmEmail={() => void userPage.handleUnconfirmEmail()}
           onUpdateField={userPage.updateField}
           selectedUser={userPage.selectedUser}
+          validationErrors={userPage.validationErrors}
         />
       }
     />

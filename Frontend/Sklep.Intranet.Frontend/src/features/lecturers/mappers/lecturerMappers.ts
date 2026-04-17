@@ -5,6 +5,7 @@ import type {
   UpdateLecturerRequest,
 } from "@/features/lecturers/types/lecturer";
 import type { LecturerFormState } from "@/features/lecturers/types/lecturerForm";
+import { createValidationResult } from "@/utils/validation";
 
 export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
   return {
@@ -15,12 +16,24 @@ export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
   };
 }
 
-export function getLecturerValidationError(formState: LecturerFormState) {
-  if (!formState.firstName.trim() || !formState.lastName.trim()) {
-    return "Imię i nazwisko prowadzącego są wymagane.";
-  }
+export function getLecturerValidationResult(formState: LecturerFormState) {
+  const firstNameMissing = !formState.firstName.trim();
+  const lastNameMissing = !formState.lastName.trim();
 
-  return "";
+  return createValidationResult(
+    [
+      ["firstName", firstNameMissing ? "Uzupełnij imię prowadzącego." : null],
+      ["lastName", lastNameMissing ? "Uzupełnij nazwisko prowadzącego." : null],
+    ],
+    [
+      ...(firstNameMissing ? ["Imię"] : []),
+      ...(lastNameMissing ? ["Nazwisko"] : []),
+    ]
+  );
+}
+
+export function getLecturerValidationError(formState: LecturerFormState) {
+  return getLecturerValidationResult(formState).message;
 }
 
 export function toCreateLecturerRequest(

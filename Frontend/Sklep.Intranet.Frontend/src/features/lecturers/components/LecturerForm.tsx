@@ -10,6 +10,7 @@ interface LecturerFormProps {
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: "titlePrefix" | "firstName" | "lastName", value: string) => void;
+  validationErrors: Record<string, string>;
 }
 
 export default function LecturerForm({
@@ -20,6 +21,7 @@ export default function LecturerForm({
   onDelete,
   onSave,
   onUpdateField,
+  validationErrors,
 }: LecturerFormProps) {
   if (formState.id === null && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -28,6 +30,7 @@ export default function LecturerForm({
   return (
     <div className="details-form">
       <Input
+        error={validationErrors.titlePrefix}
         id="titlePrefix"
         label="Tytul"
         onValueChange={(value) => onUpdateField("titlePrefix", value)}
@@ -35,6 +38,7 @@ export default function LecturerForm({
       />
 
       <Input
+        error={validationErrors.firstName}
         id="firstName"
         label="Imię"
         onValueChange={(value) => onUpdateField("firstName", value)}
@@ -42,6 +46,7 @@ export default function LecturerForm({
       />
 
       <Input
+        error={validationErrors.lastName}
         id="lastName"
         label="Nazwisko"
         onValueChange={(value) => onUpdateField("lastName", value)}

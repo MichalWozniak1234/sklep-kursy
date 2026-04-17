@@ -15,6 +15,7 @@ interface SemesterFormProps {
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: keyof SemesterFormState, value: string) => void;
+  validationErrors: Record<string, string>;
 }
 
 export default function SemesterForm({
@@ -25,6 +26,7 @@ export default function SemesterForm({
   onDelete,
   onSave,
   onUpdateField,
+  validationErrors,
 }: SemesterFormProps) {
   if (formState.id === null && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -59,6 +61,7 @@ export default function SemesterForm({
         </div>
 
         <Input
+          error={validationErrors.name}
           id="semesterName"
           label="Nazwa"
           onValueChange={(value) => onUpdateField("name", value)}
@@ -67,6 +70,7 @@ export default function SemesterForm({
 
         <div className="form-grid-2">
           <Select
+            error={validationErrors.type}
             id="semesterType"
             label="Typ"
             onValueChange={(value) => onUpdateField("type", value)}
@@ -80,6 +84,7 @@ export default function SemesterForm({
           </Select>
 
           <Input
+            error={validationErrors.academicYearStart}
             id="semesterAcademicYearStart"
             label="Rok akademicki od"
             onValueChange={(value) => onUpdateField("academicYearStart", value)}
@@ -90,6 +95,7 @@ export default function SemesterForm({
 
         <div className="form-grid-2">
           <Input
+            error={validationErrors.academicYearEnd}
             id="semesterAcademicYearEnd"
             label="Rok akademicki do"
             onValueChange={(value) => onUpdateField("academicYearEnd", value)}
@@ -106,6 +112,7 @@ export default function SemesterForm({
 
         <div className="form-grid-2">
           <Input
+            error={validationErrors.startDate}
             id="semesterStartDate"
             label="Data startu"
             onValueChange={(value) => onUpdateField("startDate", value)}
@@ -114,6 +121,7 @@ export default function SemesterForm({
           />
 
           <Input
+            error={validationErrors.endDate}
             id="semesterEndDate"
             label="Data zakonczenia"
             onValueChange={(value) => onUpdateField("endDate", value)}

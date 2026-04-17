@@ -5,6 +5,7 @@ import type {
   UpdateCourseEditionRequest,
 } from "@/features/course-editions/types/courseEdition";
 import type { CourseEditionFormState } from "@/features/course-editions/types/courseEditionForm";
+import { createValidationResult } from "@/utils/validation";
 
 interface ParsedCourseEditionFormState {
   courseId: number;
@@ -69,15 +70,111 @@ export function toCourseEditionFormState(courseEdition: CourseEdition): CourseEd
   };
 }
 
-export function getCourseEditionValidationError(formState: CourseEditionFormState) {
-  try {
-    parseCourseEditionFormState(formState);
-    return "";
-  } catch (error) {
-    return error instanceof Error
-      ? error.message
-      : "Uzupełnij poprawnie formularz wydania kursu.";
+export function getCourseEditionValidationResult(formState: CourseEditionFormState) {
+  const parsedCourseId = Number(formState.courseId);
+  const parsedSemesterId = Number(formState.semesterId);
+  const parsedStatus = Number(formState.status);
+  const parsedPrice = Number(formState.price);
+  const parsedCapacity = Number(formState.capacity);
+  const parsedMainLecturerId = Number(formState.mainLecturerId);
+  const durationValues = [
+    formState.totalDurationHours,
+    formState.lectureDurationHours,
+    formState.exerciseDurationHours,
+    formState.projectDurationHours,
+  ];
+  const hasEmptyDuration = durationValues.some((value) => !value.trim());
+  const hasInvalidDuration = durationValues.some((value) => {
+    if (!value.trim()) {
+      return false;
+    }
+
+    const parsedValue = Number(value.trim().replace(",", "."));
+    return !Number.isFinite(parsedValue) || parsedValue < 0;
+  });
+
+  let durationsMismatch = false;
+  if (!hasEmptyDuration && !hasInvalidDuration) {
+    const parsedTotalDuration = parseDurationHours(formState.totalDurationHours);
+    const parsedLectureDuration = parseDurationHours(formState.lectureDurationHours);
+    const parsedExerciseDuration = parseDurationHours(formState.exerciseDurationHours);
+    const parsedProjectDuration = parseDurationHours(formState.projectDurationHours);
+
+    durationsMismatch =
+      parsedTotalDuration !==
+      parsedLectureDuration + parsedExerciseDuration + parsedProjectDuration;
   }
+
+  return createValidationResult(
+    [
+      ["courseId", Number.isNaN(parsedCourseId) || parsedCourseId <= 0 ? "Wybierz kurs." : null],
+      ["semesterId", Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0 ? "Wybierz semestr." : null],
+      ["editionCode", !formState.editionCode.trim() ? "Uzupełnij kod wydania." : null],
+      ["status", Number.isNaN(parsedStatus) ? "Wybierz status wydania." : null],
+      ["price", Number.isNaN(parsedPrice) || parsedPrice < 0 ? "Podaj poprawną cenę." : null],
+      ["capacity", Number.isNaN(parsedCapacity) || parsedCapacity <= 0 ? "Podaj poprawny limit miejsc." : null],
+      ["startDate", !formState.startDate ? "Uzupełnij datę startu." : null],
+      ["endDate", !formState.endDate ? "Uzupełnij datę zakończenia." : null],
+      [
+        "mainLecturerId",
+        Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0
+          ? "Wybierz głównego prowadzącego."
+          : null,
+      ],
+      [
+        "totalDurationHours",
+        hasEmptyDuration
+          ? "Uzupełnij łączny czas trwania."
+          : hasInvalidDuration || durationsMismatch
+            ? "Popraw łączny czas trwania."
+            : null,
+      ],
+      [
+        "lectureDurationHours",
+        hasEmptyDuration
+          ? "Uzupełnij czas wykładów."
+          : hasInvalidDuration || durationsMismatch
+            ? "Popraw czas wykładów."
+            : null,
+      ],
+      [
+        "exerciseDurationHours",
+        hasEmptyDuration
+          ? "Uzupełnij czas ćwiczeń."
+          : hasInvalidDuration || durationsMismatch
+            ? "Popraw czas ćwiczeń."
+            : null,
+      ],
+      [
+        "projectDurationHours",
+        hasEmptyDuration
+          ? "Uzupełnij czas projektu."
+          : hasInvalidDuration || durationsMismatch
+            ? "Popraw czas projektu."
+            : null,
+      ],
+    ],
+    [
+      ...(Number.isNaN(parsedCourseId) || parsedCourseId <= 0 ? ["Kurs"] : []),
+      ...(Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0 ? ["Semestr"] : []),
+      ...(!formState.editionCode.trim() ? ["Kod wydania"] : []),
+      ...(Number.isNaN(parsedStatus) ? ["Status"] : []),
+      ...(Number.isNaN(parsedPrice) || parsedPrice < 0 ? ["Cena"] : []),
+      ...(Number.isNaN(parsedCapacity) || parsedCapacity <= 0 ? ["Limit miejsc"] : []),
+      ...(!formState.startDate ? ["Data startu"] : []),
+      ...(!formState.endDate ? ["Data zakończenia"] : []),
+      ...(Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0
+        ? ["Główny prowadzący"]
+        : []),
+      ...(hasEmptyDuration || hasInvalidDuration || durationsMismatch
+        ? ["Łączny czas", "Wykłady", "Ćwiczenia", "Projekt"]
+        : []),
+    ]
+  );
+}
+
+export function getCourseEditionValidationError(formState: CourseEditionFormState) {
+  return getCourseEditionValidationResult(formState).message;
 }
 
 export function toCreateCourseEditionRequest(
@@ -140,15 +237,15 @@ function parseCourseEditionFormState(
   }
 
   if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
-    throw new Error("Cena wydania kursu nie moźe być ujemna.");
+    throw new Error("Cena wydania kursu nie może być ujemna.");
   }
 
   if (Number.isNaN(parsedCapacity) || parsedCapacity <= 0) {
-    throw new Error("Limit miejsc musi byc wiekszy od zera.");
+    throw new Error("Limit miejsc musi być większy od zera.");
   }
 
   if (!formState.startDate || !formState.endDate) {
-    throw new Error("Daty rozpoczecia i zakonczenia są wymagane.");
+    throw new Error("Daty rozpoczęcia i zakończenia są wymagane.");
   }
 
   if (Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0) {
@@ -160,7 +257,7 @@ function parseCourseEditionFormState(
     parsedLectureDuration + parsedExerciseDuration + parsedProjectDuration
   ) {
     throw new Error(
-      "Laczny czas musi byc rowny sumie wykladow, cwiczen i projektu."
+      "Łączny czas musi być równy sumie wykładów, ćwiczeń i projektu."
     );
   }
 
@@ -214,7 +311,7 @@ function parseDurationHours(value: string) {
   const parsedHours = Number(normalizedValue);
 
   if (!Number.isFinite(parsedHours) || parsedHours < 0) {
-    throw new Error("Czasy trwania nie moga byc ujemne.");
+    throw new Error("Czasy trwania nie mogą być ujemne.");
   }
 
   return Math.round(parsedHours * 60);

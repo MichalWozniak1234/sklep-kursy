@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { userApi } from "@/features/users/api/userApi";
 import {
-  getCreateUserValidationError,
-  getPasswordValidationError,
+  getCreateUserValidationResult,
+  getPasswordValidationResult,
   getUserStatusLabel,
-  getUserValidationError,
+  getUserValidationResult,
   getUsersApiErrorMessage,
   toCreateUserRequest,
   toSetUserPasswordRequest,
@@ -51,6 +51,7 @@ export function useUsersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -140,17 +141,30 @@ export function useUsersPage() {
 
   const updateField = useCallback(
     <TField extends EditableUserField>(field: TField, value: UserFormState[TField]) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult =
+            nextFormState.id === null
+              ? getCreateUserValidationResult(nextFormState)
+              : getUserValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleSelectUser = useCallback(
     (user: User) => {
       setActiveTab("account");
+      setValidationErrors({});
       selectEntity(user);
     },
     [selectEntity]
@@ -158,18 +172,20 @@ export function useUsersPage() {
 
   const handleCreate = useCallback(() => {
     setActiveTab("account");
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(users);
   }, [restoreFormState, users]);
 
   const handleSave = useCallback(async () => {
-    const validationError =
+    const validationResult =
       formState.id === null
-        ? getCreateUserValidationError(formState)
-        : getUserValidationError(formState);
+        ? getCreateUserValidationResult(formState)
+        : getUserValidationResult(formState);
     const isCreating = formState.id === null;
     const createdUserSnapshot = isCreating
       ? {
@@ -178,8 +194,10 @@ export function useUsersPage() {
         }
       : null;
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
+      setActiveTab("account");
       return;
     }
 
@@ -196,6 +214,7 @@ export function useUsersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedUsers = await loadUsers();
 
       if (createdUserSnapshot) {
@@ -218,9 +237,11 @@ export function useUsersPage() {
       return;
     }
 
-    const validationError = getPasswordValidationError(formState);
-    if (validationError) {
-      setErrorMessage(validationError);
+    const validationResult = getPasswordValidationResult(formState);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
+      setActiveTab("security");
       return;
     }
 
@@ -233,6 +254,7 @@ export function useUsersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       setFormState((currentFormState) => ({
         ...currentFormState,
         password: "",
@@ -364,5 +386,6 @@ export function useUsersPage() {
     sortDirection,
     sortKey,
     updateField,
+    validationErrors,
   };
 }

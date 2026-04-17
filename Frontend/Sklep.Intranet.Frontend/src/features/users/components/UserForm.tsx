@@ -30,6 +30,7 @@ interface UserFormProps {
     value: UserFormState[TField]
   ) => void;
   selectedUser: User | null;
+  validationErrors: Record<string, string>;
 }
 
 const tabs: { key: UserTab; label: string }[] = [
@@ -56,6 +57,7 @@ export default function UserForm({
   onUnconfirmEmail,
   onUpdateField,
   selectedUser,
+  validationErrors,
 }: UserFormProps) {
   if (!selectedUser && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -107,12 +109,14 @@ export default function UserForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.userName}
               id="userName"
               label="Login"
               onValueChange={(value) => onUpdateField("userName", value)}
               value={formState.userName}
             />
             <Input
+              error={validationErrors.email}
               id="email"
               label="E-mail"
               onValueChange={(value) => onUpdateField("email", value)}
@@ -140,6 +144,7 @@ export default function UserForm({
           {formState.id === null ? (
             <div className="form-grid-2">
               <Input
+                error={validationErrors.password}
                 id="password"
                 label="Hasło"
                 onValueChange={(value) => onUpdateField("password", value)}
@@ -147,6 +152,7 @@ export default function UserForm({
                 value={formState.password}
               />
               <Input
+                error={validationErrors.confirmPassword}
                 id="confirmPassword"
                 label="Potwierdz hasło"
                 onValueChange={(value) => onUpdateField("confirmPassword", value)}
@@ -169,6 +175,7 @@ export default function UserForm({
             <>
               <div className="form-grid-2">
                 <Input
+                  error={activeTab === "security" ? validationErrors.password : undefined}
                   id="securityPassword"
                   label="Nowe hasło"
                   onValueChange={(value) => onUpdateField("password", value)}
@@ -176,6 +183,7 @@ export default function UserForm({
                   value={formState.password}
                 />
                 <Input
+                  error={activeTab === "security" ? validationErrors.confirmPassword : undefined}
                   id="securityConfirmPassword"
                   label="Potwierdz hasło"
                   onValueChange={(value) => onUpdateField("confirmPassword", value)}

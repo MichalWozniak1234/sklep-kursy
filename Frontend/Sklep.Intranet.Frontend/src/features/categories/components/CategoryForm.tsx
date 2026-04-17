@@ -10,6 +10,7 @@ interface CategoryFormProps {
   onDelete: () => void;
   onSave: () => void;
   onUpdateField: (field: "name", value: string) => void;
+  validationErrors: Record<string, string>;
 }
 
 export default function CategoryForm({
@@ -20,6 +21,7 @@ export default function CategoryForm({
   onDelete,
   onSave,
   onUpdateField,
+  validationErrors,
 }: CategoryFormProps) {
   if (formState.id === null && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -28,6 +30,7 @@ export default function CategoryForm({
   return (
     <div className="details-form">
       <Input
+        error={validationErrors.name}
         id="name"
         label="Nazwa"
         onValueChange={(value) => onUpdateField("name", value)}

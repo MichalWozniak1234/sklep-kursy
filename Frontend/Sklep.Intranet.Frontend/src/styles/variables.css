@@ -17,4 +17,9 @@
   --font-size-sm: 12px;
   --font-size-md: 16px;
   --font-size-lg: 32px;
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
 }

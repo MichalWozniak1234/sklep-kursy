@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryApi } from "@/features/categories/api/categoryApi";
 import {
   getCategoriesApiErrorMessage,
-  getCategoryValidationError,
+  getCategoryValidationResult,
   toCategoryFormState,
   toCreateCategoryRequest,
   toUpdateCategoryRequest,
@@ -42,6 +42,7 @@ export function useCategoriesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -117,29 +118,49 @@ export function useCategoriesPage() {
       field: TField,
       value: CategoryFormState[TField]
     ) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getCategoryValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(categories);
   }, [categories, restoreFormState]);
 
   const handleCreate = useCallback(() => {
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
+  const handleSelectCategory = useCallback(
+    (category: Category) => {
+      setValidationErrors({});
+      selectEntity(category);
+    },
+    [selectEntity]
+  );
+
   const handleSave = useCallback(async () => {
-    const validationError = getCategoryValidationError(formState);
+    const validationResult = getCategoryValidationResult(formState);
     const isCreating = formState.id === null;
     const createdCategoryName = formState.name.trim();
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
       return;
     }
 
@@ -156,6 +177,7 @@ export function useCategoriesPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedCategories = await loadCategories();
 
       if (isCreating) {
@@ -224,6 +246,7 @@ export function useCategoriesPage() {
     sortKey,
     startsWith,
     updateField,
-    onSelectCategory: selectEntity,
+    validationErrors,
+    onSelectCategory: handleSelectCategory,
   };
 }

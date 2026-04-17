@@ -56,6 +56,7 @@ export default function OrdersPage() {
           onUpdateItemField={orderPage.updateItemField}
           onUpdateStatus={() => void orderPage.handleUpdateStatus()}
           selectedOrder={orderPage.selectedOrder}
+          validationErrors={orderPage.validationErrors}
         />
       }
     />

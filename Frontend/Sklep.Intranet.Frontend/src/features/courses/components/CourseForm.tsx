@@ -1,4 +1,5 @@
 import Button from "@/components/ui/Button";
+import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import TextArea from "@/components/ui/TextArea";
@@ -22,6 +23,7 @@ interface CourseFormProps {
   onTabChange: (tab: CourseTab) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   selectedCourse: Course | null;
+  validationErrors: Record<string, string>;
 }
 
 const tabs: { key: CourseTab; label: string }[] = [
@@ -41,6 +43,7 @@ export default function CourseForm({
   onTabChange,
   onUpdateField,
   selectedCourse,
+  validationErrors,
 }: CourseFormProps) {
   if (!selectedCourse && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -87,6 +90,7 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.code}
               id="code"
               label="Kod"
               onValueChange={(value) => onUpdateField("code", value)}
@@ -94,6 +98,7 @@ export default function CourseForm({
             />
 
             <Input
+              error={validationErrors.title}
               id="title"
               label="Nazwa"
               onValueChange={(value) => onUpdateField("title", value)}
@@ -102,6 +107,7 @@ export default function CourseForm({
           </div>
 
           <TextArea
+            error={validationErrors.description}
             id="description"
             label="Opis"
             onValueChange={(value) => onUpdateField("description", value)}
@@ -110,6 +116,7 @@ export default function CourseForm({
           />
 
           <Select
+            error={validationErrors.categoryId}
             id="categoryId"
             label="Kategoria"
             onValueChange={(value) => onUpdateField("categoryId", value)}
@@ -123,15 +130,14 @@ export default function CourseForm({
             ))}
           </Select>
 
-          <Select
+          <Checkbox
             id="isPromoted"
+            checked={formState.isPromoted === "true"}
             label="Promowany"
-            onValueChange={(value) => onUpdateField("isPromoted", value)}
-            value={formState.isPromoted}
-          >
-            <option value="false">Nie</option>
-            <option value="true">Tak</option>
-          </Select>
+            onCheckedChange={(checked) =>
+              onUpdateField("isPromoted", checked ? "true" : "false")
+            }
+          />
         </section>
       ) : null}
 

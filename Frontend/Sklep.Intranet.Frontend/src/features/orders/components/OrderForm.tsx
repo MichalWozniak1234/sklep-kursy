@@ -40,6 +40,7 @@ interface OrderFormProps {
   ) => void;
   onUpdateStatus: () => void;
   selectedOrder: Order | null;
+  validationErrors: Record<string, string>;
 }
 
 export default function OrderForm({
@@ -59,6 +60,7 @@ export default function OrderForm({
   onUpdateItemField,
   onUpdateStatus,
   selectedOrder,
+  validationErrors,
 }: OrderFormProps) {
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -80,6 +82,7 @@ export default function OrderForm({
           value={formState.orderNumber || "(generowany automatycznie)"}
         />
         <Select
+          error={validationErrors.buyerProfileId}
           id="buyerProfileId"
           label="Kupujący"
           onValueChange={(value) => onUpdateField("buyerProfileId", value)}
@@ -97,6 +100,7 @@ export default function OrderForm({
 
       <div className="form-grid-2">
         <Select
+          error={validationErrors.status}
           id="status"
           label="Status"
           onValueChange={(value) => onUpdateField("status", value)}
@@ -109,6 +113,7 @@ export default function OrderForm({
           ))}
         </Select>
         <Input
+          error={validationErrors.currency}
           id="currency"
           label="Waluta"
           onValueChange={(value) => onUpdateField("currency", value)}
@@ -119,6 +124,7 @@ export default function OrderForm({
 
       <div className="form-grid-2">
         <Input
+          error={validationErrors.orderedAt}
           id="orderedAt"
           label="Data zamówienia"
           onValueChange={(value) => onUpdateField("orderedAt", value)}
@@ -127,6 +133,7 @@ export default function OrderForm({
           disabled={isEditingLocked}
         />
         <Input
+          error={validationErrors.paidAt}
           id="paidAt"
           label="Data płatności"
           onValueChange={(value) => onUpdateField("paidAt", value)}
@@ -136,6 +143,7 @@ export default function OrderForm({
       </div>
 
       <Input
+        error={validationErrors.discountAmount}
         id="discountAmount"
         label="Rabat"
         onValueChange={(value) => onUpdateField("discountAmount", value)}
@@ -143,12 +151,13 @@ export default function OrderForm({
         disabled={isEditingLocked}
       />
 
-      <div className="field">
+      <div className={`field ${validationErrors.items ? "field-has-error" : ""}`}>
         <label>Pozycje zamówienia</label>
         <div className="filters-stack">
           {formState.items.map((item, index) => (
             <div key={index} className="form-grid-2">
               <Select
+                error={validationErrors.items}
                 onValueChange={(value) =>
                   onUpdateItemField(index, "courseEditionId", value)
                 }
@@ -171,6 +180,7 @@ export default function OrderForm({
               </Select>
               <div className="actions-row">
                 <Input
+                  error={validationErrors.items}
                   onValueChange={(value) => onUpdateItemField(index, "quantity", value)}
                   value={item.quantity}
                   disabled={isEditingLocked}
@@ -191,6 +201,7 @@ export default function OrderForm({
             </Button>
           </div>
         </div>
+        {validationErrors.items ? <span className="field-error">{validationErrors.items}</span> : null}
       </div>
 
       {selectedOrder ? (

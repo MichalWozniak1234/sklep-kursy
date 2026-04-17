@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
 import {
   getBuyersApiErrorMessage,
-  getBuyerValidationError,
+  getBuyerValidationResult,
   toBuyerFormState,
   toCreateBuyerRequest,
   toUpdateBuyerRequest,
@@ -42,6 +42,7 @@ export function useBuyersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
@@ -119,17 +120,27 @@ export function useBuyersPage() {
 
   const updateField = useCallback(
     <TField extends EditableBuyerField>(field: TField, value: BuyerFormState[TField]) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        [field]: value,
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          [field]: value,
+        };
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getBuyerValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleSelectBuyer = useCallback(
     (buyer: Buyer) => {
       setActiveTab("personal");
+      setValidationErrors({});
       selectEntity(buyer);
     },
     [selectEntity]
@@ -137,15 +148,17 @@ export function useBuyersPage() {
 
   const handleCreate = useCallback(() => {
     setActiveTab("personal");
+    setValidationErrors({});
     resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
+    setValidationErrors({});
     restoreFormState(buyers);
   }, [buyers, restoreFormState]);
 
   const handleSave = useCallback(async () => {
-    const validationError = getBuyerValidationError(formState);
+    const validationResult = getBuyerValidationResult(formState);
     const isCreating = formState.id === null;
     const createdBuyerSnapshot = isCreating
       ? {
@@ -156,8 +169,17 @@ export function useBuyersPage() {
         }
       : null;
 
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (validationResult.message) {
+      setValidationErrors(validationResult.fieldErrors);
+      setErrorMessage(validationResult.message);
+      if (
+        validationResult.fieldErrors.firstName ||
+        validationResult.fieldErrors.lastName
+      ) {
+        setActiveTab("personal");
+      } else if (validationResult.fieldErrors.userName || validationResult.fieldErrors.email) {
+        setActiveTab("account");
+      }
       return;
     }
 
@@ -174,6 +196,7 @@ export function useBuyersPage() {
     });
 
     if (wasSaved) {
+      setValidationErrors({});
       const loadedBuyers = await loadBuyers();
 
       if (createdBuyerSnapshot) {
@@ -246,5 +269,6 @@ export function useBuyersPage() {
     sortKey,
     statusFilter,
     updateField,
+    validationErrors,
   };
 }

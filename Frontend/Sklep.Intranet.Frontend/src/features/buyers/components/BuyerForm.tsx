@@ -25,6 +25,7 @@ interface BuyerFormProps {
     value: BuyerFormState[TField]
   ) => void;
   selectedBuyer: Buyer | null;
+  validationErrors: Record<string, string>;
 }
 
 const tabs: { key: BuyerTab; label: string }[] = [
@@ -45,6 +46,7 @@ export default function BuyerForm({
   onTabChange,
   onUpdateField,
   selectedBuyer,
+  validationErrors,
 }: BuyerFormProps) {
   if (!selectedBuyer && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -93,30 +95,35 @@ export default function BuyerForm({
 
           <div className="form-grid-2 form-grid-3-xl">
             <Input
+              error={validationErrors.firstName}
               id="firstName"
               label="Imię"
               onValueChange={(value) => onUpdateField("firstName", value)}
               value={formState.firstName}
             />
             <Input
+              error={validationErrors.middleName}
               id="middleName"
               label="Drugie imie"
               onValueChange={(value) => onUpdateField("middleName", value)}
               value={formState.middleName}
             />
             <Input
+              error={validationErrors.lastName}
               id="lastName"
               label="Nazwisko"
               onValueChange={(value) => onUpdateField("lastName", value)}
               value={formState.lastName}
             />
             <Input
+              error={validationErrors.pesel}
               id="pesel"
               label="PESEL"
               onValueChange={(value) => onUpdateField("pesel", value)}
               value={formState.pesel}
             />
             <Select
+              error={validationErrors.gender}
               id="gender"
               label="Plec"
               onValueChange={(value) => onUpdateField("gender", value)}
@@ -129,6 +136,7 @@ export default function BuyerForm({
               ))}
             </Select>
             <Input
+              error={validationErrors.birthDate}
               id="birthDate"
               label="Data urodzenia"
               onValueChange={(value) => onUpdateField("birthDate", value)}
@@ -136,18 +144,21 @@ export default function BuyerForm({
               value={formState.birthDate}
             />
             <Input
+              error={validationErrors.contactPhoneNumber}
               id="contactPhoneNumber"
               label="Telefon"
               onValueChange={(value) => onUpdateField("contactPhoneNumber", value)}
               value={formState.contactPhoneNumber}
             />
             <Input
+              error={validationErrors.contactEmail}
               id="contactEmail"
               label="E-mail kontaktowy"
               onValueChange={(value) => onUpdateField("contactEmail", value)}
               value={formState.contactEmail}
             />
             <Select
+              error={validationErrors.identityDocumentType}
               id="identityDocumentType"
               label="Typ dokumentu"
               onValueChange={(value) => onUpdateField("identityDocumentType", value)}
@@ -160,6 +171,7 @@ export default function BuyerForm({
               ))}
             </Select>
             <Input
+              error={validationErrors.identityDocumentNumber}
               containerClassName="field-wide"
               id="identityDocumentNumber"
               label="Numer dokumentu"
@@ -179,42 +191,49 @@ export default function BuyerForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.country}
               id="country"
               label="Kraj"
               onValueChange={(value) => onUpdateField("country", value)}
               value={formState.country}
             />
             <Input
+              error={validationErrors.city}
               id="city"
               label="Miasto"
               onValueChange={(value) => onUpdateField("city", value)}
               value={formState.city}
             />
             <Input
+              error={validationErrors.street}
               id="street"
               label="Ulica"
               onValueChange={(value) => onUpdateField("street", value)}
               value={formState.street}
             />
             <Input
+              error={validationErrors.houseNumber}
               id="houseNumber"
               label="Nr domu"
               onValueChange={(value) => onUpdateField("houseNumber", value)}
               value={formState.houseNumber}
             />
             <Input
+              error={validationErrors.apartmentNumber}
               id="apartmentNumber"
               label="Nr lokalu"
               onValueChange={(value) => onUpdateField("apartmentNumber", value)}
               value={formState.apartmentNumber}
             />
             <Input
+              error={validationErrors.postalCode}
               id="postalCode"
               label="Kod pocztowy"
               onValueChange={(value) => onUpdateField("postalCode", value)}
               value={formState.postalCode}
             />
             <Input
+              error={validationErrors.postOffice}
               containerClassName="field-wide"
               id="postOffice"
               label="Poczta"
@@ -234,12 +253,14 @@ export default function BuyerForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.userName}
               id="userName"
               label="Login"
               onValueChange={(value) => onUpdateField("userName", value)}
               value={formState.userName}
             />
             <Input
+              error={validationErrors.email}
               id="email"
               label="E-mail"
               onValueChange={(value) => onUpdateField("email", value)}

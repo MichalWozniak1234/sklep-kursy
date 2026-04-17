@@ -46,6 +46,7 @@ export default function SemestersPage() {
           onDelete={() => void semesterPage.handleDelete()}
           onSave={() => void semesterPage.handleSave()}
           onUpdateField={semesterPage.updateField}
+          validationErrors={semesterPage.validationErrors}
         />
       }
     />

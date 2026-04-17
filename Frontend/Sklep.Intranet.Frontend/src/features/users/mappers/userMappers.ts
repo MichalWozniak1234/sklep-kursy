@@ -6,6 +6,7 @@ import type {
   User,
 } from "@/features/users/types/user";
 import type { UserFormState } from "@/features/users/types/userForm";
+import { createValidationResult } from "@/utils/validation";
 
 export function toUserFormState(user: User): UserFormState {
   return {
@@ -22,47 +23,113 @@ export function toUserFormState(user: User): UserFormState {
 
 export function getUserStatusLabel(user: Pick<UserFormState, "isActive" | "isDeleted">) {
   if (user.isDeleted) {
-    return "Usuńiety";
+    return "Usunięty";
   }
 
   return user.isActive ? "Aktywny" : "Nieaktywny";
 }
 
-export function getUserValidationError(formState: UserFormState) {
-  if (!formState.userName.trim() || !formState.email.trim()) {
-    return "Login i e-mail są wymagane.";
-  }
+export function getUserValidationResult(formState: UserFormState) {
+  const userNameMissing = !formState.userName.trim();
+  const emailMissing = !formState.email.trim();
 
-  return "";
+  return createValidationResult(
+    [
+      ["userName", userNameMissing ? "Uzupełnij login." : null],
+      ["email", emailMissing ? "Uzupełnij adres e-mail." : null],
+    ],
+    [
+      ...(userNameMissing ? ["Login"] : []),
+      ...(emailMissing ? ["E-mail"] : []),
+    ]
+  );
+}
+
+export function getUserValidationError(formState: UserFormState) {
+  return getUserValidationResult(formState).message;
+}
+
+export function getCreateUserValidationResult(formState: UserFormState) {
+  const baseResult = getUserValidationResult(formState);
+  const passwordMissing = !formState.password;
+  const confirmPasswordMissing = !formState.confirmPassword;
+  const passwordsMismatch =
+    !passwordMissing &&
+    !confirmPasswordMissing &&
+    formState.password !== formState.confirmPassword;
+
+  return createValidationResult(
+    [
+      ["userName", baseResult.fieldErrors.userName ?? null],
+      ["email", baseResult.fieldErrors.email ?? null],
+      [
+        "password",
+        passwordMissing
+          ? "Uzupełnij hasło."
+          : passwordsMismatch
+            ? "Hasła nie są takie same."
+            : null,
+      ],
+      [
+        "confirmPassword",
+        confirmPasswordMissing
+          ? "Uzupełnij potwierdzenie hasła."
+          : passwordsMismatch
+            ? "Hasła nie są takie same."
+            : null,
+      ],
+    ],
+    [
+      ...("userName" in baseResult.fieldErrors ? ["Login"] : []),
+      ...("email" in baseResult.fieldErrors ? ["E-mail"] : []),
+      ...(passwordMissing ? ["Hasło"] : []),
+      ...(confirmPasswordMissing ? ["Potwierdzenie hasła"] : []),
+      ...(passwordsMismatch ? ["Hasło", "Potwierdzenie hasła"] : []),
+    ]
+  );
 }
 
 export function getCreateUserValidationError(formState: UserFormState) {
-  const baseValidationError = getUserValidationError(formState);
-  if (baseValidationError) {
-    return baseValidationError;
-  }
+  return getCreateUserValidationResult(formState).message;
+}
 
-  if (!formState.password || !formState.confirmPassword) {
-    return "Hasło i potwierdzenie hasła są wymagane przy tworzeniu.";
-  }
+export function getPasswordValidationResult(formState: UserFormState) {
+  const passwordMissing = !formState.password;
+  const confirmPasswordMissing = !formState.confirmPassword;
+  const passwordsMismatch =
+    !passwordMissing &&
+    !confirmPasswordMissing &&
+    formState.password !== formState.confirmPassword;
 
-  if (formState.password !== formState.confirmPassword) {
-    return "Hasla nie są takie same.";
-  }
-
-  return "";
+  return createValidationResult(
+    [
+      [
+        "password",
+        passwordMissing
+          ? "Uzupełnij nowe hasło."
+          : passwordsMismatch
+            ? "Hasła nie są takie same."
+            : null,
+      ],
+      [
+        "confirmPassword",
+        confirmPasswordMissing
+          ? "Uzupełnij potwierdzenie hasła."
+          : passwordsMismatch
+            ? "Hasła nie są takie same."
+            : null,
+      ],
+    ],
+    [
+      ...(passwordMissing ? ["Hasło"] : []),
+      ...(confirmPasswordMissing ? ["Potwierdzenie hasła"] : []),
+      ...(passwordsMismatch ? ["Hasło", "Potwierdzenie hasła"] : []),
+    ]
+  );
 }
 
 export function getPasswordValidationError(formState: UserFormState) {
-  if (!formState.password || !formState.confirmPassword) {
-    return "Podaj nowe hasło i jego potwierdzenie.";
-  }
-
-  if (formState.password !== formState.confirmPassword) {
-    return "Hasla nie są takie same.";
-  }
-
-  return "";
+  return getPasswordValidationResult(formState).message;
 }
 
 export function toCreateUserRequest(formState: UserFormState): CreateUserRequest {
