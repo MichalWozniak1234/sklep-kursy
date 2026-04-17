@@ -9,9 +9,10 @@ public class SklepDbContext : DbContext
     {
     }
 
+    public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Course> Courses => Set<Course>();
-    public DbSet<CourseEdition> CourseEditions => Set<CourseEdition>();
-    public DbSet<CourseEditionLecturer> CourseEditionLecturers => Set<CourseEditionLecturer>();
+    public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
+    public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
@@ -26,8 +27,8 @@ public class SklepDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<CourseEdition>()
-            .Property(courseEdition => courseEdition.Price)
+        modelBuilder.Entity<Course>()
+            .Property(course => course.Price)
             .HasPrecision(10, 2);
 
         modelBuilder.Entity<Order>()
@@ -70,13 +71,18 @@ public class SklepDbContext : DbContext
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
 
+        modelBuilder.Entity<Subject>()
+            .HasIndex(subject => subject.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<Course>()
             .HasIndex(course => course.Code)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasIndex(courseEdition => courseEdition.EditionCode)
+        modelBuilder.Entity<CourseDeliveryForm>()
+            .HasIndex(courseDeliveryForm => courseDeliveryForm.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -85,8 +91,13 @@ public class SklepDbContext : DbContext
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasIndex(assignment => new { assignment.CourseEditionId, assignment.RoleType })
+        modelBuilder.Entity<CourseDelivery>()
+            .HasIndex(courseDelivery => new
+            {
+                courseDelivery.CourseId,
+                courseDelivery.CourseDeliveryFormId,
+                courseDelivery.SortOrder
+            })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -96,34 +107,46 @@ public class SklepDbContext : DbContext
             .HasForeignKey<BuyerProfile>(profile => profile.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasOne(courseEdition => courseEdition.Course)
-            .WithMany(course => course.Editions)
-            .HasForeignKey(courseEdition => courseEdition.CourseId)
+        modelBuilder.Entity<Subject>()
+            .HasOne(subject => subject.Category)
+            .WithMany(category => category.Subjects)
+            .HasForeignKey(subject => subject.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasOne(courseEdition => courseEdition.Semester)
-            .WithMany(semester => semester.CourseEditions)
-            .HasForeignKey(courseEdition => courseEdition.SemesterId)
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.Subject)
+            .WithMany(subject => subject.Courses)
+            .HasForeignKey(course => course.SubjectId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasOne(assignment => assignment.CourseEdition)
-            .WithMany(courseEdition => courseEdition.LecturerAssignments)
-            .HasForeignKey(assignment => assignment.CourseEditionId)
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.Semester)
+            .WithMany(semester => semester.Courses)
+            .HasForeignKey(course => course.SemesterId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasOne(assignment => assignment.Lecturer)
-            .WithMany(lecturer => lecturer.CourseEditionLecturers)
-            .HasForeignKey(assignment => assignment.LecturerId)
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.Course)
+            .WithMany(course => course.Deliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.CourseDeliveryForm)
+            .WithMany(courseDeliveryForm => courseDeliveryForm.CourseDeliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.CourseDeliveryFormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.Lecturer)
+            .WithMany(lecturer => lecturer.CourseDeliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.LecturerId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
-            .HasOne(meeting => meeting.CourseEdition)
-            .WithMany(courseEdition => courseEdition.Meetings)
-            .HasForeignKey(meeting => meeting.CourseEditionId)
+            .HasOne(meeting => meeting.Course)
+            .WithMany(course => course.Meetings)
+            .HasForeignKey(meeting => meeting.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
@@ -169,9 +192,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<OrderItem>()
-            .HasOne(orderItem => orderItem.CourseEdition)
-            .WithMany(courseEdition => courseEdition.OrderItems)
-            .HasForeignKey(orderItem => orderItem.CourseEditionId)
+            .HasOne(orderItem => orderItem.Course)
+            .WithMany(course => course.OrderItems)
+            .HasForeignKey(orderItem => orderItem.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Payment>()
@@ -187,9 +210,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()
-            .HasOne(enrollment => enrollment.CourseEdition)
-            .WithMany(courseEdition => courseEdition.Enrollments)
-            .HasForeignKey(enrollment => enrollment.CourseEditionId)
+            .HasOne(enrollment => enrollment.Course)
+            .WithMany(course => course.Enrollments)
+            .HasForeignKey(enrollment => enrollment.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()

@@ -1,6 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
-using Sklep.Models.Requests.Courses;
+using Sklep.Models.Requests.Course;
 
 namespace Sklep.Intranet.Controllers;
 
@@ -38,8 +38,15 @@ public class CoursesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCourseRequest request)
     {
-        await _courseService.CreateCourse(request);
-        return Ok();
+        try
+        {
+            await _courseService.CreateCourse(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpPut("{id:int}")]
@@ -50,8 +57,15 @@ public class CoursesController : ControllerBase
             return BadRequest();
         }
 
-        await _courseService.UpdateCourse(request);
-        return Ok();
+        try
+        {
+            await _courseService.UpdateCourse(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpDelete("{id:int}")]

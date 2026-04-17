@@ -35,7 +35,7 @@ export default function UserFilters({
 }: UserFiltersProps) {
   return (
     <div className="filters-stack">
-      <div className="filters-grid filters-grid-courses">
+      <div className="filters-grid filters-grid-subjects">
         <Input
           containerClassName="field-wide"
           id="userSearchText"
@@ -100,3 +100,4 @@ export default function UserFilters({
     </div>
   );
 }
+

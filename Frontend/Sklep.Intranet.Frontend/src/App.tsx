@@ -6,7 +6,7 @@ import AppShell, {
 } from "@/components/common/AppShell";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
-import CourseEditionsPage from "./pages/CourseEditionsPage";
+import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
@@ -15,11 +15,13 @@ import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import SemestersPage from "./pages/SemestersPage";
+import SubjectsPage from "./pages/SubjectsPage";
 import UsersPage from "./pages/UsersPage";
 
 type ModulePageKey =
+  | "subjects"
   | "courses"
-  | "course-editions"
+  | "course-delivery-forms"
   | "categories"
   | "lecturers"
   | "buyers"
@@ -33,40 +35,44 @@ type ModulePageKey =
 type AppPageKey = "home" | ModulePageKey;
 
 const modulePages: Record<ModulePageKey, { label: string; render: () => ReactElement }> = {
+  subjects: {
+    label: "Przedmioty",
+    render: () => <SubjectsPage />,
+  },
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
   },
-  "course-editions": {
-    label: "Wydania kursów",
-    render: () => <CourseEditionsPage />,
+  "course-delivery-forms": {
+    label: "Formy realizacji",
+    render: () => <CourseDeliveryFormsPage />,
   },
   categories: {
     label: "Kategorie",
     render: () => <CategoriesPage />,
   },
   lecturers: {
-    label: "Prowadzący",
+    label: "Prowadzacy",
     render: () => <LecturersPage />,
   },
   buyers: {
-    label: "Kupujący",
+    label: "Kupujacy",
     render: () => <BuyersPage />,
   },
   users: {
-    label: "Użytkownicy",
+    label: "Uzytkownicy",
     render: () => <UsersPage />,
   },
   orders: {
-    label: "Zamówienia",
+    label: "Zamowienia",
     render: () => <OrdersPage />,
   },
   "order-items": {
-    label: "Pozycje zamówień",
+    label: "Pozycje zamowien",
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Płatności",
+    label: "Platnosci",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -87,10 +93,11 @@ function getPageFromHash(): AppPageKey {
   }
 
   if (
+    hash === "subjects" ||
+    hash === "courses" ||
+    hash === "course-delivery-forms" ||
     hash === "categories" ||
     hash === "lecturers" ||
-    hash === "courses" ||
-    hash === "course-editions" ||
     hash === "buyers" ||
     hash === "users" ||
     hash === "orders" ||
@@ -133,14 +140,20 @@ export default function App() {
       key: "offer",
       label: "Oferta",
       items: navigationItems.filter((item) =>
-        ["courses", "course-editions", "categories", "lecturers", "enrollments", "semesters"].includes(
-          item.key
-        )
+        [
+          "subjects",
+          "courses",
+          "course-delivery-forms",
+          "categories",
+          "lecturers",
+          "enrollments",
+          "semesters",
+        ].includes(item.key)
       ),
     },
     {
       key: "sales",
-      label: "Sprzedaż",
+      label: "Sprzedaz",
       items: navigationItems.filter((item) =>
         ["buyers", "orders", "order-items", "payments"].includes(item.key)
       ),
@@ -153,22 +166,24 @@ export default function App() {
   ];
 
   const activeView =
-    activePage === "home" ? <HomePage navigationItems={navigationItems} /> : modulePages[activePage].render();
+    activePage === "home"
+      ? <HomePage navigationItems={navigationItems} />
+      : modulePages[activePage].render();
 
   const breadcrumbs =
     activePage === "home" ? (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona główna
+          Strona glowna
         </a>{" "}
-        / Moduły
+        / Moduly
       </>
     ) : (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona główna
+          Strona glowna
         </a>{" "}
-        / Zarządzanie / {modulePages[activePage].label}
+        / Zarzadzanie / {modulePages[activePage].label}
       </>
     );
 

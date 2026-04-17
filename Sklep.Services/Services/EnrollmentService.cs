@@ -23,10 +23,10 @@ namespace Sklep.Services.Services
                 .Where(enrollment => !enrollment.IsDeleted)
                 .Include(enrollment => enrollment.User)
                     .ThenInclude(user => user!.BuyerProfile)
-                .Include(enrollment => enrollment.CourseEdition)
-                    .ThenInclude(courseEdition => courseEdition!.Course)
-                .Include(enrollment => enrollment.CourseEdition)
-                    .ThenInclude(courseEdition => courseEdition!.Semester)
+                .Include(enrollment => enrollment.Course)
+                    .ThenInclude(course => course!.Subject)
+                .Include(enrollment => enrollment.Course)
+                    .ThenInclude(course => course!.Semester)
                 .Include(enrollment => enrollment.OrderItem)
                     .ThenInclude(orderItem => orderItem!.Order)
                 .OrderByDescending(enrollment => enrollment.ActivatedAt)
@@ -43,10 +43,10 @@ namespace Sklep.Services.Services
                 .Where(enrollment => !enrollment.IsDeleted && enrollment.Id == id)
                 .Include(enrollment => enrollment.User)
                     .ThenInclude(user => user!.BuyerProfile)
-                .Include(enrollment => enrollment.CourseEdition)
-                    .ThenInclude(courseEdition => courseEdition!.Course)
-                .Include(enrollment => enrollment.CourseEdition)
-                    .ThenInclude(courseEdition => courseEdition!.Semester)
+                .Include(enrollment => enrollment.Course)
+                    .ThenInclude(course => course!.Subject)
+                .Include(enrollment => enrollment.Course)
+                    .ThenInclude(course => course!.Semester)
                 .Include(enrollment => enrollment.OrderItem)
                     .ThenInclude(orderItem => orderItem!.Order)
                 .FirstOrDefaultAsync();
@@ -99,12 +99,12 @@ namespace Sklep.Services.Services
                 BuyerProfileId = enrollment.User?.BuyerProfile?.Id ?? 0,
                 BuyerFullName = BuildBuyerFullName(enrollment.User?.BuyerProfile),
                 BuyerEmail = enrollment.User?.Email ?? string.Empty,
-                CourseEditionId = enrollment.CourseEditionId,
-                CourseEditionCode = enrollment.CourseEdition?.EditionCode ?? string.Empty,
-                CourseId = enrollment.CourseEdition?.CourseId ?? 0,
-                CourseCode = enrollment.CourseEdition?.Course?.Code ?? string.Empty,
-                CourseTitle = enrollment.CourseEdition?.Course?.Title ?? string.Empty,
-                SemesterName = enrollment.CourseEdition?.Semester?.Name ?? string.Empty,
+                CourseId = enrollment.CourseId,
+                CourseCode = enrollment.Course?.Code ?? string.Empty,
+                SubjectId = enrollment.Course?.SubjectId ?? 0,
+                SubjectCode = enrollment.Course?.Subject?.Code ?? string.Empty,
+                SubjectTitle = enrollment.Course?.Subject?.Title ?? string.Empty,
+                SemesterName = enrollment.Course?.Semester?.Name ?? string.Empty,
                 OrderItemId = enrollment.OrderItemId,
                 OrderNumber = enrollment.OrderItem?.Order?.OrderNumber ?? string.Empty,
                 Status = (int)enrollment.Status,

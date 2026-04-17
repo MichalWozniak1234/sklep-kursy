@@ -9,7 +9,7 @@ export type OrderSortKey =
 export type OrderSortDirection = "asc" | "desc";
 
 export interface OrderItemFormState {
-  courseEditionId: string;
+  courseId: string;
   quantity: string;
 }
 
@@ -39,7 +39,7 @@ function createInitialOrderedAt() {
 }
 
 export function createEmptyOrderItemFormState(): OrderItemFormState {
-  return { courseEditionId: "", quantity: "1" };
+  return { courseId: "", quantity: "1" };
 }
 
 export function createEmptyOrderFormState(): OrderFormState {
@@ -68,7 +68,7 @@ export const numericOrderSortKeys: OrderSortKey[] = ["id", "totalAmount"];
 
 export const orderStatusOptions = [
   { value: "0", label: "Szkic" },
-  { value: "1", label: "Oczekuje na płatność" },
+  { value: "1", label: "Oczekuje na platnosc" },
   { value: "2", label: "Oplacone" },
   { value: "3", label: "Anulowane" },
   { value: "4", label: "Zwrocone" },

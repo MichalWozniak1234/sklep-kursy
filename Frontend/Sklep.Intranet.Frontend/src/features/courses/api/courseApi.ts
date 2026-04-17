@@ -1,5 +1,9 @@
-import type { Course, CreateCourseRequest, UpdateCourseRequest } from "@/features/courses/types/course";
 import { apiClient } from "@/api/axios";
+import type {
+  Course,
+  CreateCourseRequest,
+  UpdateCourseRequest,
+} from "@/features/courses/types/course";
 
 export const courseApi = {
   async getAllCourses(): Promise<Course[]> {

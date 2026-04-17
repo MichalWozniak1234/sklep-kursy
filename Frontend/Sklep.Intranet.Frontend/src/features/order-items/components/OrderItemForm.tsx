@@ -1,17 +1,17 @@
 import Input from "@/components/ui/Input";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import type { Course } from "@/features/courses/types/course";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type { Order } from "@/features/orders/types/order";
 import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
-  selectedCourseEdition: CourseEdition | null;
+  selectedCourse: Course | null;
   selectedOrder: Order | null;
   selectedOrderItem: OrderItem | null;
 }
 
 export default function OrderItemForm({
-  selectedCourseEdition,
+  selectedCourse,
   selectedOrder,
   selectedOrderItem,
 }: OrderItemFormProps) {
@@ -21,18 +21,14 @@ export default function OrderItemForm({
 
   return (
     <div className="details-form">
-      <Input label="Zamówienie" readOnly value={selectedOrderItem.orderNumber} />
+      <Input label="Zamowienie" readOnly value={selectedOrderItem.orderNumber} />
       <Input
         label="Kurs"
         readOnly
         value={`${selectedOrderItem.courseCode} - ${selectedOrderItem.courseTitle}`}
       />
       <Input label="Semestr" readOnly value={selectedOrderItem.semesterName} />
-      <Input
-        label="Główny prowadzący"
-        readOnly
-        value={selectedOrderItem.mainLecturerFullName || "-"}
-      />
+      <Input label="Prowadzacy" readOnly value={selectedOrderItem.lecturerFullName || "-"} />
 
       <div className="form-grid-2">
         <Input label="Ilosc" readOnly value={selectedOrderItem.quantity.toString()} />
@@ -50,21 +46,17 @@ export default function OrderItemForm({
           value={formatMoney(selectedOrderItem.lineTotal)}
         />
         <Input
-          label="Liczba zapisów"
+          label="Liczba zapisow"
           readOnly
           value={selectedOrderItem.enrollmentCount.toString()}
         />
       </div>
 
       {selectedOrder ? (
-        <Input label="Status zamówienia" readOnly value={selectedOrder.statusLabel} />
+        <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
       ) : null}
-      {selectedCourseEdition ? (
-        <Input
-          label="Aktualna cena wydania"
-          readOnly
-          value={formatMoney(selectedCourseEdition.price)}
-        />
+      {selectedCourse ? (
+        <Input label="Aktualna cena kursu" readOnly value={formatMoney(selectedCourse.price)} />
       ) : null}
     </div>
   );

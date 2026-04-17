@@ -1,60 +1,122 @@
 import type { SortDirection } from "@/hooks/useSortableList";
 
+export interface CourseDeliveryFormState {
+  id: number | null;
+  courseDeliveryFormId: string;
+  lecturerId: string;
+  durationHours: string;
+  sortOrder: number;
+  courseDeliveryFormName: string;
+  lecturerFullName: string;
+}
+
 export interface CourseFormState {
   id: number | null;
+  subjectId: string;
+  semesterId: string;
   code: string;
-  title: string;
-  description: string;
-  isPromoted: string;
-  categoryId: string;
-  categoryName: string;
-  editionCount: string;
-  activeEditionCount: string;
+  isActive: string;
+  status: string;
+  price: string;
+  capacity: string;
+  enrollmentStartAt: string;
+  enrollmentEndAt: string;
+  startDate: string;
+  endDate: string;
+  isCertified: string;
+  isTranscriptAvailable: string;
+  isSubsidized: string;
+  totalDurationHours: string;
+  defaultLocation: string;
+  defaultDeliveryMode: string;
+  deliveries: CourseDeliveryFormState[];
+  subjectDisplayName: string;
+  semesterName: string;
+  mainLecturerFullName: string;
+  meetingCount: string;
+  orderItemCount: string;
+  enrollmentCount: string;
 }
 
 export interface CourseFiltersState {
   searchText: string;
-  selectedCategoryId: string;
-  promotionFilter: string;
+  selectedSubjectId: string;
+  selectedSemesterId: string;
+  selectedStatus: string;
+  activeFilter: string;
 }
 
 export type CourseSortKey =
   | "id"
   | "code"
-  | "title"
-  | "categoryName"
-  | "isPromoted"
-  | "editionCount"
-  | "activeEditionCount";
+  | "subjectTitle"
+  | "semesterName"
+  | "statusLabel"
+  | "mainLecturerFullName"
+  | "price"
+  | "startDate"
+  | "isActive";
 
 export type CourseSortDirection = SortDirection;
-export type CourseTab = "details" | "summary";
+export type CourseTab = "details" | "organization" | "summary";
 
 export type EditableCourseField = Exclude<
   keyof CourseFormState,
-  "id" | "categoryName" | "editionCount" | "activeEditionCount"
+  | "id"
+  | "deliveries"
+  | "subjectDisplayName"
+  | "semesterName"
+  | "mainLecturerFullName"
+  | "meetingCount"
+  | "orderItemCount"
+  | "enrollmentCount"
 >;
 
 export const emptyCourseFormState: CourseFormState = {
   id: null,
+  subjectId: "",
+  semesterId: "",
   code: "",
-  title: "",
-  description: "",
-  isPromoted: "false",
-  categoryId: "",
-  categoryName: "",
-  editionCount: "",
-  activeEditionCount: "",
+  isActive: "true",
+  status: "0",
+  price: "0",
+  capacity: "1000",
+  enrollmentStartAt: "",
+  enrollmentEndAt: "",
+  startDate: "",
+  endDate: "",
+  isCertified: "false",
+  isTranscriptAvailable: "false",
+  isSubsidized: "false",
+  totalDurationHours: "0",
+  defaultLocation: "",
+  defaultDeliveryMode: "",
+  deliveries: [],
+  subjectDisplayName: "",
+  semesterName: "",
+  mainLecturerFullName: "",
+  meetingCount: "",
+  orderItemCount: "",
+  enrollmentCount: "",
 };
 
 export const initialCourseFiltersState: CourseFiltersState = {
   searchText: "",
-  selectedCategoryId: "",
-  promotionFilter: "",
+  selectedSubjectId: "",
+  selectedSemesterId: "",
+  selectedStatus: "",
+  activeFilter: "",
 };
 
-export const numericCourseSortKeys: readonly CourseSortKey[] = [
-  "id",
-  "editionCount",
-  "activeEditionCount",
-];
+export const numericCourseSortKeys: readonly CourseSortKey[] = ["id", "price"];
+
+export const courseStatusOptions = [
+  { value: "0", label: "Szkic" },
+  { value: "1", label: "Opublikowane" },
+  { value: "2", label: "Zapisy otwarte" },
+  { value: "3", label: "Zapisy zamkniete" },
+  { value: "4", label: "W trakcie" },
+  { value: "5", label: "Zakonczone" },
+  { value: "6", label: "Archiwalne" },
+  { value: "7", label: "Anulowane" },
+] as const;

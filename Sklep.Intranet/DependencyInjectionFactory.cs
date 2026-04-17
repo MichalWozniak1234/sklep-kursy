@@ -15,11 +15,12 @@ namespace Sklep.Intranet
             services.AddScoped<IOrderItemService, OrderItemService>();
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IEnrollmentService, EnrollmentService>();
+            services.AddScoped<ISubjectService, SubjectService>();
             services.AddScoped<ICourseService, CourseService>();
-            services.AddScoped<ICourseEditionService, CourseEditionService>();
             services.AddScoped<ISemesterService, SemesterService>();
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILecturerService, LecturerService>();
+            services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
         }
     }
 }

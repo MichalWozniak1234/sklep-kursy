@@ -2,48 +2,65 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import TextArea from "@/components/ui/TextArea";
-import type { Category } from "@/features/categories/types/category";
+import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import type { Course } from "@/features/courses/types/course";
 import type {
-  CourseTab,
   CourseFormState,
+  CourseTab,
   EditableCourseField,
 } from "@/features/courses/types/courseForm";
+import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { Semester } from "@/features/semesters/types/semester";
+import type { Subject } from "@/features/subjects/types/subject";
 
 interface CourseFormProps {
   activeTab: CourseTab;
-  categories: Category[];
+  courseDeliveryForms: CourseDeliveryForm[];
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
+  lecturers: Lecturer[];
+  onAddDelivery: () => void;
   onCancel: () => void;
   onDelete: () => void;
+  onRemoveDelivery: (index: number) => void;
   onSave: () => void;
   onTabChange: (tab: CourseTab) => void;
+  onUpdateDeliveryField: (
+    index: number,
+    field: "courseDeliveryFormId" | "lecturerId" | "durationHours",
+    value: string
+  ) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   selectedCourse: Course | null;
-  validationErrors: Record<string, string>;
+  semesters: Semester[];
+  subjects: Subject[];
 }
 
 const tabs: { key: CourseTab; label: string }[] = [
   { key: "details", label: "Podstawowe" },
+  { key: "organization", label: "Realizacja" },
   { key: "summary", label: "Podsumowanie" },
 ];
 
 export default function CourseForm({
   activeTab,
-  categories,
+  courseDeliveryForms,
   formState,
   isCreating,
   isSaving,
+  lecturers,
+  onAddDelivery,
   onCancel,
   onDelete,
+  onRemoveDelivery,
   onSave,
   onTabChange,
+  onUpdateDeliveryField,
   onUpdateField,
   selectedCourse,
-  validationErrors,
+  semesters,
+  subjects,
 }: CourseFormProps) {
   if (!selectedCourse && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -54,17 +71,18 @@ export default function CourseForm({
       <div className="entity-editor-summary">
         <div>
           <p className="entity-editor-kicker">Kurs</p>
-          <h2 className="entity-editor-title">{formState.title || "Nowy kurs"}</h2>
+          <h2 className="entity-editor-title">{formState.code || "Nowy kurs"}</h2>
+          <p>{formState.subjectDisplayName || "Wybierz przedmiot i uzupelnij dane kursu."}</p>
         </div>
 
         <div className="entity-editor-stats">
           <div className="editor-stat-card">
-            <span>Kod</span>
-            <strong>{formState.code || "-"}</strong>
+            <span>Semestr</span>
+            <strong>{formState.semesterName || "-"}</strong>
           </div>
           <div className="editor-stat-card">
-            <span>Promocja</span>
-            <strong>{formState.isPromoted === "true" ? "Tak" : "Nie"}</strong>
+            <span>Godziny</span>
+            <strong>{formState.totalDurationHours || "0"}</strong>
           </div>
         </div>
       </div>
@@ -75,6 +93,7 @@ export default function CourseForm({
             key={tab.key}
             className={`editor-tab ${activeTab === tab.key ? "is-active" : ""}`}
             onClick={() => onTabChange(tab.key)}
+            type="button"
           >
             {tab.label}
           </button>
@@ -85,59 +104,239 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Dane podstawowe</h3>
-            <p>Kod, nazwa, opis i przypisana kategoria kursu.</p>
+            <p>Przedmiot, semestr, status oraz harmonogram kursu.</p>
+          </div>
+
+          <div className="form-grid-2">
+            <Select
+              id="courseSubjectId"
+              label="Przedmiot"
+              onValueChange={(value) => onUpdateField("subjectId", value)}
+              value={formState.subjectId}
+            >
+              <option value="">Wybierz przedmiot</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.code} - {subject.title}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              id="courseSemesterId"
+              label="Semestr"
+              onValueChange={(value) => onUpdateField("semesterId", value)}
+              value={formState.semesterId}
+            >
+              <option value="">Wybierz semestr</option>
+              {semesters.map((semester) => (
+                <option key={semester.id} value={semester.id}>
+                  {semester.name}
+                </option>
+              ))}
+            </Select>
           </div>
 
           <div className="form-grid-2">
             <Input
-              error={validationErrors.code}
-              id="code"
-              label="Kod"
+              id="courseCode"
+              label="Kod kursu"
               onValueChange={(value) => onUpdateField("code", value)}
               value={formState.code}
             />
+            <Select
+              id="courseStatus"
+              label="Status"
+              onValueChange={(value) => onUpdateField("status", value)}
+              value={formState.status}
+            >
+              <option value="0">Szkic</option>
+              <option value="1">Opublikowane</option>
+              <option value="2">Zapisy otwarte</option>
+              <option value="3">Zapisy zamkniete</option>
+              <option value="4">W trakcie</option>
+              <option value="5">Zakonczone</option>
+              <option value="6">Archiwalne</option>
+              <option value="7">Anulowane</option>
+            </Select>
+          </div>
 
+          <div className="form-grid-2">
             <Input
-              error={validationErrors.title}
-              id="title"
-              label="Nazwa"
-              onValueChange={(value) => onUpdateField("title", value)}
-              value={formState.title}
+              id="coursePrice"
+              label="Cena"
+              min="0"
+              onValueChange={(value) => onUpdateField("price", value)}
+              step="0.01"
+              type="number"
+              value={formState.price}
+            />
+            <Input
+              id="courseCapacity"
+              label="Limit miejsc"
+              min="1"
+              onValueChange={(value) => onUpdateField("capacity", value)}
+              type="number"
+              value={formState.capacity}
             />
           </div>
 
-          <TextArea
-            error={validationErrors.description}
-            id="description"
-            label="Opis"
-            onValueChange={(value) => onUpdateField("description", value)}
-            rows={6}
-            value={formState.description}
-          />
+          <div className="form-grid-2">
+            <Input
+              id="courseStartDate"
+              label="Data rozpoczecia"
+              onValueChange={(value) => onUpdateField("startDate", value)}
+              type="date"
+              value={formState.startDate}
+            />
+            <Input
+              id="courseEndDate"
+              label="Data zakonczenia"
+              onValueChange={(value) => onUpdateField("endDate", value)}
+              type="date"
+              value={formState.endDate}
+            />
+          </div>
 
-          <Select
-            error={validationErrors.categoryId}
-            id="categoryId"
-            label="Kategoria"
-            onValueChange={(value) => onUpdateField("categoryId", value)}
-            value={formState.categoryId}
-          >
-            <option value="">Wybierz kategorie</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
+          <div className="form-grid-2">
+            <Input
+              id="courseEnrollmentStartAt"
+              label="Start zapisow"
+              onValueChange={(value) => onUpdateField("enrollmentStartAt", value)}
+              type="datetime-local"
+              value={formState.enrollmentStartAt}
+            />
+            <Input
+              id="courseEnrollmentEndAt"
+              label="Koniec zapisow"
+              onValueChange={(value) => onUpdateField("enrollmentEndAt", value)}
+              type="datetime-local"
+              value={formState.enrollmentEndAt}
+            />
+          </div>
+
+          <div className="form-grid-2">
+            <Input
+              id="courseDefaultLocation"
+              label="Domyslna lokalizacja"
+              onValueChange={(value) => onUpdateField("defaultLocation", value)}
+              value={formState.defaultLocation}
+            />
+            <Input
+              id="courseDefaultDeliveryMode"
+              label="Domyslny tryb realizacji"
+              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
+              value={formState.defaultDeliveryMode}
+            />
+          </div>
 
           <Checkbox
-            id="isPromoted"
-            checked={formState.isPromoted === "true"}
-            label="Promowany"
-            onCheckedChange={(checked) =>
-              onUpdateField("isPromoted", checked ? "true" : "false")
-            }
+            checked={formState.isActive === "true"}
+            id="courseIsActive"
+            label="Kurs aktywny"
+            onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
           />
+        </section>
+      ) : null}
+
+      {activeTab === "organization" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Formy realizacji</h3>
+            <p>Dodaj dowolna liczbe form realizacji i uzupelnij liczbe godzin.</p>
+          </div>
+
+          <div className="form-grid-2">
+            <Checkbox
+              checked={formState.isCertified === "true"}
+              id="courseIsCertified"
+              label="Certyfikowany"
+              onCheckedChange={(checked) =>
+                onUpdateField("isCertified", checked ? "true" : "false")
+              }
+            />
+            <Checkbox
+              checked={formState.isTranscriptAvailable === "true"}
+              id="courseIsTranscriptAvailable"
+              label="Dostepna transkrypcja"
+              onCheckedChange={(checked) =>
+                onUpdateField("isTranscriptAvailable", checked ? "true" : "false")
+              }
+            />
+            <Checkbox
+              checked={formState.isSubsidized === "true"}
+              id="courseIsSubsidized"
+              label="Dofinansowany"
+              onCheckedChange={(checked) =>
+                onUpdateField("isSubsidized", checked ? "true" : "false")
+              }
+            />
+          </div>
+
+          <div className="editor-inline-actions">
+            <Button onClick={onAddDelivery}>Dodaj forme realizacji</Button>
+          </div>
+
+          {formState.deliveries.length === 0 ? (
+            <div className="empty-box">Brak dodanych form realizacji.</div>
+          ) : (
+            <div className="editor-list">
+              {formState.deliveries.map((delivery, index) => (
+                <div key={`${delivery.id ?? "new"}-${delivery.sortOrder}`} className="summary-card">
+                  <div className="editor-section-heading">
+                    <h3>Pozycja {index + 1}</h3>
+                    <p>Wybierz forme, prowadzacego oraz liczbe godzin.</p>
+                  </div>
+
+                  <div className="form-grid-2">
+                    <Select
+                      id={`courseDeliveryForm-${index}`}
+                      label="Forma realizacji"
+                      onValueChange={(value) =>
+                        onUpdateDeliveryField(index, "courseDeliveryFormId", value)
+                      }
+                      value={delivery.courseDeliveryFormId}
+                    >
+                      <option value="">Wybierz forme</option>
+                      {courseDeliveryForms.map((courseDeliveryForm) => (
+                        <option key={courseDeliveryForm.id} value={courseDeliveryForm.id}>
+                          {courseDeliveryForm.name}
+                        </option>
+                      ))}
+                    </Select>
+
+                    <Select
+                      id={`courseDeliveryLecturer-${index}`}
+                      label="Prowadzacy"
+                      onValueChange={(value) => onUpdateDeliveryField(index, "lecturerId", value)}
+                      value={delivery.lecturerId}
+                    >
+                      <option value="">Bez przypisania</option>
+                      {lecturers.map((lecturer) => (
+                        <option key={lecturer.id} value={lecturer.id}>
+                          {lecturer.fullName}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <Input
+                    id={`courseDeliveryDuration-${index}`}
+                    label="Liczba godzin"
+                    min="0.5"
+                    onValueChange={(value) => onUpdateDeliveryField(index, "durationHours", value)}
+                    step="0.5"
+                    type="number"
+                    value={delivery.durationHours}
+                  />
+
+                  <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
+                    Usun pozycje
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       ) : null}
 
@@ -145,30 +344,57 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Podsumowanie</h3>
-            <p>Najważniejsze informacje o kursie i jego wydaniach.</p>
+            <p>Najwazniejsze informacje o kursie i jego realizacji.</p>
           </div>
 
           <div className="summary-grid">
             <div className="summary-card">
-              <span>Kod</span>
-              <strong>{formState.code || "-"}</strong>
+              <span>Przedmiot</span>
+              <strong>{formState.subjectDisplayName || "-"}</strong>
             </div>
             <div className="summary-card">
-              <span>Liczba wydan</span>
-              <strong>{formState.editionCount || "0"}</strong>
+              <span>Semestr</span>
+              <strong>{formState.semesterName || "-"}</strong>
             </div>
             <div className="summary-card">
-              <span>Aktywne wydania</span>
-              <strong>{formState.activeEditionCount || "0"}</strong>
+              <span>Prowadzacy glowny</span>
+              <strong>{formState.mainLecturerFullName || "-"}</strong>
+            </div>
+            <div className="summary-card">
+              <span>Spotkania</span>
+              <strong>{formState.meetingCount || "0"}</strong>
+            </div>
+            <div className="summary-card">
+              <span>Pozycje zamowien</span>
+              <strong>{formState.orderItemCount || "0"}</strong>
+            </div>
+            <div className="summary-card">
+              <span>Zapisy</span>
+              <strong>{formState.enrollmentCount || "0"}</strong>
             </div>
           </div>
 
-          <div className="form-grid-2">
-            <Input label="Promowany" readOnly value={formState.isPromoted === "true" ? "Tak" : "Nie"} />
-            <Input label="Nazwa" readOnly value={formState.title || "-"} />
+          <div className="editor-list">
+            {formState.deliveries.map((delivery, index) => (
+              <div key={`${delivery.id ?? "summary"}-${index}`} className="summary-card">
+                <span>
+                  {delivery.courseDeliveryFormName ||
+                    courseDeliveryForms.find(
+                      (courseDeliveryForm) =>
+                        courseDeliveryForm.id === Number(delivery.courseDeliveryFormId)
+                    )?.name ||
+                    "Forma realizacji"}
+                </span>
+                <strong>{delivery.durationHours || "0"} godz.</strong>
+                <span>
+                  {delivery.lecturerFullName ||
+                    lecturers.find((lecturer) => lecturer.id === Number(delivery.lecturerId))
+                      ?.fullName ||
+                    "Bez przypisanego prowadzacego"}
+                </span>
+              </div>
+            ))}
           </div>
-
-          <TextArea label="Opis" readOnly rows={6} value={formState.description || "-"} />
         </section>
       ) : null}
 
@@ -181,7 +407,7 @@ export default function CourseForm({
         </Button>
         {formState.id !== null ? (
           <Button variant="danger" onClick={onDelete} disabled={isSaving}>
-            Usuń
+            Usun
           </Button>
         ) : null}
       </div>

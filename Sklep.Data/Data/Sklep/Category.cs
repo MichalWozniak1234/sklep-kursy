@@ -9,7 +9,7 @@ namespace Sklep.Data.Data.Sklep
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
 
-        public ICollection<Course> Courses { get; set; } = new List<Course>();
+        public ICollection<Subject> Subjects { get; set; } = new List<Subject>();
 
         public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
         public DateTime? EditDatetimeAt { get; set; }

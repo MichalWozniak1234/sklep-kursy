@@ -70,7 +70,7 @@ namespace Sklep.Services.Services
         public async Task DeleteCategory(int id)
         {
             var category = await _context.Categories
-                .Include(category => category.Courses)
+                .Include(item => item.Subjects)
                 .FirstOrDefaultAsync(category => category.Id == id);
 
             if (category is null)
@@ -83,9 +83,9 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            if (category.Courses.Any(c => !c.IsDeleted))
+            if (category.Subjects.Any(subject => !subject.IsDeleted))
             {
-                throw new InvalidOperationException("Nie można usunąć kategorii, która jest przypisana do kursów.");
+                throw new InvalidOperationException("Nie można usunąć kategorii, która jest przypisana do przedmiotów.");
             }
 
             category.IsDeleted = true;

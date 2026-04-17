@@ -4,11 +4,11 @@ export interface Enrollment {
   buyerProfileId: number;
   buyerFullName: string;
   buyerEmail: string;
-  courseEditionId: number;
-  courseEditionCode: string;
   courseId: number;
   courseCode: string;
-  courseTitle: string;
+  subjectId: number;
+  subjectCode: string;
+  subjectTitle: string;
   semesterName: string;
   orderItemId: number;
   orderNumber: string;

@@ -55,7 +55,7 @@ namespace Sklep.Services.Services
 
         public async Task CreateSemester(CreateSemesterRequest request)
         {
-            var semester = new Semester
+            _context.Semesters.Add(new Semester
             {
                 Name = request.Name.Trim(),
                 Type = (SemesterType)request.Type,
@@ -63,9 +63,8 @@ namespace Sklep.Services.Services
                 AcademicYearEnd = request.AcademicYearEnd,
                 StartDate = request.StartDate,
                 EndDate = request.EndDate
-            };
+            });
 
-            _context.Semesters.Add(semester);
             await _context.SaveChangesAsync();
         }
 
@@ -93,7 +92,7 @@ namespace Sklep.Services.Services
         public async Task DeleteSemester(int id)
         {
             var semester = await _context.Semesters
-                .Include(item => item.CourseEditions)
+                .Include(item => item.Courses)
                 .FirstOrDefaultAsync(item => item.Id == id);
 
             if (semester is null || semester.IsDeleted)
@@ -101,11 +100,10 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            if (semester.CourseEditions.Any(item => !item.IsDeleted))
+            if (semester.Courses.Any(item => !item.IsDeleted))
             {
                 throw new InvalidOperationException(
-                    "Nie można usunąć semestru, który ma przypisane wydania kursów."
-                );
+                    "Nie można usunąć semestru, który ma przypisane kursy.");
             }
 
             semester.IsDeleted = true;

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import { courseEditionApi } from "@/features/course-editions/api/courseEditionApi";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import type { Buyer } from "@/features/buyers/types/buyer";
+import { courseApi } from "@/features/courses/api/courseApi";
+import type { Course } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationResult,
@@ -22,7 +23,6 @@ import {
   type OrderFormState,
   type OrderSortKey,
 } from "@/features/orders/types/orderForm";
-import type { Buyer } from "@/features/buyers/types/buyer";
 import type { Order } from "@/features/orders/types/order";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
@@ -40,7 +40,7 @@ const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => 
 export function useOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [courseEditions, setCourseEditions] = useState<CourseEdition[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
   const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);
@@ -70,12 +70,7 @@ export function useOrdersPage() {
 
   const filterOrder = useCallback(
     (order: Order) => {
-      const haystack = [
-        order.orderNumber,
-        order.buyerFullName,
-        order.buyerEmail,
-        order.statusLabel,
-      ]
+      const haystack = [order.orderNumber, order.buyerFullName, order.buyerEmail, order.statusLabel]
         .join(" ")
         .toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
@@ -112,7 +107,7 @@ export function useOrdersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading orders:", error);
-      setErrorMessage("Nie udało się pobrać zamówień z API.");
+      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -120,23 +115,23 @@ export function useOrdersPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [buyersResult, courseEditionsResult] = await Promise.allSettled([
+    const [buyersResult, coursesResult] = await Promise.allSettled([
       buyerApi.getAllBuyers(),
-      courseEditionApi.getAllCourseEditions(),
+      courseApi.getAllCourses(),
     ]);
 
     if (buyersResult.status === "fulfilled") {
       setBuyers(buyersResult.value);
     } else {
       console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udało się pobrać kupujących z API.");
+      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
     }
 
-    if (courseEditionsResult.status === "fulfilled") {
-      setCourseEditions(courseEditionsResult.value);
+    if (coursesResult.status === "fulfilled") {
+      setCourses(coursesResult.value);
     } else {
-      console.error("Error while loading course editions:", courseEditionsResult.reason);
-      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
+      console.error("Error while loading courses:", coursesResult.reason);
+      setErrorMessage("Nie udalo sie pobrac kursow z API.");
     }
   }, []);
 
@@ -152,6 +147,7 @@ export function useOrdersPage() {
           ...currentFormState,
           [field]: value,
         };
+
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getOrderValidationResult(nextFormState);
           setValidationErrors(validationResult.fieldErrors);
@@ -173,6 +169,7 @@ export function useOrdersPage() {
             itemIndex === index ? { ...item, [field]: value } : item
           ),
         };
+
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getOrderValidationResult(nextFormState);
           setValidationErrors(validationResult.fieldErrors);
@@ -222,6 +219,7 @@ export function useOrdersPage() {
   const handleCancel = useCallback(() => {
     setValidationErrors({});
     const restoredOrder = restoreFormState(orders);
+
     if (!restoredOrder) {
       setFormState(createEmptyOrderFormState());
     }
@@ -229,8 +227,7 @@ export function useOrdersPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getOrderValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdOrderSnapshot = isCreating ? toCreateOrderRequest(formState) : null;
+    const createdOrderSnapshot = formState.id === null ? toCreateOrderRequest(formState) : null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -243,11 +240,11 @@ export function useOrdersPage() {
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
           : async () => orderApi.updateOrder(toUpdateOrderRequest(formState)),
-      errorMessage: "Nie udało się zapisać zamówienia.",
+      errorMessage: "Nie udalo sie zapisac zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udało się zapisać zamówienia."),
+        getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
       logLabel: "saving order",
-      successMessage: "zapisano pomyślnie",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -266,10 +263,7 @@ export function useOrdersPage() {
             order.items.length === createdOrderSnapshot.items.length &&
             order.items.every((item, index) => {
               const createdItem = createdOrderSnapshot.items[index];
-              return (
-                item.courseEditionId === createdItem.courseEditionId &&
-                item.quantity === createdItem.quantity
-              );
+              return item.courseId === createdItem.courseId && item.quantity === createdItem.quantity;
             })
         );
 
@@ -287,12 +281,9 @@ export function useOrdersPage() {
 
     const wasUpdated = await executeStatusAction({
       action: async () => orderApi.updateOrderStatus(toUpdateOrderStatusRequest(formState)),
-      errorMessage: "Nie udało się zaktualizować statusu zamówienia.",
+      errorMessage: "Nie udalo sie zaktualizowac statusu zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(
-          error,
-          "Nie udało się zaktualizować statusu zamówienia."
-        ),
+        getOrdersApiErrorMessage(error, "Nie udalo sie zaktualizowac statusu zamowienia."),
       logLabel: "updating order status",
     });
 
@@ -306,16 +297,16 @@ export function useOrdersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunąć to zamówieńie?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunac to zamowienie?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => orderApi.deleteOrder(formState.id!),
-      errorMessage: "Nie udało się usunąć zamówienia.",
+      errorMessage: "Nie udalo sie usunac zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udało się usunąć zamówienia."),
+        getOrdersApiErrorMessage(error, "Nie udalo sie usunac zamowienia."),
       logLabel: "deleting order",
     });
 
@@ -328,15 +319,15 @@ export function useOrdersPage() {
     () => orders.find((order) => order.id === selectedId) ?? null,
     [orders, selectedId]
   );
+
   const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
   const isEditingLocked = formState.id !== null && hasPayments;
 
   return {
     buyers,
     buyerFilter,
-    courseEditions,
+    courses,
     errorMessage,
-    successMessage,
     filteredOrders,
     formState,
     handleAddItem,
@@ -363,6 +354,7 @@ export function useOrdersPage() {
     sortDirection,
     sortKey,
     statusFilter,
+    successMessage,
     updateField,
     updateItemField,
     validationErrors,

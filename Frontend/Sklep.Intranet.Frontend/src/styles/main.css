@@ -433,7 +433,7 @@ textarea {
   align-items: end;
 }
 
-.filters-grid-courses {
+.filters-grid-subjects {
   grid-template-columns: 2fr 1fr 1fr 0.7fr 0.7fr;
 }
 
@@ -987,13 +987,13 @@ textarea {
   padding: 14px;
 }
 
-.course-filter-modal {
+.subject-filter-modal {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.course-filter-modal-list {
+.subject-filter-modal-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1001,7 +1001,7 @@ textarea {
   overflow: auto;
 }
 
-.course-filter-option {
+.subject-filter-option {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -1015,23 +1015,23 @@ textarea {
   transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
 }
 
-.course-filter-option:hover {
+.subject-filter-option:hover {
   transform: translateY(-1px);
   border-color: rgba(45, 85, 141, 0.24);
   background: white;
 }
 
-.course-filter-option.is-selected {
+.subject-filter-option.is-selected {
   border-color: var(--color-primary);
   background: linear-gradient(180deg, #f2f7fd 0%, var(--color-row-selected) 100%);
 }
 
-.course-filter-option-title {
+.subject-filter-option-title {
   font-weight: 700;
   color: var(--color-primary-dark);
 }
 
-.course-filter-option-meta {
+.subject-filter-option-meta {
   font-size: var(--font-size-sm);
   color: var(--color-text-light);
 }
@@ -1164,7 +1164,7 @@ textarea {
   }
 
   .filters-grid,
-  .filters-grid-courses,
+  .filters-grid-subjects,
   .filters-grid-categories,
   .filters-grid-lecturers,
   .filters-grid-buyers,
@@ -1201,3 +1201,4 @@ textarea {
     max-height: calc(100vh - 24px);
   }
 }
+

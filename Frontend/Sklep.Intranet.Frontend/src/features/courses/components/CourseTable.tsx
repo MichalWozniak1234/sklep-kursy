@@ -1,10 +1,11 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
+import type { Course } from "@/features/courses/types/course";
 import type {
   CourseSortDirection,
   CourseSortKey,
 } from "@/features/courses/types/courseForm";
-import type { Course } from "@/features/courses/types/course";
+import { formatMoney } from "@/utils/format";
 
 interface CourseTableProps {
   courses: Course[];
@@ -19,18 +20,19 @@ interface CourseTableProps {
 const tableColumns = [
   sortableColumn<Course, CourseSortKey>("id", "Id", (course) => course.id),
   sortableColumn<Course, CourseSortKey>("code", "Kod", (course) => course.code),
-  sortableColumn<Course, CourseSortKey>("title", "Nazwa", (course) => course.title),
-  sortableColumn<Course, CourseSortKey>("categoryName", "Kategoria", (course) =>
-    course.categoryName || "-"
+  sortableColumn<Course, CourseSortKey>("subjectTitle", "Przedmiot", (course) =>
+    `${course.subjectCode} - ${course.subjectTitle}`
   ),
-  sortableColumn<Course, CourseSortKey>("isPromoted", "Promowany", (course) =>
-    course.isPromoted ? "Tak" : "Nie"
+  sortableColumn<Course, CourseSortKey>("semesterName", "Semestr", (course) => course.semesterName),
+  sortableColumn<Course, CourseSortKey>("mainLecturerFullName", "Prowadzacy", (course) =>
+    course.mainLecturerFullName || "-"
   ),
-  sortableColumn<Course, CourseSortKey>("editionCount", "Wydania", (course) =>
-    course.editionCount
+  sortableColumn<Course, CourseSortKey>("statusLabel", "Status", (course) => course.statusLabel),
+  sortableColumn<Course, CourseSortKey>("price", "Cena", (course) =>
+    formatMoney(course.price, "PLN")
   ),
-  sortableColumn<Course, CourseSortKey>("activeEditionCount", "Aktywne", (course) =>
-    course.activeEditionCount
+  sortableColumn<Course, CourseSortKey>("isActive", "Aktywny", (course) =>
+    course.isActive ? "Tak" : "Nie"
   ),
 ];
 

@@ -57,16 +57,15 @@ namespace Sklep.Services.Services
 
         public async Task CreateLecturer(CreateLecturerRequest request)
         {
-            var lecturer = new Lecturer
+            _context.Lecturers.Add(new Lecturer
             {
                 TitlePrefix = request.TitlePrefix.Trim(),
                 FirstName = request.FirstName.Trim(),
                 LastName = request.LastName.Trim(),
                 CreateDatetimeAt = DateTime.UtcNow,
                 IsDeleted = false
-            };
+            });
 
-            _context.Lecturers.Add(lecturer);
             await _context.SaveChangesAsync();
         }
 
@@ -98,25 +97,25 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            var isAssignedToEdition = await _context.CourseEditionLecturers
+            var isAssignedToCourse = await _context.CourseDeliveries
                 .AnyAsync(item =>
                     item.LecturerId == id &&
                     !item.IsDeleted &&
-                    item.CourseEdition != null &&
-                    !item.CourseEdition.IsDeleted);
+                    item.Course != null &&
+                    !item.Course.IsDeleted);
 
-            if (isAssignedToEdition)
+            if (isAssignedToCourse)
             {
                 throw new InvalidOperationException(
-                    "Nie można usunąć prowadzącego, który jest przypisany do wydań kursów.");
+                    "Nie można usunąć prowadzącego, który jest przypisany do kursów.");
             }
 
             var isAssignedToMeeting = await _context.CourseMeetings
                 .AnyAsync(item =>
                     item.LecturerId == id &&
                     !item.IsDeleted &&
-                    item.CourseEdition != null &&
-                    !item.CourseEdition.IsDeleted);
+                    item.Course != null &&
+                    !item.Course.IsDeleted);
 
             if (isAssignedToMeeting)
             {

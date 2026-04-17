@@ -11,8 +11,8 @@ export default function OrdersPage() {
     <AdminPageLayout
       errorMessage={orderPage.errorMessage}
       successMessage={orderPage.successMessage}
-      detailsTitle={orderPage.formState.id === null ? "Nowe zamówieńie" : "Edycja zamówienia"}
-      listTitle="Zamówienia"
+      detailsTitle={orderPage.formState.id === null ? "Nowe zamowienie" : "Edycja zamowienia"}
+      listTitle="Zamowienia"
       filters={
         <OrderFilters
           searchText={orderPage.searchText}
@@ -41,7 +41,7 @@ export default function OrdersPage() {
       details={
         <OrderForm
           buyers={orderPage.buyers}
-          courseEditions={orderPage.courseEditions}
+          courses={orderPage.courses}
           formState={orderPage.formState}
           isCreating={orderPage.isCreating}
           isEditingLocked={orderPage.isEditingLocked}

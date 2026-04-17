@@ -3,10 +3,10 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import {
-  formatCourseEditionOptionLabel,
-  isCourseEditionAvailableForOrder,
-  type CourseEdition,
-} from "@/features/course-editions/types/courseEdition";
+  formatCourseOptionLabel,
+  isCourseAvailableForOrder,
+  type Course,
+} from "@/features/courses/types/course";
 import type { Order } from "@/features/orders/types/order";
 import {
   orderStatusOptions,
@@ -18,7 +18,7 @@ import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
   buyers: Buyer[];
-  courseEditions: CourseEdition[];
+  courses: Course[];
   formState: OrderFormState;
   isCreating: boolean;
   isEditingLocked: boolean;
@@ -45,7 +45,7 @@ interface OrderFormProps {
 
 export default function OrderForm({
   buyers,
-  courseEditions,
+  courses,
   formState,
   isCreating,
   isEditingLocked,
@@ -70,7 +70,7 @@ export default function OrderForm({
     <div className="details-form">
       {isEditingLocked ? (
         <div className="empty-box">
-          To zamówieńie ma płatności. Moźesz zmienić tylko status i date płatności.
+          To zamowienie ma platnosci. Mozesz zmienic tylko status i date platnosci.
         </div>
       ) : null}
 
@@ -84,12 +84,12 @@ export default function OrderForm({
         <Select
           error={validationErrors.buyerProfileId}
           id="buyerProfileId"
-          label="Kupujący"
+          label="Kupujacy"
           onValueChange={(value) => onUpdateField("buyerProfileId", value)}
           value={formState.buyerProfileId}
           disabled={isEditingLocked}
         >
-          <option value="">Wybierz kupującego</option>
+          <option value="">Wybierz kupujacego</option>
           {buyers.map((buyer) => (
             <option key={buyer.id} value={buyer.id}>
               {buyer.fullName}
@@ -126,7 +126,7 @@ export default function OrderForm({
         <Input
           error={validationErrors.orderedAt}
           id="orderedAt"
-          label="Data zamówienia"
+          label="Data zamowienia"
           onValueChange={(value) => onUpdateField("orderedAt", value)}
           type="datetime-local"
           value={formState.orderedAt}
@@ -135,7 +135,7 @@ export default function OrderForm({
         <Input
           error={validationErrors.paidAt}
           id="paidAt"
-          label="Data płatności"
+          label="Data platnosci"
           onValueChange={(value) => onUpdateField("paidAt", value)}
           type="datetime-local"
           value={formState.paidAt}
@@ -152,29 +152,27 @@ export default function OrderForm({
       />
 
       <div className={`field ${validationErrors.items ? "field-has-error" : ""}`}>
-        <label>Pozycje zamówienia</label>
+        <label>Pozycje zamowienia</label>
         <div className="filters-stack">
           {formState.items.map((item, index) => (
             <div key={index} className="form-grid-2">
               <Select
                 error={validationErrors.items}
-                onValueChange={(value) =>
-                  onUpdateItemField(index, "courseEditionId", value)
-                }
-                value={item.courseEditionId}
+                onValueChange={(value) => onUpdateItemField(index, "courseId", value)}
+                value={item.courseId}
                 disabled={isEditingLocked}
               >
-                <option value="">Wybierz wydanie kursu</option>
-                {courseEditions.map((courseEdition) => (
+                <option value="">Wybierz kurs</option>
+                {courses.map((course) => (
                   <option
-                    key={courseEdition.id}
-                    value={courseEdition.id}
+                    key={course.id}
+                    value={course.id}
                     disabled={
-                      !isCourseEditionAvailableForOrder(courseEdition) &&
-                      item.courseEditionId !== courseEdition.id.toString()
+                      !isCourseAvailableForOrder(course) &&
+                      item.courseId !== course.id.toString()
                     }
                   >
-                    {formatCourseEditionOptionLabel(courseEdition)}
+                    {formatCourseOptionLabel(course)}
                   </option>
                 ))}
               </Select>
@@ -190,7 +188,7 @@ export default function OrderForm({
                   onClick={() => onRemoveItem(index)}
                   disabled={isEditingLocked || formState.items.length === 1}
                 >
-                  Usuń
+                  Usun
                 </Button>
               </div>
             </div>
@@ -212,15 +210,11 @@ export default function OrderForm({
           </div>
           <div className="summary-card">
             <span>Suma</span>
-            <strong>
-              {formatMoney(selectedOrder.subtotalAmount, selectedOrder.currency)}
-            </strong>
+            <strong>{formatMoney(selectedOrder.subtotalAmount, selectedOrder.currency)}</strong>
           </div>
           <div className="summary-card">
             <span>Do zaplaty</span>
-            <strong>
-              {formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}
-            </strong>
+            <strong>{formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}</strong>
           </div>
         </div>
       ) : null}
@@ -252,7 +246,7 @@ export default function OrderForm({
             onClick={onDelete}
             disabled={isSaving || isUpdatingStatus}
           >
-            Usuń
+            Usun
           </Button>
         ) : null}
       </div>

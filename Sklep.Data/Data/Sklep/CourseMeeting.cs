@@ -7,8 +7,8 @@ namespace Sklep.Data.Data.Sklep
     public class CourseMeeting
     {
         public int Id { get; set; }
-        public int CourseEditionId { get; set; }
-        public CourseEdition? CourseEdition { get; set; }
+        public int CourseId { get; set; }
+        public Course? Course { get; set; }
         public int LecturerId { get; set; }
         public Lecturer? Lecturer { get; set; }
         public CourseMeetingType MeetingType { get; set; } = CourseMeetingType.Lecture;

@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import type { Course } from "@/features/courses/types/course";
 import type {
   CreateOrderRequest,
   Order,
@@ -21,7 +21,7 @@ export function toOrderFormState(order: Order): OrderFormState {
     orderedAt: order.orderedAt.slice(0, 16),
     paidAt: order.paidAt ? order.paidAt.slice(0, 16) : "",
     items: order.items.map((item) => ({
-      courseEditionId: item.courseEditionId.toString(),
+      courseId: item.courseId.toString(),
       quantity: item.quantity.toString(),
     })),
   };
@@ -29,7 +29,7 @@ export function toOrderFormState(order: Order): OrderFormState {
 
 function toOrderItemRequests(formState: OrderFormState): OrderItemRequest[] {
   return formState.items.map((item) => ({
-    courseEditionId: Number(item.courseEditionId),
+    courseId: Number(item.courseId),
     quantity: Number(item.quantity),
   }));
 }
@@ -48,28 +48,28 @@ export function getOrderValidationResult(formState: OrderFormState) {
     parsedItems.length === 0 ||
     parsedItems.some(
       (item) =>
-        Number.isNaN(item.courseEditionId) ||
-        item.courseEditionId <= 0 ||
+        Number.isNaN(item.courseId) ||
+        item.courseId <= 0 ||
         Number.isNaN(item.quantity) ||
         item.quantity <= 0
     );
 
   return createValidationResult(
     [
-      ["buyerProfileId", buyerInvalid ? "Wybierz kupującego." : null],
-      ["status", statusInvalid ? "Wybierz status zamówienia." : null],
-      ["currency", currencyMissing ? "Uzupełnij walutę." : null],
+      ["buyerProfileId", buyerInvalid ? "Wybierz kupujacego." : null],
+      ["status", statusInvalid ? "Wybierz status zamowienia." : null],
+      ["currency", currencyMissing ? "Uzupelnij walute." : null],
       ["discountAmount", discountInvalid ? "Podaj poprawny rabat." : null],
-      ["orderedAt", orderedAtMissing ? "Uzupełnij datę zamówienia." : null],
-      ["items", itemsInvalid ? "Uzupełnij poprawnie pozycje zamówienia." : null],
+      ["orderedAt", orderedAtMissing ? "Uzupelnij date zamowienia." : null],
+      ["items", itemsInvalid ? "Uzupelnij poprawnie pozycje zamowienia." : null],
     ],
     [
-      ...(buyerInvalid ? ["Kupujący"] : []),
+      ...(buyerInvalid ? ["Kupujacy"] : []),
       ...(statusInvalid ? ["Status"] : []),
       ...(currencyMissing ? ["Waluta"] : []),
       ...(discountInvalid ? ["Rabat"] : []),
-      ...(orderedAtMissing ? ["Data zamówienia"] : []),
-      ...(itemsInvalid ? ["Pozycje zamówienia"] : []),
+      ...(orderedAtMissing ? ["Data zamowienia"] : []),
+      ...(itemsInvalid ? ["Pozycje zamowienia"] : []),
     ]
   );
 }
@@ -115,11 +115,6 @@ export function getOrdersApiErrorMessage(error: unknown, fallbackMessage: string
   return fallbackMessage;
 }
 
-export function findCourseEditionById(
-  courseEditions: CourseEdition[],
-  courseEditionId: string
-) {
-  return courseEditions.find(
-    (courseEdition) => courseEdition.id === Number(courseEditionId)
-  ) ?? null;
+export function findCourseById(courses: Course[], courseId: string) {
+  return courses.find((course) => course.id === Number(courseId)) ?? null;
 }

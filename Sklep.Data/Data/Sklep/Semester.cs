@@ -13,7 +13,7 @@ namespace Sklep.Data.Data.Sklep
         public int AcademicYearEnd { get; set; }
         public DateTime StartDate { get; set; } = DateTime.UtcNow;
         public DateTime EndDate { get; set; } = DateTime.UtcNow;
-        public ICollection<CourseEdition> CourseEditions { get; set; } = new List<CourseEdition>();
+        public ICollection<Course> Courses { get; set; } = new List<Course>();
         public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
         public DateTime? EditDatetimeAt { get; set; }
         public DateTime? DeleteDatetimeAt { get; set; }

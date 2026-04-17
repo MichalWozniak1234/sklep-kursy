@@ -9,8 +9,8 @@ namespace Sklep.Data.Data.Sklep
         public string TitlePrefix { get; set; } = string.Empty;
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;
-        public ICollection<CourseEditionLecturer> CourseEditionLecturers { get; set; } =
-            new List<CourseEditionLecturer>();
+        public ICollection<CourseDelivery> CourseDeliveries { get; set; } =
+            new List<CourseDelivery>();
         public ICollection<CourseMeeting> CourseMeetings { get; set; } = new List<CourseMeeting>();
         public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
         public DateTime? EditDatetimeAt { get; set; }

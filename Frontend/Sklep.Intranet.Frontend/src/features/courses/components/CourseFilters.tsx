@@ -1,68 +1,108 @@
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Category } from "@/features/categories/types/category";
+import { courseStatusOptions } from "@/features/courses/types/courseForm";
+import type { Semester } from "@/features/semesters/types/semester";
+import type { Subject } from "@/features/subjects/types/subject";
 
 interface CourseFiltersProps {
-  searchText: string;
+  activeFilter: string;
   isCreateDisabled?: boolean;
-  onSearchTextChange: (value: string) => void;
+  onActiveFilterChange: (value: string) => void;
   onCreate: () => void;
-  selectedCategoryId: string;
-  onSelectedCategoryIdChange: (value: string) => void;
-  promotionFilter: string;
-  onPromotionFilterChange: (value: string) => void;
-  categories: Category[];
   onRefresh: () => void;
+  onSearchTextChange: (value: string) => void;
+  onSelectedSubjectIdChange: (value: string) => void;
+  onSelectedSemesterIdChange: (value: string) => void;
+  onSelectedStatusChange: (value: string) => void;
+  searchText: string;
+  selectedSubjectId: string;
+  selectedSemesterId: string;
+  selectedStatus: string;
+  semesters: Semester[];
+  subjects: Subject[];
 }
 
 export default function CourseFilters({
-  searchText,
+  activeFilter,
   isCreateDisabled = false,
-  onSearchTextChange,
+  onActiveFilterChange,
   onCreate,
-  selectedCategoryId,
-  onSelectedCategoryIdChange,
-  promotionFilter,
-  onPromotionFilterChange,
-  categories,
   onRefresh,
+  onSearchTextChange,
+  onSelectedSubjectIdChange,
+  onSelectedSemesterIdChange,
+  onSelectedStatusChange,
+  searchText,
+  selectedSubjectId,
+  selectedSemesterId,
+  selectedStatus,
+  semesters,
+  subjects,
 }: CourseFiltersProps) {
   return (
     <div className="filters-stack">
-      <div className="filters-grid filters-grid-courses">
+      <div className="filters-grid filters-grid-subjects">
         <Input
           containerClassName="field-wide"
           id="courseSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, tytuł, opis, kategoria..."
+          placeholder="Kod, przedmiot, semestr, prowadzacy..."
           value={searchText}
         />
 
         <Select
-          id="courseCategoryFilter"
-          label="Kategoria"
-          onValueChange={onSelectedCategoryIdChange}
-          value={selectedCategoryId}
+          id="courseSubjectFilter"
+          label="Przedmiot"
+          onValueChange={onSelectedSubjectIdChange}
+          value={selectedSubjectId}
         >
           <option value="">Wszystkie</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
+          {subjects.map((subject) => (
+            <option key={subject.id} value={subject.id}>
+              {subject.code} - {subject.title}
             </option>
           ))}
         </Select>
 
         <Select
-          id="coursePromotionFilter"
-          label="Promocja"
-          onValueChange={onPromotionFilterChange}
-          value={promotionFilter}
+          id="courseSemesterFilter"
+          label="Semestr"
+          onValueChange={onSelectedSemesterIdChange}
+          value={selectedSemesterId}
         >
           <option value="">Wszystkie</option>
-          <option value="true">Tylko promowane</option>
-          <option value="false">Tylko standardowe</option>
+          {semesters.map((semester) => (
+            <option key={semester.id} value={semester.id}>
+              {semester.name}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          id="courseStatusFilter"
+          label="Status"
+          onValueChange={onSelectedStatusChange}
+          value={selectedStatus}
+        >
+          <option value="">Wszystkie</option>
+          {courseStatusOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          id="courseActivityFilter"
+          label="Aktywnosc"
+          onValueChange={onActiveFilterChange}
+          value={activeFilter}
+        >
+          <option value="">Wszystkie</option>
+          <option value="true">Tylko aktywne</option>
+          <option value="false">Tylko nieaktywne</option>
         </Select>
       </div>
 
@@ -71,7 +111,7 @@ export default function CourseFilters({
           Dodaj
         </Button>
         <div className="filters-actions-group">
-          <Button onClick={onRefresh}>Odśwież</Button>
+          <Button onClick={onRefresh}>Odswiez</Button>
         </div>
       </div>
     </div>

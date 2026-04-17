@@ -39,10 +39,10 @@ export default function EnrollmentForm({
       <Input
         label="Kurs"
         readOnly
-        value={`${selectedEnrollment.courseCode} - ${selectedEnrollment.courseTitle}`}
+        value={`${selectedEnrollment.subjectCode} - ${selectedEnrollment.subjectTitle}`}
       />
       <div className="form-grid-2">
-        <Input label="Kod wydania" readOnly value={selectedEnrollment.courseEditionCode} />
+        <Input label="Kod wydania" readOnly value={selectedEnrollment.subjectCode} />
         <Input label="Semestr" readOnly value={selectedEnrollment.semesterName} />
       </div>
 
@@ -104,3 +104,4 @@ export default function EnrollmentForm({
     </div>
   );
 }
+

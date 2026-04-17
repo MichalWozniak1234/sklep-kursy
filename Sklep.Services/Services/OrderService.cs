@@ -204,52 +204,52 @@ namespace Sklep.Services.Services
 
         private async Task<List<OrderItem>> BuildOrderItems(IList<OrderItemRequest> requests)
         {
-            var courseEditionIds = requests.Select(item => item.CourseEditionId).Distinct().ToList();
-            var courseEditions = await _context.CourseEditions
-                .Include(courseEdition => courseEdition.Course)
-                .Include(courseEdition => courseEdition.Semester)
-                .Include(courseEdition => courseEdition.LecturerAssignments.Where(item => !item.IsDeleted))
-                    .ThenInclude(assignment => assignment.Lecturer)
-                .Where(courseEdition => courseEditionIds.Contains(courseEdition.Id) && !courseEdition.IsDeleted)
-                .ToDictionaryAsync(courseEdition => courseEdition.Id);
+            var courseIds = requests.Select(item => item.CourseId).Distinct().ToList();
+            var courses = await _context.Courses
+                .Include(course => course.Subject)
+                .Include(course => course.Semester)
+                .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
+                    .ThenInclude(delivery => delivery.Lecturer)
+                .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
+                .ToDictionaryAsync(course => course.Id);
 
             var items = new List<OrderItem>();
 
             foreach (var request in requests)
             {
-                if (!courseEditions.TryGetValue(request.CourseEditionId, out var courseEdition) ||
-                    courseEdition.Course is null ||
-                    courseEdition.Course.IsDeleted ||
-                    courseEdition.Semester is null ||
-                    courseEdition.Semester.IsDeleted)
+                if (!courses.TryGetValue(request.CourseId, out var course) ||
+                    course.Subject is null ||
+                    course.Subject.IsDeleted ||
+                    course.Semester is null ||
+                    course.Semester.IsDeleted)
                 {
                     throw new InvalidOperationException(
-                        "Jedna z wybranych pozycji odnosi się do nieistniejącego wydania kursu.");
+                        "Jedna z wybranych pozycji odnosi się do nieistniejącego kursu.");
                 }
 
-                if (!courseEdition.IsActive ||
-                    courseEdition.Status == CourseEditionStatus.Cancelled ||
-                    courseEdition.Status == CourseEditionStatus.Archived)
+                if (!course.IsActive ||
+                    course.Status == CourseStatus.Cancelled ||
+                    course.Status == CourseStatus.Archived)
                 {
                     throw new InvalidOperationException(
-                        "Jedna z wybranych pozycji odnosi się do nieaktywnego wydania kursu.");
+                        "Jedna z wybranych pozycji odnosi się do nieaktywnego kursu.");
                 }
 
-                var lineTotal = courseEdition.Price * request.Quantity;
+                var lineTotal = course.Price * request.Quantity;
 
                 items.Add(new OrderItem
                 {
-                    CourseEditionId = courseEdition.Id,
+                    CourseId = course.Id,
                     Quantity = request.Quantity,
-                    UnitPrice = courseEdition.Price,
+                    UnitPrice = course.Price,
                     LineTotal = lineTotal,
-                    CourseCodeSnapshot = courseEdition.Course.Code,
-                    CourseTitleSnapshot = courseEdition.Course.Title,
-                    SemesterNameSnapshot = courseEdition.Semester.Name,
-                    MainLecturerSnapshot = BuildMainLecturerSnapshot(courseEdition),
-                    DeliveryModeSnapshot = courseEdition.DefaultDeliveryMode,
-                    StartDateSnapshot = courseEdition.StartDate,
-                    EndDateSnapshot = courseEdition.EndDate,
+                    CourseCodeSnapshot = course.Subject.Code,
+                    CourseTitleSnapshot = course.Subject.Title,
+                    SemesterNameSnapshot = course.Semester.Name,
+                    LecturerSnapshot = BuildLecturerSnapshot(course),
+                    DeliveryModeSnapshot = course.DefaultDeliveryMode,
+                    StartDateSnapshot = course.StartDate,
+                    EndDateSnapshot = course.EndDate,
                     CreateDatetimeAt = DateTime.UtcNow,
                     IsDeleted = false
                 });
@@ -306,11 +306,11 @@ namespace Sklep.Services.Services
                     .Select(item => new OrderItemDto
                     {
                         Id = item.Id,
-                        CourseEditionId = item.CourseEditionId,
+                        CourseId = item.CourseId,
                         CourseCode = item.CourseCodeSnapshot,
                         CourseTitle = item.CourseTitleSnapshot,
                         SemesterName = item.SemesterNameSnapshot,
-                        MainLecturerFullName = item.MainLecturerSnapshot,
+                        LecturerFullName = item.LecturerSnapshot,
                         Quantity = item.Quantity,
                         UnitPrice = item.UnitPrice,
                         LineTotal = item.LineTotal
@@ -333,22 +333,22 @@ namespace Sklep.Services.Services
                     .Select(value => value.Trim()));
         }
 
-        private static string BuildMainLecturerSnapshot(CourseEdition courseEdition)
+        private static string BuildLecturerSnapshot(Course course)
         {
-            var mainLecturer = courseEdition.LecturerAssignments
+            var lecturer = course.Deliveries
                 .Where(item => item.Lecturer != null && !item.Lecturer.IsDeleted)
-                .OrderBy(item => item.RoleType == LecturerRoleType.MainLecturer ? 0 : 1)
+                .OrderBy(item => item.SortOrder)
                 .Select(item => item.Lecturer)
                 .FirstOrDefault();
 
-            if (mainLecturer is null)
+            if (lecturer is null)
             {
                 return string.Empty;
             }
 
             return string.Join(
                 " ",
-                new[] { mainLecturer.TitlePrefix, mainLecturer.FirstName, mainLecturer.LastName }
+                new[] { lecturer.TitlePrefix, lecturer.FirstName, lecturer.LastName }
                     .Where(value => !string.IsNullOrWhiteSpace(value))
                     .Select(value => value!.Trim()));
         }

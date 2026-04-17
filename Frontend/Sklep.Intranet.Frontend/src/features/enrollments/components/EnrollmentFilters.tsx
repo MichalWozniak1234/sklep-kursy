@@ -3,18 +3,18 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
-import type { Course } from "@/features/courses/types/course";
+import type { Subject } from "@/features/subjects/types/subject";
 import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
-import EnrollmentCourseFilterModal from "@/features/enrollments/components/EnrollmentCourseFilterModal";
+import EnrollmentSubjectFilterModal from "@/features/enrollments/components/EnrollmentSubjectFilterModal";
 import { enrollmentStatusOptions } from "@/features/enrollments/types/enrollmentForm";
 
 interface EnrollmentFiltersProps {
   buyerId: string;
   buyers: Buyer[];
-  courseId: string;
-  courses: Course[];
+  subjectId: string;
+  subjects: Subject[];
   onBuyerIdChange: (value: string) => void;
-  onCourseIdChange: (value: string) => void;
+  onSubjectIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
@@ -25,10 +25,10 @@ interface EnrollmentFiltersProps {
 export default function EnrollmentFilters({
   buyerId,
   buyers,
-  courseId,
-  courses,
+  subjectId,
+  subjects,
   onBuyerIdChange,
-  onCourseIdChange,
+  onSubjectIdChange,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
@@ -36,20 +36,20 @@ export default function EnrollmentFilters({
   status,
 }: EnrollmentFiltersProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
-  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
-  const selectedCourse = courses.find((course) => String(course.id) === courseId) ?? null;
+  const selectedSubject = subjects.find((subject) => String(subject.id) === subjectId) ?? null;
 
   return (
     <>
       <div className="filters-stack">
-        <div className="filters-grid filters-grid-courses">
+        <div className="filters-grid filters-grid-subjects">
           <Input
             containerClassName="field-wide"
             id="enrollmentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kupujący, email, kurs, numer zamówienia..."
+            placeholder="Kupujacy, email, przedmiot, numer zamowienia..."
             value={searchText}
           />
 
@@ -68,7 +68,7 @@ export default function EnrollmentFilters({
           </Select>
 
           <div className="field">
-            <label htmlFor="enrollmentBuyerIdTrigger">Kupujący</label>
+            <label htmlFor="enrollmentBuyerIdTrigger">Kupujacy</label>
             <button
               className="field-trigger-button"
               id="enrollmentBuyerIdTrigger"
@@ -80,22 +80,20 @@ export default function EnrollmentFilters({
           </div>
 
           <div className="field">
-            <label htmlFor="enrollmentCourseIdTrigger">Kurs</label>
+            <label htmlFor="enrollmentSubjectIdTrigger">Przedmiot</label>
             <button
               className="field-trigger-button"
-              id="enrollmentCourseIdTrigger"
-              onClick={() => setIsCourseModalOpen(true)}
+              id="enrollmentSubjectIdTrigger"
+              onClick={() => setIsSubjectModalOpen(true)}
               type="button"
             >
-              {selectedCourse
-                ? `${selectedCourse.code} - ${selectedCourse.title}`
-                : "Wszystkie"}
+              {selectedSubject ? `${selectedSubject.code} - ${selectedSubject.title}` : "Wszystkie"}
             </button>
           </div>
         </div>
 
         <div className="actions-row actions-row-end">
-          <Button onClick={onRefresh}>Odśwież</Button>
+          <Button onClick={onRefresh}>Odswiez</Button>
         </div>
       </div>
 
@@ -107,12 +105,12 @@ export default function EnrollmentFilters({
         selectedBuyerId={buyerId}
       />
 
-      <EnrollmentCourseFilterModal
-        courses={courses}
-        isOpen={isCourseModalOpen}
-        onClose={() => setIsCourseModalOpen(false)}
-        onSelectCourseId={onCourseIdChange}
-        selectedCourseId={courseId}
+      <EnrollmentSubjectFilterModal
+        subjects={subjects}
+        isOpen={isSubjectModalOpen}
+        onClose={() => setIsSubjectModalOpen(false)}
+        onSelectSubjectId={onSubjectIdChange}
+        selectedSubjectId={subjectId}
       />
     </>
   );

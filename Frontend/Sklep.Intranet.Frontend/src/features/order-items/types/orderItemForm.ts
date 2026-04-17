@@ -5,7 +5,7 @@ export interface OrderItemDetailsFormState {
 export interface OrderItemFiltersState {
   searchText: string;
   orderFilter: string;
-  courseEditionFilter: string;
+  courseFilter: string;
 }
 
 export type OrderItemSortKey =
@@ -25,7 +25,7 @@ export const emptyOrderItemDetailsFormState: OrderItemDetailsFormState = {
 export const initialOrderItemFiltersState: OrderItemFiltersState = {
   searchText: "",
   orderFilter: "",
-  courseEditionFilter: "",
+  courseFilter: "",
 };
 
 export const numericOrderItemSortKeys: OrderItemSortKey[] = [

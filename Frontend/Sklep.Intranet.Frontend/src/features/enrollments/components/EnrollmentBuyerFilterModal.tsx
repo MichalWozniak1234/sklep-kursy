@@ -38,7 +38,7 @@ export default function EnrollmentBuyerFilterModal({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kupującego">
-      <div className="course-filter-modal">
+      <div className="subject-filter-modal">
         <Input
           id="enrollmentBuyerModalSearch"
           label="Szukaj kupującego"
@@ -47,29 +47,29 @@ export default function EnrollmentBuyerFilterModal({
           value={searchText}
         />
 
-        <div className="course-filter-modal-list">
+        <div className="subject-filter-modal-list">
           <button
-            className={`course-filter-option${
+            className={`subject-filter-option${
               selectedBuyerId === "" ? " is-selected" : ""
             }`}
             onClick={() => handleSelect("")}
             type="button"
           >
-            <span className="course-filter-option-title">Wszyscy kupujący</span>
-            <span className="course-filter-option-meta">Wyczyść filtr kupującego</span>
+            <span className="subject-filter-option-title">Wszyscy kupujący</span>
+            <span className="subject-filter-option-meta">Wyczyść filtr kupującego</span>
           </button>
 
           {filteredBuyers.map((buyer) => (
             <button
               key={buyer.id}
-              className={`course-filter-option${
+              className={`subject-filter-option${
                 selectedBuyerId === String(buyer.id) ? " is-selected" : ""
               }`}
               onClick={() => handleSelect(String(buyer.id))}
               type="button"
             >
-              <span className="course-filter-option-title">{buyer.fullName}</span>
-              <span className="course-filter-option-meta">
+              <span className="subject-filter-option-title">{buyer.fullName}</span>
+              <span className="subject-filter-option-meta">
                 {buyer.email || buyer.contactEmail} | Zamówienia: {buyer.orderCount}
               </span>
             </button>
@@ -83,3 +83,4 @@ export default function EnrollmentBuyerFilterModal({
     </Modal>
   );
 }
+
