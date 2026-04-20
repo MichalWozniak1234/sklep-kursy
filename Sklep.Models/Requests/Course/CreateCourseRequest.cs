@@ -4,6 +4,7 @@ namespace Sklep.Models.Requests.Course
     {
         public int SubjectId { get; set; }
         public int SemesterId { get; set; }
+        public int? MainLecturerId { get; set; }
         public string Code { get; set; } = string.Empty;
         public bool IsActive { get; set; }
         public int Status { get; set; }

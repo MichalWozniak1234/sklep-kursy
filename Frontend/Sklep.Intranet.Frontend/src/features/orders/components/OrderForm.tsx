@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
@@ -7,6 +8,7 @@ import {
   isCourseAvailableForOrder,
   type Course,
 } from "@/features/courses/types/course";
+import OrderBuyerPickerModal from "@/features/orders/components/OrderBuyerPickerModal";
 import type { Order } from "@/features/orders/types/order";
 import {
   orderStatusOptions,
@@ -62,6 +64,17 @@ export default function OrderForm({
   selectedOrder,
   validationErrors,
 }: OrderFormProps) {
+  const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
+  const selectedBuyerLabel = useMemo(() => {
+    if (formState.buyerProfileId) {
+      const match = buyers.find((buyer) => String(buyer.id) === formState.buyerProfileId);
+      if (match) {
+        return match.fullName;
+      }
+    }
+    return "Wybierz kupującego";
+  }, [buyers, formState.buyerProfileId]);
+
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
@@ -81,21 +94,21 @@ export default function OrderForm({
           readOnly
           value={formState.orderNumber || "(generowany automatycznie)"}
         />
-        <Select
-          error={validationErrors.buyerProfileId}
-          id="buyerProfileId"
-          label="Kupujacy"
-          onValueChange={(value) => onUpdateField("buyerProfileId", value)}
-          value={formState.buyerProfileId}
-          disabled={isEditingLocked}
-        >
-          <option value="">Wybierz kupujacego</option>
-          {buyers.map((buyer) => (
-            <option key={buyer.id} value={buyer.id}>
-              {buyer.fullName}
-            </option>
-          ))}
-        </Select>
+        <div className={`field ${validationErrors.buyerProfileId ? "field-has-error" : ""}`}>
+          <label htmlFor="orderBuyerProfileTrigger">Kupujący</label>
+          <button
+            className={`field-trigger-button ${validationErrors.buyerProfileId ? "field-control-error" : ""}`}
+            disabled={isEditingLocked}
+            id="orderBuyerProfileTrigger"
+            onClick={() => setIsBuyerModalOpen(true)}
+            type="button"
+          >
+            {selectedBuyerLabel}
+          </button>
+          {validationErrors.buyerProfileId ? (
+            <span className="field-error">{validationErrors.buyerProfileId}</span>
+          ) : null}
+        </div>
       </div>
 
       <div className="form-grid-2">
@@ -250,6 +263,16 @@ export default function OrderForm({
           </Button>
         ) : null}
       </div>
+
+      {isBuyerModalOpen ? (
+        <OrderBuyerPickerModal
+          buyers={buyers}
+          isOpen={isBuyerModalOpen}
+          onClose={() => setIsBuyerModalOpen(false)}
+          onSelectBuyerId={(value) => onUpdateField("buyerProfileId", value)}
+          selectedBuyerId={formState.buyerProfileId}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import type { Subject } from "@/features/subjects/types/subject";
@@ -19,12 +19,6 @@ export default function CourseSubjectFilterModal({
   selectedSubjectId,
 }: CourseSubjectFilterModalProps) {
   const [searchText, setSearchText] = useState("");
-
-  useEffect(() => {
-    if (isOpen) {
-      setSearchText("");
-    }
-  }, [isOpen]);
 
   const normalizedSearch = searchText.trim().toLowerCase();
   const filteredSubjects = subjects.filter((subject) =>
@@ -48,15 +42,6 @@ export default function CourseSubjectFilterModal({
         />
 
         <div className="course-filter-modal-list">
-          <button
-            className={`course-filter-option${selectedSubjectId === "" ? " is-selected" : ""}`}
-            onClick={() => handleSelect("")}
-            type="button"
-          >
-            <span className="course-filter-option-title">Wszystkie przedmioty</span>
-            <span className="course-filter-option-meta">Wyczysc filtr przedmiotu</span>
-          </button>
-
           {filteredSubjects.map((subject) => (
             <button
               key={subject.id}

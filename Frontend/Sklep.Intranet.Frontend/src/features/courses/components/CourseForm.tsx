@@ -1,7 +1,10 @@
+import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import CourseLecturerPickerModal from "@/features/courses/components/CourseLecturerPickerModal";
+import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
 import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import type { Course } from "@/features/courses/types/course";
 import type {
@@ -35,6 +38,7 @@ interface CourseFormProps {
   selectedCourse: Course | null;
   semesters: Semester[];
   subjects: Subject[];
+  validationErrors: Record<string, string>;
 }
 
 const tabs: { key: CourseTab; label: string }[] = [
@@ -61,7 +65,69 @@ export default function CourseForm({
   selectedCourse,
   semesters,
   subjects,
+  validationErrors,
 }: CourseFormProps) {
+  const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [activeLecturerModalIndex, setActiveLecturerModalIndex] = useState<number | null>(null);
+  const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
+  const selectedSubjectLabel = useMemo(() => {
+    if (formState.subjectId) {
+      const match = subjects.find((subject) => String(subject.id) === formState.subjectId);
+      if (match) {
+        return `${match.code} - ${match.title}`;
+      }
+    }
+    return formState.subjectDisplayName || "Wybierz przedmiot";
+  }, [formState.subjectDisplayName, formState.subjectId, subjects]);
+
+  const selectedSemesterLabel = useMemo(() => {
+    if (formState.semesterId) {
+      const match = semesters.find((semester) => String(semester.id) === formState.semesterId);
+      if (match) {
+        return match.name;
+      }
+    }
+    return formState.semesterName || "-";
+  }, [formState.semesterId, formState.semesterName, semesters]);
+
+  const totalDurationHoursLive = useMemo(() => {
+    const totalMinutes = formState.deliveries.reduce((acc, delivery) => {
+      const normalized = delivery.durationHours.replace(",", ".").trim();
+      const parsed = Number(normalized);
+      if (Number.isNaN(parsed) || parsed <= 0) {
+        return acc;
+      }
+      return acc + Math.round(parsed * 60);
+    }, 0);
+
+    if (totalMinutes === 0) {
+      return "0";
+    }
+
+    const decimal = Math.round((totalMinutes / 60) * 10) / 10;
+    return `${decimal}`.replace(".", ",");
+  }, [formState.deliveries]);
+
+  const selectedMainLecturerLabel = useMemo(() => {
+    if (formState.mainLecturerId) {
+      const match = lecturers.find(
+        (lecturer) => String(lecturer.id) === String(formState.mainLecturerId)
+      );
+      if (match) {
+        return match.fullName;
+      }
+    }
+
+    return formState.mainLecturerFullName || "Wybierz prowadzącego";
+  }, [formState.mainLecturerFullName, formState.mainLecturerId, lecturers]);
+
+  const activeLecturerModalId = useMemo(() => {
+    if (activeLecturerModalIndex === null) {
+      return "";
+    }
+    return formState.deliveries[activeLecturerModalIndex]?.lecturerId ?? "";
+  }, [activeLecturerModalIndex, formState.deliveries]);
+
   if (!selectedCourse && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
@@ -78,11 +144,11 @@ export default function CourseForm({
         <div className="entity-editor-stats">
           <div className="editor-stat-card">
             <span>Semestr</span>
-            <strong>{formState.semesterName || "-"}</strong>
+            <strong>{selectedSemesterLabel}</strong>
           </div>
           <div className="editor-stat-card">
             <span>Godziny</span>
-            <strong>{formState.totalDurationHours || "0"}</strong>
+            <strong>{totalDurationHoursLive}</strong>
           </div>
         </div>
       </div>
@@ -108,21 +174,24 @@ export default function CourseForm({
           </div>
 
           <div className="form-grid-2">
-            <Select
-              id="courseSubjectId"
-              label="Przedmiot"
-              onValueChange={(value) => onUpdateField("subjectId", value)}
-              value={formState.subjectId}
-            >
-              <option value="">Wybierz przedmiot</option>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.code} - {subject.title}
-                </option>
-              ))}
-            </Select>
+            <div className="field">
+              <label htmlFor="courseSubjectIdTrigger">Przedmiot</label>
+              <button
+                className={`field-trigger-button ${validationErrors.subjectId ? "field-control-error" : ""}`}
+                disabled={isSaving}
+                id="courseSubjectIdTrigger"
+                onClick={() => setIsSubjectModalOpen(true)}
+                type="button"
+              >
+                {selectedSubjectLabel}
+              </button>
+              {validationErrors.subjectId ? (
+                <span className="field-error">{validationErrors.subjectId}</span>
+              ) : null}
+            </div>
 
             <Select
+              error={validationErrors.semesterId}
               id="courseSemesterId"
               label="Semestr"
               onValueChange={(value) => onUpdateField("semesterId", value)}
@@ -138,13 +207,34 @@ export default function CourseForm({
           </div>
 
           <div className="form-grid-2">
+            <div className={`field ${validationErrors.mainLecturerId ? "field-has-error" : ""}`}>
+              <label htmlFor="courseMainLecturerTrigger">Prowadzący główny</label>
+              <button
+                className={`field-trigger-button ${validationErrors.mainLecturerId ? "field-control-error" : ""}`}
+                disabled={isSaving}
+                id="courseMainLecturerTrigger"
+                onClick={() => setIsMainLecturerModalOpen(true)}
+                type="button"
+              >
+                {selectedMainLecturerLabel}
+              </button>
+              {validationErrors.mainLecturerId ? (
+                <span className="field-error">{validationErrors.mainLecturerId}</span>
+              ) : null}
+            </div>
+            <div />
+          </div>
+
+          <div className="form-grid-2">
             <Input
+              error={validationErrors.code}
               id="courseCode"
               label="Kod kursu"
               onValueChange={(value) => onUpdateField("code", value)}
               value={formState.code}
             />
             <Select
+              error={validationErrors.status}
               id="courseStatus"
               label="Status"
               onValueChange={(value) => onUpdateField("status", value)}
@@ -163,6 +253,7 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.price}
               id="coursePrice"
               label="Cena"
               min="0"
@@ -172,6 +263,7 @@ export default function CourseForm({
               value={formState.price}
             />
             <Input
+              error={validationErrors.capacity}
               id="courseCapacity"
               label="Limit miejsc"
               min="1"
@@ -183,6 +275,7 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              error={validationErrors.startDate}
               id="courseStartDate"
               label="Data rozpoczecia"
               onValueChange={(value) => onUpdateField("startDate", value)}
@@ -190,6 +283,7 @@ export default function CourseForm({
               value={formState.startDate}
             />
             <Input
+              error={validationErrors.endDate}
               id="courseEndDate"
               label="Data zakonczenia"
               onValueChange={(value) => onUpdateField("endDate", value)}
@@ -290,6 +384,7 @@ export default function CourseForm({
 
                   <div className="form-grid-2">
                     <Select
+                      error={validationErrors.deliveries}
                       id={`courseDeliveryForm-${index}`}
                       label="Forma realizacji"
                       onValueChange={(value) =>
@@ -305,30 +400,39 @@ export default function CourseForm({
                       ))}
                     </Select>
 
-                    <Select
-                      id={`courseDeliveryLecturer-${index}`}
-                      label="Prowadzacy"
-                      onValueChange={(value) => onUpdateDeliveryField(index, "lecturerId", value)}
-                      value={delivery.lecturerId}
-                    >
-                      <option value="">Bez przypisania</option>
-                      {lecturers.map((lecturer) => (
-                        <option key={lecturer.id} value={lecturer.id}>
-                          {lecturer.fullName}
-                        </option>
-                      ))}
-                    </Select>
+                    <Input
+                      error={validationErrors.deliveries}
+                      id={`courseDeliveryDuration-${index}`}
+                      label="Liczba godzin"
+                      min="0.5"
+                      onValueChange={(value) =>
+                        onUpdateDeliveryField(index, "durationHours", value)
+                      }
+                      step="0.5"
+                      type="number"
+                      value={delivery.durationHours}
+                    />
                   </div>
 
-                  <Input
-                    id={`courseDeliveryDuration-${index}`}
-                    label="Liczba godzin"
-                    min="0.5"
-                    onValueChange={(value) => onUpdateDeliveryField(index, "durationHours", value)}
-                    step="0.5"
-                    type="number"
-                    value={delivery.durationHours}
-                  />
+                  <div className="field">
+                    <label htmlFor={`courseDeliveryLecturerTrigger-${index}`}>Prowadzacy</label>
+                    <button
+                      className="field-trigger-button"
+                      disabled={isSaving}
+                      id={`courseDeliveryLecturerTrigger-${index}`}
+                      onClick={() => setActiveLecturerModalIndex(index)}
+                      type="button"
+                    >
+                      {delivery.lecturerFullName ||
+                        lecturers.find((lecturer) => lecturer.id === Number(delivery.lecturerId))
+                          ?.fullName ||
+                        "Bez przypisania"}
+                    </button>
+                  </div>
+
+                  {validationErrors.deliveries ? (
+                    <span className="field-error">{validationErrors.deliveries}</span>
+                  ) : null}
 
                   <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
                     Usun pozycje
@@ -350,15 +454,15 @@ export default function CourseForm({
           <div className="summary-grid">
             <div className="summary-card">
               <span>Przedmiot</span>
-              <strong>{formState.subjectDisplayName || "-"}</strong>
+              <strong>{selectedSubjectLabel || "-"}</strong>
             </div>
             <div className="summary-card">
               <span>Semestr</span>
-              <strong>{formState.semesterName || "-"}</strong>
+              <strong>{selectedSemesterLabel || "-"}</strong>
             </div>
             <div className="summary-card">
               <span>Prowadzacy glowny</span>
-              <strong>{formState.mainLecturerFullName || "-"}</strong>
+              <strong>{selectedMainLecturerLabel}</strong>
             </div>
             <div className="summary-card">
               <span>Spotkania</span>
@@ -396,6 +500,42 @@ export default function CourseForm({
             ))}
           </div>
         </section>
+      ) : null}
+
+      {isSubjectModalOpen ? (
+        <CourseSubjectFilterModal
+          subjects={subjects}
+          isOpen={isSubjectModalOpen}
+          onClose={() => setIsSubjectModalOpen(false)}
+          onSelectSubjectId={(value) => onUpdateField("subjectId", value)}
+          selectedSubjectId={formState.subjectId}
+        />
+      ) : null}
+
+      {activeLecturerModalIndex !== null ? (
+        <CourseLecturerPickerModal
+          lecturers={lecturers}
+          isOpen
+          onClose={() => setActiveLecturerModalIndex(null)}
+          onSelectLecturerId={(value) => {
+            onUpdateDeliveryField(activeLecturerModalIndex, "lecturerId", value);
+          }}
+          selectedLecturerId={activeLecturerModalId}
+          allowClear
+        />
+      ) : null}
+
+      {isMainLecturerModalOpen ? (
+        <CourseLecturerPickerModal
+          lecturers={lecturers}
+          isOpen
+          onClose={() => setIsMainLecturerModalOpen(false)}
+          onSelectLecturerId={(value) => {
+            onUpdateField("mainLecturerId", value);
+          }}
+          selectedLecturerId={formState.mainLecturerId}
+          allowClear={false}
+        />
       ) : null}
 
       <div className="editor-footer-actions">

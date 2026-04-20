@@ -272,6 +272,9 @@ namespace Sklep.Data.Migrations
                     b.Property<bool>("IsTranscriptAvailable")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("MainLecturerId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
@@ -296,6 +299,8 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("MainLecturerId");
 
                     b.HasIndex("SemesterId");
 
@@ -924,6 +929,11 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Course", b =>
                 {
+                    b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "MainLecturer")
+                        .WithMany()
+                        .HasForeignKey("MainLecturerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.Semester", "Semester")
                         .WithMany("Courses")
                         .HasForeignKey("SemesterId")
@@ -935,6 +945,8 @@ namespace Sklep.Data.Migrations
                         .HasForeignKey("SubjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("MainLecturer");
 
                     b.Navigation("Semester");
 

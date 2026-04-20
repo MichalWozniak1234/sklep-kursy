@@ -62,6 +62,7 @@ export default function CoursesPage() {
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
           semesters={coursePage.semesters}
+          validationErrors={coursePage.validationErrors}
         />
       }
     />

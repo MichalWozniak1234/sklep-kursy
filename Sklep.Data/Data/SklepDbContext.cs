@@ -9,6 +9,60 @@ public class SklepDbContext : DbContext
     {
     }
 
+
+    /*Microsoft.AspNetCore.Identity
+     
+             private readonly UserManager<ApplicationUser> _userManager;
+        private readonly RoleManager<ApplicationRole> _roleManager;
+
+        public async Task<(JwtTokenViewModel?, ResultViewModel, UserForReactViewModel)> LogIn(LogInViewModel model)
+        {
+            var user = await _userManager.FindByNameAsync(model.Email);
+
+            if (user != null && await _userManager.CheckPasswordAsync(user, model.Password))
+            {
+                var roles = await getRoles(user.Id);
+                var token = await _jwtSvc.Instance.CreateToken(user, roles);
+    }
+
+
+
+
+            public async Task<bool> Register()
+        {
+            string login = "dfasdfasdfs";
+            var role = TableResRole.User;
+            var user = new ApplicationUser
+            {
+                Nickname = "Test2",
+                UserName = login,
+                Email = login,
+                EmailConfirmed = true,
+            };
+
+            var result = await _userManager.CreateAsync(user, "Test1@");
+
+            if (result.Succeeded)
+            {
+                var userDb = await _userManager.FindByNameAsync(login);
+
+                if (userDb != null)
+                {
+
+                    if (!await _roleManager.RoleExistsAsync(role))
+                        await _roleManager.CreateAsync(new ApplicationRole(role));
+
+                    await _userManager.AddToRoleAsync(userDb, role);
+
+                    return true;
+                }
+            }
+
+            return false;
+        }
+     
+     */
+
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
@@ -123,6 +177,12 @@ public class SklepDbContext : DbContext
             .HasOne(course => course.Semester)
             .WithMany(semester => semester.Courses)
             .HasForeignKey(course => course.SemesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.MainLecturer)
+            .WithMany()
+            .HasForeignKey(course => course.MainLecturerId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseDelivery>()

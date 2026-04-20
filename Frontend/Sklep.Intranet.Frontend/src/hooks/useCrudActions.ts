@@ -40,7 +40,7 @@ export function useCrudActions(
         setIsSaving(false);
       }
     },
-    [setErrorMessage]
+    [setErrorMessage, setSuccessMessage]
   );
 
   return {

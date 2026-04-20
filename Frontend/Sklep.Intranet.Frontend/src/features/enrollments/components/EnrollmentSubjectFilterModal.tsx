@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import type { Subject } from "@/features/subjects/types/subject";
@@ -20,11 +20,10 @@ export default function EnrollmentSubjectFilterModal({
 }: EnrollmentSubjectFilterModalProps) {
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (isOpen) {
-      setSearchText("");
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setSearchText("");
+    onClose();
+  };
 
   const normalizedSearch = searchText.trim().toLowerCase();
   const filteredSubjects = subjects.filter((subject) =>
@@ -33,11 +32,11 @@ export default function EnrollmentSubjectFilterModal({
 
   const handleSelect = (value: string) => {
     onSelectSubjectId(value);
-    onClose();
+    handleClose();
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz przedmiot">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Wybierz przedmiot">
       <div className="course-filter-modal">
         <Input
           id="enrollmentSubjectModalSearch"

@@ -14,6 +14,7 @@ export interface CourseFormState {
   id: number | null;
   subjectId: string;
   semesterId: string;
+  mainLecturerId: string;
   code: string;
   isActive: string;
   status: string;
@@ -76,6 +77,7 @@ export const emptyCourseFormState: CourseFormState = {
   id: null,
   subjectId: "",
   semesterId: "",
+  mainLecturerId: "",
   code: "",
   isActive: "true",
   status: "0",

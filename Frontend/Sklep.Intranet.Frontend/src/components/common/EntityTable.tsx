@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import Pagination from "@/components/common/Pagination";
 import type { SortDirection } from "@/hooks/useSortableList";
 import type { EntityTableColumn } from "@/components/common/entityTableColumns";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 40;
 
 interface EntityTableProps<TItem, TSortKey extends string> {
   columns: EntityTableColumn<TItem, TSortKey>[];
@@ -33,12 +33,13 @@ export default function EntityTable<TItem, TSortKey extends string>({
   const [currentPage, setCurrentPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const safePage = Math.min(Math.max(currentPage, 1), totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
   const pagedItems = items.slice(startIndex, startIndex + PAGE_SIZE);
-
-  useEffect(() => {
-    setCurrentPage((previousPage) => Math.min(previousPage, totalPages));
-  }, [totalPages]);
+  const handlePageChange = useMemo(
+    () => (nextPage: number) => setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages)),
+    [totalPages]
+  );
 
   if (isLoading) {
     return <div className="empty-box">{emptyMessage}</div>;
@@ -92,8 +93,8 @@ export default function EntityTable<TItem, TSortKey extends string>({
       </table>
 
       <Pagination
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
+        currentPage={safePage}
+        onPageChange={handlePageChange}
         pageSize={PAGE_SIZE}
         totalItems={items.length}
         totalPages={totalPages}

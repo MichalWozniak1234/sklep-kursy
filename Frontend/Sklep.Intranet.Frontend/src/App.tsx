@@ -52,27 +52,27 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     render: () => <CategoriesPage />,
   },
   lecturers: {
-    label: "Prowadzacy",
+    label: "Prowadzący",
     render: () => <LecturersPage />,
   },
   buyers: {
-    label: "Kupujacy",
+    label: "Kupujący",
     render: () => <BuyersPage />,
   },
   users: {
-    label: "Uzytkownicy",
+    label: "Użytkownicy",
     render: () => <UsersPage />,
   },
   orders: {
-    label: "Zamowienia",
+    label: "Zamówienia",
     render: () => <OrdersPage />,
   },
   "order-items": {
-    label: "Pozycje zamowien",
+    label: "Pozycje zamówień",
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Platnosci",
+    label: "Płatności",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -112,6 +112,27 @@ function getPageFromHash(): AppPageKey {
   return "home";
 }
 
+/** Kolejność modułów na stronie głównej i spójna z priorytetem w sidebarze. */
+const modulePageKeysInNavOrder: ModulePageKey[] = [
+  "subjects",
+  "courses",
+  "lecturers",
+  "enrollments",
+  "buyers",
+  "orders",
+  "order-items",
+  "payments",
+  "users",
+  "categories",
+  "course-delivery-forms",
+  "semesters",
+];
+
+function navigationItemFor(key: ModulePageKey): NavigationItem {
+  const page = modulePages[key];
+  return { key, label: page.label, href: `#${key}` };
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState<AppPageKey>(getPageFromHash());
 
@@ -127,41 +148,42 @@ export default function App() {
     };
   }, []);
 
-  const navigationItems: NavigationItem[] = (
-    Object.entries(modulePages) as [ModulePageKey, (typeof modulePages)[ModulePageKey]][]
-  ).map(([key, page]) => ({
-    key,
-    label: page.label,
-    href: `#${key}`,
-  }));
+  const navigationItems: NavigationItem[] = modulePageKeysInNavOrder.map(navigationItemFor);
 
   const navigationGroups: NavigationGroup[] = [
     {
-      key: "offer",
-      label: "Oferta",
-      items: navigationItems.filter((item) =>
-        [
-          "subjects",
-          "courses",
-          "course-delivery-forms",
-          "categories",
-          "lecturers",
-          "enrollments",
-          "semesters",
-        ].includes(item.key)
-      ),
+      key: "program",
+      label: "Program",
+      items: [
+        navigationItemFor("subjects"),
+        navigationItemFor("courses"),
+        navigationItemFor("lecturers"),
+        navigationItemFor("enrollments"),
+      ],
     },
     {
       key: "sales",
-      label: "Sprzedaz",
-      items: navigationItems.filter((item) =>
-        ["buyers", "orders", "order-items", "payments"].includes(item.key)
-      ),
+      label: "Sprzedaż",
+      items: [
+        navigationItemFor("buyers"),
+        navigationItemFor("orders"),
+        navigationItemFor("order-items"),
+        navigationItemFor("payments"),
+      ],
     },
     {
       key: "admin",
       label: "Administracja",
-      items: navigationItems.filter((item) => item.key === "users"),
+      items: [navigationItemFor("users")],
+    },
+    {
+      key: "dictionaries",
+      label: "Słowniki",
+      items: [
+        navigationItemFor("categories"),
+        navigationItemFor("course-delivery-forms"),
+        navigationItemFor("semesters"),
+      ],
     },
   ];
 

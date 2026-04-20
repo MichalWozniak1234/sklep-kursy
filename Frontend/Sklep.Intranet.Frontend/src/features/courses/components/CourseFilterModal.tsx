@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import { formatCourseOptionLabel, type Course } from "@/features/courses/types/course";
@@ -22,11 +22,10 @@ export default function CourseFilterModal({
 }: CourseFilterModalProps) {
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (isOpen) {
-      setSearchText("");
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setSearchText("");
+    onClose();
+  };
 
   const normalizedSearch = searchText.trim().toLowerCase();
   const filteredCourses = courses.filter((course) =>
@@ -44,11 +43,11 @@ export default function CourseFilterModal({
 
   const handleSelect = (value: string) => {
     onSelectCourseId(value);
-    onClose();
+    handleClose();
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+    <Modal isOpen={isOpen} onClose={handleClose} title={title}>
       <div className="course-filter-modal">
         <Input
           id="courseModalSearch"

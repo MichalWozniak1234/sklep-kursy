@@ -2,7 +2,8 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import TextArea from "@/components/ui/TextArea";
+import RichTextField from "@/components/ui/RichTextField";
+import { isRichTextEmpty } from "@/utils/richText";
 import type { Category } from "@/features/categories/types/category";
 import type { Subject } from "@/features/subjects/types/subject";
 import type {
@@ -106,7 +107,8 @@ export default function SubjectForm({
             />
           </div>
 
-          <TextArea
+          <RichTextField
+            disabled={isSaving}
             id="subjectDescription"
             label="Opis"
             onValueChange={(value) => onUpdateField("description", value)}
@@ -165,7 +167,23 @@ export default function SubjectForm({
             <Input label="Nazwa" readOnly value={formState.title || "-"} />
           </div>
 
-          <TextArea label="Opis" readOnly rows={6} value={formState.description || "-"} />
+          <div className="field">
+            <label htmlFor="subjectDescriptionSummaryPreview">Opis</label>
+            {isRichTextEmpty(formState.description) ? (
+              <div
+                className="rich-text-preview rich-text-preview--empty"
+                id="subjectDescriptionSummaryPreview"
+              >
+                —
+              </div>
+            ) : (
+              <div
+                className="rich-text-preview"
+                id="subjectDescriptionSummaryPreview"
+                dangerouslySetInnerHTML={{ __html: formState.description }}
+              />
+            )}
+          </div>
         </section>
       ) : null}
 

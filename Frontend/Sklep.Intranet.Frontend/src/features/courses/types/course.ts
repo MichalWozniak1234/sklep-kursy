@@ -49,6 +49,7 @@ export interface CreateCourseDeliveryRequest {
 export interface CreateCourseRequest {
   subjectId: number;
   semesterId: number;
+  mainLecturerId: number | null;
   code: string;
   isActive: boolean;
   status: number;

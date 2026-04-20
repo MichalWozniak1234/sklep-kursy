@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import type { Buyer } from "@/features/buyers/types/buyer";
@@ -20,11 +20,10 @@ export default function EnrollmentBuyerFilterModal({
 }: EnrollmentBuyerFilterModalProps) {
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (isOpen) {
-      setSearchText("");
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setSearchText("");
+    onClose();
+  };
 
   const normalizedSearch = searchText.trim().toLowerCase();
   const filteredBuyers = buyers.filter((buyer) =>
@@ -33,11 +32,11 @@ export default function EnrollmentBuyerFilterModal({
 
   const handleSelect = (value: string) => {
     onSelectBuyerId(value);
-    onClose();
+    handleClose();
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kupującego">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Wybierz kupującego">
       <div className="subject-filter-modal">
         <Input
           id="enrollmentBuyerModalSearch"

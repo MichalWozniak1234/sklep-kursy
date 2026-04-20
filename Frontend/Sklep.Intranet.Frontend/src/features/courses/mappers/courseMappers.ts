@@ -14,6 +14,7 @@ import { createValidationResult } from "@/utils/validation";
 type CourseField =
   | "subjectId"
   | "semesterId"
+  | "mainLecturerId"
   | "code"
   | "price"
   | "capacity"
@@ -39,6 +40,7 @@ export function toCourseFormState(course: Course): CourseFormState {
     id: course.id,
     subjectId: course.subjectId.toString(),
     semesterId: course.semesterId.toString(),
+    mainLecturerId: course.mainLecturerId?.toString() ?? "",
     code: course.code,
     isActive: course.isActive ? "true" : "false",
     status: course.status.toString(),
@@ -75,6 +77,7 @@ export function toCourseFormState(course: Course): CourseFormState {
 export function getCourseValidationResult(formState: CourseFormState) {
   const parsedSubjectId = Number(formState.subjectId);
   const parsedSemesterId = Number(formState.semesterId);
+  const parsedMainLecturerId = formState.mainLecturerId ? Number(formState.mainLecturerId) : null;
   const parsedStatus = Number(formState.status);
   const parsedPrice = Number(formState.price);
   const parsedCapacity = Number(formState.capacity);
@@ -99,6 +102,9 @@ export function getCourseValidationResult(formState: CourseFormState) {
 
   const subjectInvalid = Number.isNaN(parsedSubjectId) || parsedSubjectId <= 0;
   const semesterInvalid = Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0;
+  const mainLecturerInvalid =
+    parsedMainLecturerId !== null &&
+    (Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0);
   const codeMissing = !formState.code.trim();
   const statusInvalid = Number.isNaN(parsedStatus) || parsedStatus < 0;
   const priceInvalid = Number.isNaN(parsedPrice) || parsedPrice < 0;
@@ -130,6 +136,7 @@ export function getCourseValidationResult(formState: CourseFormState) {
     [
       ["subjectId", subjectInvalid ? "Wybierz przedmiot." : null],
       ["semesterId", semesterInvalid ? "Wybierz semestr." : null],
+      ["mainLecturerId", mainLecturerInvalid ? "Wybierz poprawnego prowadzącego." : null],
       ["code", codeMissing ? "Uzupelnij kod kursu." : null],
       ["status", statusInvalid ? "Wybierz poprawny status kursu." : null],
       ["price", priceInvalid ? "Podaj poprawna cene." : null],
@@ -141,6 +148,7 @@ export function getCourseValidationResult(formState: CourseFormState) {
     [
       ...(subjectInvalid ? ["Przedmiot"] : []),
       ...(semesterInvalid ? ["Semestr"] : []),
+      ...(mainLecturerInvalid ? ["Prowadzący główny"] : []),
       ...(codeMissing ? ["Kod kursu"] : []),
       ...(statusInvalid ? ["Status"] : []),
       ...(priceInvalid ? ["Cena"] : []),
@@ -185,6 +193,7 @@ function parseCourseFormState(formState: CourseFormState): CreateCourseRequest {
   return {
     subjectId: Number(formState.subjectId),
     semesterId: Number(formState.semesterId),
+    mainLecturerId: formState.mainLecturerId ? Number(formState.mainLecturerId) : null,
     code: formState.code.trim(),
     isActive: formState.isActive === "true",
     status: Number(formState.status),

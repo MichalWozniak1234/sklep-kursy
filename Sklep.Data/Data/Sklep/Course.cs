@@ -11,6 +11,8 @@ namespace Sklep.Data.Data.Sklep
         public Subject? Subject { get; set; }
         public int SemesterId { get; set; }
         public Semester? Semester { get; set; }
+        public int? MainLecturerId { get; set; }
+        public Lecturer? MainLecturer { get; set; }
         public string Code { get; set; } = string.Empty;
         public bool IsActive { get; set; }
         public CourseStatus Status { get; set; } = CourseStatus.Draft;

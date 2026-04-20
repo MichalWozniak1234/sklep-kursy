@@ -8,24 +8,25 @@ namespace Sklep.Intranet.Controllers;
 [Route("api/[controller]")]
 public class CategoriesController : ControllerBase
 {
-    private readonly ICategoryService _categoryService;
+    private readonly Lazy<ICategoryService> _categoryService;
 
-    public CategoriesController(ICategoryService categoryService)
+    public CategoriesController(/*ICategoryService categoryService,*/ IServiceProvider serviceProvider)
     {
-        _categoryService = categoryService;
+        //_categoryService = categoryService;
+        _categoryService = serviceProvider.GetRequiredService<Lazy<ICategoryService>>();
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var categories = await _categoryService.GetAllCategories();
+        var categories = await _categoryService.Value.GetAllCategories();
         return Ok(categories);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var category = await _categoryService.GetCategory(id);
+        var category = await _categoryService.Value.GetCategory(id);
 
         if (category is null)
         {
@@ -38,7 +39,7 @@ public class CategoriesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
-        await _categoryService.CreateCategory(request);
+        await _categoryService.Value.CreateCategory(request);
         return Ok();
     }
 
@@ -50,7 +51,7 @@ public class CategoriesController : ControllerBase
             return BadRequest();
         }
 
-        await _categoryService.UpdateCategory(request);
+        await _categoryService.Value.UpdateCategory(request);
         return Ok();
     }
 
@@ -59,7 +60,7 @@ public class CategoriesController : ControllerBase
     {
         try
         {
-            await _categoryService.DeleteCategory(id);
+            await _categoryService.Value.DeleteCategory(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

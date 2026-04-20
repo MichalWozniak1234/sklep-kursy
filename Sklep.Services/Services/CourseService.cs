@@ -42,6 +42,7 @@ namespace Sklep.Services.Services
             {
                 SubjectId = request.SubjectId,
                 SemesterId = request.SemesterId,
+                MainLecturerId = request.MainLecturerId,
                 Code = request.Code.Trim(),
                 IsActive = request.IsActive,
                 Status = (CourseStatus)request.Status,
@@ -83,6 +84,7 @@ namespace Sklep.Services.Services
             var utcNow = DateTime.UtcNow;
             course.SubjectId = request.SubjectId;
             course.SemesterId = request.SemesterId;
+            course.MainLecturerId = request.MainLecturerId;
             course.Code = request.Code.Trim();
             course.IsActive = request.IsActive;
             course.Status = (CourseStatus)request.Status;
@@ -159,6 +161,7 @@ namespace Sklep.Services.Services
                 .Where(course => !course.IsDeleted)
                 .Include(course => course.Subject)
                 .Include(course => course.Semester)
+                .Include(course => course.MainLecturer)
                 .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                     .ThenInclude(delivery => delivery.CourseDeliveryForm)
                 .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
@@ -262,6 +265,20 @@ namespace Sklep.Services.Services
                 }
             }
 
+            if (request.MainLecturerId.HasValue)
+            {
+                var mainLecturerId = request.MainLecturerId.Value;
+
+                var mainLecturerExists = await _context.Lecturers
+                    .AnyAsync(item => item.Id == mainLecturerId && !item.IsDeleted);
+
+                if (!mainLecturerExists)
+                {
+                    throw new InvalidOperationException(
+                        "Wybrany prowadzący główny nie istnieje.");
+                }
+            }
+
             var courseCode = request.Code.Trim();
             var codeExists = await _context.Courses
                 .AnyAsync(item =>
@@ -300,6 +317,11 @@ namespace Sklep.Services.Services
                 })
                 .ToList();
 
+            for (var index = 0; index < normalizedDeliveries.Count; index++)
+            {
+                normalizedDeliveries[index].SortOrder = index + 1;
+            }
+
             foreach (var delivery in normalizedDeliveries)
             {
                 course.Deliveries.Add(delivery);
@@ -308,10 +330,6 @@ namespace Sklep.Services.Services
 
         private static CourseDto MapCourseDto(Course course)
         {
-            var mainDelivery = course.Deliveries
-                .OrderBy(item => item.SortOrder)
-                .FirstOrDefault(item => item.Lecturer != null && !item.Lecturer.IsDeleted);
-
             return new CourseDto
             {
                 Id = course.Id,
@@ -321,8 +339,8 @@ namespace Sklep.Services.Services
                 SemesterId = course.SemesterId,
                 Code = course.Code,
                 SemesterName = course.Semester?.Name ?? string.Empty,
-                MainLecturerId = mainDelivery?.LecturerId,
-                MainLecturerFullName = BuildLecturerFullName(mainDelivery?.Lecturer),
+                MainLecturerId = course.MainLecturerId,
+                MainLecturerFullName = BuildLecturerFullName(course.MainLecturer),
                 Price = course.Price,
                 Capacity = course.Capacity,
                 EnrollmentStartAt = course.EnrollmentStartAt,
