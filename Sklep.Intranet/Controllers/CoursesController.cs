@@ -12,7 +12,7 @@ public class CoursesController : ControllerBase
 
     public CoursesController(/*ICourseService courseService*/ IServiceProvider serviceProvider)
     {
-        //_courseService = courseService;
+        //_courseService = courseService;//
         _courseService = serviceProvider.GetRequiredService<Lazy<ICourseService>>();
     }
 
