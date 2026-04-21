@@ -32,6 +32,9 @@ const sortableColumns = [
     (user) => user.emailConfirmationLabel
   ),
   sortableColumn<User, UserSortKey>("status", "Status", (user) => getUserStatusLabel(user)),
+  sortableColumn<User, UserSortKey>("createDatetimeAt", "Utworzono", (user) =>
+    formatDateTime(user.createDatetimeAt)
+  ),
   textColumn<User, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
     formatDateTime(user.lastLoginAt)
   ),

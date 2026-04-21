@@ -32,6 +32,8 @@ const userSortComparators: Record<UserSortKey, (left: User, right: User) => numb
   rolesLabel: (left, right) => left.rolesLabel.localeCompare(right.rolesLabel),
   emailConfirmationLabel: (left, right) =>
     left.emailConfirmationLabel.localeCompare(right.emailConfirmationLabel),
+  createDatetimeAt: (left, right) =>
+    new Date(left.createDatetimeAt).getTime() - new Date(right.createDatetimeAt).getTime(),
   status: (left, right) => getUserStatusLabel(left).localeCompare(getUserStatusLabel(right)),
 };
 
@@ -115,7 +117,7 @@ export function useUsersPage() {
     compareMap: userSortComparators,
     filterItem: filterUser,
     initialSortDirection: "desc",
-    initialSortKey: "id",
+    initialSortKey: "createDatetimeAt",
     items: users,
     numericKeys: numericUserSortKeys,
   });

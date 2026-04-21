@@ -4,6 +4,7 @@ export type UserSortKey =
   | "email"
   | "rolesLabel"
   | "emailConfirmationLabel"
+  | "createDatetimeAt"
   | "status";
 
 export type UserSortDirection = "asc" | "desc";

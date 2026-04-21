@@ -5,10 +5,10 @@ import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import {
   formatCourseOptionLabel,
-  isCourseAvailableForOrder,
   type Course,
 } from "@/features/courses/types/course";
 import OrderBuyerPickerModal from "@/features/orders/components/OrderBuyerPickerModal";
+import OrderCoursePickerModal from "@/features/orders/components/OrderCoursePickerModal";
 import type { Order } from "@/features/orders/types/order";
 import {
   orderStatusOptions,
@@ -65,6 +65,8 @@ export default function OrderForm({
   validationErrors,
 }: OrderFormProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
+  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const [activeCourseItemIndex, setActiveCourseItemIndex] = useState<number | null>(null);
   const selectedBuyerLabel = useMemo(() => {
     if (formState.buyerProfileId) {
       const match = buyers.find((buyer) => String(buyer.id) === formState.buyerProfileId);
@@ -74,6 +76,20 @@ export default function OrderForm({
     }
     return "Wybierz kupującego";
   }, [buyers, formState.buyerProfileId]);
+
+  const selectedCourseLabelByIndex = useMemo(() => {
+    return formState.items.map((item) => {
+      if (!item.courseId) {
+        return "Wybierz kurs";
+      }
+
+      const match = courses.find((course) => String(course.id) === item.courseId);
+      return match ? formatCourseOptionLabel(match) : "Wybrany kurs";
+    });
+  }, [courses, formState.items]);
+
+  const selectedCourseIdForActiveIndex =
+    activeCourseItemIndex === null ? "" : formState.items[activeCourseItemIndex]?.courseId ?? "";
 
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -169,26 +185,17 @@ export default function OrderForm({
         <div className="filters-stack">
           {formState.items.map((item, index) => (
             <div key={index} className="form-grid-2">
-              <Select
-                error={validationErrors.items}
-                onValueChange={(value) => onUpdateItemField(index, "courseId", value)}
-                value={item.courseId}
+              <button
+                className={`field-trigger-button ${validationErrors.items ? "field-control-error" : ""}`}
+                onClick={() => {
+                  setActiveCourseItemIndex(index);
+                  setIsCourseModalOpen(true);
+                }}
+                type="button"
                 disabled={isEditingLocked}
               >
-                <option value="">Wybierz kurs</option>
-                {courses.map((course) => (
-                  <option
-                    key={course.id}
-                    value={course.id}
-                    disabled={
-                      !isCourseAvailableForOrder(course) &&
-                      item.courseId !== course.id.toString()
-                    }
-                  >
-                    {formatCourseOptionLabel(course)}
-                  </option>
-                ))}
-              </Select>
+                {selectedCourseLabelByIndex[index] ?? "Wybierz kurs"}
+              </button>
               <div className="actions-row">
                 <Input
                   error={validationErrors.items}
@@ -271,6 +278,19 @@ export default function OrderForm({
           onClose={() => setIsBuyerModalOpen(false)}
           onSelectBuyerId={(value) => onUpdateField("buyerProfileId", value)}
           selectedBuyerId={formState.buyerProfileId}
+        />
+      ) : null}
+
+      {isCourseModalOpen && activeCourseItemIndex !== null ? (
+        <OrderCoursePickerModal
+          courses={courses}
+          isOpen={isCourseModalOpen}
+          onClose={() => {
+            setIsCourseModalOpen(false);
+            setActiveCourseItemIndex(null);
+          }}
+          onSelectCourseId={(value) => onUpdateItemField(activeCourseItemIndex, "courseId", value)}
+          selectedCourseId={selectedCourseIdForActiveIndex}
         />
       ) : null}
     </div>
