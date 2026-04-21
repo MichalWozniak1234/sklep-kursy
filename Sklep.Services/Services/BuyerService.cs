@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
@@ -11,9 +12,12 @@ namespace Sklep.Services.Services
 {
     public class BuyerService : BaseService, IBuyerService
     {
-        public BuyerService(SklepDbContext context)
+        private readonly UserManager<User> _userManager;
+
+        public BuyerService(SklepDbContext context, UserManager<User> userManager)
             : base(context)
         {
+            _userManager = userManager;
         }
 
         public async Task<IList<BuyerDto>> GetAllBuyers()
@@ -30,6 +34,29 @@ namespace Sklep.Services.Services
             return buyers.Select(MapBuyerDto).ToList();
         }
 
+        public async Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts()
+        {
+            return await _context.Users
+                .AsNoTracking()
+                .Where(user => !user.IsDeleted)
+                .GroupJoin(
+                    _context.BuyerProfiles.Where(profile => !profile.IsDeleted),
+                    user => user.Id,
+                    profile => profile.UserId,
+                    (user, profiles) => new { user, hasBuyerProfile = profiles.Any() })
+                .Where(item => !item.hasBuyerProfile)
+                .OrderBy(item => item.user.UserName)
+                .Select(item => new BuyerAccountPickerDto
+                {
+                    Id = item.user.Id,
+                    UserName = item.user.UserName ?? string.Empty,
+                    Email = item.user.Email ?? string.Empty,
+                    IsEmailConfirmed = item.user.EmailConfirmed,
+                    IsActive = item.user.IsActive
+                })
+                .ToListAsync();
+        }
+
         public async Task<BuyerDto?> GetBuyer(int id)
         {
             var buyer = await _context.BuyerProfiles
@@ -44,21 +71,24 @@ namespace Sklep.Services.Services
 
         public async Task CreateBuyer(CreateBuyerRequest request)
         {
-            await EnsureUniqueUserData(request.UserName, request.Email);
-
-            var user = new User
+            if (string.IsNullOrWhiteSpace(request.UserId))
             {
-                UserName = request.UserName.Trim(),
-                Email = request.Email.Trim(),
-                PasswordHash = "buyer-admin-created",
-                IsEmailConfirmed = request.IsEmailConfirmed,
-                IsActive = request.IsActive,
-                CreateDatetimeAt = DateTime.UtcNow,
-                IsDeleted = false
-            };
+                throw new InvalidOperationException("Wybierz konto użytkownika.");
+            }
 
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync();
+            var user = await _context.Users
+                .Include(item => item.BuyerProfile)
+                .FirstOrDefaultAsync(item => item.Id == request.UserId);
+
+            if (user is null || user.IsDeleted)
+            {
+                throw new InvalidOperationException("Wybrane konto użytkownika nie istnieje.");
+            }
+
+            if (user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted)
+            {
+                throw new InvalidOperationException("To konto ma już przypisany profil kupującego.");
+            }
 
             var buyer = new BuyerProfile
             {
@@ -71,7 +101,7 @@ namespace Sklep.Services.Services
                 BirthDate = request.BirthDate,
                 ContactPhoneNumber = request.ContactPhoneNumber.Trim(),
                 ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
-                    ? request.Email.Trim()
+                    ? (user.Email ?? string.Empty).Trim()
                     : request.ContactEmail.Trim(),
                 IdentityDocumentType = (IdentityDocumentType)request.IdentityDocumentType,
                 IdentityDocumentNumber = request.IdentityDocumentNumber.Trim(),
@@ -101,13 +131,12 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            await EnsureUniqueUserData(request.UserName, request.Email, buyer.UserId);
-
             buyer.User.UserName = request.UserName.Trim();
             buyer.User.Email = request.Email.Trim();
-            buyer.User.IsEmailConfirmed = request.IsEmailConfirmed;
+            buyer.User.EmailConfirmed = request.IsEmailConfirmed;
             buyer.User.IsActive = request.IsActive;
             buyer.User.EditDatetimeAt = DateTime.UtcNow;
+            ThrowIfFailed(await _userManager.UpdateAsync(buyer.User));
 
             buyer.FirstName = request.FirstName.Trim();
             buyer.MiddleName = request.MiddleName.Trim();
@@ -161,6 +190,8 @@ namespace Sklep.Services.Services
                 buyer.User.IsDeleted = true;
                 buyer.User.DeleteDatetimeAt = utcNow;
                 buyer.User.IsActive = false;
+                buyer.User.EditDatetimeAt = utcNow;
+                ThrowIfFailed(await _userManager.UpdateAsync(buyer.User));
             }
 
             foreach (var address in buyer.Addresses.Where(address => !address.IsDeleted))
@@ -172,28 +203,15 @@ namespace Sklep.Services.Services
             await _context.SaveChangesAsync();
         }
 
-        private async Task EnsureUniqueUserData(string userName, string email, int? currentUserId = null)
+        private static void ThrowIfFailed(IdentityResult result)
         {
-            var normalizedUserName = userName.Trim();
-            var normalizedEmail = email.Trim();
-
-            var userNameExists = await _context.Users.AnyAsync(user =>
-                user.UserName == normalizedUserName &&
-                (!currentUserId.HasValue || user.Id != currentUserId.Value));
-
-            if (userNameExists)
+            if (result.Succeeded)
             {
-                throw new InvalidOperationException("Podana nazwa użytkownika już istnieje.");
+                return;
             }
 
-            var emailExists = await _context.Users.AnyAsync(user =>
-                user.Email == normalizedEmail &&
-                (!currentUserId.HasValue || user.Id != currentUserId.Value));
-
-            if (emailExists)
-            {
-                throw new InvalidOperationException("Podany adres e-mail już istnieje.");
-            }
+            var message = string.Join(" ", result.Errors.Select(error => error.Description));
+            throw new InvalidOperationException(message);
         }
 
         private static BuyerDto MapBuyerDto(BuyerProfile buyer)
@@ -207,7 +225,7 @@ namespace Sklep.Services.Services
                 UserId = buyer.UserId,
                 UserName = buyer.User?.UserName ?? string.Empty,
                 Email = buyer.User?.Email ?? buyer.ContactEmail,
-                IsEmailConfirmed = buyer.User?.IsEmailConfirmed ?? false,
+                IsEmailConfirmed = buyer.User?.EmailConfirmed ?? false,
                 IsActive = buyer.User?.IsActive ?? false,
                 FirstName = buyer.FirstName,
                 MiddleName = buyer.MiddleName,

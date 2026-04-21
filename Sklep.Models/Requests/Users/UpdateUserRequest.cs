@@ -4,8 +4,8 @@ namespace Sklep.Models.Requests.Users
 {
     public class UpdateUserRequest
     {
-        [Range(1, int.MaxValue)]
-        public int Id { get; set; }
+        [Required]
+        public string Id { get; set; } = string.Empty;
 
         [Required]
         public string UserName { get; set; } = string.Empty;

@@ -18,6 +18,9 @@ interface AppShellProps {
   navigationGroups: NavigationGroup[];
   activeKey: string;
   breadcrumbs?: ReactNode;
+  currentUserName: string;
+  currentUserRolesLabel: string;
+  onLogout: () => void;
 }
 
 export default function AppShell({
@@ -25,6 +28,9 @@ export default function AppShell({
   navigationGroups,
   activeKey,
   breadcrumbs,
+  currentUserName,
+  currentUserRolesLabel,
+  onLogout,
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
@@ -141,8 +147,20 @@ export default function AppShell({
 
       <div className="app-content">
         <div className="app-toolbar">
-          <div className="app-breadcrumbs">
-            {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
+          <div className="app-toolbar-content">
+            <div className="app-breadcrumbs">
+              {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
+            </div>
+
+            <div className="app-toolbar-actions">
+              <div className="app-user-pill">
+                <strong>{currentUserName}</strong>
+                <span>{currentUserRolesLabel}</span>
+              </div>
+              <button className="app-toolbar-logout" onClick={onLogout} type="button">
+                Wyloguj
+              </button>
+            </div>
           </div>
         </div>
 

@@ -10,6 +10,7 @@ import { createValidationResult } from "@/utils/validation";
 export function toBuyerFormState(buyer: Buyer): BuyerFormState {
   return {
     id: buyer.id,
+    userId: buyer.userId,
     userName: buyer.userName,
     email: buyer.email,
     isEmailConfirmed: buyer.isEmailConfirmed,
@@ -38,21 +39,18 @@ export function toBuyerFormState(buyer: Buyer): BuyerFormState {
 }
 
 export function getBuyerValidationResult(formState: BuyerFormState) {
-  const userNameMissing = !formState.userName.trim();
-  const emailMissing = !formState.email.trim();
+  const userIdMissing = !formState.userId.trim();
   const firstNameMissing = !formState.firstName.trim();
   const lastNameMissing = !formState.lastName.trim();
 
   return createValidationResult(
     [
-      ["userName", userNameMissing ? "Uzupełnij login." : null],
-      ["email", emailMissing ? "Uzupełnij adres e-mail." : null],
+      ["userId", userIdMissing ? "Wybierz konto użytkownika." : null],
       ["firstName", firstNameMissing ? "Uzupełnij imię." : null],
       ["lastName", lastNameMissing ? "Uzupełnij nazwisko." : null],
     ],
     [
-      ...(userNameMissing ? ["Login"] : []),
-      ...(emailMissing ? ["E-mail"] : []),
+      ...(userIdMissing ? ["Konto użytkownika"] : []),
       ...(firstNameMissing ? ["Imię"] : []),
       ...(lastNameMissing ? ["Nazwisko"] : []),
     ]
@@ -65,10 +63,7 @@ export function getBuyerValidationError(formState: BuyerFormState) {
 
 export function toCreateBuyerRequest(formState: BuyerFormState): CreateBuyerRequest {
   return {
-    userName: formState.userName.trim(),
-    email: formState.email.trim(),
-    isEmailConfirmed: formState.isEmailConfirmed,
-    isActive: formState.isActive,
+    userId: formState.userId.trim(),
     firstName: formState.firstName.trim(),
     middleName: formState.middleName.trim(),
     lastName: formState.lastName.trim(),

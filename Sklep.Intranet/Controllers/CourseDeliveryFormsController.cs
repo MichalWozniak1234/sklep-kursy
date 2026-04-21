@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.CourseDeliveryForms;
 
@@ -6,6 +8,7 @@ namespace Sklep.Intranet.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RoleNames.Backoffice)]
 public class CourseDeliveryFormsController : ControllerBase
 {
     private readonly ICourseDeliveryFormService _courseDeliveryFormService;
@@ -29,6 +32,7 @@ public class CourseDeliveryFormsController : ControllerBase
         return item is null ? NotFound() : Ok(item);
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCourseDeliveryFormRequest request)
     {
@@ -36,6 +40,7 @@ public class CourseDeliveryFormsController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCourseDeliveryFormRequest request)
     {
@@ -48,6 +53,7 @@ public class CourseDeliveryFormsController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

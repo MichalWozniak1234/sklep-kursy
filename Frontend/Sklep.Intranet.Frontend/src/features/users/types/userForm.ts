@@ -2,6 +2,7 @@ export type UserSortKey =
   | "id"
   | "userName"
   | "email"
+  | "rolesLabel"
   | "emailConfirmationLabel"
   | "status";
 
@@ -9,9 +10,10 @@ export type UserSortDirection = "asc" | "desc";
 export type UserTab = "account" | "security" | "summary";
 
 export interface UserFormState {
-  id: number | null;
+  id: string | null;
   userName: string;
   email: string;
+  roles: string[];
   password: string;
   confirmPassword: string;
   isEmailConfirmed: boolean;
@@ -33,6 +35,7 @@ export const emptyUserFormState: UserFormState = {
   id: null,
   userName: "",
   email: "",
+  roles: [],
   password: "",
   confirmPassword: "",
   isEmailConfirmed: false,
@@ -48,4 +51,4 @@ export const initialUserFiltersState: UserFiltersState = {
   includeDeleted: false,
 };
 
-export const numericUserSortKeys: UserSortKey[] = ["id"];
+export const numericUserSortKeys: UserSortKey[] = [];

@@ -6,15 +6,18 @@ namespace Sklep.Interfaces.Services
     public interface IUserService
     {
         Task<IList<UserDto>> GetAllUsers(bool includeDeleted = false);
-        Task<UserDto?> GetUser(int id);
+        Task<UserDto?> GetUser(string id);
+        Task<IList<string>> GetAvailableRoles();
+        Task<UserRolesDto?> GetUserRoles(string id);
         Task CreateUser(CreateUserRequest request);
         Task UpdateUser(UpdateUserRequest request);
+        Task UpdateUserRoles(UpdateUserRolesRequest request);
         Task SetPassword(SetUserPasswordRequest request);
-        Task ActivateUser(int id);
-        Task DeactivateUser(int id);
-        Task ConfirmEmail(int id);
-        Task UnconfirmEmail(int id);
-        Task DeleteUser(int id);
-        Task RestoreUser(int id);
+        Task ActivateUser(string id);
+        Task DeactivateUser(string id);
+        Task ConfirmEmail(string id);
+        Task UnconfirmEmail(string id);
+        Task DeleteUser(string id);
+        Task RestoreUser(string id);
     }
 }

@@ -1,12 +1,15 @@
 using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
-using Sklep.Interfaces.Services;
-using Sklep.Services.Services;
+using Sklep.Data.Data.Sklep.Identity;
 
 namespace Sklep.Intranet
 {
@@ -17,6 +20,7 @@ namespace Sklep.Intranet
             var app = BuildApplication(args);
             ApplyAutomaticMigrations(app);
             InitializeSeedData(app);
+            InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
             app.Run();
@@ -43,6 +47,52 @@ namespace Sklep.Intranet
                     builder.Configuration.GetConnectionString("SklepDBContext")
                         ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+            builder.Services.AddIdentityCore<User>(options =>
+                {
+                    options.User.RequireUniqueEmail = true;
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+                })
+                .AddRoles<IdentityRole<string>>()
+                .AddEntityFrameworkStores<SklepDbContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders();
+
+            var jwtSection = builder.Configuration.GetSection("Jwt");
+            var jwtKey = jwtSection["Key"]
+                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Key.");
+            var jwtIssuer = jwtSection["Issuer"]
+                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Issuer.");
+            var jwtAudience = jwtSection["Audience"]
+                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Audience.");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtIssuer,
+                        ValidAudience = jwtAudience,
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                        ClockSkew = TimeSpan.FromMinutes(1)
+                    };
+                });
+
+            builder.Services.AddAuthorization();
 
             builder.Services.AddCors(options =>
             {
@@ -94,6 +144,24 @@ namespace Sklep.Intranet
             }
         }
 
+        private static async Task InitializeIdentityData(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+
+            try
+            {
+                var userManager = services.GetRequiredService<UserManager<User>>();
+                var roleManager = services.GetRequiredService<RoleManager<IdentityRole<string>>>();
+                await IdentitySeedData.InitializeAsync(userManager, roleManager);
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji ról i użytkowników Identity.");
+            }
+        }
+
         private static void ConfigureEnvironment(WebApplication app)
         {
             if (!app.Environment.IsDevelopment())
@@ -120,6 +188,7 @@ namespace Sklep.Intranet
 
             app.UseCors("ReactFrontend");
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapControllers();

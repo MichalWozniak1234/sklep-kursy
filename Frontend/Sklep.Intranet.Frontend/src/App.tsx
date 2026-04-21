@@ -1,9 +1,20 @@
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell, {
   type NavigationGroup,
   type NavigationItem,
 } from "@/components/common/AppShell";
+import { setAccessToken } from "@/api/axios";
+import AccessDeniedPage from "@/features/auth/components/AccessDeniedPage";
+import LoginPage from "@/features/auth/components/LoginPage";
+import { authApi } from "@/features/auth/api/authApi";
+import { AUTH_UNAUTHORIZED_EVENT, BACKOFFICE_ROLES } from "@/features/auth/constants";
+import type { AuthResponse, AuthSession, CurrentUser } from "@/features/auth/types/auth";
+import {
+  clearAuthSession,
+  loadStoredAuthSession,
+  saveAuthSession,
+} from "@/features/auth/utils/authStorage";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
@@ -33,6 +44,7 @@ type ModulePageKey =
   | "semesters";
 
 type AppPageKey = "home" | ModulePageKey;
+type AuthStatus = "bootstrapping" | "anonymous" | "authenticated" | "forbidden";
 
 const modulePages: Record<ModulePageKey, { label: string; render: () => ReactElement }> = {
   subjects: {
@@ -85,7 +97,53 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   },
 };
 
-function getPageFromHash(): AppPageKey {
+const adminModulePageKeys: ModulePageKey[] = [
+  "subjects",
+  "courses",
+  "course-delivery-forms",
+  "categories",
+  "lecturers",
+  "users",
+  "semesters",
+];
+
+const employeeModulePageKeys: ModulePageKey[] = [
+  "buyers",
+  "orders",
+  "order-items",
+  "payments",
+  "enrollments",
+];
+
+function hasRole(user: CurrentUser | null, role: string) {
+  return user?.roles.includes(role) ?? false;
+}
+
+function hasBackofficeAccess(user: CurrentUser | null) {
+  if (!user) {
+    return false;
+  }
+
+  return BACKOFFICE_ROLES.some((role) => user.roles.includes(role));
+}
+
+function getAccessibleModuleKeys(user: CurrentUser | null): ModulePageKey[] {
+  if (!user) {
+    return [];
+  }
+
+  if (hasRole(user, "Admin")) {
+    return [...adminModulePageKeys, ...employeeModulePageKeys];
+  }
+
+  if (hasRole(user, "Employee")) {
+    return employeeModulePageKeys;
+  }
+
+  return [];
+}
+
+function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   const hash = window.location.hash.replace("#", "");
 
   if (hash === "" || hash === "home") {
@@ -93,18 +151,19 @@ function getPageFromHash(): AppPageKey {
   }
 
   if (
-    hash === "subjects" ||
-    hash === "courses" ||
-    hash === "course-delivery-forms" ||
-    hash === "categories" ||
-    hash === "lecturers" ||
-    hash === "buyers" ||
-    hash === "users" ||
-    hash === "orders" ||
-    hash === "order-items" ||
-    hash === "payments" ||
-    hash === "enrollments" ||
-    hash === "semesters"
+    (hash === "subjects" ||
+      hash === "courses" ||
+      hash === "course-delivery-forms" ||
+      hash === "categories" ||
+      hash === "lecturers" ||
+      hash === "buyers" ||
+      hash === "users" ||
+      hash === "orders" ||
+      hash === "order-items" ||
+      hash === "payments" ||
+      hash === "enrollments" ||
+      hash === "semesters") &&
+    accessibleModules.has(hash)
   ) {
     return hash;
   }
@@ -112,33 +171,92 @@ function getPageFromHash(): AppPageKey {
   return "home";
 }
 
-/** Kolejność modułów na stronie głównej i spójna z priorytetem w sidebarze. */
-const modulePageKeysInNavOrder: ModulePageKey[] = [
-  "subjects",
-  "courses",
-  "lecturers",
-  "enrollments",
-  "buyers",
-  "orders",
-  "order-items",
-  "payments",
-  "users",
-  "categories",
-  "course-delivery-forms",
-  "semesters",
-];
-
-function navigationItemFor(key: ModulePageKey): NavigationItem {
+function toNavigationItem(key: ModulePageKey): NavigationItem {
   const page = modulePages[key];
   return { key, label: page.label, href: `#${key}` };
 }
 
+function createSession(response: AuthResponse): AuthSession {
+  return {
+    token: response.token,
+    expiresAtUtc: response.expiresAtUtc,
+    user: response.user,
+  };
+}
+
+function clearLocationHash() {
+  if (window.location.hash) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState<AppPageKey>(getPageFromHash());
+  const [authStatus, setAuthStatus] = useState<AuthStatus>("bootstrapping");
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [authErrorMessage, setAuthErrorMessage] = useState("");
+  const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
+  const bootstrapStartedRef = useRef(false);
+
+  const accessibleModuleKeys = useMemo(
+    () => getAccessibleModuleKeys(session?.user ?? null),
+    [session]
+  );
+  const accessibleModulesSet = useMemo(
+    () => new Set<ModulePageKey>(accessibleModuleKeys),
+    [accessibleModuleKeys]
+  );
+  const [activePage, setActivePage] = useState<AppPageKey>(() =>
+    getPageFromHash(new Set<ModulePageKey>())
+  );
 
   useEffect(() => {
+    if (bootstrapStartedRef.current) {
+      return;
+    }
+
+    bootstrapStartedRef.current = true;
+
+    const bootstrapSession = async () => {
+      const storedSession = loadStoredAuthSession();
+      if (!storedSession) {
+        clearLocationHash();
+        setAuthStatus("anonymous");
+        return;
+      }
+
+      setAccessToken(storedSession.token);
+
+      try {
+        const currentUser = await authApi.getCurrentUser();
+        const nextSession = {
+          ...storedSession,
+          user: currentUser,
+        };
+
+        saveAuthSession(nextSession);
+        setSession(nextSession);
+        setAuthStatus(hasBackofficeAccess(currentUser) ? "authenticated" : "forbidden");
+      } catch {
+        clearAuthSession();
+        setAccessToken(null);
+        setSession(null);
+        clearLocationHash();
+        setAuthStatus("anonymous");
+      }
+    };
+
+    void bootstrapSession();
+  }, []);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
+      return;
+    }
+
+    setActivePage(getPageFromHash(accessibleModulesSet));
+
     const handleHashChange = () => {
-      setActivePage(getPageFromHash());
+      setActivePage(getPageFromHash(accessibleModulesSet));
     };
 
     window.addEventListener("hashchange", handleHashChange);
@@ -146,66 +264,142 @@ export default function App() {
     return () => {
       window.removeEventListener("hashchange", handleHashChange);
     };
+  }, [accessibleModulesSet, authStatus]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAuthSession();
+      setAccessToken(null);
+      setSession(null);
+      clearLocationHash();
+      setAuthStatus("anonymous");
+      setAuthErrorMessage("Sesja wygasła. Zaloguj się ponownie.");
+    };
+
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+
+    return () => {
+      window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
   }, []);
 
-  const navigationItems: NavigationItem[] = modulePageKeysInNavOrder.map(navigationItemFor);
+  const handleLogin = async (login: string, password: string) => {
+    setIsSubmittingLogin(true);
+    setAuthErrorMessage("");
 
-  const navigationGroups: NavigationGroup[] = [
-    {
-      key: "program",
-      label: "Program",
-      items: [
-        navigationItemFor("subjects"),
-        navigationItemFor("courses"),
-        navigationItemFor("lecturers"),
-        navigationItemFor("enrollments"),
-      ],
-    },
-    {
-      key: "sales",
-      label: "Sprzedaż",
-      items: [
-        navigationItemFor("buyers"),
-        navigationItemFor("orders"),
-        navigationItemFor("order-items"),
-        navigationItemFor("payments"),
-      ],
-    },
-    {
-      key: "admin",
-      label: "Administracja",
-      items: [navigationItemFor("users")],
-    },
-    {
-      key: "dictionaries",
-      label: "Słowniki",
-      items: [
-        navigationItemFor("categories"),
-        navigationItemFor("course-delivery-forms"),
-        navigationItemFor("semesters"),
-      ],
-    },
-  ];
+    try {
+      const response = await authApi.login({ login, password });
+      const nextSession = createSession(response);
 
+      saveAuthSession(nextSession);
+      setAccessToken(nextSession.token);
+      setSession(nextSession);
+      setAuthStatus(hasBackofficeAccess(nextSession.user) ? "authenticated" : "forbidden");
+    } catch {
+      clearAuthSession();
+      setAccessToken(null);
+      setSession(null);
+      clearLocationHash();
+      setAuthStatus("anonymous");
+      setAuthErrorMessage(
+        "Nieprawidlowy identyfikator uzytkownika lub nieprawidlowe haslo. Wpisz prawidlowy identyfikator uzytkownika i haslo, a nastepnie sproboj ponownie."
+      );
+    } finally {
+      setIsSubmittingLogin(false);
+    }
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setAccessToken(null);
+    setSession(null);
+    clearLocationHash();
+    setAuthStatus("anonymous");
+    setAuthErrorMessage("");
+  };
+
+  const navigationGroups: NavigationGroup[] = useMemo(() => {
+    const groups: NavigationGroup[] = [];
+    const addGroup = (key: string, label: string, items: ModulePageKey[]) => {
+      const accessibleItems = items.filter((item) => accessibleModulesSet.has(item));
+      if (accessibleItems.length === 0) {
+        return;
+      }
+
+      groups.push({
+        key,
+        label,
+        items: accessibleItems.map(toNavigationItem),
+      });
+    };
+
+    addGroup("program", "Program", ["subjects", "courses", "lecturers", "enrollments"]);
+    addGroup("sales", "Sprzedaż", ["buyers", "orders", "order-items", "payments"]);
+    addGroup("admin", "Administracja", ["users"]);
+    addGroup("dictionaries", "Słowniki", [
+      "categories",
+      "course-delivery-forms",
+      "semesters",
+    ]);
+
+    return groups;
+  }, [accessibleModulesSet]);
+
+  const navigationItems = useMemo(
+    () => accessibleModuleKeys.map(toNavigationItem),
+    [accessibleModuleKeys]
+  );
+
+  if (authStatus === "bootstrapping") {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card auth-card-compact">
+          <div className="auth-card-copy">
+            <span className="auth-kicker">SklepKursy</span>
+            <h1>Przygotowywanie sesji</h1>
+            <p>Sprawdzam zapisane logowanie i role użytkownika.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authStatus === "anonymous") {
+    return (
+      <LoginPage
+        errorMessage={authErrorMessage}
+        isSubmitting={isSubmittingLogin}
+        onSubmit={handleLogin}
+      />
+    );
+  }
+
+  if (authStatus === "forbidden" && session) {
+    return <AccessDeniedPage currentUser={session.user} onLogout={handleLogout} />;
+  }
+
+  const currentUser = session!.user;
   const activeView =
-    activePage === "home"
-      ? <HomePage navigationItems={navigationItems} />
-      : modulePages[activePage].render();
+    activePage === "home" ? (
+      <HomePage navigationItems={navigationItems} />
+    ) : (
+      modulePages[activePage].render()
+    );
 
   const breadcrumbs =
     activePage === "home" ? (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona glowna
+          Strona główna
         </a>{" "}
-        / Moduly
+        / Moduły
       </>
     ) : (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona glowna
+          Strona główna
         </a>{" "}
-        / Zarzadzanie / {modulePages[activePage].label}
+        / Zarządzanie / {modulePages[activePage].label}
       </>
     );
 
@@ -213,7 +407,12 @@ export default function App() {
     <AppShell
       activeKey={activePage}
       breadcrumbs={breadcrumbs}
+      currentUserName={currentUser.userName}
+      currentUserRolesLabel={
+        currentUser.roles.length > 0 ? currentUser.roles.join(", ") : "Brak ról"
+      }
       navigationGroups={navigationGroups}
+      onLogout={handleLogout}
     >
       {activeView}
     </AppShell>

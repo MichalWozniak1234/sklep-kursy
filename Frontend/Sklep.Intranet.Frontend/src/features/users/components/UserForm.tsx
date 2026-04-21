@@ -1,5 +1,6 @@
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Select from "@/components/ui/Select";
 import { getUserStatusLabel } from "@/features/users/mappers/userMappers";
 import type { User } from "@/features/users/types/user";
 import type {
@@ -11,6 +12,7 @@ import { formatDate, formatDateTime } from "@/utils/format";
 
 interface UserFormProps {
   activeTab: UserTab;
+  availableRoles: string[];
   formState: UserFormState;
   isCreating: boolean;
   isChangingPassword: boolean;
@@ -41,6 +43,7 @@ const tabs: { key: UserTab; label: string }[] = [
 
 export default function UserForm({
   activeTab,
+  availableRoles,
   formState,
   isCreating,
   isChangingPassword,
@@ -161,6 +164,20 @@ export default function UserForm({
               />
             </div>
           ) : null}
+
+          <Select
+            id="userRole"
+            label="Rola"
+            onValueChange={(value) => onUpdateField("roles", value ? [value] : [])}
+            value={formState.roles[0] ?? ""}
+          >
+            <option value="">Wybierz role</option>
+            {availableRoles.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </Select>
         </section>
       ) : null}
 
@@ -245,6 +262,13 @@ export default function UserForm({
               <strong>{selectedUser ? getUserStatusLabel(selectedUser) : "-"}</strong>
             </div>
             <div className="summary-card">
+              <span>Role</span>
+              <strong>
+                {selectedUser?.rolesLabel ||
+                  (formState.roles.length > 0 ? formState.roles.join(", ") : "-")}
+              </strong>
+            </div>
+            <div className="summary-card">
               <span>Ostatnie logowanie</span>
               <strong>{formatDate(selectedUser?.lastLoginAt)}</strong>
             </div>
@@ -260,6 +284,14 @@ export default function UserForm({
               readOnly
               value={formatDateTime(selectedUser?.createDatetimeAt)}
             />
+            <Input
+              label="Przypisane role"
+              readOnly
+              value={selectedUser?.rolesLabel || "-"}
+            />
+          </div>
+
+          <div className="form-grid-2">
             <Input
               label="Powiązany profil kupującego"
               readOnly

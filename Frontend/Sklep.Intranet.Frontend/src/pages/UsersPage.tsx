@@ -44,6 +44,7 @@ export default function UsersPage() {
       details={
         <UserForm
           activeTab={userPage.activeTab}
+          availableRoles={userPage.availableRoles}
           formState={userPage.formState}
           isCreating={userPage.isCreating}
           isChangingPassword={userPage.isChangingPassword}

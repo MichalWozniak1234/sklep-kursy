@@ -1,15 +1,9 @@
-using System;
-using System.Collections.Generic;
+using Microsoft.AspNetCore.Identity;
 
 namespace Sklep.Data.Data.Sklep
 {
-    public class User
+    public class User : IdentityUser<string>
     {
-        public int Id { get; set; }
-        public string UserName { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string PasswordHash { get; set; } = string.Empty;
-        public bool IsEmailConfirmed { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime? LastLoginAt { get; set; }
         public BuyerProfile? BuyerProfile { get; set; }

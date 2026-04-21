@@ -13,6 +13,7 @@ export function toUserFormState(user: User): UserFormState {
     id: user.id,
     userName: user.userName,
     email: user.email,
+    roles: user.roles ?? [],
     password: "",
     confirmPassword: "",
     isEmailConfirmed: user.isEmailConfirmed,

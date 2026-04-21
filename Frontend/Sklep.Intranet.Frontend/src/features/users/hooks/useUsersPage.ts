@@ -26,9 +26,10 @@ import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 
 const userSortComparators: Record<UserSortKey, (left: User, right: User) => number> = {
-  id: (left, right) => left.id - right.id,
+  id: (left, right) => left.id.localeCompare(right.id),
   userName: (left, right) => left.userName.localeCompare(right.userName),
   email: (left, right) => left.email.localeCompare(right.email),
+  rolesLabel: (left, right) => left.rolesLabel.localeCompare(right.rolesLabel),
   emailConfirmationLabel: (left, right) =>
     left.emailConfirmationLabel.localeCompare(right.emailConfirmationLabel),
   status: (left, right) => getUserStatusLabel(left).localeCompare(getUserStatusLabel(right)),
@@ -36,6 +37,7 @@ const userSortComparators: Record<UserSortKey, (left: User, right: User) => numb
 
 export function useUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<UserTab>("account");
   const [searchText, setSearchText] = useState(initialUserFiltersState.searchText);
   const [activityStatus, setActivityStatus] = useState(
@@ -62,7 +64,7 @@ export function useUsersPage() {
     selectedId,
     setFormState,
     syncSelection,
-  } = useSelectedEntity<User, UserFormState, number>({
+  } = useSelectedEntity<User, UserFormState, string>({
     emptyFormState: emptyUserFormState,
     getId: (user) => user.id,
     toFormState: toUserFormState,
@@ -77,6 +79,7 @@ export function useUsersPage() {
       const haystack = [
         user.userName,
         user.email,
+        user.rolesLabel,
         getUserStatusLabel(user),
         user.emailConfirmationLabel,
         user.buyerProfileFullName,
@@ -135,9 +138,22 @@ export function useUsersPage() {
     }
   }, [includeDeleted, syncSelection]);
 
+  const loadAvailableRoles = useCallback(async () => {
+    try {
+      const roles = await userApi.getAvailableRoles();
+      setAvailableRoles(roles);
+    } catch (error) {
+      console.error("Error while loading available roles:", error);
+    }
+  }, []);
+
   useEffect(() => {
     void loadUsers();
   }, [loadUsers]);
+
+  useEffect(() => {
+    void loadAvailableRoles();
+  }, [loadAvailableRoles]);
 
   const updateField = useCallback(
     <TField extends EditableUserField>(field: TField, value: UserFormState[TField]) => {
@@ -215,7 +231,7 @@ export function useUsersPage() {
 
     if (wasSaved) {
       setValidationErrors({});
-      const loadedUsers = await loadUsers();
+      let loadedUsers = await loadUsers();
 
       if (createdUserSnapshot) {
         const createdUser = loadedUsers.find(
@@ -225,8 +241,51 @@ export function useUsersPage() {
         );
 
         if (createdUser) {
+          if (formState.roles.length > 0) {
+            const rolesSaved = await executeCrudAction({
+              action: async () =>
+                userApi.updateUserRoles({ id: createdUser.id, roles: formState.roles }),
+              errorMessage: "Nie udało się ustawić ról użtkownika.",
+              getErrorMessage: (error) =>
+                getUsersApiErrorMessage(error, "Nie udało się ustawić ról użtkownika."),
+              logLabel: "setting user roles",
+            });
+
+            if (rolesSaved) {
+              loadedUsers = await loadUsers();
+            }
+          }
+
           setActiveTab("account");
-          selectEntity(createdUser);
+          const updatedCreatedUser =
+            loadedUsers.find((user) => user.id === createdUser.id) ?? createdUser;
+          selectEntity(updatedCreatedUser);
+        }
+      }
+
+      if (formState.id !== null) {
+        const selectedUser = loadedUsers.find((user) => user.id === formState.id) ?? null;
+        if (selectedUser) {
+          const currentRoles = selectedUser.roles ?? [];
+          const requestedRoles = formState.roles ?? [];
+          const normalize = (roles: string[]) =>
+            roles.map((role) => role.trim().toLowerCase()).filter(Boolean).sort();
+
+          const rolesChanged =
+            JSON.stringify(normalize(currentRoles)) !== JSON.stringify(normalize(requestedRoles));
+
+          if (rolesChanged) {
+            await executeCrudAction({
+              action: async () =>
+                userApi.updateUserRoles({ id: selectedUser.id, roles: requestedRoles }),
+              errorMessage: "Nie udało się zmienić ról użtkownika.",
+              getErrorMessage: (error) =>
+                getUsersApiErrorMessage(error, "Nie udało się zmienić ról użtkownika."),
+              logLabel: "updating user roles",
+            });
+
+            await loadUsers();
+          }
         }
       }
     }
@@ -350,6 +409,7 @@ export function useUsersPage() {
   return {
     activeTab,
     activityStatus,
+    availableRoles,
     emailStatus,
     errorMessage,
     successMessage,

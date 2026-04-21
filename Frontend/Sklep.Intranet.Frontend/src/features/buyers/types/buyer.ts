@@ -1,6 +1,6 @@
 export interface Buyer {
   id: number;
-  userId: number;
+  userId: string;
   userName: string;
   email: string;
   isEmailConfirmed: boolean;
@@ -31,10 +31,7 @@ export interface Buyer {
 }
 
 export interface CreateBuyerRequest {
-  userName: string;
-  email: string;
-  isEmailConfirmed: boolean;
-  isActive: boolean;
+  userId: string;
   firstName: string;
   middleName: string;
   lastName: string;

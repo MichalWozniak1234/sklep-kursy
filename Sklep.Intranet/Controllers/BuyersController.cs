@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Buyers;
 
@@ -6,6 +8,7 @@ namespace Sklep.Intranet.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RoleNames.Backoffice)]
 public class BuyersController : ControllerBase
 {
     private readonly IBuyerService _buyerService;
@@ -20,6 +23,13 @@ public class BuyersController : ControllerBase
     {
         var buyers = await _buyerService.GetAllBuyers();
         return Ok(buyers);
+    }
+
+    [HttpGet("accounts/available")]
+    public async Task<IActionResult> GetAvailableAccounts()
+    {
+        var accounts = await _buyerService.GetAvailableAccounts();
+        return Ok(accounts);
     }
 
     [HttpGet("{id:int}")]

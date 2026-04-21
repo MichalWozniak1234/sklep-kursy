@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Identity;
 using Sklep.Data.Data.Sklep.Enums;
 
 namespace Sklep.Data.Data.Sklep
@@ -312,17 +313,30 @@ namespace Sklep.Data.Data.Sklep
 
         private static List<User> BuildUsers()
         {
+            var passwordHasher = new PasswordHasher<User>();
+
             return Enumerable.Range(1, UserCount)
-                .Select(index => new User
+                .Select(index =>
                 {
-                    UserName = $"student{index:D3}",
-                    Email = $"student{index:D3}@seed.local",
-                    PasswordHash = $"seed-password-hash-{index:D3}",
-                    IsEmailConfirmed = true,
-                    IsActive = true,
-                    LastLoginAt = SeedTimestamp.AddDays(-index),
-                    CreateDatetimeAt = SeedTimestamp.AddMinutes(index * 2),
-                    IsDeleted = false
+                    var userName = $"student{index:D3}";
+                    var email = $"{userName}@seed.local";
+                    var user = new User
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        UserName = userName,
+                        NormalizedUserName = userName.ToUpperInvariant(),
+                        Email = email,
+                        NormalizedEmail = email.ToUpperInvariant(),
+                        EmailConfirmed = true,
+                        IsActive = true,
+                        LastLoginAt = SeedTimestamp.AddDays(-index),
+                        CreateDatetimeAt = SeedTimestamp.AddMinutes(index * 2),
+                        IsDeleted = false
+                    };
+
+                    user.PasswordHash = passwordHasher.HashPassword(user, "Seed1234");
+
+                    return user;
                 })
                 .ToList();
         }
@@ -355,7 +369,7 @@ namespace Sklep.Data.Data.Sklep
                     Gender = index % 2 == 0 ? Gender.Female : Gender.Male,
                     BirthDate = new DateOnly(1988 + index % 12, (index % 12) + 1, (index % 27) + 1),
                     ContactPhoneNumber = $"+4850010{index:D4}"[..12],
-                    ContactEmail = users[index - 1].Email,
+                    ContactEmail = users[index - 1].Email ?? string.Empty,
                     IdentityDocumentType = (IdentityDocumentType)(index % 5),
                     IdentityDocumentNumber = $"DOC-{index:D6}",
                     Country = "Polska",

@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Categories;
 
@@ -6,13 +8,13 @@ namespace Sklep.Intranet.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RoleNames.Backoffice)]
 public class CategoriesController : ControllerBase
 {
     private readonly Lazy<ICategoryService> _categoryService;
 
-    public CategoriesController(/*ICategoryService categoryService,*/ IServiceProvider serviceProvider)
+    public CategoriesController(IServiceProvider serviceProvider)
     {
-        //_categoryService = categoryService;
         _categoryService = serviceProvider.GetRequiredService<Lazy<ICategoryService>>();
     }
 
@@ -36,6 +38,7 @@ public class CategoriesController : ControllerBase
         return Ok(category);
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
@@ -43,6 +46,7 @@ public class CategoriesController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCategoryRequest request)
     {
@@ -55,6 +59,7 @@ public class CategoriesController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

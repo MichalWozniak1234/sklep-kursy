@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Lecturers;
 
@@ -6,6 +8,7 @@ namespace Sklep.Intranet.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RoleNames.Backoffice)]
 public class LecturersController : ControllerBase
 {
     private readonly ILecturerService _lecturerService;
@@ -35,6 +38,7 @@ public class LecturersController : ControllerBase
         return Ok(lecturer);
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateLecturerRequest request)
     {
@@ -42,6 +46,7 @@ public class LecturersController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateLecturerRequest request)
     {
@@ -54,6 +59,7 @@ public class LecturersController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

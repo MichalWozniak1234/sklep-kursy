@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
@@ -12,9 +11,17 @@ namespace Sklep.Services.Services
 {
     public class UserService : BaseService, IUserService
     {
-        public UserService(SklepDbContext context)
+        private readonly UserManager<User> _userManager;
+        private readonly RoleManager<IdentityRole<string>> _roleManager;
+
+        public UserService(
+            SklepDbContext context,
+            UserManager<User> userManager,
+            RoleManager<IdentityRole<string>> roleManager)
             : base(context)
         {
+            _userManager = userManager;
+            _roleManager = roleManager;
         }
 
         public async Task<IList<UserDto>> GetAllUsers(bool includeDeleted = false)
@@ -26,90 +33,174 @@ namespace Sklep.Services.Services
                 .OrderBy(user => user.UserName)
                 .ToListAsync();
 
-            return users.Select(MapUserDto).ToList();
+            var result = new List<UserDto>(users.Count);
+
+            foreach (var user in users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                result.Add(MapUserDto(user, roles));
+            }
+
+            return result;
         }
 
-        public async Task<UserDto?> GetUser(int id)
+        public async Task<UserDto?> GetUser(string id)
         {
             var user = await _context.Users
                 .AsNoTracking()
                 .Include(item => item.BuyerProfile)
                 .FirstOrDefaultAsync(item => item.Id == id);
 
-            return user is null ? null : MapUserDto(user);
+            if (user is null)
+            {
+                return null;
+            }
+
+            var roles = await _userManager.GetRolesAsync(user);
+            return MapUserDto(user, roles);
+        }
+
+        public async Task<IList<string>> GetAvailableRoles()
+        {
+            return await _roleManager.Roles
+                .OrderBy(role => role.Name)
+                .Select(role => role.Name!)
+                .ToListAsync();
+        }
+
+        public async Task<UserRolesDto?> GetUserRoles(string id)
+        {
+            var user = await _context.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == id);
+
+            if (user is null)
+            {
+                return null;
+            }
+
+            var roles = await _userManager.GetRolesAsync(user);
+
+            return new UserRolesDto
+            {
+                Id = user.Id,
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                Roles = roles.OrderBy(role => role).ToList()
+            };
         }
 
         public async Task CreateUser(CreateUserRequest request)
         {
-            var userName = request.UserName.Trim();
-            var email = request.Email.Trim();
-
-            ValidatePassword(request.Password);
-            await EnsureUniqueUserData(userName, email);
-
             var user = new User
             {
-                UserName = userName,
-                Email = email,
-                PasswordHash = HashPassword(request.Password),
-                IsEmailConfirmed = request.IsEmailConfirmed,
+                Id = Guid.NewGuid().ToString(),
+                UserName = request.UserName.Trim(),
+                Email = request.Email.Trim(),
+                EmailConfirmed = request.IsEmailConfirmed,
                 IsActive = request.IsActive,
                 CreateDatetimeAt = DateTime.UtcNow,
                 IsDeleted = false
             };
 
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync();
+            var result = await _userManager.CreateAsync(user, request.Password);
+            ThrowIfFailed(result);
         }
 
         public async Task UpdateUser(UpdateUserRequest request)
         {
-            var user = await _context.Users
-                .FirstOrDefaultAsync(item => item.Id == request.Id);
-
+            var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == request.Id);
             if (user is null)
             {
                 return;
             }
 
-            var userName = request.UserName.Trim();
-            var email = request.Email.Trim();
-
-            await EnsureUniqueUserData(userName, email, user.Id);
-
-            user.UserName = userName;
-            user.Email = email;
-            user.IsEmailConfirmed = request.IsEmailConfirmed;
+            user.UserName = request.UserName.Trim();
+            user.Email = request.Email.Trim();
+            user.EmailConfirmed = request.IsEmailConfirmed;
             user.IsActive = request.IsActive;
             user.EditDatetimeAt = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync();
+            var result = await _userManager.UpdateAsync(user);
+            ThrowIfFailed(result);
+        }
+
+        public async Task UpdateUserRoles(UpdateUserRolesRequest request)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == request.Id);
+            if (user is null)
+            {
+                return;
+            }
+
+            var requestedRoles = request.Roles
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Select(role => role.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var availableRoles = await _roleManager.Roles
+                .Select(role => role.Name!)
+                .ToListAsync();
+
+            var invalidRoles = requestedRoles
+                .Except(availableRoles, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (invalidRoles.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Nie istnieją role: {string.Join(", ", invalidRoles)}.");
+            }
+
+            var currentRoles = await _userManager.GetRolesAsync(user);
+            var rolesToAdd = requestedRoles
+                .Except(currentRoles, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var rolesToRemove = currentRoles
+                .Except(requestedRoles, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (rolesToRemove.Count > 0)
+            {
+                var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+                ThrowIfFailed(removeResult);
+            }
+
+            if (rolesToAdd.Count > 0)
+            {
+                var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
+                ThrowIfFailed(addResult);
+            }
         }
 
         public async Task SetPassword(SetUserPasswordRequest request)
         {
-            var user = await _context.Users
-                .FirstOrDefaultAsync(item => item.Id == request.Id);
-
-            if (user is null)
-            {
-                return;
-            }
-
             if (request.NewPassword != request.ConfirmPassword)
             {
                 throw new InvalidOperationException("Hasła nie są takie same.");
             }
 
-            ValidatePassword(request.NewPassword);
+            var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == request.Id);
+            if (user is null)
+            {
+                return;
+            }
 
-            user.PasswordHash = HashPassword(request.NewPassword);
+            if (await _userManager.HasPasswordAsync(user))
+            {
+                var removePasswordResult = await _userManager.RemovePasswordAsync(user);
+                ThrowIfFailed(removePasswordResult);
+            }
+
+            var result = await _userManager.AddPasswordAsync(user, request.NewPassword);
+            ThrowIfFailed(result);
+
             user.EditDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task ActivateUser(int id)
+        public async Task ActivateUser(string id)
         {
             var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id);
             if (user is null)
@@ -124,10 +215,10 @@ namespace Sklep.Services.Services
 
             user.IsActive = true;
             user.EditDatetimeAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task DeactivateUser(int id)
+        public async Task DeactivateUser(string id)
         {
             var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id);
             if (user is null)
@@ -137,10 +228,10 @@ namespace Sklep.Services.Services
 
             user.IsActive = false;
             user.EditDatetimeAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task ConfirmEmail(int id)
+        public async Task ConfirmEmail(string id)
         {
             var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id);
             if (user is null)
@@ -148,12 +239,12 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            user.IsEmailConfirmed = true;
+            user.EmailConfirmed = true;
             user.EditDatetimeAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task UnconfirmEmail(int id)
+        public async Task UnconfirmEmail(string id)
         {
             var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id);
             if (user is null)
@@ -161,16 +252,14 @@ namespace Sklep.Services.Services
                 return;
             }
 
-            user.IsEmailConfirmed = false;
+            user.EmailConfirmed = false;
             user.EditDatetimeAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task DeleteUser(int id)
+        public async Task DeleteUser(string id)
         {
-            var user = await _context.Users
-                .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
-
+            var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
             if (user is null)
             {
                 return;
@@ -180,15 +269,12 @@ namespace Sklep.Services.Services
             user.IsActive = false;
             user.DeleteDatetimeAt = DateTime.UtcNow;
             user.EditDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        public async Task RestoreUser(int id)
+        public async Task RestoreUser(string id)
         {
-            var user = await _context.Users
-                .FirstOrDefaultAsync(item => item.Id == id && item.IsDeleted);
-
+            var user = await _context.Users.FirstOrDefaultAsync(item => item.Id == id && item.IsDeleted);
             if (user is null)
             {
                 return;
@@ -198,75 +284,33 @@ namespace Sklep.Services.Services
             user.IsActive = true;
             user.DeleteDatetimeAt = null;
             user.EditDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
+            await _userManager.UpdateAsync(user);
         }
 
-        private async Task EnsureUniqueUserData(string userName, string email, int? currentUserId = null)
+        private static void ThrowIfFailed(IdentityResult result)
         {
-            var normalizedUserName = userName.ToUpperInvariant();
-            var normalizedEmail = email.ToUpperInvariant();
-
-            var userNameExists = await _context.Users.AnyAsync(user =>
-                user.UserName.ToUpper() == normalizedUserName &&
-                (!currentUserId.HasValue || user.Id != currentUserId.Value));
-
-            if (userNameExists)
+            if (result.Succeeded)
             {
-                throw new InvalidOperationException("Podana nazwa użytkownika już istnieje.");
+                return;
             }
 
-            var emailExists = await _context.Users.AnyAsync(user =>
-                user.Email.ToUpper() == normalizedEmail &&
-                (!currentUserId.HasValue || user.Id != currentUserId.Value));
-
-            if (emailExists)
-            {
-                throw new InvalidOperationException("Podany adres e-mail już istnieje.");
-            }
+            var message = string.Join(" ", result.Errors.Select(error => error.Description));
+            throw new InvalidOperationException(message);
         }
 
-        private static void ValidatePassword(string password)
+        private static UserDto MapUserDto(User user, IList<string> roles)
         {
-            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
-            {
-                throw new InvalidOperationException("Hasło musi mieć co najmniej 8 znaków.");
-            }
+            var orderedRoles = roles.OrderBy(role => role).ToList();
 
-            if (!password.Any(char.IsLetter))
-            {
-                throw new InvalidOperationException("Hasło musi zawierać co najmniej jedną literę.");
-            }
-
-            if (!password.Any(char.IsDigit))
-            {
-                throw new InvalidOperationException("Hasło musi zawierać co najmniej jedną cyfrę.");
-            }
-        }
-
-        private static string HashPassword(string password)
-        {
-            const int iterations = 100_000;
-            var salt = RandomNumberGenerator.GetBytes(16);
-            var hash = Rfc2898DeriveBytes.Pbkdf2(
-                Encoding.UTF8.GetBytes(password),
-                salt,
-                iterations,
-                HashAlgorithmName.SHA256,
-                32);
-
-            return $"{iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
-        }
-
-        private static UserDto MapUserDto(User user)
-        {
             return new UserDto
             {
                 Id = user.Id,
-                UserName = user.UserName,
-                Email = user.Email,
-                IsEmailConfirmed = user.IsEmailConfirmed,
-                EmailConfirmationLabel = user.IsEmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                Roles = orderedRoles,
+                RolesLabel = orderedRoles.Count == 0 ? "Brak ról" : string.Join(", ", orderedRoles),
+                IsEmailConfirmed = user.EmailConfirmed,
+                EmailConfirmationLabel = user.EmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
                 IsActive = user.IsActive,
                 ActiveLabel = user.IsActive ? "Aktywny" : "Nieaktywny",
                 IsDeleted = user.IsDeleted,

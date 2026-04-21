@@ -8,7 +8,7 @@ namespace Sklep.Data.Data.Sklep
     {
         public int Id { get; set; }
         public string OrderNumber { get; set; } = string.Empty;
-        public int UserId { get; set; }
+        public string UserId { get; set; } = string.Empty;
         public User? User { get; set; }
         public int BuyerProfileId { get; set; }
         public BuyerProfile? BuyerProfile { get; set; }

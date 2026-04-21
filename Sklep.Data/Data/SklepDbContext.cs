@@ -1,67 +1,16 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data.Sklep;
 
 namespace Sklep.Data.Data;
 
-public class SklepDbContext : DbContext
+public class SklepDbContext : IdentityDbContext<User, IdentityRole<string>, string>
 {
     public SklepDbContext(DbContextOptions<SklepDbContext> options) : base(options)
     {
     }
 
-
-    /*Microsoft.AspNetCore.Identity
-     
-             private readonly UserManager<ApplicationUser> _userManager;
-        private readonly RoleManager<ApplicationRole> _roleManager;
-
-        public async Task<(JwtTokenViewModel?, ResultViewModel, UserForReactViewModel)> LogIn(LogInViewModel model)
-        {
-            var user = await _userManager.FindByNameAsync(model.Email);
-
-            if (user != null && await _userManager.CheckPasswordAsync(user, model.Password))
-            {
-                var roles = await getRoles(user.Id);
-                var token = await _jwtSvc.Instance.CreateToken(user, roles);
-    }
-
-
-
-
-            public async Task<bool> Register()
-        {
-            string login = "dfasdfasdfs";
-            var role = TableResRole.User;
-            var user = new ApplicationUser
-            {
-                Nickname = "Test2",
-                UserName = login,
-                Email = login,
-                EmailConfirmed = true,
-            };
-
-            var result = await _userManager.CreateAsync(user, "Test1@");
-
-            if (result.Succeeded)
-            {
-                var userDb = await _userManager.FindByNameAsync(login);
-
-                if (userDb != null)
-                {
-
-                    if (!await _roleManager.RoleExistsAsync(role))
-                        await _roleManager.CreateAsync(new ApplicationRole(role));
-
-                    await _userManager.AddToRoleAsync(userDb, role);
-
-                    return true;
-                }
-            }
-
-            return false;
-        }
-     
-     */
 
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Course> Courses => Set<Course>();
@@ -71,7 +20,6 @@ public class SklepDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<Semester> Semesters => Set<Semester>();
-    public DbSet<User> Users => Set<User>();
     public DbSet<BuyerProfile> BuyerProfiles => Set<BuyerProfile>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Order> Orders => Set<Order>();
@@ -81,6 +29,8 @@ public class SklepDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<Course>()
             .Property(course => course.Price)
             .HasPrecision(10, 2);
@@ -112,14 +62,6 @@ public class SklepDbContext : DbContext
         modelBuilder.Entity<Enrollment>()
             .Property(enrollment => enrollment.ProgressPercentage)
             .HasPrecision(5, 2);
-
-        modelBuilder.Entity<User>()
-            .HasIndex(user => user.UserName)
-            .IsUnique();
-
-        modelBuilder.Entity<User>()
-            .HasIndex(user => user.Email)
-            .IsUnique();
 
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
@@ -280,7 +222,5 @@ public class SklepDbContext : DbContext
             .WithMany(orderItem => orderItem.Enrollments)
             .HasForeignKey(enrollment => enrollment.OrderItemId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        base.OnModelCreating(modelBuilder);
     }
 }

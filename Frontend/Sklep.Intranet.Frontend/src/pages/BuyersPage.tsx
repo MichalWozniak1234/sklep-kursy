@@ -40,6 +40,7 @@ export default function BuyersPage() {
       details={
         <BuyerForm
           activeTab={buyerPage.activeTab}
+          availableAccounts={buyerPage.availableAccounts}
           formState={buyerPage.formState}
           isCreating={buyerPage.isCreating}
           isSaving={buyerPage.isSaving}

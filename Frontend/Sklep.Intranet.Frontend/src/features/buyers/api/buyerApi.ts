@@ -1,9 +1,22 @@
 import type { Buyer, CreateBuyerRequest, UpdateBuyerRequest } from "@/features/buyers/types/buyer";
 import { apiClient } from "@/api/axios";
 
+export interface BuyerAccountPickerItem {
+  id: string;
+  userName: string;
+  email: string;
+  isEmailConfirmed: boolean;
+  isActive: boolean;
+}
+
 export const buyerApi = {
   async getAllBuyers(): Promise<Buyer[]> {
     const response = await apiClient.get<Buyer[]>("/buyers");
+    return response.data;
+  },
+
+  async getAvailableAccounts(): Promise<BuyerAccountPickerItem[]> {
+    const response = await apiClient.get<BuyerAccountPickerItem[]>("/buyers/accounts/available");
     return response.data;
   },
 
