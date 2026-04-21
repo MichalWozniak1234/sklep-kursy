@@ -27,7 +27,6 @@ const subjectSortComparators: Record<SubjectSortKey, (left: Subject, right: Subj
   code: (left, right) => left.code.localeCompare(right.code),
   title: (left, right) => left.title.localeCompare(right.title),
   categoryName: (left, right) => left.categoryName.localeCompare(right.categoryName),
-  isPromoted: (left, right) => Number(left.isPromoted) - Number(right.isPromoted),
   courseCount: (left, right) => left.courseCount - right.courseCount,
   activeCourseCount: (left, right) => left.activeCourseCount - right.activeCourseCount,
 };
@@ -39,9 +38,6 @@ export function useSubjectsPage() {
   const [searchText, setSearchText] = useState(initialSubjectFiltersState.searchText);
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     initialSubjectFiltersState.selectedCategoryId
-  );
-  const [promotionFilter, setPromotionFilter] = useState(
-    initialSubjectFiltersState.promotionFilter
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -72,7 +68,6 @@ export function useSubjectsPage() {
         subject.title,
         subject.description,
         subject.categoryName,
-        subject.isPromoted ? "promowany" : "standardowy",
       ]
         .join(" ")
         .toLowerCase();
@@ -80,12 +75,9 @@ export function useSubjectsPage() {
       const matchesText = haystack.includes(searchText.toLowerCase());
       const matchesCategory =
         !selectedCategoryId || subject.categoryId === Number(selectedCategoryId);
-      const matchesPromotion =
-        !promotionFilter || subject.isPromoted === (promotionFilter === "true");
-
-      return matchesText && matchesCategory && matchesPromotion;
+      return matchesText && matchesCategory;
     },
-    [promotionFilter, searchText, selectedCategoryId]
+    [searchText, selectedCategoryId]
   );
 
   const {
@@ -173,7 +165,6 @@ export function useSubjectsPage() {
           code: formState.code.trim().toLowerCase(),
           title: formState.title.trim().toLowerCase(),
           description: formState.description.trim(),
-          isPromoted: formState.isPromoted === "true",
           categoryId: Number(formState.categoryId),
         }
       : null;
@@ -205,7 +196,6 @@ export function useSubjectsPage() {
             subject.code.trim().toLowerCase() === createdSubjectSnapshot.code &&
             subject.title.trim().toLowerCase() === createdSubjectSnapshot.title &&
             subject.description.trim() === createdSubjectSnapshot.description &&
-            subject.isPromoted === createdSubjectSnapshot.isPromoted &&
             subject.categoryId === createdSubjectSnapshot.categoryId
         );
 
@@ -265,13 +255,11 @@ export function useSubjectsPage() {
     isSaving,
     loadSubjects,
     onSelectSubject: handleSelectSubject,
-    promotionFilter,
     searchText,
     selectedCategoryId,
     selectedSubject,
     selectedSubjectId: selectedId,
     setActiveTab,
-    setPromotionFilter,
     setSearchText,
     setSelectedCategoryId,
     sortDirection,

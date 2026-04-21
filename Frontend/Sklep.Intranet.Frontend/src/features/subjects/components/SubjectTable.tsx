@@ -23,9 +23,6 @@ const tableColumns = [
   sortableColumn<Subject, SubjectSortKey>("categoryName", "Kategoria", (subject) =>
     subject.categoryName || "-"
   ),
-  sortableColumn<Subject, SubjectSortKey>("isPromoted", "Promowany", (subject) =>
-    subject.isPromoted ? "Tak" : "Nie"
-  ),
   sortableColumn<Subject, SubjectSortKey>("courseCount", "Kursy", (subject) => subject.courseCount),
   sortableColumn<Subject, SubjectSortKey>("activeCourseCount", "Aktywne kursy", (subject) =>
     subject.activeCourseCount

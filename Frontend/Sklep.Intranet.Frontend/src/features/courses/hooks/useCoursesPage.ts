@@ -42,6 +42,7 @@ const courseSortComparators: Record<CourseSortKey, (left: Course, right: Course)
   statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
   mainLecturerFullName: (left, right) =>
     left.mainLecturerFullName.localeCompare(right.mainLecturerFullName),
+  isPromoted: (left, right) => Number(left.isPromoted) - Number(right.isPromoted),
   price: (left, right) => left.price - right.price,
   startDate: (left, right) => left.startDate.localeCompare(right.startDate),
   isActive: (left, right) => Number(left.isActive) - Number(right.isActive),

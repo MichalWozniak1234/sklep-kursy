@@ -10,8 +10,6 @@ interface SubjectFiltersProps {
   onCreate: () => void;
   selectedCategoryId: string;
   onSelectedCategoryIdChange: (value: string) => void;
-  promotionFilter: string;
-  onPromotionFilterChange: (value: string) => void;
   categories: Category[];
   onRefresh: () => void;
 }
@@ -23,8 +21,6 @@ export default function SubjectFilters({
   onCreate,
   selectedCategoryId,
   onSelectedCategoryIdChange,
-  promotionFilter,
-  onPromotionFilterChange,
   categories,
   onRefresh,
 }: SubjectFiltersProps) {
@@ -52,17 +48,6 @@ export default function SubjectFilters({
               {category.name}
             </option>
           ))}
-        </Select>
-
-        <Select
-          id="subjectPromotionFilter"
-          label="Promocja"
-          onValueChange={onPromotionFilterChange}
-          value={promotionFilter}
-        >
-          <option value="">Wszystkie</option>
-          <option value="true">Tylko promowane</option>
-          <option value="false">Tylko standardowe</option>
         </Select>
       </div>
 

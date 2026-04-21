@@ -5,7 +5,6 @@ export interface SubjectFormState {
   code: string;
   title: string;
   description: string;
-  isPromoted: string;
   categoryId: string;
   categoryName: string;
   courseCount: string;
@@ -15,7 +14,6 @@ export interface SubjectFormState {
 export interface SubjectFiltersState {
   searchText: string;
   selectedCategoryId: string;
-  promotionFilter: string;
 }
 
 export type SubjectSortKey =
@@ -23,7 +21,6 @@ export type SubjectSortKey =
   | "code"
   | "title"
   | "categoryName"
-  | "isPromoted"
   | "courseCount"
   | "activeCourseCount";
 
@@ -40,7 +37,6 @@ export const emptySubjectFormState: SubjectFormState = {
   code: "",
   title: "",
   description: "",
-  isPromoted: "false",
   categoryId: "",
   categoryName: "",
   courseCount: "",
@@ -50,7 +46,6 @@ export const emptySubjectFormState: SubjectFormState = {
 export const initialSubjectFiltersState: SubjectFiltersState = {
   searchText: "",
   selectedCategoryId: "",
-  promotionFilter: "",
 };
 
 export const numericSubjectSortKeys: readonly SubjectSortKey[] = [

@@ -18,6 +18,7 @@ export interface CourseFormState {
   code: string;
   isActive: string;
   status: string;
+  isPromoted: string;
   price: string;
   capacity: string;
   enrollmentStartAt: string;
@@ -54,6 +55,7 @@ export type CourseSortKey =
   | "semesterName"
   | "statusLabel"
   | "mainLecturerFullName"
+  | "isPromoted"
   | "price"
   | "startDate"
   | "isActive";
@@ -81,6 +83,7 @@ export const emptyCourseFormState: CourseFormState = {
   code: "",
   isActive: "true",
   status: "0",
+  isPromoted: "false",
   price: "0",
   capacity: "1000",
   enrollmentStartAt: "",

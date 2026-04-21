@@ -11,6 +11,7 @@ namespace Sklep.Models.DTO.Course
         public string SemesterName { get; set; } = string.Empty;
         public int? MainLecturerId { get; set; }
         public string MainLecturerFullName { get; set; } = string.Empty;
+        public bool IsPromoted { get; set; }
         public decimal Price { get; set; }
         public int Capacity { get; set; }
         public DateTime? EnrollmentStartAt { get; set; }

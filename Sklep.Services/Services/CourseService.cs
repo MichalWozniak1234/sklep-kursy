@@ -46,6 +46,7 @@ namespace Sklep.Services.Services
                 Code = request.Code.Trim(),
                 IsActive = request.IsActive,
                 Status = (CourseStatus)request.Status,
+                IsPromoted = request.IsPromoted,
                 Price = request.Price,
                 Capacity = request.Capacity,
                 EnrollmentStartAt = request.EnrollmentStartAt,
@@ -88,6 +89,7 @@ namespace Sklep.Services.Services
             course.Code = request.Code.Trim();
             course.IsActive = request.IsActive;
             course.Status = (CourseStatus)request.Status;
+            course.IsPromoted = request.IsPromoted;
             course.Price = request.Price;
             course.Capacity = request.Capacity;
             course.EnrollmentStartAt = request.EnrollmentStartAt;
@@ -341,6 +343,7 @@ namespace Sklep.Services.Services
                 SemesterName = course.Semester?.Name ?? string.Empty,
                 MainLecturerId = course.MainLecturerId,
                 MainLecturerFullName = BuildLecturerFullName(course.MainLecturer),
+                IsPromoted = course.IsPromoted,
                 Price = course.Price,
                 Capacity = course.Capacity,
                 EnrollmentStartAt = course.EnrollmentStartAt,

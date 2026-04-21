@@ -1,5 +1,4 @@
 import Button from "@/components/ui/Button";
-import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import RichTextField from "@/components/ui/RichTextField";
@@ -62,10 +61,6 @@ export default function SubjectForm({
           <div className="editor-stat-card">
             <span>Kod</span>
             <strong>{formState.code || "-"}</strong>
-          </div>
-          <div className="editor-stat-card">
-            <span>Promocja</span>
-            <strong>{formState.isPromoted === "true" ? "Tak" : "Nie"}</strong>
           </div>
         </div>
       </div>
@@ -130,13 +125,6 @@ export default function SubjectForm({
               </option>
             ))}
           </Select>
-
-          <Checkbox
-            checked={formState.isPromoted === "true"}
-            id="subjectPromoted"
-            label="Promowany"
-            onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
-          />
         </section>
       ) : null}
 
@@ -163,8 +151,8 @@ export default function SubjectForm({
           </div>
 
           <div className="form-grid-2">
-            <Input label="Promowany" readOnly value={formState.isPromoted === "true" ? "Tak" : "Nie"} />
             <Input label="Nazwa" readOnly value={formState.title || "-"} />
+            <div />
           </div>
 
           <div className="field">

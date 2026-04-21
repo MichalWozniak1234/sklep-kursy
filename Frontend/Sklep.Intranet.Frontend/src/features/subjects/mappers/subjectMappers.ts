@@ -10,7 +10,6 @@ interface ParsedSubjectFormState {
   categoryId: number;
   code: string;
   description: string;
-  isPromoted: boolean;
   title: string;
 }
 
@@ -20,7 +19,6 @@ export function toSubjectFormState(subject: Subject): SubjectFormState {
     code: subject.code,
     title: subject.title,
     description: subject.description,
-    isPromoted: subject.isPromoted ? "true" : "false",
     categoryId: subject.categoryId.toString(),
     categoryName: subject.categoryName,
     courseCount: subject.courseCount.toString(),
@@ -83,7 +81,6 @@ function parseSubjectFormState(formState: SubjectFormState): ParsedSubjectFormSt
     code: formState.code.trim(),
     title: formState.title.trim(),
     description: formState.description.trim(),
-    isPromoted: formState.isPromoted === "true",
     categoryId: parsedCategoryId,
   };
 }

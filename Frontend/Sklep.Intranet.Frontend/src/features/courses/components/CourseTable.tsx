@@ -28,6 +28,9 @@ const tableColumns = [
     course.mainLecturerFullName || "-"
   ),
   sortableColumn<Course, CourseSortKey>("statusLabel", "Status", (course) => course.statusLabel),
+  sortableColumn<Course, CourseSortKey>("isPromoted", "Promowany", (course) =>
+    course.isPromoted ? "Tak" : "Nie"
+  ),
   sortableColumn<Course, CourseSortKey>("price", "Cena", (course) =>
     formatMoney(course.price, "PLN")
   ),

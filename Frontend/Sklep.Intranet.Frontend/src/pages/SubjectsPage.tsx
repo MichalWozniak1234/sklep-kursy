@@ -18,11 +18,9 @@ export default function SubjectsPage() {
           categories={subjectPage.categories}
           isCreateDisabled={subjectPage.isSaving}
           onCreate={subjectPage.handleCreate}
-          onPromotionFilterChange={subjectPage.setPromotionFilter}
           onRefresh={() => void subjectPage.loadSubjects()}
           onSearchTextChange={subjectPage.setSearchText}
           onSelectedCategoryIdChange={subjectPage.setSelectedCategoryId}
-          promotionFilter={subjectPage.promotionFilter}
           searchText={subjectPage.searchText}
           selectedCategoryId={subjectPage.selectedCategoryId}
         />

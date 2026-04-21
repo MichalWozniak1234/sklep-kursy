@@ -16,6 +16,7 @@ namespace Sklep.Data.Data.Sklep
         public string Code { get; set; } = string.Empty;
         public bool IsActive { get; set; }
         public CourseStatus Status { get; set; } = CourseStatus.Draft;
+        public bool IsPromoted { get; set; }
         public decimal Price { get; set; }
         public int Capacity { get; set; } = 1000;
         public DateTime? EnrollmentStartAt { get; set; }

@@ -400,6 +400,9 @@ namespace Sklep.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsPromoted")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSubsidized")
                         .HasColumnType("bit");
 
@@ -963,9 +966,6 @@ namespace Sklep.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsPromoted")
                         .HasColumnType("bit");
 
                     b.Property<string>("Title")

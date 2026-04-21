@@ -3,7 +3,6 @@ export interface Subject {
   code: string;
   title: string;
   description: string;
-  isPromoted: boolean;
   categoryId: number;
   categoryName: string;
   courseCount: number;
@@ -14,7 +13,6 @@ export interface CreateSubjectRequest {
   code: string;
   title: string;
   description: string;
-  isPromoted: boolean;
   categoryId: number;
 }
 

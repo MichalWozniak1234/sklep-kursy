@@ -229,7 +229,6 @@ namespace Sklep.Data.Data.Sklep
                         Title = $"{area} {topic}",
                         Description =
                             $"Przedmiot {area.ToLowerInvariant()} {topic.ToLowerInvariant()} z naciskiem na praktyczne zastosowania biznesowe i techniczne.",
-                        IsPromoted = index % 10 == 0,
                         Category = category,
                         CreateDatetimeAt = SeedTimestamp.AddHours(index),
                         IsDeleted = false
@@ -256,6 +255,7 @@ namespace Sklep.Data.Data.Sklep
                         Code = $"CRS-{index:D4}",
                         IsActive = true,
                         Status = GetCourseStatus(index),
+                        IsPromoted = index % 10 == 0,
                         Price = 690m + (index % 12) * 110m,
                         Capacity = 24 + (index % 9) * 6,
                         EnrollmentStartAt = semester.StartDate.AddDays(-42 + (index % 7)),
@@ -276,6 +276,10 @@ namespace Sklep.Data.Data.Sklep
                     var deliveries = BuildCourseDeliveries(course, deliveryForms, lecturers, index);
                     course.Deliveries = deliveries;
                     course.TotalDurationMinutes = deliveries.Sum(item => item.DurationMinutes);
+                    course.MainLecturer = deliveries
+                        .OrderBy(item => item.SortOrder)
+                        .Select(item => item.Lecturer)
+                        .FirstOrDefault();
 
                     return course;
                 })

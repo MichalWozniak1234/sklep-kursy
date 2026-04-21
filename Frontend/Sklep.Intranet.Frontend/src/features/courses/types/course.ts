@@ -18,6 +18,7 @@ export interface Course {
   semesterName: string;
   mainLecturerId: number | null;
   mainLecturerFullName: string;
+  isPromoted: boolean;
   price: number;
   capacity: number;
   enrollmentStartAt: string | null;
@@ -53,6 +54,7 @@ export interface CreateCourseRequest {
   code: string;
   isActive: boolean;
   status: number;
+  isPromoted: boolean;
   price: number;
   capacity: number;
   enrollmentStartAt: string | null;

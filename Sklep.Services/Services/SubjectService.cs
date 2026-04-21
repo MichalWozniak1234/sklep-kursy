@@ -26,7 +26,6 @@ namespace Sklep.Services.Services
                     Code = subject.Code,
                     Title = subject.Title,
                     Description = subject.Description,
-                    IsPromoted = subject.IsPromoted,
                     CategoryId = subject.CategoryId,
                     CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
                     CourseCount = subject.Courses.Count(course => !course.IsDeleted),
@@ -47,7 +46,6 @@ namespace Sklep.Services.Services
                     Code = subject.Code,
                     Title = subject.Title,
                     Description = subject.Description,
-                    IsPromoted = subject.IsPromoted,
                     CategoryId = subject.CategoryId,
                     CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
                     CourseCount = subject.Courses.Count(course => !course.IsDeleted),
@@ -64,7 +62,6 @@ namespace Sklep.Services.Services
                 Code = request.Code.Trim(),
                 Title = request.Title.Trim(),
                 Description = request.Description.Trim(),
-                IsPromoted = request.IsPromoted,
                 CategoryId = request.CategoryId,
                 CreateDatetimeAt = DateTime.UtcNow,
                 IsDeleted = false
@@ -87,7 +84,6 @@ namespace Sklep.Services.Services
             subjectFromDb.Code = request.Code.Trim();
             subjectFromDb.Title = request.Title.Trim();
             subjectFromDb.Description = request.Description.Trim();
-            subjectFromDb.IsPromoted = request.IsPromoted;
             subjectFromDb.CategoryId = request.CategoryId;
             subjectFromDb.EditDatetimeAt = DateTime.UtcNow;
 

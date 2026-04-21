@@ -44,6 +44,7 @@ export function toCourseFormState(course: Course): CourseFormState {
     code: course.code,
     isActive: course.isActive ? "true" : "false",
     status: course.status.toString(),
+    isPromoted: course.isPromoted ? "true" : "false",
     price: course.price.toString(),
     capacity: course.capacity.toString(),
     enrollmentStartAt: toDateTimeInputValue(course.enrollmentStartAt),
@@ -197,6 +198,7 @@ function parseCourseFormState(formState: CourseFormState): CreateCourseRequest {
     code: formState.code.trim(),
     isActive: formState.isActive === "true",
     status: Number(formState.status),
+    isPromoted: formState.isPromoted === "true",
     price: Number(formState.price),
     capacity: Number(formState.capacity),
     enrollmentStartAt: formState.enrollmentStartAt

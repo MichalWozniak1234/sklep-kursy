@@ -330,6 +330,13 @@ export default function CourseForm({
             label="Kurs aktywny"
             onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
           />
+
+          <Checkbox
+            checked={formState.isPromoted === "true"}
+            id="courseIsPromoted"
+            label="Promowany"
+            onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
+          />
         </section>
       ) : null}
 
