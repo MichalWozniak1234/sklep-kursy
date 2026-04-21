@@ -8,24 +8,25 @@ namespace Sklep.Intranet.Controllers;
 [Route("api/[controller]")]
 public class CoursesController : ControllerBase
 {
-    private readonly ICourseService _courseService;
+    private readonly Lazy<ICourseService> _courseService;
 
-    public CoursesController(ICourseService courseService)
+    public CoursesController(/*ICourseService courseService*/ IServiceProvider serviceProvider)
     {
-        _courseService = courseService;
+        //_courseService = courseService;
+        _courseService = serviceProvider.GetRequiredService<Lazy<ICourseService>>();
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var courses = await _courseService.GetAllCourses();
+        var courses = await _courseService.Value.GetAllCourses();
         return Ok(courses);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var course = await _courseService.GetCourse(id);
+        var course = await _courseService.Value.GetCourse(id);
 
         if (course is null)
         {
@@ -40,7 +41,7 @@ public class CoursesController : ControllerBase
     {
         try
         {
-            await _courseService.CreateCourse(request);
+            await _courseService.Value.CreateCourse(request);
             return Ok();
         }
         catch (InvalidOperationException exception)
@@ -59,7 +60,7 @@ public class CoursesController : ControllerBase
 
         try
         {
-            await _courseService.UpdateCourse(request);
+            await _courseService.Value.UpdateCourse(request);
             return Ok();
         }
         catch (InvalidOperationException exception)
@@ -73,7 +74,7 @@ public class CoursesController : ControllerBase
     {
         try
         {
-            await _courseService.DeleteCourse(id);
+            await _courseService.Value.DeleteCourse(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

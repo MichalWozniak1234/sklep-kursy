@@ -17,6 +17,8 @@ namespace Sklep.Intranet
             services.AddScoped<IEnrollmentService, EnrollmentService>();
             services.AddScoped<ISubjectService, SubjectService>();
             services.AddScoped<ICourseService, CourseService>();
+            services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
+                new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
             services.AddScoped<ISemesterService, SemesterService>();
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
