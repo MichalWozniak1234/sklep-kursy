@@ -11,8 +11,4 @@
     <Folder Include="Enums\" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Sklep.Data\Sklep.Data.csproj" />
-  </ItemGroup>
-
 </Project>

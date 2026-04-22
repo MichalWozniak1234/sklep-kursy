@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sklep.Data\Sklep.Data.csproj" />
+    <ProjectReference Include="..\Sklep.Infrastructure\Sklep.Infrastructure.csproj" />
     <ProjectReference Include="..\Sklep.Services\Sklep.Services.csproj" />
   </ItemGroup>
 

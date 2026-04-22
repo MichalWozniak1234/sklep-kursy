@@ -1,115 +1,60 @@
-using Microsoft.EntityFrameworkCore;
-using Sklep.Data.Data;
-using Sklep.Data.Data.Sklep;
-using Sklep.Data.Data.Sklep.Enums;
+using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Semesters;
 using Sklep.Models.Requests.Semesters;
-using Sklep.Services.Abstrakcja;
 
-namespace Sklep.Services.Services
+namespace Sklep.Services.Services;
+
+public class SemesterService : ISemesterService
 {
-    public class SemesterService : BaseService, ISemesterService
+    private readonly ISemesterRepository _semesterRepository;
+
+    public SemesterService(ISemesterRepository semesterRepository)
     {
-        public SemesterService(SklepDbContext context)
-            : base(context)
+        _semesterRepository = semesterRepository;
+    }
+
+    public async Task<IList<SemesterDto>> GetAllSemesters()
+    {
+        return await _semesterRepository.GetAllAsync();
+    }
+
+    public async Task<SemesterDto?> GetSemester(int id)
+    {
+        return await _semesterRepository.GetByIdAsync(id);
+    }
+
+    public async Task CreateSemester(CreateSemesterRequest request)
+    {
+        await _semesterRepository.AddAsync(
+            request.Name.Trim(),
+            request.Type,
+            request.AcademicYearStart,
+            request.AcademicYearEnd,
+            request.StartDate,
+            request.EndDate);
+    }
+
+    public async Task UpdateSemester(UpdateSemesterRequest request)
+    {
+        await _semesterRepository.UpdateAsync(
+            request.Id,
+            request.Name.Trim(),
+            request.Type,
+            request.AcademicYearStart,
+            request.AcademicYearEnd,
+            request.StartDate,
+            request.EndDate);
+    }
+
+    public async Task DeleteSemester(int id)
+    {
+        if (await _semesterRepository.HasActiveCoursesAsync(id))
         {
+            throw new InvalidOperationException(
+                "Nie moĹĽna usunÄ…Ä‡ semestru, ktĂłry ma przypisane kursy.");
         }
 
-        public async Task<IList<SemesterDto>> GetAllSemesters()
-        {
-            return await _context.Semesters
-                .AsNoTracking()
-                .Where(item => !item.IsDeleted)
-                .OrderByDescending(item => item.StartDate)
-                .Select(item => new SemesterDto
-                {
-                    Id = item.Id,
-                    Name = item.Name,
-                    Type = (int)item.Type,
-                    AcademicYearStart = item.AcademicYearStart,
-                    AcademicYearEnd = item.AcademicYearEnd,
-                    StartDate = item.StartDate,
-                    EndDate = item.EndDate
-                })
-                .ToListAsync();
-        }
-
-        public async Task<SemesterDto?> GetSemester(int id)
-        {
-            return await _context.Semesters
-                .AsNoTracking()
-                .Where(item => !item.IsDeleted && item.Id == id)
-                .Select(item => new SemesterDto
-                {
-                    Id = item.Id,
-                    Name = item.Name,
-                    Type = (int)item.Type,
-                    AcademicYearStart = item.AcademicYearStart,
-                    AcademicYearEnd = item.AcademicYearEnd,
-                    StartDate = item.StartDate,
-                    EndDate = item.EndDate
-                })
-                .FirstOrDefaultAsync();
-        }
-
-        public async Task CreateSemester(CreateSemesterRequest request)
-        {
-            _context.Semesters.Add(new Semester
-            {
-                Name = request.Name.Trim(),
-                Type = (SemesterType)request.Type,
-                AcademicYearStart = request.AcademicYearStart,
-                AcademicYearEnd = request.AcademicYearEnd,
-                StartDate = request.StartDate,
-                EndDate = request.EndDate
-            });
-
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task UpdateSemester(UpdateSemesterRequest request)
-        {
-            var semesterFromDb = await _context.Semesters
-                .FirstOrDefaultAsync(item => item.Id == request.Id && !item.IsDeleted);
-
-            if (semesterFromDb is null)
-            {
-                return;
-            }
-
-            semesterFromDb.Name = request.Name.Trim();
-            semesterFromDb.Type = (SemesterType)request.Type;
-            semesterFromDb.AcademicYearStart = request.AcademicYearStart;
-            semesterFromDb.AcademicYearEnd = request.AcademicYearEnd;
-            semesterFromDb.StartDate = request.StartDate;
-            semesterFromDb.EndDate = request.EndDate;
-            semesterFromDb.EditDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task DeleteSemester(int id)
-        {
-            var semester = await _context.Semesters
-                .Include(item => item.Courses)
-                .FirstOrDefaultAsync(item => item.Id == id);
-
-            if (semester is null || semester.IsDeleted)
-            {
-                return;
-            }
-
-            if (semester.Courses.Any(item => !item.IsDeleted))
-            {
-                throw new InvalidOperationException(
-                    "Nie można usunąć semestru, który ma przypisane kursy.");
-            }
-
-            semester.IsDeleted = true;
-            semester.DeleteDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-        }
+        await _semesterRepository.SoftDeleteAsync(id);
     }
 }

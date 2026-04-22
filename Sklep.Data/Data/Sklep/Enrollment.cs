@@ -1,25 +1,20 @@
-using System;
+using Sklep.Data.Data.Abstrakcja;
 using Sklep.Data.Data.Sklep.Enums;
 
-namespace Sklep.Data.Data.Sklep
+namespace Sklep.Data.Data.Sklep;
+
+public class Enrollment : Rekord
 {
-    public class Enrollment
-    {
-        public int Id { get; set; }
-        public string UserId { get; set; } = string.Empty;
-        public User? User { get; set; }
-        public int CourseId { get; set; }
-        public Course? Course { get; set; }
-        public int OrderItemId { get; set; }
-        public OrderItem? OrderItem { get; set; }
-        public EnrollmentStatus Status { get; set; } = EnrollmentStatus.Active;
-        public decimal ProgressPercentage { get; set; }
-        public DateTime ActivatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime? CompletedAt { get; set; }
-        public DateTime? ExpiresAt { get; set; }
-        public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
-        public DateTime? EditDatetimeAt { get; set; }
-        public DateTime? DeleteDatetimeAt { get; set; }
-        public bool IsDeleted { get; set; }
-    }
+    public int Id { get; set; }
+    public string UserId { get; set; } = string.Empty;
+    public User? User { get; set; }
+    public int CourseId { get; set; }
+    public Course? Course { get; set; }
+    public int OrderItemId { get; set; }
+    public OrderItem? OrderItem { get; set; }
+    public EnrollmentStatus Status { get; set; } = EnrollmentStatus.Active;
+    public decimal ProgressPercentage { get; set; }
+    public DateTime ActivatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? CompletedAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
 }

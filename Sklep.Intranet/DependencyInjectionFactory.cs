@@ -1,31 +1,49 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Sklep.Infrastructure.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.Interfaces.Context;
+using Sklep.Interfaces.Repositories;
+using Sklep.Intranet.Security;
 using Sklep.Services.Services;
 
-namespace Sklep.Intranet
+namespace Sklep.Intranet;
+
+public static class DependencyInjectionFactory
 {
-    public static class DependencyInjectionFactory
+    public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
-        public static void Resolve(IServiceCollection services, IConfiguration configuration)
-        {
-            services.AddScoped<IAuthService, AuthService>();
-            services.AddScoped<IBuyerService, BuyerService>();
-            services.AddScoped<IUserService, UserService>();
-            services.AddScoped<IOrderService, OrderService>();
-            services.AddScoped<IOrderItemService, OrderItemService>();
-            services.AddScoped<IPaymentService, PaymentService>();
-            services.AddScoped<IEnrollmentService, EnrollmentService>();
-            services.AddScoped<ISubjectService, SubjectService>();
-            services.AddScoped<ICourseService, CourseService>();
-            services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
-                new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
-            services.AddScoped<ISemesterService, SemesterService>();
-            services.AddScoped<ICategoryService, CategoryService>();
-            services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
-                new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
-            services.AddScoped<ILecturerService, LecturerService>();
-            services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
-        }
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IBuyerRepository, BuyerRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+        services.AddScoped<ILecturerRepository, LecturerRepository>();
+        services.AddScoped<IOrderItemRepository, OrderItemRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<ISemesterRepository, SemesterRepository>();
+        services.AddScoped<ISubjectRepository, SubjectRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IBuyerService, BuyerService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IOrderItemService, OrderItemService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IEnrollmentService, EnrollmentService>();
+        services.AddScoped<ISubjectService, SubjectService>();
+        services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
+            new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
+        services.AddScoped<ISemesterService, SemesterService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
+            new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
+        services.AddScoped<ILecturerService, LecturerService>();
+        services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
     }
 }

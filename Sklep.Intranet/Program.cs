@@ -4,194 +4,191 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
 
-namespace Sklep.Intranet
+namespace Sklep.Intranet;
+
+public class Program
 {
-    public class Program
+    public static void Main(string[] args)
     {
-        public static void Main(string[] args)
-        {
-            var app = BuildApplication(args);
-            ApplyAutomaticMigrations(app);
-            InitializeSeedData(app);
-            InitializeIdentityData(app).GetAwaiter().GetResult();
-            ConfigureEnvironment(app);
-            ConfigureHttpPipeline(app);
-            app.Run();
-        }
+        var app = BuildApplication(args);
+        ApplyAutomaticMigrations(app);
+        InitializeSeedData(app);
+        InitializeIdentityData(app).GetAwaiter().GetResult();
+        ConfigureEnvironment(app);
+        ConfigureHttpPipeline(app);
+        app.Run();
+    }
 
-        private static WebApplication BuildApplication(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+    private static WebApplication BuildApplication(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
 
-            builder.Services.AddControllers();
-            builder.Services.AddProblemDetails();
-            builder.Services.AddOpenApi();
-            builder.Services.Configure<RequestLocalizationOptions>(options =>
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddOpenApi();
+        builder.Services.Configure<RequestLocalizationOptions>(options =>
+        {
+            var supportedCultures = new[] { new CultureInfo("pl-PL") };
+
+            options.DefaultRequestCulture = new RequestCulture("pl-PL");
+            options.SupportedCultures = supportedCultures;
+            options.SupportedUICultures = supportedCultures;
+        });
+
+        builder.Services.AddDbContext<SklepDbContext>(options =>
+            options.UseSqlServer(
+                builder.Configuration.GetConnectionString("SklepDBContext")
+                    ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
+                sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+        builder.Services.AddIdentityCore<User>(options =>
             {
-                var supportedCultures = new[] { new CultureInfo("pl-PL") };
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+            })
+            .AddRoles<Role>()
+            .AddEntityFrameworkStores<SklepDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
 
-                options.DefaultRequestCulture = new RequestCulture("pl-PL");
-                options.SupportedCultures = supportedCultures;
-                options.SupportedUICultures = supportedCultures;
+        var jwtSection = builder.Configuration.GetSection("Jwt");
+        var jwtKey = jwtSection["Key"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Key.");
+        var jwtIssuer = jwtSection["Issuer"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Issuer.");
+        var jwtAudience = jwtSection["Audience"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Audience.");
+
+        builder.Services
+            .AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = jwtIssuer,
+                    ValidAudience = jwtAudience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                    ClockSkew = TimeSpan.FromMinutes(1)
+                };
             });
 
-            builder.Services.AddDbContext<SklepDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("SklepDBContext")
-                        ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
-                    sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+        builder.Services.AddAuthorization();
 
-            builder.Services.AddIdentityCore<User>(options =>
-                {
-                    options.User.RequireUniqueEmail = true;
-                    options.Password.RequiredLength = 8;
-                    options.Password.RequireDigit = true;
-                    options.Password.RequireLowercase = false;
-                    options.Password.RequireUppercase = false;
-                    options.Password.RequireNonAlphanumeric = false;
-                })
-                .AddRoles<IdentityRole<string>>()
-                .AddEntityFrameworkStores<SklepDbContext>()
-                .AddSignInManager()
-                .AddDefaultTokenProviders();
-
-            var jwtSection = builder.Configuration.GetSection("Jwt");
-            var jwtKey = jwtSection["Key"]
-                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Key.");
-            var jwtIssuer = jwtSection["Issuer"]
-                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Issuer.");
-            var jwtAudience = jwtSection["Audience"]
-                ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Audience.");
-
-            builder.Services
-                .AddAuthentication(options =>
-                {
-                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
-                })
-                .AddJwtBearer(options =>
-                {
-                    options.TokenValidationParameters = new TokenValidationParameters
-                    {
-                        ValidateIssuer = true,
-                        ValidateAudience = true,
-                        ValidateLifetime = true,
-                        ValidateIssuerSigningKey = true,
-                        ValidIssuer = jwtIssuer,
-                        ValidAudience = jwtAudience,
-                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-                        ClockSkew = TimeSpan.FromMinutes(1)
-                    };
-                });
-
-            builder.Services.AddAuthorization();
-
-            builder.Services.AddCors(options =>
+        builder.Services.AddCors(options =>
+        {
+            options.AddPolicy("ReactFrontend", policy =>
             {
-                options.AddPolicy("ReactFrontend", policy =>
-                {
-                    policy
-                        .WithOrigins("http://localhost:5173", "http://localhost:5174")
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                });
+                policy
+                    .WithOrigins("http://localhost:5173", "http://localhost:5174")
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
             });
+        });
 
-            DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+        DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
-            return builder.Build();
-        }
+        return builder.Build();
+    }
 
-        private static void ApplyAutomaticMigrations(WebApplication app)
+    private static void ApplyAutomaticMigrations(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
         {
-            using var scope = app.Services.CreateScope();
-            var services = scope.ServiceProvider;
-
-            try
-            {
-                var context = services.GetRequiredService<SklepDbContext>();
-                context.Database.Migrate();
-            }
-            catch (Exception ex)
-            {
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Wystąpił błąd podczas migracji bazy danych.");
-            }
+            var context = services.GetRequiredService<SklepDbContext>();
+            context.Database.Migrate();
         }
-
-        private static void InitializeSeedData(WebApplication app)
+        catch (Exception ex)
         {
-            using var scope = app.Services.CreateScope();
-            var services = scope.ServiceProvider;
-
-            try
-            {
-                var context = services.GetRequiredService<SklepDbContext>();
-                SeedData.Initialize(context);
-            }
-            catch (Exception ex)
-            {
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
-            }
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas migracji bazy danych.");
         }
+    }
 
-        private static async Task InitializeIdentityData(WebApplication app)
+    private static void InitializeSeedData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
         {
-            using var scope = app.Services.CreateScope();
-            var services = scope.ServiceProvider;
-
-            try
-            {
-                var userManager = services.GetRequiredService<UserManager<User>>();
-                var roleManager = services.GetRequiredService<RoleManager<IdentityRole<string>>>();
-                await IdentitySeedData.InitializeAsync(userManager, roleManager);
-            }
-            catch (Exception ex)
-            {
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji ról i użytkowników Identity.");
-            }
+            var context = services.GetRequiredService<SklepDbContext>();
+            SeedData.Initialize(context);
         }
-
-        private static void ConfigureEnvironment(WebApplication app)
+        catch (Exception ex)
         {
-            if (!app.Environment.IsDevelopment())
-            {
-                app.UseExceptionHandler("/error");
-                app.UseHsts();
-            }
-            else
-            {
-                app.MapOpenApi();
-            }
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas inicjalizacji danych.");
         }
+    }
 
-        private static void ConfigureHttpPipeline(WebApplication app)
+    private static async Task InitializeIdentityData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
         {
-            app.UseRequestLocalization();
-
-            var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
-
-            if (!runningInContainer)
-            {
-                app.UseHttpsRedirection();
-            }
-
-            app.UseCors("ReactFrontend");
-
-            app.UseAuthentication();
-            app.UseAuthorization();
-
-            app.MapControllers();
+            var userManager = services.GetRequiredService<UserManager<User>>();
+            var roleManager = services.GetRequiredService<RoleManager<Role>>();
+            await IdentitySeedData.InitializeAsync(userManager, roleManager);
         }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas inicjalizacji rĂłl i uĹĽytkownikĂłw Identity.");
+        }
+    }
+
+    private static void ConfigureEnvironment(WebApplication app)
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseExceptionHandler("/error");
+            app.UseHsts();
+        }
+        else
+        {
+            app.MapOpenApi();
+        }
+    }
+
+    private static void ConfigureHttpPipeline(WebApplication app)
+    {
+        app.UseRequestLocalization();
+
+        var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
+
+        if (!runningInContainer)
+        {
+            app.UseHttpsRedirection();
+        }
+
+        app.UseCors("ReactFrontend");
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapControllers();
     }
 }

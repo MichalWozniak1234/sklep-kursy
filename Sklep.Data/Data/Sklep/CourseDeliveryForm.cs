@@ -1,17 +1,10 @@
-using System;
-using System.Collections.Generic;
+using Sklep.Data.Data.Abstrakcja;
 
-namespace Sklep.Data.Data.Sklep
+namespace Sklep.Data.Data.Sklep;
+
+public class CourseDeliveryForm : Rekord
 {
-    public class CourseDeliveryForm
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public ICollection<CourseDelivery> CourseDeliveries { get; set; } =
-            new List<CourseDelivery>();
-        public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
-        public DateTime? EditDatetimeAt { get; set; }
-        public DateTime? DeleteDatetimeAt { get; set; }
-        public bool IsDeleted { get; set; }
-    }
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public ICollection<CourseDelivery> CourseDeliveries { get; set; } = new List<CourseDelivery>();
 }
