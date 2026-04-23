@@ -53,4 +53,8 @@ export interface CreateBuyerRequest {
 
 export interface UpdateBuyerRequest extends CreateBuyerRequest {
   id: number;
+  userName: string;
+  email: string;
+  isEmailConfirmed: boolean;
+  isActive: boolean;
 }

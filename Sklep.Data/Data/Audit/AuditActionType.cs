@@ -5,5 +5,6 @@ public enum AuditActionType
     Create,
     Update,
     SoftDelete,
-    Restore
+    Restore,
+    Delete
 }

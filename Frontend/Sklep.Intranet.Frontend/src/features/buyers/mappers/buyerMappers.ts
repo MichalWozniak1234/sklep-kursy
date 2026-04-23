@@ -87,6 +87,10 @@ export function toCreateBuyerRequest(formState: BuyerFormState): CreateBuyerRequ
 export function toUpdateBuyerRequest(formState: BuyerFormState): UpdateBuyerRequest {
   return {
     id: formState.id!,
+    userName: formState.userName.trim(),
+    email: formState.email.trim(),
+    isEmailConfirmed: formState.isEmailConfirmed,
+    isActive: formState.isActive,
     ...toCreateBuyerRequest(formState),
   };
 }

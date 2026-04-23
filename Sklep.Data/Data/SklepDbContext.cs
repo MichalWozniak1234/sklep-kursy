@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Sklep.Data.Data.Abstrakcja;
 using Sklep.Data.Data.Audit;
+using Sklep.Data.Data.Security;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Context;
@@ -57,6 +58,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
 
     public override int SaveChanges()
     {
@@ -80,12 +82,32 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         var utcNow = DateTime.UtcNow;
         var actorUserId = _currentUserContext?.UserId;
         var actorEmail = _currentUserContext?.Email;
+        var hasActiveTransaction = Database.CurrentTransaction is not null;
 
-        var auditEntries = PrepareAuditEntries(utcNow, actorUserId);
-        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        await PersistAuditEntriesAsync(auditEntries, utcNow, actorUserId, actorEmail, cancellationToken);
+        if (hasActiveTransaction)
+        {
+            var auditEntries = PrepareAuditEntries(utcNow, actorUserId);
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            await PersistAuditEntriesAsync(auditEntries, utcNow, actorUserId, actorEmail, cancellationToken);
+            return result;
+        }
 
-        return result;
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var auditEntries = PrepareAuditEntries(utcNow, actorUserId);
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            await PersistAuditEntriesAsync(auditEntries, utcNow, actorUserId, actorEmail, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return result;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -306,6 +328,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasMaxLength(64);
 
         modelBuilder.Entity<AuditLog>()
+            .Property(log => log.ActorUserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.ActorEmail)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<AuditLog>()
             .Property(log => log.EntityName)
             .HasMaxLength(256);
 
@@ -313,9 +343,53 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(log => log.EntityId)
             .HasMaxLength(512);
 
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.OccurredAtUtc);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.ActorUserId);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => new { log.EntityName, log.EntityId });
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.EventType)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserNameOrEmail)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.FailureReason)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.IpAddress)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserAgent)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.OccurredAtUtc);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.EventType);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.UserId);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.UserNameOrEmail);
+
         ApplySoftDeleteQueryFilter<User>(modelBuilder);
         ApplySoftDeleteQueryFilter<Role>(modelBuilder);
-        ApplySoftDeleteQueryFilter<UserRole>(modelBuilder);
         ApplySoftDeleteQueryFilter<Address>(modelBuilder);
         ApplySoftDeleteQueryFilter<BuyerProfile>(modelBuilder);
         ApplySoftDeleteQueryFilter<Category>(modelBuilder);
@@ -344,7 +418,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.Entity is AuditLog || entry.State is EntityState.Detached or EntityState.Unchanged)
+            if (entry.Entity is AuditLog or SecurityLog || entry.State is EntityState.Detached or EntityState.Unchanged)
             {
                 continue;
             }
@@ -377,9 +451,19 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
                 break;
 
             case EntityState.Modified:
-                var isRestore = entry.Property(nameof(IAuditableEntity.IsDeleted)).IsModified &&
-                                entry.Property(nameof(IAuditableEntity.IsDeleted)).CurrentValue is false &&
-                                entry.Property(nameof(IAuditableEntity.IsDeleted)).OriginalValue is true;
+                var isDeletedProperty = entry.Property(nameof(IAuditableEntity.IsDeleted));
+                var isSoftDelete = isDeletedProperty.IsModified &&
+                                   isDeletedProperty.CurrentValue is true &&
+                                   isDeletedProperty.OriginalValue is false;
+                var isRestore = isDeletedProperty.IsModified &&
+                                isDeletedProperty.CurrentValue is false &&
+                                isDeletedProperty.OriginalValue is true;
+
+                if (isSoftDelete)
+                {
+                    auditableEntity.DeleteDatetimeAt = utcNow;
+                    auditableEntity.DeletedByUserId = actorUserId;
+                }
 
                 if (isRestore)
                 {
@@ -449,6 +533,10 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
                     auditEntry.OldValues[property.Metadata.Name] = property.OriginalValue;
                     auditEntry.NewValues[property.Metadata.Name] = property.CurrentValue;
                     break;
+
+                case EntityState.Deleted:
+                    auditEntry.OldValues[property.Metadata.Name] = property.OriginalValue;
+                    break;
             }
         }
 
@@ -465,6 +553,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         if (entry.State == EntityState.Added)
         {
             return AuditActionType.Create.ToString();
+        }
+
+        if (entry.State == EntityState.Deleted)
+        {
+            return AuditActionType.Delete.ToString();
         }
 
         if (entry.Entity is not IAuditableEntity)

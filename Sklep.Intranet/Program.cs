@@ -121,7 +121,7 @@ public class Program
         catch (Exception ex)
         {
             var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas migracji bazy danych.");
+            logger.LogError(ex, "Wystąpił błąd podczas migracji bazy danych.");
         }
     }
 
@@ -138,7 +138,7 @@ public class Program
         catch (Exception ex)
         {
             var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas inicjalizacji danych.");
+            logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
         }
     }
 
@@ -156,7 +156,7 @@ public class Program
         catch (Exception ex)
         {
             var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "WystÄ…piĹ‚ bĹ‚Ä…d podczas inicjalizacji rĂłl i uĹĽytkownikĂłw Identity.");
+            logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji ról i użytkowników Identity.");
         }
     }
 
@@ -170,6 +170,11 @@ public class Program
         else
         {
             app.MapOpenApi();
+
+            app.UseSwaggerUI(options =>
+            {
+                options.SwaggerEndpoint("/openapi/v1.json", "Sklep.Intranet v1");
+            });
         }
     }
 

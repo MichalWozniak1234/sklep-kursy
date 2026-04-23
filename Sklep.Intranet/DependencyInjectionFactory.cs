@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Sklep.Infrastructure.Repositories;
+using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Services;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
@@ -15,6 +16,8 @@ public static class DependencyInjectionFactory
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        services.AddScoped<IRequestContext, HttpRequestContext>();
+        services.AddScoped<ISecurityLogService, SecurityLogService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
