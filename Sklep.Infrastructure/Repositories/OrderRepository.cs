@@ -52,7 +52,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (totalAmount < 0m)
         {
             throw new InvalidOperationException(
-                "Rabat nie moĹĽe byÄ‡ wiÄ™kszy niĹĽ suma pozycji zamĂłwienia.");
+                "Rabat nie może być większy niż suma pozycji zamówienia.");
         }
 
         var order = new Order
@@ -89,7 +89,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (order.Payments.Any(payment => !payment.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna edytowaÄ‡ danych zamĂłwienia, ktĂłre posiada pĹ‚atnoĹ›ci. ZmieĹ„ tylko status.");
+                "Nie można edytować danych zamówienia, które posiada płatności. Zmień tylko status.");
         }
 
         var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
@@ -101,7 +101,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (totalAmount < 0m)
         {
             throw new InvalidOperationException(
-                "Rabat nie moĹĽe byÄ‡ wiÄ™kszy niĹĽ suma pozycji zamĂłwienia.");
+                "Rabat nie może być większy niż suma pozycji zamówienia.");
         }
 
         foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
@@ -158,12 +158,12 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (order.Payments.Any(payment => !payment.IsDeleted))
         {
-            throw new InvalidOperationException("Nie moĹĽna usunÄ…Ä‡ zamĂłwienia, ktĂłre posiada pĹ‚atnoĹ›ci.");
+            throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada płatności.");
         }
 
         if (order.OrderItems.Any(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted)))
         {
-            throw new InvalidOperationException("Nie moĹĽna usunÄ…Ä‡ zamĂłwienia, ktĂłre posiada aktywne zapisy.");
+            throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada aktywne zapisy.");
         }
 
         order.IsDeleted = true;
@@ -184,7 +184,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
         {
-            throw new InvalidOperationException("Wybrany kupujÄ…cy nie istnieje.");
+            throw new InvalidOperationException("Wybrany kupujący nie istnieje.");
         }
 
         return buyer;
@@ -212,7 +212,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 course.Semester.IsDeleted)
             {
                 throw new InvalidOperationException(
-                    "Jedna z wybranych pozycji odnosi siÄ™ do nieistniejÄ…cego kursu.");
+                    "Jedna z wybranych pozycji odnosi się do nieistniejącego kursu.");
             }
 
             if (!course.IsActive ||
@@ -220,7 +220,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 course.Status == CourseStatus.Archived)
             {
                 throw new InvalidOperationException(
-                    "Jedna z wybranych pozycji odnosi siÄ™ do nieaktywnego kursu.");
+                    "Jedna z wybranych pozycji odnosi się do nieaktywnego kursu.");
             }
 
             var lineTotal = course.Price * request.Quantity;
@@ -345,11 +345,11 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return status switch
         {
             OrderStatus.Draft => "Szkic",
-            OrderStatus.PendingPayment => "Oczekuje na pĹ‚atnoĹ›Ä‡",
-            OrderStatus.Paid => "OpĹ‚acone",
+            OrderStatus.PendingPayment => "Oczekuje na płatność",
+            OrderStatus.Paid => "Opłacone",
             OrderStatus.Cancelled => "Anulowane",
-            OrderStatus.Refunded => "ZwrĂłcone",
-            OrderStatus.Completed => "ZakoĹ„czone",
+            OrderStatus.Refunded => "Zwrócone",
+            OrderStatus.Completed => "Zakończone",
             _ => "Nieznany"
         };
     }

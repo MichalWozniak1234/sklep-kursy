@@ -19,7 +19,7 @@ public class AuthRepository : IAuthRepository
     {
         if (request.Password != request.ConfirmPassword)
         {
-            throw new InvalidOperationException("HasĹ‚a nie sÄ… takie same.");
+            throw new InvalidOperationException("Hasła nie są takie same.");
         }
 
         var user = new User
@@ -42,18 +42,18 @@ public class AuthRepository : IAuthRepository
 
         if (user is null || user.IsDeleted)
         {
-            throw new InvalidOperationException("NieprawidĹ‚owy login lub hasĹ‚o.");
+            throw new InvalidOperationException("Nieprawidłowy login lub hasło.");
         }
 
         if (!user.IsActive)
         {
-            throw new InvalidOperationException("UĹĽytkownik jest nieaktywny.");
+            throw new InvalidOperationException("Użytkownik jest nieaktywny.");
         }
 
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!isPasswordValid)
         {
-            throw new InvalidOperationException("NieprawidĹ‚owy login lub hasĹ‚o.");
+            throw new InvalidOperationException("Nieprawidłowy login lub hasło.");
         }
 
         user.LastLoginAt = DateTime.UtcNow;

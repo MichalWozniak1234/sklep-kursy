@@ -97,7 +97,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         if (hasCourses)
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ przedmiotu, ktĂłry posiada przypisane kursy.");
+                "Nie można usunąć przedmiotu, który posiada przypisane kursy.");
         }
 
         subject.IsDeleted = true;

@@ -118,13 +118,13 @@ public class CourseRepository : BaseRepository, ICourseRepository
         if (course.OrderItems.Any(item => !item.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ kursu, ktĂłry posiada pozycje zamĂłwieĹ„.");
+                "Nie można usunąć kursu, który posiada pozycje zamówień.");
         }
 
         if (course.Enrollments.Any(item => !item.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ kursu, ktĂłry posiada aktywne zapisy.");
+                "Nie można usunąć kursu, który posiada aktywne zapisy.");
         }
 
         course.IsDeleted = true;
@@ -172,7 +172,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (!Enum.IsDefined(typeof(CourseStatus), request.Status))
         {
-            throw new InvalidOperationException("Wybrany status kursu jest nieprawidĹ‚owy.");
+            throw new InvalidOperationException("Wybrany status kursu jest nieprawidłowy.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Code))
@@ -182,34 +182,34 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (request.Price < 0m)
         {
-            throw new InvalidOperationException("Cena kursu nie moĹĽe byÄ‡ ujemna.");
+            throw new InvalidOperationException("Cena kursu nie może być ujemna.");
         }
 
         if (request.Capacity <= 0)
         {
-            throw new InvalidOperationException("Limit miejsc musi byÄ‡ wiÄ™kszy od zera.");
+            throw new InvalidOperationException("Limit miejsc musi być większy od zera.");
         }
 
         if (request.StartDate > request.EndDate)
         {
-            throw new InvalidOperationException("Data rozpoczÄ™cia nie moĹĽe byÄ‡ pĂłĹşniejsza niĹĽ data zakoĹ„czenia.");
+            throw new InvalidOperationException("Data rozpoczęcia nie może być późniejsza niż data zakończenia.");
         }
 
         if (request.EnrollmentStartAt.HasValue &&
             request.EnrollmentEndAt.HasValue &&
             request.EnrollmentStartAt > request.EnrollmentEndAt)
         {
-            throw new InvalidOperationException("Okno zapisĂłw jest nieprawidĹ‚owe.");
+            throw new InvalidOperationException("Okno zapisów jest nieprawidłowe.");
         }
 
         if (request.Deliveries.Count == 0)
         {
-            throw new InvalidOperationException("Dodaj przynajmniej jednÄ… formÄ™ realizacji.");
+            throw new InvalidOperationException("Dodaj przynajmniej jedną formę realizacji.");
         }
 
         if (request.Deliveries.Any(item => item.DurationMinutes <= 0))
         {
-            throw new InvalidOperationException("KaĹĽda forma realizacji musi mieÄ‡ dodatniÄ… liczbÄ™ minut.");
+            throw new InvalidOperationException("Każda forma realizacji musi mieć dodatnią liczbę minut.");
         }
 
         if (!await Context.Subjects.AnyAsync(item => item.Id == request.SubjectId && !item.IsDeleted))
@@ -244,7 +244,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
             if (existingLecturerCount != lecturerIds.Count)
             {
-                throw new InvalidOperationException("Jeden z wybranych prowadzÄ…cych nie istnieje.");
+                throw new InvalidOperationException("Jeden z wybranych prowadzących nie istnieje.");
             }
         }
 
@@ -255,7 +255,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
             if (!mainLecturerExists)
             {
-                throw new InvalidOperationException("Wybrany prowadzÄ…cy gĹ‚Ăłwny nie istnieje.");
+                throw new InvalidOperationException("Wybrany prowadzący główny nie istnieje.");
             }
         }
 
@@ -268,7 +268,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (codeExists)
         {
-            throw new InvalidOperationException("Kod kursu musi byÄ‡ unikalny.");
+            throw new InvalidOperationException("Kod kursu musi być unikalny.");
         }
     }
 
@@ -370,9 +370,9 @@ public class CourseRepository : BaseRepository, ICourseRepository
             CourseStatus.Draft => "Szkic",
             CourseStatus.Published => "Opublikowane",
             CourseStatus.EnrollmentOpen => "Zapisy otwarte",
-            CourseStatus.EnrollmentClosed => "Zapisy zamkniÄ™te",
+            CourseStatus.EnrollmentClosed => "Zapisy zamknięte",
             CourseStatus.InProgress => "W trakcie",
-            CourseStatus.Completed => "ZakoĹ„czone",
+            CourseStatus.Completed => "Zakończone",
             CourseStatus.Archived => "Archiwalne",
             CourseStatus.Cancelled => "Anulowane",
             _ => "Nieznany"

@@ -98,7 +98,7 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         if (isAssignedToCourse)
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ prowadzÄ…cego, ktĂłry jest przypisany do kursĂłw.");
+                "Nie można usunąć prowadzącego, który jest przypisany do kursów.");
         }
 
         var isAssignedToMeeting = await Context.CourseMeetings
@@ -110,7 +110,7 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         if (isAssignedToMeeting)
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ prowadzÄ…cego, ktĂłry jest przypisany do harmonogramu.");
+                "Nie można usunąć prowadzącego, który jest przypisany do harmonogramu.");
         }
 
         lecturer.IsDeleted = true;

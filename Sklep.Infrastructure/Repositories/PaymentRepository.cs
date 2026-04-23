@@ -83,10 +83,10 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
     {
         return status switch
         {
-            PaymentStatus.Pending => "OczekujÄ…ca",
-            PaymentStatus.Succeeded => "OpĹ‚acona",
+            PaymentStatus.Pending => "Oczekująca",
+            PaymentStatus.Succeeded => "Opłacona",
             PaymentStatus.Failed => "Nieudana",
-            PaymentStatus.Refunded => "ZwrĂłcona",
+            PaymentStatus.Refunded => "Zwrócona",
             PaymentStatus.Cancelled => "Anulowana",
             _ => "Nieznany"
         };

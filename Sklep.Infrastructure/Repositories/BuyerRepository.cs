@@ -72,7 +72,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
     {
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
-            throw new InvalidOperationException("Wybierz konto uĹĽytkownika.");
+            throw new InvalidOperationException("Wybierz konto użytkownika.");
         }
 
         var user = await Context.Users
@@ -81,12 +81,12 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
 
         if (user is null || user.IsDeleted)
         {
-            throw new InvalidOperationException("Wybrane konto uĹĽytkownika nie istnieje.");
+            throw new InvalidOperationException("Wybrane konto użytkownika nie istnieje.");
         }
 
         if (user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted)
         {
-            throw new InvalidOperationException("To konto ma juĹĽ przypisany profil kupujÄ…cego.");
+            throw new InvalidOperationException("To konto ma już przypisany profil kupującego.");
         }
 
         var buyer = new BuyerProfile
@@ -172,7 +172,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
 
         if (buyer.Orders.Any(order => !order.IsDeleted))
         {
-            throw new InvalidOperationException("Nie moĹĽna usunÄ…Ä‡ kupujÄ…cego, ktĂłry posiada zamĂłwienia.");
+            throw new InvalidOperationException("Nie można usunąć kupującego, który posiada zamówienia.");
         }
 
         buyer.IsDeleted = true;
@@ -271,7 +271,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         return gender switch
         {
             Gender.Female => "Kobieta",
-            Gender.Male => "MÄ™ĹĽczyzna",
+            Gender.Male => "Mężczyzna",
             Gender.NonBinary => "Niebinarna",
             _ => "Nieznana"
         };
@@ -281,7 +281,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
     {
         return identityDocumentType switch
         {
-            IdentityDocumentType.NationalIdCard => "DowĂłd osobisty",
+            IdentityDocumentType.NationalIdCard => "Dowód osobisty",
             IdentityDocumentType.Passport => "Paszport",
             IdentityDocumentType.ResidenceCard => "Karta pobytu",
             IdentityDocumentType.DrivingLicense => "Prawo jazdy",

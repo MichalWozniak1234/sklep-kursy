@@ -76,7 +76,7 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
         if (item.CourseDeliveries.Any(courseDelivery => !courseDelivery.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ formy realizacji przypisanej do kursĂłw.");
+                "Nie można usunąć formy realizacji przypisanej do kursów.");
         }
 
         item.IsDeleted = true;
