@@ -588,13 +588,18 @@ namespace Sklep.Data.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<int>("SubjectDeliveryId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CourseDeliveryFormId");
 
                     b.HasIndex("LecturerId");
 
-                    b.HasIndex("CourseId", "CourseDeliveryFormId", "SortOrder")
+                    b.HasIndex("SubjectDeliveryId");
+
+                    b.HasIndex("CourseId", "SortOrder")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
@@ -655,6 +660,9 @@ namespace Sklep.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("CourseDeliveryId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CourseId")
                         .HasColumnType("int");
 
@@ -714,6 +722,8 @@ namespace Sklep.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CourseDeliveryId");
 
                     b.HasIndex("CourseId");
 
@@ -1234,6 +1244,58 @@ namespace Sklep.Data.Migrations
                     b.ToTable("Subjects");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.SubjectDelivery", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseDeliveryFormId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseDeliveryFormId");
+
+                    b.HasIndex("SubjectId", "SortOrder")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("SubjectDeliveries");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.User", b =>
                 {
                     b.Property<string>("Id")
@@ -1436,15 +1498,28 @@ namespace Sklep.Data.Migrations
                         .HasForeignKey("LecturerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Sklep.Data.Data.Sklep.SubjectDelivery", "SubjectDelivery")
+                        .WithMany("CourseDeliveries")
+                        .HasForeignKey("SubjectDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Course");
 
                     b.Navigation("CourseDeliveryForm");
 
                     b.Navigation("Lecturer");
+
+                    b.Navigation("SubjectDelivery");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeeting", b =>
                 {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseDelivery", "CourseDelivery")
+                        .WithMany("Meetings")
+                        .HasForeignKey("CourseDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
                         .WithMany("Meetings")
                         .HasForeignKey("CourseId")
@@ -1463,6 +1538,8 @@ namespace Sklep.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Course");
+
+                    b.Navigation("CourseDelivery");
 
                     b.Navigation("Lecturer");
 
@@ -1571,6 +1648,25 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.SubjectDelivery", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseDeliveryForm", "CourseDeliveryForm")
+                        .WithMany()
+                        .HasForeignKey("CourseDeliveryFormId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Subject", "Subject")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CourseDeliveryForm");
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.BuyerProfile", b =>
                 {
                     b.Navigation("Addresses");
@@ -1592,6 +1688,11 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Meetings");
 
                     b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseDelivery", b =>
+                {
+                    b.Navigation("Meetings");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseDeliveryForm", b =>
@@ -1631,6 +1732,13 @@ namespace Sklep.Data.Migrations
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Subject", b =>
                 {
                     b.Navigation("Courses");
+
+                    b.Navigation("Deliveries");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.SubjectDelivery", b =>
+                {
+                    b.Navigation("CourseDeliveries");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.User", b =>

@@ -77,8 +77,15 @@ public class OrdersController : IntranetBaseController
             return BadRequest();
         }
 
-        await _orderService.UpdateOrderStatus(request);
-        return Ok();
+        try
+        {
+            await _orderService.UpdateOrderStatus(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpDelete("{id:int}")]

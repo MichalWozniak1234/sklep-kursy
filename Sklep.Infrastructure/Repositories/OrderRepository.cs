@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
@@ -43,8 +44,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
     public async Task CreateAsync(CreateOrderRequest request)
     {
+        var status = GetValidatedOrderStatus(request.Status);
+
+        await using var transaction = await Context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
         var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
         var preparedItems = await BuildOrderItems(request.Items);
+
+        await EnsureBuyerDoesNotOwnCoursesAsync(buyer, preparedItems);
+        await EnsureCoursesHaveAvailableSeatsAsync(preparedItems);
 
         var subtotalAmount = preparedItems.Sum(item => item.LineTotal);
         var totalAmount = subtotalAmount - request.DiscountAmount;
@@ -52,7 +60,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (totalAmount < 0m)
         {
             throw new InvalidOperationException(
-                "Rabat nie może być większy niż suma pozycji zamówienia.");
+                "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
         }
 
         var order = new Order
@@ -60,7 +68,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             OrderNumber = await GenerateOrderNumber(),
             UserId = buyer.UserId,
             BuyerProfileId = buyer.Id,
-            Status = (OrderStatus)request.Status,
+            Status = status,
             Currency = request.Currency.Trim().ToUpperInvariant(),
             SubtotalAmount = subtotalAmount,
             DiscountAmount = request.DiscountAmount,
@@ -72,10 +80,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         Context.Orders.Add(order);
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task UpdateAsync(UpdateOrderRequest request)
     {
+        var status = GetValidatedOrderStatus(request.Status);
+
+        await using var transaction = await Context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
         var order = await Context.Orders
             .Include(item => item.OrderItems)
             .Include(item => item.Payments)
@@ -89,11 +102,14 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (order.Payments.Any(payment => !payment.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie można edytować danych zamówienia, które posiada płatności. Zmień tylko status.");
+                "Nie mozna edytowac danych zamowienia, ktore posiada platnosci. Zmien tylko status.");
         }
 
         var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
         var preparedItems = await BuildOrderItems(request.Items);
+
+        await EnsureBuyerDoesNotOwnCoursesAsync(buyer, preparedItems, order.Id);
+        await EnsureCoursesHaveAvailableSeatsAsync(preparedItems, order.Id);
 
         var subtotalAmount = preparedItems.Sum(item => item.LineTotal);
         var totalAmount = subtotalAmount - request.DiscountAmount;
@@ -101,7 +117,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         if (totalAmount < 0m)
         {
             throw new InvalidOperationException(
-                "Rabat nie może być większy niż suma pozycji zamówienia.");
+                "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
         }
 
         foreach (var item in order.OrderItems.Where(item => !item.IsDeleted))
@@ -111,7 +127,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         order.UserId = buyer.UserId;
         order.BuyerProfileId = buyer.Id;
-        order.Status = (OrderStatus)request.Status;
+        order.Status = status;
         order.Currency = request.Currency.Trim().ToUpperInvariant();
         order.SubtotalAmount = subtotalAmount;
         order.DiscountAmount = request.DiscountAmount;
@@ -125,11 +141,17 @@ public class OrderRepository : BaseRepository, IOrderRepository
         }
 
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task UpdateStatusAsync(UpdateOrderStatusRequest request)
     {
+        var status = GetValidatedOrderStatus(request.Status);
+
+        await using var transaction = await Context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
         var order = await Context.Orders
+            .Include(item => item.OrderItems.Where(orderItem => !orderItem.IsDeleted))
             .FirstOrDefaultAsync(item => item.Id == request.Id);
 
         if (order is null)
@@ -137,10 +159,20 @@ public class OrderRepository : BaseRepository, IOrderRepository
             return;
         }
 
-        order.Status = (OrderStatus)request.Status;
+        if (IsSeatOccupyingStatus(status))
+        {
+            var buyer = await GetBuyerOrThrow(order.BuyerProfileId);
+            var activeOrderItems = order.OrderItems.ToList();
+
+            await EnsureBuyerDoesNotOwnCoursesAsync(buyer, activeOrderItems, order.Id);
+            await EnsureCoursesHaveAvailableSeatsAsync(activeOrderItems, order.Id);
+        }
+
+        order.Status = status;
         order.PaidAt = request.PaidAt;
 
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task DeleteAsync(int id)
@@ -158,12 +190,12 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (order.Payments.Any(payment => !payment.IsDeleted))
         {
-            throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada płatności.");
+            throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada platnosci.");
         }
 
         if (order.OrderItems.Any(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted)))
         {
-            throw new InvalidOperationException("Nie można usunąć zamówienia, które posiada aktywne zapisy.");
+            throw new InvalidOperationException("Nie mozna usunac zamowienia, ktore posiada aktywne zapisy.");
         }
 
         order.IsDeleted = true;
@@ -184,7 +216,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
         {
-            throw new InvalidOperationException("Wybrany kupujący nie istnieje.");
+            throw new InvalidOperationException("Wybrany kupujacy nie istnieje.");
         }
 
         return buyer;
@@ -192,6 +224,21 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
     private async Task<List<OrderItem>> BuildOrderItems(IList<OrderItemRequest> requests)
     {
+        if (requests.Count == 0)
+        {
+            throw new InvalidOperationException("Dodaj przynajmniej jeden kurs do zamowienia.");
+        }
+
+        if (requests.Any(item => item.Quantity != 1))
+        {
+            throw new InvalidOperationException("Kazdy kurs mozna kupic tylko w ilosci 1.");
+        }
+
+        if (requests.Select(item => item.CourseId).Distinct().Count() != requests.Count)
+        {
+            throw new InvalidOperationException("Ten sam kurs moze wystapic w zamowieniu tylko raz.");
+        }
+
         var courseIds = requests.Select(item => item.CourseId).Distinct().ToList();
         var courses = await Context.Courses
             .Include(course => course.Subject)
@@ -212,7 +259,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 course.Semester.IsDeleted)
             {
                 throw new InvalidOperationException(
-                    "Jedna z wybranych pozycji odnosi się do nieistniejącego kursu.");
+                    "Jedna z wybranych pozycji odnosi sie do nieistniejacego kursu.");
             }
 
             if (!course.IsActive ||
@@ -220,7 +267,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 course.Status == CourseStatus.Archived)
             {
                 throw new InvalidOperationException(
-                    "Jedna z wybranych pozycji odnosi się do nieaktywnego kursu.");
+                    "Jedna z wybranych pozycji odnosi sie do nieaktywnego kursu.");
             }
 
             var lineTotal = course.Price * request.Quantity;
@@ -242,6 +289,110 @@ public class OrderRepository : BaseRepository, IOrderRepository
         }
 
         return items;
+    }
+
+    private async Task EnsureBuyerDoesNotOwnCoursesAsync(
+        BuyerProfile buyer,
+        IReadOnlyCollection<OrderItem> orderItems,
+        int? excludedOrderId = null)
+    {
+        var courseIds = orderItems
+            .Select(item => item.CourseId)
+            .Distinct()
+            .ToList();
+
+        var purchasedCourseId = await Context.OrderItems
+            .Where(item =>
+                courseIds.Contains(item.CourseId) &&
+                !item.IsDeleted &&
+                item.Order != null &&
+                !item.Order.IsDeleted &&
+                item.Order.BuyerProfileId == buyer.Id &&
+                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed) &&
+                (!excludedOrderId.HasValue || item.OrderId != excludedOrderId.Value))
+            .Select(item => item.CourseId)
+            .FirstOrDefaultAsync();
+
+        if (purchasedCourseId > 0)
+        {
+            throw new InvalidOperationException(
+                $"Kupujacy ma juz kupiony kurs {BuildCourseDisplayName(orderItems, purchasedCourseId)}.");
+        }
+
+        var enrolledCourseId = await Context.Enrollments
+            .Where(item =>
+                courseIds.Contains(item.CourseId) &&
+                !item.IsDeleted &&
+                item.UserId == buyer.UserId &&
+                (item.Status == EnrollmentStatus.Active ||
+                 item.Status == EnrollmentStatus.Completed ||
+                 item.Status == EnrollmentStatus.Blocked) &&
+                (!excludedOrderId.HasValue ||
+                 item.OrderItem == null ||
+                 item.OrderItem.OrderId != excludedOrderId.Value))
+            .Select(item => item.CourseId)
+            .FirstOrDefaultAsync();
+
+        if (enrolledCourseId > 0)
+        {
+            throw new InvalidOperationException(
+                $"Kupujacy ma juz kupiony kurs {BuildCourseDisplayName(orderItems, enrolledCourseId)}.");
+        }
+    }
+
+    private async Task EnsureCoursesHaveAvailableSeatsAsync(
+        IReadOnlyCollection<OrderItem> orderItems,
+        int? excludedOrderId = null)
+    {
+        var requestedSeatsByCourseId = orderItems
+            .GroupBy(item => item.CourseId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
+        var courseIds = requestedSeatsByCourseId.Keys.ToList();
+
+        var courses = await Context.Courses
+            .Include(course => course.Subject)
+            .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
+            .ToDictionaryAsync(course => course.Id);
+
+        var occupiedSeatsQuery = Context.OrderItems
+            .Where(item =>
+                courseIds.Contains(item.CourseId) &&
+                !item.IsDeleted &&
+                item.Order != null &&
+                !item.Order.IsDeleted &&
+                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed));
+
+        if (excludedOrderId.HasValue)
+        {
+            occupiedSeatsQuery = occupiedSeatsQuery
+                .Where(item => item.OrderId != excludedOrderId.Value);
+        }
+
+        var occupiedSeats = await occupiedSeatsQuery
+            .GroupBy(item => item.CourseId)
+            .Select(group => new
+            {
+                CourseId = group.Key,
+                OccupiedSeats = group.Sum(item => item.Quantity)
+            })
+            .ToDictionaryAsync(item => item.CourseId, item => item.OccupiedSeats);
+
+        foreach (var (courseId, requestedSeats) in requestedSeatsByCourseId)
+        {
+            if (!courses.TryGetValue(courseId, out var course) ||
+                course.Subject is null ||
+                course.Subject.IsDeleted)
+            {
+                throw new InvalidOperationException("Jedna z pozycji zamowienia odnosi sie do nieistniejacego kursu.");
+            }
+
+            var seatsAlreadyTaken = occupiedSeats.GetValueOrDefault(courseId);
+            if (seatsAlreadyTaken + requestedSeats > course.Capacity)
+            {
+                throw new InvalidOperationException(
+                    $"Brak wolnych miejsc na kursie {BuildCourseDisplayName(course)}.");
+            }
+        }
     }
 
     private async Task<string> GenerateOrderNumber()
@@ -340,16 +491,67 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 .Select(value => value!.Trim()));
     }
 
+    private static OrderStatus GetValidatedOrderStatus(int status)
+    {
+        if (!Enum.IsDefined(typeof(OrderStatus), status))
+        {
+            throw new InvalidOperationException("Wybrany status zamowienia jest nieprawidlowy.");
+        }
+
+        return (OrderStatus)status;
+    }
+
+    private static bool IsSeatOccupyingStatus(OrderStatus status)
+    {
+        return status == OrderStatus.Paid || status == OrderStatus.Completed;
+    }
+
+    private static string BuildCourseDisplayName(IEnumerable<OrderItem> orderItems, int courseId)
+    {
+        var orderItem = orderItems.FirstOrDefault(item => item.CourseId == courseId);
+        if (orderItem is null)
+        {
+            return "o wskazanym identyfikatorze";
+        }
+
+        return BuildCourseDisplayName(orderItem.CourseCodeSnapshot, orderItem.CourseTitleSnapshot);
+    }
+
+    private static string BuildCourseDisplayName(Course course)
+    {
+        return BuildCourseDisplayName(course.Subject?.Code ?? course.Code, course.Subject?.Title ?? string.Empty);
+    }
+
+    private static string BuildCourseDisplayName(string code, string title)
+    {
+        if (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(title))
+        {
+            return "o wskazanym identyfikatorze";
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return code;
+        }
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return title;
+        }
+
+        return $"{code} - {title}";
+    }
+
     private static string GetOrderStatusLabel(OrderStatus status)
     {
         return status switch
         {
             OrderStatus.Draft => "Szkic",
-            OrderStatus.PendingPayment => "Oczekuje na płatność",
-            OrderStatus.Paid => "Opłacone",
+            OrderStatus.PendingPayment => "Oczekuje na platnosc",
+            OrderStatus.Paid => "Oplacone",
             OrderStatus.Cancelled => "Anulowane",
-            OrderStatus.Refunded => "Zwrócone",
-            OrderStatus.Completed => "Zakończone",
+            OrderStatus.Refunded => "Zwrocone",
+            OrderStatus.Completed => "Zakonczone",
             _ => "Nieznany"
         };
     }

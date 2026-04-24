@@ -40,8 +40,15 @@ public class SubjectsController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateSubjectRequest request)
     {
-        await _subjectService.CreateSubject(request);
-        return Ok();
+        try
+        {
+            await _subjectService.CreateSubject(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -53,8 +60,15 @@ public class SubjectsController : IntranetBaseController
             return BadRequest();
         }
 
-        await _subjectService.UpdateSubject(request);
-        return Ok();
+        try
+        {
+            await _subjectService.UpdateSubject(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]

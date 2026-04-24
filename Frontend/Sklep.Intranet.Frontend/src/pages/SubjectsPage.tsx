@@ -40,13 +40,17 @@ export default function SubjectsPage() {
         <SubjectForm
           activeTab={subjectPage.activeTab}
           categories={subjectPage.categories}
+          courseDeliveryForms={subjectPage.courseDeliveryForms}
           formState={subjectPage.formState}
           isCreating={subjectPage.isCreating}
           isSaving={subjectPage.isSaving}
+          onAddDelivery={subjectPage.addDelivery}
           onCancel={subjectPage.handleCancel}
           onDelete={() => void subjectPage.handleDelete()}
+          onRemoveDelivery={subjectPage.removeDelivery}
           onSave={() => void subjectPage.handleSave()}
           onTabChange={subjectPage.setActiveTab}
+          onUpdateDeliveryField={subjectPage.updateDeliveryField}
           onUpdateField={subjectPage.updateFormField}
           selectedSubject={subjectPage.selectedSubject}
           validationErrors={subjectPage.validationErrors}

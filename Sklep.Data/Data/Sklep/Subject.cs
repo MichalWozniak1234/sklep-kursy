@@ -10,5 +10,6 @@ public class Subject : Rekord
     public string Description { get; set; } = string.Empty;
     public int CategoryId { get; set; }
     public Category? Category { get; set; }
+    public ICollection<SubjectDelivery> Deliveries { get; set; } = new List<SubjectDelivery>();
     public ICollection<Course> Courses { get; set; } = new List<Course>();
 }

@@ -32,7 +32,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
     public async Task CreateAsync(CreateCourseRequest request)
     {
-        await ValidateRequest(request);
+        var subjectDeliveries = await ValidateRequest(request);
 
         var course = new Course
         {
@@ -52,12 +52,12 @@ public class CourseRepository : BaseRepository, ICourseRepository
             IsCertified = request.IsCertified,
             IsTranscriptAvailable = request.IsTranscriptAvailable,
             IsSubsidized = request.IsSubsidized,
-            TotalDurationMinutes = request.Deliveries.Sum(item => item.DurationMinutes),
             DefaultLocation = request.DefaultLocation.Trim(),
             DefaultDeliveryMode = request.DefaultDeliveryMode.Trim()
         };
 
-        ApplyDeliveries(course, request.Deliveries);
+        CreateDeliveriesFromSubject(course, request.Deliveries, subjectDeliveries);
+        course.TotalDurationMinutes = course.Deliveries.Sum(item => item.DurationMinutes);
 
         Context.Courses.Add(course);
         await Context.SaveChangesAsync();
@@ -65,16 +65,20 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
     public async Task UpdateAsync(UpdateCourseRequest request)
     {
-        await ValidateRequest(request, request.Id);
-
         var course = await Context.Courses
             .Include(item => item.Deliveries)
+            .Include(item => item.Meetings)
+            .Include(item => item.OrderItems)
+            .Include(item => item.Enrollments)
             .FirstOrDefaultAsync(item => item.Id == request.Id);
 
         if (course is null)
         {
             return;
         }
+
+        var subjectDeliveries = await ValidateRequest(request, course);
+        var subjectChanged = course.SubjectId != request.SubjectId;
 
         course.SubjectId = request.SubjectId;
         course.SemesterId = request.SemesterId;
@@ -92,11 +96,21 @@ public class CourseRepository : BaseRepository, ICourseRepository
         course.IsCertified = request.IsCertified;
         course.IsTranscriptAvailable = request.IsTranscriptAvailable;
         course.IsSubsidized = request.IsSubsidized;
-        course.TotalDurationMinutes = request.Deliveries.Sum(item => item.DurationMinutes);
         course.DefaultLocation = request.DefaultLocation.Trim();
         course.DefaultDeliveryMode = request.DefaultDeliveryMode.Trim();
 
-        ApplyDeliveries(course, request.Deliveries);
+        if (subjectChanged)
+        {
+            ReplaceDeliveriesFromSubject(course, request.Deliveries, subjectDeliveries);
+        }
+        else
+        {
+            UpdateExistingDeliveries(course, request.Deliveries);
+        }
+
+        course.TotalDurationMinutes = course.Deliveries
+            .Where(item => !item.IsDeleted)
+            .Sum(item => item.DurationMinutes);
 
         await Context.SaveChangesAsync();
     }
@@ -118,13 +132,13 @@ public class CourseRepository : BaseRepository, ICourseRepository
         if (course.OrderItems.Any(item => !item.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie można usunąć kursu, który posiada pozycje zamówień.");
+                "Nie mozna usunac kursu, ktory posiada pozycje zamowien.");
         }
 
         if (course.Enrollments.Any(item => !item.IsDeleted))
         {
             throw new InvalidOperationException(
-                "Nie można usunąć kursu, który posiada aktywne zapisy.");
+                "Nie mozna usunac kursu, ktory posiada aktywne zapisy.");
         }
 
         course.IsDeleted = true;
@@ -150,15 +164,18 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Include(course => course.Semester)
             .Include(course => course.MainLecturer)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
+                .ThenInclude(delivery => delivery.SubjectDelivery)
+            .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.CourseDeliveryForm)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.Lecturer)
             .Include(course => course.Meetings.Where(item => !item.IsDeleted))
             .Include(course => course.OrderItems.Where(item => !item.IsDeleted))
+                .ThenInclude(orderItem => orderItem.Order)
             .Include(course => course.Enrollments.Where(item => !item.IsDeleted));
     }
 
-    private async Task ValidateRequest(CreateCourseRequest request, int? courseId = null)
+    private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)
     {
         if (request.SubjectId <= 0)
         {
@@ -172,7 +189,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (!Enum.IsDefined(typeof(CourseStatus), request.Status))
         {
-            throw new InvalidOperationException("Wybrany status kursu jest nieprawidłowy.");
+            throw new InvalidOperationException("Wybrany status kursu jest nieprawidlowy.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Code))
@@ -182,34 +199,34 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (request.Price < 0m)
         {
-            throw new InvalidOperationException("Cena kursu nie może być ujemna.");
+            throw new InvalidOperationException("Cena kursu nie moze byc ujemna.");
         }
 
         if (request.Capacity <= 0)
         {
-            throw new InvalidOperationException("Limit miejsc musi być większy od zera.");
+            throw new InvalidOperationException("Limit miejsc musi byc wiekszy od zera.");
         }
 
         if (request.StartDate > request.EndDate)
         {
-            throw new InvalidOperationException("Data rozpoczęcia nie może być późniejsza niż data zakończenia.");
+            throw new InvalidOperationException("Data rozpoczecia nie moze byc pozniejsza niz data zakonczenia.");
         }
 
         if (request.EnrollmentStartAt.HasValue &&
             request.EnrollmentEndAt.HasValue &&
             request.EnrollmentStartAt > request.EnrollmentEndAt)
         {
-            throw new InvalidOperationException("Okno zapisów jest nieprawidłowe.");
+            throw new InvalidOperationException("Okno zapisow jest nieprawidlowe.");
         }
 
         if (request.Deliveries.Count == 0)
         {
-            throw new InvalidOperationException("Dodaj przynajmniej jedną formę realizacji.");
+            throw new InvalidOperationException("Przypisz prowadzacych do wszystkich form realizacji przedmiotu.");
         }
 
-        if (request.Deliveries.Any(item => item.DurationMinutes <= 0))
+        if (request.Deliveries.Any(item => item.SubjectDeliveryId <= 0))
         {
-            throw new InvalidOperationException("Każda forma realizacji musi mieć dodatnią liczbę minut.");
+            throw new InvalidOperationException("Jedna z form realizacji kursu jest nieprawidlowa.");
         }
 
         if (!await Context.Subjects.AnyAsync(item => item.Id == request.SubjectId && !item.IsDeleted))
@@ -222,13 +239,14 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Wybrany semestr nie istnieje.");
         }
 
-        var deliveryFormIds = request.Deliveries.Select(item => item.CourseDeliveryFormId).Distinct().ToList();
-        var existingDeliveryFormsCount = await Context.CourseDeliveryForms
-            .CountAsync(item => deliveryFormIds.Contains(item.Id) && !item.IsDeleted);
-
-        if (existingDeliveryFormsCount != deliveryFormIds.Count)
+        if (!request.MainLecturerId.HasValue || request.MainLecturerId.Value <= 0)
         {
-            throw new InvalidOperationException("Jedna z wybranych form realizacji nie istnieje.");
+            throw new InvalidOperationException("Prowadzacy glowny jest wymagany.");
+        }
+
+        if (request.Deliveries.Any(item => !item.LecturerId.HasValue || item.LecturerId.Value <= 0))
+        {
+            throw new InvalidOperationException("Kazda forma realizacji kursu musi miec przypisanego prowadzacego.");
         }
 
         var lecturerIds = request.Deliveries
@@ -244,65 +262,193 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
             if (existingLecturerCount != lecturerIds.Count)
             {
-                throw new InvalidOperationException("Jeden z wybranych prowadzących nie istnieje.");
+                throw new InvalidOperationException("Jeden z wybranych prowadzacych nie istnieje.");
             }
         }
 
-        if (request.MainLecturerId.HasValue)
+        var mainLecturerExists = await Context.Lecturers
+            .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
+
+        if (!mainLecturerExists)
         {
-            var mainLecturerExists = await Context.Lecturers
-                .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
-
-            if (!mainLecturerExists)
-            {
-                throw new InvalidOperationException("Wybrany prowadzący główny nie istnieje.");
-            }
+            throw new InvalidOperationException("Wybrany prowadzacy glowny nie istnieje.");
         }
+
+        var subjectDeliveries = await Context.SubjectDeliveries
+            .Where(item => item.SubjectId == request.SubjectId && !item.IsDeleted)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync();
+
+        if (subjectDeliveries.Count == 0)
+        {
+            throw new InvalidOperationException("Wybrany przedmiot nie ma zdefiniowanych form realizacji.");
+        }
+
+        ValidateRequestedDeliveries(request, existingCourse, subjectDeliveries);
 
         var courseCode = request.Code.Trim();
         var codeExists = await Context.Courses
             .AnyAsync(item =>
                 item.Code == courseCode &&
                 !item.IsDeleted &&
-                (!courseId.HasValue || item.Id != courseId.Value));
+                (existingCourse == null || item.Id != existingCourse.Id));
 
         if (codeExists)
         {
-            throw new InvalidOperationException("Kod kursu musi być unikalny.");
+            throw new InvalidOperationException("Kod kursu musi byc unikalny.");
+        }
+
+        if (existingCourse is not null &&
+            existingCourse.SubjectId != request.SubjectId &&
+            (existingCourse.Meetings.Any(item => !item.IsDeleted) ||
+             existingCourse.OrderItems.Any(item => !item.IsDeleted) ||
+             existingCourse.Enrollments.Any(item => !item.IsDeleted)))
+        {
+            throw new InvalidOperationException(
+                "Nie mozna zmienic przedmiotu kursu, ktory posiada spotkania, pozycje zamowien lub zapisy.");
+        }
+
+        return subjectDeliveries;
+    }
+
+    private static void ValidateRequestedDeliveries(
+        CreateCourseRequest request,
+        Course? existingCourse,
+        IReadOnlyCollection<SubjectDelivery> subjectDeliveries)
+    {
+        var requestedSubjectDeliveryIds = request.Deliveries
+            .Select(item => item.SubjectDeliveryId)
+            .Distinct()
+            .ToList();
+
+        if (requestedSubjectDeliveryIds.Count != request.Deliveries.Count)
+        {
+            throw new InvalidOperationException("Kazda forma realizacji kursu moze wystapic tylko raz.");
+        }
+
+        if (existingCourse is null || existingCourse.SubjectId != request.SubjectId)
+        {
+            var subjectDeliveryIds = subjectDeliveries
+                .Select(item => item.Id)
+                .OrderBy(item => item)
+                .ToList();
+
+            if (!requestedSubjectDeliveryIds.OrderBy(item => item).SequenceEqual(subjectDeliveryIds))
+            {
+                throw new InvalidOperationException(
+                    "Kurs musi zawierac dokladnie te formy realizacji, ktore sa zdefiniowane na przedmiocie.");
+            }
+
+            return;
+        }
+
+        var activeCourseDeliveries = existingCourse.Deliveries
+            .Where(item => !item.IsDeleted)
+            .OrderBy(item => item.SortOrder)
+            .ToList();
+
+        if (request.Deliveries.Count != activeCourseDeliveries.Count)
+        {
+            throw new InvalidOperationException("Struktura form realizacji istniejacego kursu jest niespojna.");
+        }
+
+        var requestedDeliveryIds = request.Deliveries
+            .Select(item => item.Id)
+            .ToList();
+
+        if (requestedDeliveryIds.Any(item => !item.HasValue))
+        {
+            throw new InvalidOperationException("Kazda forma realizacji kursu musi wskazywac istniejacy snapshot kursu.");
+        }
+
+        var activeDeliveryIds = activeCourseDeliveries
+            .Select(item => item.Id)
+            .OrderBy(item => item)
+            .ToList();
+
+        if (!requestedDeliveryIds.Select(item => item!.Value).OrderBy(item => item).SequenceEqual(activeDeliveryIds))
+        {
+            throw new InvalidOperationException("Przekazane formy realizacji nie odpowiadaja zapisanym formom kursu.");
+        }
+
+        foreach (var requestDelivery in request.Deliveries)
+        {
+            var existingDelivery = activeCourseDeliveries.First(item => item.Id == requestDelivery.Id!.Value);
+            if (existingDelivery.SubjectDeliveryId != requestDelivery.SubjectDeliveryId)
+            {
+                throw new InvalidOperationException("Nie mozna zmieniac struktury form realizacji istniejacego kursu.");
+            }
         }
     }
 
-    private static void ApplyDeliveries(Course course, IEnumerable<CourseDeliveryRequest> deliveries)
+    private static void CreateDeliveriesFromSubject(
+        Course course,
+        IEnumerable<CourseDeliveryRequest> deliveries,
+        IReadOnlyCollection<SubjectDelivery> subjectDeliveries)
+    {
+        foreach (var requestDelivery in deliveries.OrderBy(item => item.SortOrder))
+        {
+            var subjectDelivery = subjectDeliveries.First(item => item.Id == requestDelivery.SubjectDeliveryId);
+            course.Deliveries.Add(new CourseDelivery
+            {
+                SubjectDeliveryId = subjectDelivery.Id,
+                CourseDeliveryFormId = subjectDelivery.CourseDeliveryFormId,
+                LecturerId = requestDelivery.LecturerId,
+                DurationMinutes = subjectDelivery.DurationMinutes,
+                SortOrder = subjectDelivery.SortOrder
+            });
+        }
+    }
+
+    private static void ReplaceDeliveriesFromSubject(
+        Course course,
+        IEnumerable<CourseDeliveryRequest> deliveries,
+        IReadOnlyCollection<SubjectDelivery> subjectDeliveries)
     {
         foreach (var delivery in course.Deliveries.Where(item => !item.IsDeleted))
         {
             delivery.IsDeleted = true;
         }
 
-        var normalizedDeliveries = deliveries
-            .OrderBy(item => item.SortOrder)
-            .Select((item, index) => new CourseDelivery
+        CreateDeliveriesFromSubject(course, deliveries, subjectDeliveries);
+    }
+
+    private static void UpdateExistingDeliveries(Course course, IEnumerable<CourseDeliveryRequest> deliveries)
+    {
+        var existingDeliveries = course.Deliveries
+            .Where(item => !item.IsDeleted)
+            .ToDictionary(item => item.Id);
+
+        foreach (var requestDelivery in deliveries.OrderBy(item => item.SortOrder))
+        {
+            if (!requestDelivery.Id.HasValue)
             {
-                CourseDeliveryFormId = item.CourseDeliveryFormId,
-                LecturerId = item.LecturerId,
-                DurationMinutes = item.DurationMinutes,
-                SortOrder = index + 1
-            })
-            .ToList();
+                continue;
+            }
 
-        for (var index = 0; index < normalizedDeliveries.Count; index++)
-        {
-            normalizedDeliveries[index].SortOrder = index + 1;
-        }
+            var delivery = existingDeliveries[requestDelivery.Id.Value];
+            delivery.LecturerId = requestDelivery.LecturerId;
+            delivery.SortOrder = requestDelivery.SortOrder;
 
-        foreach (var delivery in normalizedDeliveries)
-        {
-            course.Deliveries.Add(delivery);
+            foreach (var meeting in course.Meetings.Where(item =>
+                         !item.IsDeleted &&
+                         item.CourseDeliveryId == delivery.Id))
+            {
+                meeting.LecturerId = requestDelivery.LecturerId!.Value;
+            }
         }
     }
 
     private static CourseDto MapCourseDto(Course course)
     {
+        var occupiedSeats = course.OrderItems
+            .Where(item =>
+                item.Order != null &&
+                !item.Order.IsDeleted &&
+                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed))
+            .Sum(item => item.Quantity);
+        var availableSeats = Math.Max(course.Capacity - occupiedSeats, 0);
+
         return new CourseDto
         {
             Id = course.Id,
@@ -335,6 +481,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 .Select(item => new CourseDeliveryDto
                 {
                     Id = item.Id,
+                    SubjectDeliveryId = item.SubjectDeliveryId,
                     CourseDeliveryFormId = item.CourseDeliveryFormId,
                     CourseDeliveryFormName = item.CourseDeliveryForm?.Name ?? string.Empty,
                     LecturerId = item.LecturerId,
@@ -345,7 +492,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 .ToList(),
             MeetingCount = course.Meetings.Count,
             OrderItemCount = course.OrderItems.Count,
-            EnrollmentCount = course.Enrollments.Count
+            EnrollmentCount = course.Enrollments.Count,
+            OccupiedSeats = occupiedSeats,
+            AvailableSeats = availableSeats,
+            IsSoldOut = availableSeats <= 0
         };
     }
 
@@ -370,9 +520,9 @@ public class CourseRepository : BaseRepository, ICourseRepository
             CourseStatus.Draft => "Szkic",
             CourseStatus.Published => "Opublikowane",
             CourseStatus.EnrollmentOpen => "Zapisy otwarte",
-            CourseStatus.EnrollmentClosed => "Zapisy zamknięte",
+            CourseStatus.EnrollmentClosed => "Zapisy zamkniete",
             CourseStatus.InProgress => "W trakcie",
-            CourseStatus.Completed => "Zakończone",
+            CourseStatus.Completed => "Zakonczone",
             CourseStatus.Archived => "Archiwalne",
             CourseStatus.Cancelled => "Anulowane",
             _ => "Nieznany"

@@ -8,6 +8,8 @@ public class CourseMeeting : Rekord
     public int Id { get; set; }
     public int CourseId { get; set; }
     public Course? Course { get; set; }
+    public int? CourseDeliveryId { get; set; }
+    public CourseDelivery? CourseDelivery { get; set; }
     public int LecturerId { get; set; }
     public Lecturer? Lecturer { get; set; }
     public CourseMeetingType MeetingType { get; set; } = CourseMeetingType.Lecture;

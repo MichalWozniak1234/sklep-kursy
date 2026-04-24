@@ -1,5 +1,13 @@
 import type { SortDirection } from "@/hooks/useSortableList";
 
+export interface SubjectDeliveryFormState {
+  id: number | null;
+  courseDeliveryFormId: string;
+  durationHours: string;
+  sortOrder: number;
+  courseDeliveryFormName: string;
+}
+
 export interface SubjectFormState {
   id: number | null;
   code: string;
@@ -7,6 +15,8 @@ export interface SubjectFormState {
   description: string;
   categoryId: string;
   categoryName: string;
+  deliveries: SubjectDeliveryFormState[];
+  totalDurationHours: string;
   courseCount: string;
   activeCourseCount: string;
 }
@@ -25,11 +35,11 @@ export type SubjectSortKey =
   | "activeCourseCount";
 
 export type SubjectSortDirection = SortDirection;
-export type SubjectTab = "details" | "summary";
+export type SubjectTab = "details" | "organization" | "summary";
 
 export type EditableSubjectField = Exclude<
   keyof SubjectFormState,
-  "id" | "categoryName" | "courseCount" | "activeCourseCount"
+  "id" | "categoryName" | "deliveries" | "totalDurationHours" | "courseCount" | "activeCourseCount"
 >;
 
 export const emptySubjectFormState: SubjectFormState = {
@@ -39,6 +49,8 @@ export const emptySubjectFormState: SubjectFormState = {
   description: "",
   categoryId: "",
   categoryName: "",
+  deliveries: [],
+  totalDurationHours: "0",
   courseCount: "",
   activeCourseCount: "",
 };

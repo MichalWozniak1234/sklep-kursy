@@ -2,6 +2,7 @@ import type { SortDirection } from "@/hooks/useSortableList";
 
 export interface CourseDeliveryFormState {
   id: number | null;
+  subjectDeliveryId: string;
   courseDeliveryFormId: string;
   lecturerId: string;
   durationHours: string;
@@ -73,6 +74,7 @@ export type EditableCourseField = Exclude<
   | "meetingCount"
   | "orderItemCount"
   | "enrollmentCount"
+  | "totalDurationHours"
 >;
 
 export const emptyCourseFormState: CourseFormState = {

@@ -46,16 +46,13 @@ export default function CoursesPage() {
       details={
         <CourseForm
           activeTab={coursePage.activeTab}
-          courseDeliveryForms={coursePage.courseDeliveryForms}
           subjects={coursePage.subjects}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
           lecturers={coursePage.lecturers}
-          onAddDelivery={coursePage.addDelivery}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
-          onRemoveDelivery={coursePage.removeDelivery}
           onSave={() => void coursePage.handleSave()}
           onTabChange={coursePage.setActiveTab}
           onUpdateDeliveryField={coursePage.updateDeliveryField}

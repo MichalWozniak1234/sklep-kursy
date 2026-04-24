@@ -9,6 +9,7 @@ import type {
   CourseDeliveryFormState,
   CourseFormState,
 } from "@/features/courses/types/courseForm";
+import type { SubjectDelivery } from "@/features/subjects/types/subject";
 import { createValidationResult } from "@/utils/validation";
 
 type CourseField =
@@ -23,14 +24,18 @@ type CourseField =
   | "endDate"
   | "deliveries";
 
-export function createEmptyDeliveryFormState(sortOrder: number): CourseDeliveryFormState {
+export function createCourseDeliveryStateFromSubjectDelivery(
+  delivery: SubjectDelivery,
+  sortOrder = delivery.sortOrder
+): CourseDeliveryFormState {
   return {
     id: null,
-    courseDeliveryFormId: "",
+    subjectDeliveryId: delivery.id.toString(),
+    courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
     lecturerId: "",
-    durationHours: "",
+    durationHours: formatDurationHours(delivery.durationMinutes),
     sortOrder,
-    courseDeliveryFormName: "",
+    courseDeliveryFormName: delivery.courseDeliveryFormName,
     lecturerFullName: "",
   };
 }
@@ -59,6 +64,7 @@ export function toCourseFormState(course: Course): CourseFormState {
     defaultDeliveryMode: course.defaultDeliveryMode,
     deliveries: course.deliveries.map((delivery) => ({
       id: delivery.id,
+      subjectDeliveryId: delivery.subjectDeliveryId.toString(),
       courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
       lecturerId: delivery.lecturerId?.toString() ?? "",
       durationHours: formatDurationHours(delivery.durationMinutes),
@@ -91,21 +97,22 @@ export function getCourseValidationResult(formState: CourseFormState) {
     ? new Date(formState.enrollmentEndAt)
     : null;
   const deliveries = parseCourseDeliveries(formState.deliveries);
-  const selectedFormIds = new Set<number>();
-  const hasDuplicateDeliveryForms = deliveries.some((delivery) => {
-    if (selectedFormIds.has(delivery.courseDeliveryFormId)) {
+  const selectedSubjectDeliveryIds = new Set<number>();
+  const hasDuplicateDeliveries = deliveries.some((delivery) => {
+    if (selectedSubjectDeliveryIds.has(delivery.subjectDeliveryId)) {
       return true;
     }
 
-    selectedFormIds.add(delivery.courseDeliveryFormId);
+    selectedSubjectDeliveryIds.add(delivery.subjectDeliveryId);
     return false;
   });
 
   const subjectInvalid = Number.isNaN(parsedSubjectId) || parsedSubjectId <= 0;
   const semesterInvalid = Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0;
   const mainLecturerInvalid =
-    parsedMainLecturerId !== null &&
-    (Number.isNaN(parsedMainLecturerId) || parsedMainLecturerId <= 0);
+    parsedMainLecturerId === null ||
+    Number.isNaN(parsedMainLecturerId) ||
+    parsedMainLecturerId <= 0;
   const codeMissing = !formState.code.trim();
   const statusInvalid = Number.isNaN(parsedStatus) || parsedStatus < 0;
   const priceInvalid = Number.isNaN(parsedPrice) || parsedPrice < 0;
@@ -126,30 +133,36 @@ export function getCourseValidationResult(formState: CourseFormState) {
     deliveries.length === 0 ||
     deliveries.some(
       (delivery) =>
-        Number.isNaN(delivery.courseDeliveryFormId) ||
-        delivery.courseDeliveryFormId <= 0 ||
-        Number.isNaN(delivery.durationMinutes) ||
-        delivery.durationMinutes <= 0
+        Number.isNaN(delivery.subjectDeliveryId) ||
+        delivery.subjectDeliveryId <= 0 ||
+        delivery.lecturerId === null ||
+        Number.isNaN(delivery.lecturerId) ||
+        delivery.lecturerId <= 0
     ) ||
-    hasDuplicateDeliveryForms;
+    hasDuplicateDeliveries;
 
   return createValidationResult<CourseField>(
     [
       ["subjectId", subjectInvalid ? "Wybierz przedmiot." : null],
       ["semesterId", semesterInvalid ? "Wybierz semestr." : null],
-      ["mainLecturerId", mainLecturerInvalid ? "Wybierz poprawnego prowadzącego." : null],
+      ["mainLecturerId", mainLecturerInvalid ? "Wybierz prowadzacego glownego." : null],
       ["code", codeMissing ? "Uzupelnij kod kursu." : null],
       ["status", statusInvalid ? "Wybierz poprawny status kursu." : null],
       ["price", priceInvalid ? "Podaj poprawna cene." : null],
       ["capacity", capacityInvalid ? "Podaj poprawny limit miejsc." : null],
       ["startDate", startDateInvalid ? "Uzupelnij date rozpoczecia." : null],
       ["endDate", endDateInvalid ? "Uzupelnij poprawna date zakonczenia." : null],
-      ["deliveries", deliveriesInvalid ? "Uzupelnij poprawnie formy realizacji." : null],
+      [
+        "deliveries",
+        deliveriesInvalid
+          ? "Kazda forma realizacji musi miec przypisanego prowadzacego."
+          : null,
+      ],
     ],
     [
       ...(subjectInvalid ? ["Przedmiot"] : []),
       ...(semesterInvalid ? ["Semestr"] : []),
-      ...(mainLecturerInvalid ? ["Prowadzący główny"] : []),
+      ...(mainLecturerInvalid ? ["Prowadzacy glowny"] : []),
       ...(codeMissing ? ["Kod kursu"] : []),
       ...(statusInvalid ? ["Status"] : []),
       ...(priceInvalid ? ["Cena"] : []),
@@ -220,9 +233,9 @@ function parseCourseFormState(formState: CourseFormState): CreateCourseRequest {
 
 function parseCourseDeliveries(deliveries: CourseDeliveryFormState[]): CreateCourseDeliveryRequest[] {
   return deliveries.map((delivery, index) => ({
-    courseDeliveryFormId: Number(delivery.courseDeliveryFormId),
+    id: delivery.id ?? undefined,
+    subjectDeliveryId: Number(delivery.subjectDeliveryId),
     lecturerId: delivery.lecturerId ? Number(delivery.lecturerId) : null,
-    durationMinutes: Math.round(Number(delivery.durationHours.replace(",", ".")) * 60),
     sortOrder: index + 1,
   }));
 }

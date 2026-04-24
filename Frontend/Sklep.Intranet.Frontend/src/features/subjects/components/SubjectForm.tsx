@@ -1,26 +1,36 @@
-import Button from "@/components/ui/Button";
+﻿import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import Select from "@/components/ui/Select";
 import RichTextField from "@/components/ui/RichTextField";
-import { isRichTextEmpty } from "@/utils/richText";
+import Select from "@/components/ui/Select";
 import type { Category } from "@/features/categories/types/category";
+import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import type { Subject } from "@/features/subjects/types/subject";
 import type {
-  SubjectTab,
-  SubjectFormState,
   EditableSubjectField,
+  SubjectDeliveryFormState,
+  SubjectFormState,
+  SubjectTab,
 } from "@/features/subjects/types/subjectForm";
+import { isRichTextEmpty } from "@/utils/richText";
 
 interface SubjectFormProps {
   activeTab: SubjectTab;
   categories: Category[];
+  courseDeliveryForms: CourseDeliveryForm[];
   formState: SubjectFormState;
   isCreating: boolean;
   isSaving: boolean;
+  onAddDelivery: () => void;
   onCancel: () => void;
   onDelete: () => void;
+  onRemoveDelivery: (index: number) => void;
   onSave: () => void;
   onTabChange: (tab: SubjectTab) => void;
+  onUpdateDeliveryField: (
+    index: number,
+    field: "courseDeliveryFormId" | "durationHours",
+    value: string
+  ) => void;
   onUpdateField: (field: EditableSubjectField, value: string) => void;
   selectedSubject: Subject | null;
   validationErrors: Record<string, string>;
@@ -28,19 +38,53 @@ interface SubjectFormProps {
 
 const tabs: { key: SubjectTab; label: string }[] = [
   { key: "details", label: "Podstawowe" },
+  { key: "organization", label: "Realizacja" },
   { key: "summary", label: "Podsumowanie" },
 ];
+
+function hasDuplicateDeliveryForm(
+  delivery: SubjectDeliveryFormState,
+  deliveries: SubjectFormState["deliveries"]
+) {
+  const normalizedId = Number(delivery.courseDeliveryFormId);
+  if (!Number.isFinite(normalizedId) || normalizedId <= 0) {
+    return false;
+  }
+
+  return (
+    deliveries.filter(
+      (currentDelivery) => Number(currentDelivery.courseDeliveryFormId) === normalizedId
+    ).length > 1
+  );
+}
+
+function isDeliveryFormInvalid(
+  delivery: SubjectDeliveryFormState,
+  deliveries: SubjectFormState["deliveries"]
+) {
+  return !delivery.courseDeliveryFormId || hasDuplicateDeliveryForm(delivery, deliveries);
+}
+
+function isDeliveryDurationInvalid(delivery: SubjectDeliveryFormState) {
+  const normalizedDuration = delivery.durationHours.replace(",", ".").trim();
+  const parsedDuration = Number(normalizedDuration);
+  return !normalizedDuration || Number.isNaN(parsedDuration) || parsedDuration <= 0;
+}
 
 export default function SubjectForm({
   activeTab,
   categories,
+  courseDeliveryForms,
   formState,
   isCreating,
   isSaving,
+  onAddDelivery,
   onCancel,
   onDelete,
+  onRemoveDelivery,
   onSave,
   onTabChange,
+  onUpdateDeliveryField,
   onUpdateField,
   selectedSubject,
   validationErrors,
@@ -48,6 +92,8 @@ export default function SubjectForm({
   if (!selectedSubject && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
+
+  const hasDeliveriesError = Boolean(validationErrors.deliveries);
 
   return (
     <div className="entity-editor">
@@ -62,6 +108,10 @@ export default function SubjectForm({
             <span>Kod</span>
             <strong>{formState.code || "-"}</strong>
           </div>
+          <div className="editor-stat-card">
+            <span>Godziny</span>
+            <strong>{formState.totalDurationHours || "0"}</strong>
+          </div>
         </div>
       </div>
 
@@ -71,6 +121,7 @@ export default function SubjectForm({
             key={tab.key}
             className={`editor-tab ${activeTab === tab.key ? "is-active" : ""}`}
             onClick={() => onTabChange(tab.key)}
+            type="button"
           >
             {tab.label}
           </button>
@@ -102,14 +153,19 @@ export default function SubjectForm({
             />
           </div>
 
-          <RichTextField
-            disabled={isSaving}
-            id="subjectDescription"
-            label="Opis"
-            onValueChange={(value) => onUpdateField("description", value)}
-            rows={6}
-            value={formState.description}
-          />
+          <div className="subject-description-note-shell">
+            <RichTextField
+              disabled={isSaving}
+              emojiOptions={["📘", "🧠", "✅", "✨", "📌", "🛠️", "💡", "🎯"]}
+              id="subjectDescription"
+              label="Opis"
+              onValueChange={(value) => onUpdateField("description", value)}
+              rows={10}
+              toolbarPosition="bottom"
+              value={formState.description}
+              variant="notes"
+            />
+          </div>
 
           <Select
             error={validationErrors.categoryId}
@@ -128,6 +184,81 @@ export default function SubjectForm({
         </section>
       ) : null}
 
+      {activeTab === "organization" ? (
+        <section className="editor-section">
+          <div className="editor-section-heading">
+            <h3>Formy realizacji</h3>
+            <p>Na przedmiocie definiujesz formy realizacji i liczbe godzin odziedziczana przez kursy.</p>
+          </div>
+
+          <div className="editor-inline-actions editor-inline-actions-spaced">
+            <Button onClick={onAddDelivery}>Dodaj forme realizacji</Button>
+          </div>
+
+          {formState.deliveries.length > 0 ? (
+            <div className="editor-list">
+              {formState.deliveries.map((delivery, index) => {
+                const deliveryFormError =
+                  hasDeliveriesError && isDeliveryFormInvalid(delivery, formState.deliveries)
+                    ? "Nieprawidlowa forma realizacji."
+                    : undefined;
+                const deliveryDurationError =
+                  hasDeliveriesError && isDeliveryDurationInvalid(delivery)
+                    ? "Nieprawidlowa liczba godzin."
+                    : undefined;
+
+                return (
+                  <div key={`${delivery.id ?? "new"}-${delivery.sortOrder}`} className="summary-card">
+                  <div className="editor-section-heading">
+                    <h3>Pozycja {index + 1}</h3>
+                    <p>Wybierz forme realizacji i liczbe godzin dla przedmiotu.</p>
+                  </div>
+
+                  <div className="form-grid-2">
+                    <Select
+                      error={deliveryFormError}
+                      hideErrorMessage
+                      id={`subjectDeliveryForm-${index}`}
+                      label="Forma realizacji"
+                      onValueChange={(value) =>
+                        onUpdateDeliveryField(index, "courseDeliveryFormId", value)
+                      }
+                      value={delivery.courseDeliveryFormId}
+                    >
+                      <option value="">Wybierz forme</option>
+                      {courseDeliveryForms.map((courseDeliveryForm) => (
+                        <option key={courseDeliveryForm.id} value={courseDeliveryForm.id}>
+                          {courseDeliveryForm.name}
+                        </option>
+                      ))}
+                    </Select>
+
+                    <Input
+                      error={deliveryDurationError}
+                      hideErrorMessage
+                      id={`subjectDeliveryDuration-${index}`}
+                      label="Liczba godzin"
+                      min="0.5"
+                      onValueChange={(value) =>
+                        onUpdateDeliveryField(index, "durationHours", value)
+                      }
+                      step="0.5"
+                      type="number"
+                      value={delivery.durationHours}
+                    />
+                  </div>
+
+                  <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
+                    Usun pozycje
+                  </Button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       {activeTab === "summary" ? (
         <section className="editor-section">
           <div className="editor-section-heading">
@@ -139,6 +270,10 @@ export default function SubjectForm({
             <div className="summary-card">
               <span>Kod</span>
               <strong>{formState.code || "-"}</strong>
+            </div>
+            <div className="summary-card">
+              <span>Godziny</span>
+              <strong>{formState.totalDurationHours || "0"}</strong>
             </div>
             <div className="summary-card">
               <span>Liczba kursow</span>
@@ -155,6 +290,22 @@ export default function SubjectForm({
             <div />
           </div>
 
+          <div className="editor-list">
+            {formState.deliveries.map((delivery, index) => (
+              <div key={`${delivery.id ?? "summary"}-${index}`} className="summary-card">
+                <span>
+                  {delivery.courseDeliveryFormName ||
+                    courseDeliveryForms.find(
+                      (courseDeliveryForm) =>
+                        courseDeliveryForm.id === Number(delivery.courseDeliveryFormId)
+                    )?.name ||
+                    "Forma realizacji"}
+                </span>
+                <strong>{delivery.durationHours || "0"} godz.</strong>
+              </div>
+            ))}
+          </div>
+
           <div className="field">
             <label htmlFor="subjectDescriptionSummaryPreview">Opis</label>
             {isRichTextEmpty(formState.description) ? (
@@ -162,7 +313,7 @@ export default function SubjectForm({
                 className="rich-text-preview rich-text-preview--empty"
                 id="subjectDescriptionSummaryPreview"
               >
-                —
+                -
               </div>
             ) : (
               <div

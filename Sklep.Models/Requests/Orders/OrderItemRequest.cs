@@ -7,7 +7,7 @@ namespace Sklep.Models.Requests.Orders
         [Range(1, int.MaxValue)]
         public int CourseId { get; set; }
 
-        [Range(1, int.MaxValue)]
+        [Range(1, 1)]
         public int Quantity { get; set; } = 1;
     }
 }

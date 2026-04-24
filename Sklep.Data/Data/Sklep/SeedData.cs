@@ -30,8 +30,8 @@ namespace Sklep.Data.Data.Sklep
             var deliveryForms = BuildCourseDeliveryForms();
             var semesters = BuildSemesters();
             var lecturers = BuildLecturers();
-            var subjects = BuildSubjects(categories);
-            var courses = BuildCourses(subjects, semesters, deliveryForms, lecturers);
+            var subjects = BuildSubjects(categories, deliveryForms);
+            var courses = BuildCourses(subjects, semesters, lecturers);
             var users = BuildUsers();
             var buyerProfiles = BuildBuyerProfiles(users);
             var addresses = BuildAddresses(users, buyerProfiles);
@@ -203,7 +203,9 @@ namespace Sklep.Data.Data.Sklep
                 .ToList();
         }
 
-        private static List<Subject> BuildSubjects(IReadOnlyList<Category> categories)
+        private static List<Subject> BuildSubjects(
+            IReadOnlyList<Category> categories,
+            IReadOnlyList<CourseDeliveryForm> deliveryForms)
         {
             string[] subjectAreas =
             {
@@ -223,7 +225,7 @@ namespace Sklep.Data.Data.Sklep
                     var area = subjectAreas[(index - 1) % subjectAreas.Length];
                     var topic = subjectTopics[(index - 1) % subjectTopics.Length];
 
-                    return new Subject
+                    var subject = new Subject
                     {
                         Code = $"SUB-{index:D3}",
                         Title = $"{area} {topic}",
@@ -233,6 +235,9 @@ namespace Sklep.Data.Data.Sklep
                         CreateDatetimeAt = SeedTimestamp.AddHours(index),
                         IsDeleted = false
                     };
+
+                    subject.Deliveries = BuildSubjectDeliveries(subject, deliveryForms, index);
+                    return subject;
                 })
                 .ToList();
         }
@@ -240,7 +245,6 @@ namespace Sklep.Data.Data.Sklep
         private static List<Course> BuildCourses(
             IReadOnlyList<Subject> subjects,
             IReadOnlyList<Semester> semesters,
-            IReadOnlyList<CourseDeliveryForm> deliveryForms,
             IReadOnlyList<Lecturer> lecturers)
         {
             return Enumerable.Range(1, CourseCount)
@@ -273,7 +277,7 @@ namespace Sklep.Data.Data.Sklep
 
                     course.IsActive = course.Status is not CourseStatus.Archived and not CourseStatus.Cancelled;
 
-                    var deliveries = BuildCourseDeliveries(course, deliveryForms, lecturers, index);
+                    var deliveries = BuildCourseDeliveries(course, lecturers, index);
                     course.Deliveries = deliveries;
                     course.TotalDurationMinutes = deliveries.Sum(item => item.DurationMinutes);
                     course.MainLecturer = deliveries
@@ -286,33 +290,56 @@ namespace Sklep.Data.Data.Sklep
                 .ToList();
         }
 
-        private static List<CourseDelivery> BuildCourseDeliveries(
-            Course course,
+        private static List<SubjectDelivery> BuildSubjectDeliveries(
+            Subject subject,
             IReadOnlyList<CourseDeliveryForm> deliveryForms,
-            IReadOnlyList<Lecturer> lecturers,
-            int courseIndex)
+            int subjectIndex)
         {
-            var deliveries = new List<CourseDelivery>();
-            var deliveryCount = 2 + (courseIndex % 3);
+            var deliveries = new List<SubjectDelivery>();
+            var deliveryCount = 2 + (subjectIndex % 3);
 
             for (var sortOrder = 0; sortOrder < deliveryCount; sortOrder++)
             {
-                var form = deliveryForms[(courseIndex - 1 + sortOrder) % deliveryForms.Count];
-                var lecturer = lecturers[(courseIndex * 3 + sortOrder * 17) % lecturers.Count];
+                var form = deliveryForms[(subjectIndex - 1 + sortOrder) % deliveryForms.Count];
 
-                deliveries.Add(new CourseDelivery
+                deliveries.Add(new SubjectDelivery
                 {
-                    Course = course,
+                    Subject = subject,
                     CourseDeliveryForm = form,
-                    Lecturer = lecturer,
-                    DurationMinutes = 600 + ((courseIndex + sortOrder) % 7) * 90,
+                    DurationMinutes = 600 + ((subjectIndex + sortOrder) % 7) * 90,
                     SortOrder = sortOrder + 1,
-                    CreateDatetimeAt = SeedTimestamp.AddDays(courseIndex / 7).AddMinutes(sortOrder),
+                    CreateDatetimeAt = SeedTimestamp.AddHours(subjectIndex).AddMinutes(sortOrder),
                     IsDeleted = false
                 });
             }
 
             return deliveries;
+        }
+
+        private static List<CourseDelivery> BuildCourseDeliveries(
+            Course course,
+            IReadOnlyList<Lecturer> lecturers,
+            int courseIndex)
+        {
+            return course.Subject?.Deliveries
+                .OrderBy(item => item.SortOrder)
+                .Select((subjectDelivery, index) =>
+                {
+                    var lecturer = lecturers[(courseIndex * 3 + index * 17) % lecturers.Count];
+
+                    return new CourseDelivery
+                    {
+                        Course = course,
+                        SubjectDelivery = subjectDelivery,
+                        CourseDeliveryForm = subjectDelivery.CourseDeliveryForm,
+                        Lecturer = lecturer,
+                        DurationMinutes = subjectDelivery.DurationMinutes,
+                        SortOrder = subjectDelivery.SortOrder,
+                        CreateDatetimeAt = SeedTimestamp.AddDays(courseIndex / 7).AddMinutes(index),
+                        IsDeleted = false
+                    };
+                })
+                .ToList() ?? new List<CourseDelivery>();
         }
 
         private static List<User> BuildUsers()
@@ -563,6 +590,7 @@ namespace Sklep.Data.Data.Sklep
                     return new CourseMeeting
                     {
                         Course = course,
+                        CourseDelivery = delivery,
                         Lecturer = delivery.Lecturer!,
                         MeetingType = MapMeetingType(delivery.CourseDeliveryForm?.Name),
                         StartAt = startAt,

@@ -89,16 +89,27 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             return;
         }
 
-        var isAssignedToCourse = await Context.CourseDeliveries
+        var isAssignedToCourseDelivery = await Context.CourseDeliveries
             .AnyAsync(item =>
                 item.LecturerId == id &&
                 item.Course != null &&
                 !item.Course.IsDeleted);
 
-        if (isAssignedToCourse)
+        if (isAssignedToCourseDelivery)
         {
             throw new InvalidOperationException(
-                "Nie można usunąć prowadzącego, który jest przypisany do kursów.");
+                "Nie mozna usunac prowadzacego, ktory jest przypisany do form realizacji kursow.");
+        }
+
+        var isAssignedAsMainLecturer = await Context.Courses
+            .AnyAsync(item =>
+                item.MainLecturerId == id &&
+                !item.IsDeleted);
+
+        if (isAssignedAsMainLecturer)
+        {
+            throw new InvalidOperationException(
+                "Nie mozna usunac prowadzacego, ktory jest przypisany jako prowadzacy glowny kursu.");
         }
 
         var isAssignedToMeeting = await Context.CourseMeetings
@@ -110,7 +121,7 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         if (isAssignedToMeeting)
         {
             throw new InvalidOperationException(
-                "Nie można usunąć prowadzącego, który jest przypisany do harmonogramu.");
+                "Nie mozna usunac prowadzacego, ktory jest przypisany do harmonogramu.");
         }
 
         lecturer.IsDeleted = true;

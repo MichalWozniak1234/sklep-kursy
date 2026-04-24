@@ -32,5 +32,8 @@ namespace Sklep.Models.DTO.Course
         public int MeetingCount { get; set; }
         public int OrderItemCount { get; set; }
         public int EnrollmentCount { get; set; }
+        public int OccupiedSeats { get; set; }
+        public int AvailableSeats { get; set; }
+        public bool IsSoldOut { get; set; }
     }
 }

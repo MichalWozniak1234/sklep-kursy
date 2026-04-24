@@ -1,9 +1,16 @@
 import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
 import Underline from "@tiptap/extension-underline";
-import { useEffect } from "react";
+import StarterKit from "@tiptap/starter-kit";
+import { useEffect, useState } from "react";
 import { isRichTextEmpty } from "@/utils/richText";
+
+export interface RichTextQuickAction {
+  label: string;
+  emoji?: string;
+  title?: string;
+  content: string;
+}
 
 interface RichTextFieldProps {
   label?: string;
@@ -11,16 +18,30 @@ interface RichTextFieldProps {
   value: string;
   onValueChange?: (value: string) => void;
   error?: string;
-  /** Przybliżona wysokość jak atrybut rows w textarea (domyślnie 6). */
   rows?: number;
   disabled?: boolean;
   containerClassName?: string;
+  helperTitle?: string;
+  helperText?: string;
+  quickActions?: RichTextQuickAction[];
+  variant?: "default" | "notes";
+  toolbarPosition?: "top" | "bottom";
+  emojiOptions?: string[];
+}
+
+interface ToolbarAction {
+  key: string;
+  label: string;
+  title: string;
+  isActive: boolean;
+  onClick: () => void;
 }
 
 function htmlEquivalent(a: string, b: string) {
   if (a === b) {
     return true;
   }
+
   return isRichTextEmpty(a) && isRichTextEmpty(b);
 }
 
@@ -33,7 +54,14 @@ export default function RichTextField({
   rows = 6,
   disabled = false,
   containerClassName,
+  helperTitle,
+  helperText,
+  quickActions = [],
+  variant = "default",
+  toolbarPosition = "top",
+  emojiOptions = [],
 }: RichTextFieldProps) {
+  const [isEmojiOpen, setIsEmojiOpen] = useState(false);
   const minHeightPx = Math.round(rows * 1.35 * 16 + 24);
 
   const editor = useEditor({
@@ -56,8 +84,8 @@ export default function RichTextField({
         spellcheck: "true",
       },
     },
-    onUpdate: ({ editor: ed }) => {
-      onValueChange?.(ed.getHTML());
+    onUpdate: ({ editor: activeEditor }) => {
+      onValueChange?.(activeEditor.getHTML());
     },
   });
 
@@ -65,6 +93,7 @@ export default function RichTextField({
     if (!editor || editor.isDestroyed) {
       return;
     }
+
     editor.setEditable(!disabled);
   }, [disabled, editor]);
 
@@ -72,164 +101,231 @@ export default function RichTextField({
     if (!editor || editor.isDestroyed) {
       return;
     }
+
     const incoming = value || "";
     const current = editor.getHTML();
+
     if (htmlEquivalent(current, incoming)) {
       return;
     }
+
     editor.commands.setContent(incoming === "" ? "<p></p>" : incoming, { emitUpdate: false });
   }, [value, editor]);
 
+  const insertContent = (content: string) => {
+    editor?.chain().focus().insertContent(content).run();
+  };
+
+  const insertEmoji = (emoji: string) => {
+    editor?.chain().focus().insertContent(emoji).run();
+    setIsEmojiOpen(false);
+  };
+
+  const showHelper = Boolean(helperTitle || helperText);
+  const showQuickActions = quickActions.length > 0;
+  const showEmojiButton = emojiOptions.length > 0;
+  const isNotesVariant = variant === "notes";
+  const isBottomToolbar = toolbarPosition === "bottom";
+
+  const formattingActions: ToolbarAction[] = [
+    {
+      key: "bold",
+      label: "B",
+      title: "Pogrubienie",
+      isActive: editor?.isActive("bold") ?? false,
+      onClick: () => editor?.chain().focus().toggleBold().run(),
+    },
+    {
+      key: "italic",
+      label: "I",
+      title: "Kursywa",
+      isActive: editor?.isActive("italic") ?? false,
+      onClick: () => editor?.chain().focus().toggleItalic().run(),
+    },
+    {
+      key: "underline",
+      label: "U",
+      title: "Podkreślenie",
+      isActive: editor?.isActive("underline") ?? false,
+      onClick: () => editor?.chain().focus().toggleUnderline().run(),
+    },
+    {
+      key: "bulletList",
+      label: "•",
+      title: "Lista wypunktowana",
+      isActive: editor?.isActive("bulletList") ?? false,
+      onClick: () => editor?.chain().focus().toggleBulletList().run(),
+    },
+    {
+      key: "orderedList",
+      label: "1.",
+      title: "Lista numerowana",
+      isActive: editor?.isActive("orderedList") ?? false,
+      onClick: () => editor?.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      key: "heading",
+      label: "H",
+      title: "Nagłówek",
+      isActive: editor?.isActive("heading", { level: 3 }) ?? false,
+      onClick: () => editor?.chain().focus().toggleHeading({ level: 3 }).run(),
+    },
+    {
+      key: "highlight",
+      label: "A",
+      title: "Podświetlenie",
+      isActive: editor?.isActive("highlight") ?? false,
+      onClick: () => editor?.chain().focus().toggleHighlight().run(),
+    },
+  ];
+
+  const toolbar = (
+    <div
+      className={[
+        "rich-text-toolbar",
+        isNotesVariant ? "rich-text-toolbar-notes" : "",
+        isBottomToolbar ? "rich-text-toolbar-bottom" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      role="toolbar"
+      aria-label="Formatowanie tekstu"
+    >
+      {formattingActions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          className={[
+            "rich-text-toolbar-button",
+            action.isActive ? "is-active" : "",
+            action.key === "underline" ? "toolbar-button-underlined" : "",
+            action.key === "italic" ? "toolbar-button-italic" : "",
+            action.key === "bold" ? "toolbar-button-bold" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          disabled={disabled || !editor}
+          title={action.title}
+          aria-pressed={action.isActive}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </button>
+      ))}
+
+      {showEmojiButton ? (
+        <>
+          <span className="rich-text-toolbar-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`rich-text-toolbar-button ${isEmojiOpen ? "is-active" : ""}`}
+            disabled={disabled || !editor}
+            title="Wstaw emotkę"
+            aria-pressed={isEmojiOpen}
+            onClick={() => setIsEmojiOpen((current) => !current)}
+          >
+            😊
+          </button>
+        </>
+      ) : null}
+
+      <span className="rich-text-toolbar-spacer" />
+
+      <button
+        type="button"
+        className="rich-text-toolbar-button"
+        disabled={disabled || !editor}
+        title="Cofnij"
+        onClick={() => editor?.chain().focus().undo().run()}
+      >
+        ↶
+      </button>
+      <button
+        type="button"
+        className="rich-text-toolbar-button"
+        disabled={disabled || !editor}
+        title="Ponów"
+        onClick={() => editor?.chain().focus().redo().run()}
+      >
+        ↷
+      </button>
+    </div>
+  );
+
   const editorShell = (
     <div
-      className={["rich-text-editor-shell", error ? "rich-text-editor-shell-error" : ""]
+      className={[
+        "rich-text-editor-shell",
+        error ? "rich-text-editor-shell-error" : "",
+        isNotesVariant ? "rich-text-editor-shell-notes" : "",
+        isBottomToolbar ? "rich-text-editor-shell-toolbar-bottom" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
       style={{ minHeight: `${minHeightPx}px` }}
     >
-      <div className="rich-text-toolbar" role="toolbar" aria-label="Formatowanie tekstu">
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("heading", { level: 1 }) ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Nagłówek H1"
-          aria-pressed={editor?.isActive("heading", { level: 1 }) ?? false}
-          onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
-        >
-          H1
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("heading", { level: 2 }) ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Nagłówek H2"
-          aria-pressed={editor?.isActive("heading", { level: 2 }) ?? false}
-          onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-        >
-          H2
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("heading", { level: 3 }) ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Nagłówek H3"
-          aria-pressed={editor?.isActive("heading", { level: 3 }) ?? false}
-          onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
-        >
-          H3
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("heading", { level: 4 }) ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Nagłówek H4"
-          aria-pressed={editor?.isActive("heading", { level: 4 }) ?? false}
-          onClick={() => editor?.chain().focus().toggleHeading({ level: 4 }).run()}
-        >
-          H4
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("paragraph") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Tekst zwykły"
-          aria-pressed={editor?.isActive("paragraph") ?? false}
-          onClick={() => editor?.chain().focus().setParagraph().run()}
-        >
-          Tekst
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("bold") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Pogrubienie"
-          aria-pressed={editor?.isActive("bold") ?? false}
-          onClick={() => editor?.chain().focus().toggleBold().run()}
-        >
-          B
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("underline") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Podkreślenie"
-          aria-pressed={editor?.isActive("underline") ?? false}
-          onClick={() => editor?.chain().focus().toggleUnderline().run()}
-        >
-          U
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("italic") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Kursywa"
-          aria-pressed={editor?.isActive("italic") ?? false}
-          onClick={() => editor?.chain().focus().toggleItalic().run()}
-        >
-          I
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("strike") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Przekreślenie"
-          aria-pressed={editor?.isActive("strike") ?? false}
-          onClick={() => editor?.chain().focus().toggleStrike().run()}
-        >
-          S
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("highlight") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Podświetlenie"
-          aria-pressed={editor?.isActive("highlight") ?? false}
-          onClick={() => editor?.chain().focus().toggleHighlight().run()}
-        >
-          HL
-        </button>
-        <span className="rich-text-toolbar-sep" aria-hidden="true" />
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("bulletList") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Lista wypunktowana"
-          aria-pressed={editor?.isActive("bulletList") ?? false}
-          onClick={() => editor?.chain().focus().toggleBulletList().run()}
-        >
-          Lista
-        </button>
-        <button
-          type="button"
-          className={`rich-text-toolbar-button ${editor?.isActive("orderedList") ? "is-active" : ""}`}
-          disabled={disabled || !editor}
-          title="Lista numerowana"
-          aria-pressed={editor?.isActive("orderedList") ?? false}
-          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-        >
-          1.
-        </button>
-        <span className="rich-text-toolbar-sep" aria-hidden="true" />
-        <button
-          type="button"
-          className="rich-text-toolbar-button"
-          disabled={disabled || !editor}
-          title="Cofnij"
-          onClick={() => editor?.chain().focus().undo().run()}
-        >
-          Cofnij
-        </button>
-        <button
-          type="button"
-          className="rich-text-toolbar-button"
-          disabled={disabled || !editor}
-          title="Ponów"
-          onClick={() => editor?.chain().focus().redo().run()}
-        >
-          Ponów
-        </button>
-      </div>
+      {showHelper ? (
+        <div className="rich-text-editor-shell-header">
+          {helperTitle ? <strong>{helperTitle}</strong> : null}
+          {helperText ? <p>{helperText}</p> : null}
+        </div>
+      ) : null}
+
+      {showQuickActions ? (
+        <div className="rich-text-quick-actions" aria-label="Szybkie wstawki do opisu">
+          {quickActions.map((action) => (
+            <button
+              key={`${action.label}-${action.content}`}
+              type="button"
+              className="rich-text-quick-action"
+              disabled={disabled || !editor}
+              title={action.title ?? `Wstaw ${action.label.toLowerCase()}`}
+              onClick={() => insertContent(action.content)}
+            >
+              {action.emoji ? <span aria-hidden="true">{action.emoji}</span> : null}
+              <span>{action.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {!isBottomToolbar ? toolbar : null}
+
       <EditorContent editor={editor} className="rich-text-editor-content" />
+
+      {isBottomToolbar && isEmojiOpen ? (
+        <div className="rich-text-emoji-picker" aria-label="Lista emotek">
+          {emojiOptions.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="rich-text-emoji-button"
+              disabled={disabled || !editor}
+              onClick={() => insertEmoji(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {isBottomToolbar ? toolbar : null}
+
+      {!isBottomToolbar && isEmojiOpen ? (
+        <div className="rich-text-emoji-picker" aria-label="Lista emotek">
+          {emojiOptions.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="rich-text-emoji-button"
+              disabled={disabled || !editor}
+              onClick={() => insertEmoji(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 

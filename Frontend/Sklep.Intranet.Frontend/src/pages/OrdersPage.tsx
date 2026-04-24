@@ -40,6 +40,7 @@ export default function OrdersPage() {
       }
       details={
         <OrderForm
+          alreadyPurchasedCourseIds={orderPage.alreadyPurchasedCourseIds}
           buyers={orderPage.buyers}
           courses={orderPage.courses}
           formState={orderPage.formState}

@@ -5,7 +5,6 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import CourseLecturerPickerModal from "@/features/courses/components/CourseLecturerPickerModal";
 import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
-import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import type { Course } from "@/features/courses/types/course";
 import type {
   CourseFormState,
@@ -18,22 +17,15 @@ import type { Subject } from "@/features/subjects/types/subject";
 
 interface CourseFormProps {
   activeTab: CourseTab;
-  courseDeliveryForms: CourseDeliveryForm[];
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
   lecturers: Lecturer[];
-  onAddDelivery: () => void;
   onCancel: () => void;
   onDelete: () => void;
-  onRemoveDelivery: (index: number) => void;
   onSave: () => void;
   onTabChange: (tab: CourseTab) => void;
-  onUpdateDeliveryField: (
-    index: number,
-    field: "courseDeliveryFormId" | "lecturerId" | "durationHours",
-    value: string
-  ) => void;
+  onUpdateDeliveryField: (index: number, value: string) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   selectedCourse: Course | null;
   semesters: Semester[];
@@ -49,15 +41,12 @@ const tabs: { key: CourseTab; label: string }[] = [
 
 export default function CourseForm({
   activeTab,
-  courseDeliveryForms,
   formState,
   isCreating,
   isSaving,
   lecturers,
-  onAddDelivery,
   onCancel,
   onDelete,
-  onRemoveDelivery,
   onSave,
   onTabChange,
   onUpdateDeliveryField,
@@ -90,24 +79,6 @@ export default function CourseForm({
     return formState.semesterName || "-";
   }, [formState.semesterId, formState.semesterName, semesters]);
 
-  const totalDurationHoursLive = useMemo(() => {
-    const totalMinutes = formState.deliveries.reduce((acc, delivery) => {
-      const normalized = delivery.durationHours.replace(",", ".").trim();
-      const parsed = Number(normalized);
-      if (Number.isNaN(parsed) || parsed <= 0) {
-        return acc;
-      }
-      return acc + Math.round(parsed * 60);
-    }, 0);
-
-    if (totalMinutes === 0) {
-      return "0";
-    }
-
-    const decimal = Math.round((totalMinutes / 60) * 10) / 10;
-    return `${decimal}`.replace(".", ",");
-  }, [formState.deliveries]);
-
   const selectedMainLecturerLabel = useMemo(() => {
     if (formState.mainLecturerId) {
       const match = lecturers.find(
@@ -118,7 +89,7 @@ export default function CourseForm({
       }
     }
 
-    return formState.mainLecturerFullName || "Wybierz prowadzącego";
+    return formState.mainLecturerFullName || "Wybierz prowadzacego";
   }, [formState.mainLecturerFullName, formState.mainLecturerId, lecturers]);
 
   const activeLecturerModalId = useMemo(() => {
@@ -148,7 +119,7 @@ export default function CourseForm({
           </div>
           <div className="editor-stat-card">
             <span>Godziny</span>
-            <strong>{totalDurationHoursLive}</strong>
+            <strong>{formState.totalDurationHours || "0"}</strong>
           </div>
         </div>
       </div>
@@ -208,7 +179,7 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <div className={`field ${validationErrors.mainLecturerId ? "field-has-error" : ""}`}>
-              <label htmlFor="courseMainLecturerTrigger">Prowadzący główny</label>
+              <label htmlFor="courseMainLecturerTrigger">Prowadzacy glowny</label>
               <button
                 className={`field-trigger-button ${validationErrors.mainLecturerId ? "field-control-error" : ""}`}
                 disabled={isSaving}
@@ -344,7 +315,7 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Formy realizacji</h3>
-            <p>Dodaj dowolna liczbe form realizacji i uzupelnij liczbe godzin.</p>
+            <p>Kurs dziedziczy formy i godziny z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
           </div>
 
           <div className="form-grid-2">
@@ -374,50 +345,32 @@ export default function CourseForm({
             />
           </div>
 
-          <div className="editor-inline-actions">
-            <Button onClick={onAddDelivery}>Dodaj forme realizacji</Button>
-          </div>
-
           {formState.deliveries.length === 0 ? (
-            <div className="empty-box">Brak dodanych form realizacji.</div>
+            <div className="empty-box">
+              Wybrany przedmiot nie ma zdefiniowanych form realizacji albo nie zostal jeszcze wybrany.
+            </div>
           ) : (
             <div className="editor-list">
               {formState.deliveries.map((delivery, index) => (
-                <div key={`${delivery.id ?? "new"}-${delivery.sortOrder}`} className="summary-card">
+                <div key={`${delivery.id ?? "new"}-${delivery.subjectDeliveryId}`} className="summary-card">
                   <div className="editor-section-heading">
                     <h3>Pozycja {index + 1}</h3>
-                    <p>Wybierz forme, prowadzacego oraz liczbe godzin.</p>
+                    <p>Forma i liczba godzin pochodza z przedmiotu. Ustaw prowadzacego dla tej realizacji.</p>
                   </div>
 
                   <div className="form-grid-2">
-                    <Select
-                      error={validationErrors.deliveries}
-                      id={`courseDeliveryForm-${index}`}
+                    <Input
+                      id={`courseDeliveryFormName-${index}`}
                       label="Forma realizacji"
-                      onValueChange={(value) =>
-                        onUpdateDeliveryField(index, "courseDeliveryFormId", value)
-                      }
-                      value={delivery.courseDeliveryFormId}
-                    >
-                      <option value="">Wybierz forme</option>
-                      {courseDeliveryForms.map((courseDeliveryForm) => (
-                        <option key={courseDeliveryForm.id} value={courseDeliveryForm.id}>
-                          {courseDeliveryForm.name}
-                        </option>
-                      ))}
-                    </Select>
+                      readOnly
+                      value={delivery.courseDeliveryFormName || "-"}
+                    />
 
                     <Input
-                      error={validationErrors.deliveries}
                       id={`courseDeliveryDuration-${index}`}
                       label="Liczba godzin"
-                      min="0.5"
-                      onValueChange={(value) =>
-                        onUpdateDeliveryField(index, "durationHours", value)
-                      }
-                      step="0.5"
-                      type="number"
-                      value={delivery.durationHours}
+                      readOnly
+                      value={delivery.durationHours || "0"}
                     />
                   </div>
 
@@ -440,10 +393,6 @@ export default function CourseForm({
                   {validationErrors.deliveries ? (
                     <span className="field-error">{validationErrors.deliveries}</span>
                   ) : null}
-
-                  <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
-                    Usun pozycje
-                  </Button>
                 </div>
               ))}
             </div>
@@ -488,14 +437,7 @@ export default function CourseForm({
           <div className="editor-list">
             {formState.deliveries.map((delivery, index) => (
               <div key={`${delivery.id ?? "summary"}-${index}`} className="summary-card">
-                <span>
-                  {delivery.courseDeliveryFormName ||
-                    courseDeliveryForms.find(
-                      (courseDeliveryForm) =>
-                        courseDeliveryForm.id === Number(delivery.courseDeliveryFormId)
-                    )?.name ||
-                    "Forma realizacji"}
-                </span>
+                <span>{delivery.courseDeliveryFormName || "Forma realizacji"}</span>
                 <strong>{delivery.durationHours || "0"} godz.</strong>
                 <span>
                   {delivery.lecturerFullName ||
@@ -525,10 +467,10 @@ export default function CourseForm({
           isOpen
           onClose={() => setActiveLecturerModalIndex(null)}
           onSelectLecturerId={(value) => {
-            onUpdateDeliveryField(activeLecturerModalIndex, "lecturerId", value);
+            onUpdateDeliveryField(activeLecturerModalIndex, value);
           }}
           selectedLecturerId={activeLecturerModalId}
-          allowClear
+          allowClear={false}
         />
       ) : null}
 

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { courseApi } from "@/features/courses/api/courseApi";
-import { courseDeliveryFormApi } from "@/features/course-delivery-forms/api/courseDeliveryFormApi";
-import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import {
-  createEmptyDeliveryFormState,
+  createCourseDeliveryStateFromSubjectDelivery,
   getCourseValidationResult,
   getCoursesApiErrorMessage,
   toCourseFormState,
@@ -48,10 +46,24 @@ const courseSortComparators: Record<CourseSortKey, (left: Course, right: Course)
   isActive: (left, right) => Number(left.isActive) - Number(right.isActive),
 };
 
+function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
+  const totalMinutes = deliveries.reduce((acc, delivery) => {
+    const normalized = delivery.durationHours.replace(",", ".").trim();
+    const parsed = Number(normalized);
+    if (Number.isNaN(parsed) || parsed <= 0) {
+      return acc;
+    }
+
+    return acc + Math.round(parsed * 60);
+  }, 0);
+
+  const totalHours = totalMinutes / 60;
+  return Number.isInteger(totalHours) ? totalHours.toString() : totalHours.toFixed(2);
+}
+
 export function useCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [courseDeliveryForms, setCourseDeliveryForms] = useState<CourseDeliveryForm[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   const [activeTab, setActiveTab] = useState<CourseTab>("details");
@@ -153,13 +165,11 @@ export function useCoursesPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [subjectsResult, semestersResult, lecturersResult, deliveryFormsResult] =
-      await Promise.allSettled([
-        subjectApi.getAllSubjects(),
-        semesterApi.getAllSemesters(),
-        lecturerApi.getAllLecturers(),
-        courseDeliveryFormApi.getAllCourseDeliveryForms(),
-      ]);
+    const [subjectsResult, semestersResult, lecturersResult] = await Promise.allSettled([
+      subjectApi.getAllSubjects(),
+      semesterApi.getAllSemesters(),
+      lecturerApi.getAllLecturers(),
+    ]);
 
     if (subjectsResult.status === "fulfilled") {
       setSubjects(subjectsResult.value);
@@ -173,15 +183,10 @@ export function useCoursesPage() {
       setLecturers(lecturersResult.value);
     }
 
-    if (deliveryFormsResult.status === "fulfilled") {
-      setCourseDeliveryForms(deliveryFormsResult.value);
-    }
-
     if (
       subjectsResult.status === "rejected" ||
       semestersResult.status === "rejected" ||
-      lecturersResult.status === "rejected" ||
-      deliveryFormsResult.status === "rejected"
+      lecturersResult.status === "rejected"
     ) {
       setErrorMessage("Nie udalo sie pobrac wszystkich danych pomocniczych.");
     }
@@ -195,12 +200,15 @@ export function useCoursesPage() {
   const updateFormField = useCallback(
     (field: EditableCourseField, value: string) => {
       setValidationErrors((current) => {
-        if (!(field in current)) {
+        if (!(field in current) && !(field === "subjectId" && "deliveries" in current)) {
           return current;
         }
 
         const next = { ...current };
         delete next[field as string];
+        if (field === "subjectId") {
+          delete next.deliveries;
+        }
         return next;
       });
 
@@ -214,6 +222,14 @@ export function useCoursesPage() {
           const match = subjects.find((subject) => String(subject.id) === value);
           if (match) {
             updated.subjectDisplayName = `${match.code} - ${match.title}`;
+            updated.deliveries = match.deliveries.map((delivery, index) =>
+              createCourseDeliveryStateFromSubjectDelivery(delivery, index + 1)
+            );
+            updated.totalDurationHours = formatTotalDurationHours(updated.deliveries);
+          } else {
+            updated.subjectDisplayName = "";
+            updated.deliveries = [];
+            updated.totalDurationHours = "0";
           }
         }
 
@@ -237,65 +253,23 @@ export function useCoursesPage() {
     [lecturers, semesters, setFormState, subjects]
   );
 
-  const addDelivery = useCallback(() => {
-    setFormState((current) => ({
-      ...current,
-      deliveries: [
-        ...current.deliveries,
-        createEmptyDeliveryFormState(current.deliveries.length + 1),
-      ],
-    }));
-  }, [setFormState]);
-
-  const removeDelivery = useCallback(
-    (index: number) => {
-      setFormState((current) => ({
-        ...current,
-        deliveries: current.deliveries
-          .filter((_, currentIndex) => currentIndex !== index)
-          .map((delivery, currentIndex) => ({
-            ...delivery,
-            sortOrder: currentIndex + 1,
-          })),
-      }));
-    },
-    [setFormState]
-  );
-
   const updateDeliveryField = useCallback(
-    (
-      index: number,
-      field: "courseDeliveryFormId" | "lecturerId" | "durationHours",
-      value: string
-    ) => {
+    (index: number, value: string) => {
       setFormState((current) => ({
         ...current,
         deliveries: current.deliveries.map((delivery, currentIndex) =>
           currentIndex === index
             ? {
                 ...delivery,
-                [field]: value,
-                ...(field === "courseDeliveryFormId"
-                  ? {
-                      courseDeliveryFormName:
-                        courseDeliveryForms.find(
-                          (form) => String(form.id) === String(value)
-                        )?.name ?? delivery.courseDeliveryFormName,
-                    }
-                  : null),
-                ...(field === "lecturerId"
-                  ? {
-                      lecturerFullName:
-                        lecturers.find((lecturer) => String(lecturer.id) === String(value))
-                          ?.fullName ?? (value ? delivery.lecturerFullName : ""),
-                    }
-                  : null),
+                lecturerId: value,
+                lecturerFullName:
+                  lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ?? "",
               }
             : delivery
         ),
       }));
     },
-    [courseDeliveryForms, lecturers, setFormState]
+    [lecturers, setFormState]
   );
 
   const handleCancel = useCallback(() => {
@@ -323,7 +297,7 @@ export function useCoursesPage() {
     if (hasValidationErrors(validationResult)) {
       setValidationErrors(validationResult.fieldErrors as Record<string, string>);
       setErrorMessage(validationResult.message);
-      setActiveTab("details");
+      setActiveTab(validationResult.fieldErrors.deliveries ? "organization" : "details");
       return;
     }
     setValidationErrors({});
@@ -335,7 +309,7 @@ export function useCoursesPage() {
 
     if (mainLecturerMissingInDeliveries) {
       const shouldContinue = window.confirm(
-        "Wybrany prowadzący główny nie jest przypisany do żadnej formy realizacji. Czy chcesz zapisać kurs mimo to?"
+        "Wybrany prowadzacy glowny nie jest przypisany do zadnej formy realizacji. Czy chcesz zapisac kurs mimo to?"
       );
       if (!shouldContinue) {
         return;
@@ -408,8 +382,6 @@ export function useCoursesPage() {
   return {
     activeFilter,
     activeTab,
-    addDelivery,
-    courseDeliveryForms,
     courses: filteredCourses,
     errorMessage,
     formState,
@@ -424,7 +396,6 @@ export function useCoursesPage() {
     lecturers,
     loadCourses,
     onSelectCourse: handleSelectCourse,
-    removeDelivery,
     searchText,
     selectedCourse,
     selectedCourseId: selectedId,

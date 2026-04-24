@@ -1,5 +1,6 @@
 export interface CourseDelivery {
   id: number;
+  subjectDeliveryId: number;
   courseDeliveryFormId: number;
   courseDeliveryFormName: string;
   lecturerId: number | null;
@@ -38,12 +39,15 @@ export interface Course {
   meetingCount: number;
   orderItemCount: number;
   enrollmentCount: number;
+  occupiedSeats: number;
+  availableSeats: number;
+  isSoldOut: boolean;
 }
 
 export interface CreateCourseDeliveryRequest {
-  courseDeliveryFormId: number;
+  id?: number;
+  subjectDeliveryId: number;
   lecturerId: number | null;
-  durationMinutes: number;
   sortOrder: number;
 }
 
@@ -76,7 +80,7 @@ export interface UpdateCourseRequest extends CreateCourseRequest {
 const unavailableCourseStatuses = new Set([6, 7]);
 
 export function isCourseAvailableForOrder(course: Course) {
-  return course.isActive && !unavailableCourseStatuses.has(course.status);
+  return course.isActive && !unavailableCourseStatuses.has(course.status) && !course.isSoldOut;
 }
 
 export function formatCourseOptionLabel(course: Course) {

@@ -352,8 +352,13 @@ export default function App() {
 
   if (authStatus === "bootstrapping") {
     return (
-      <div className="auth-screen">
-        <div className="auth-card auth-card-compact">
+      <div className="auth-screen auth-screen-loading">
+        <div className="auth-card auth-card-compact auth-card-loading">
+          <div className="auth-loading-indicator" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
           <div className="auth-card-copy">
             <span className="auth-kicker">SklepKursy</span>
             <h1>Przygotowywanie sesji</h1>

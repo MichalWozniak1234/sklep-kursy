@@ -1,16 +1,47 @@
+import axios from "axios";
 import type {
   Subject,
+  SubjectDelivery,
   CreateSubjectRequest,
   UpdateSubjectRequest,
 } from "@/features/subjects/types/subject";
-import type { SubjectFormState } from "@/features/subjects/types/subjectForm";
+import type {
+  SubjectDeliveryFormState,
+  SubjectFormState,
+} from "@/features/subjects/types/subjectForm";
 import { createValidationResult } from "@/utils/validation";
 
 interface ParsedSubjectFormState {
   categoryId: number;
   code: string;
+  deliveries: CreateSubjectRequest["deliveries"];
   description: string;
   title: string;
+}
+
+type SubjectField = "code" | "title" | "categoryId" | "deliveries";
+
+export function createEmptySubjectDeliveryFormState(sortOrder: number): SubjectDeliveryFormState {
+  return {
+    id: null,
+    courseDeliveryFormId: "",
+    durationHours: "",
+    sortOrder,
+    courseDeliveryFormName: "",
+  };
+}
+
+export function createSubjectDeliveryFormState(
+  delivery: SubjectDelivery,
+  sortOrder = delivery.sortOrder
+): SubjectDeliveryFormState {
+  return {
+    id: delivery.id,
+    courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
+    durationHours: formatDurationHours(delivery.durationMinutes),
+    sortOrder,
+    courseDeliveryFormName: delivery.courseDeliveryFormName,
+  };
 }
 
 export function toSubjectFormState(subject: Subject): SubjectFormState {
@@ -21,6 +52,8 @@ export function toSubjectFormState(subject: Subject): SubjectFormState {
     description: subject.description,
     categoryId: subject.categoryId.toString(),
     categoryName: subject.categoryName,
+    deliveries: subject.deliveries.map((delivery) => createSubjectDeliveryFormState(delivery)),
+    totalDurationHours: formatDurationHours(subject.totalDurationMinutes),
     courseCount: subject.courseCount.toString(),
     activeCourseCount: subject.activeCourseCount.toString(),
   };
@@ -31,23 +64,49 @@ export function getSubjectValidationResult(formState: SubjectFormState) {
   const codeMissing = !formState.code.trim();
   const titleMissing = !formState.title.trim();
   const categoryInvalid = Number.isNaN(parsedCategoryId) || parsedCategoryId <= 0;
+  const deliveries = parseSubjectDeliveries(formState.deliveries);
+  const hasDuplicateDeliveryForms = new Set<number>();
+  const deliveriesInvalid =
+    deliveries.length === 0 ||
+    deliveries.some((delivery) => {
+      if (delivery.courseDeliveryFormId <= 0 || delivery.durationMinutes <= 0) {
+        return true;
+      }
 
-  return createValidationResult(
+      if (hasDuplicateDeliveryForms.has(delivery.courseDeliveryFormId)) {
+        return true;
+      }
+
+      hasDuplicateDeliveryForms.add(delivery.courseDeliveryFormId);
+      return false;
+    });
+
+  return createValidationResult<SubjectField>(
     [
       ["code", codeMissing ? "Uzupelnij kod przedmiotu." : null],
       ["title", titleMissing ? "Uzupelnij nazwe przedmiotu." : null],
       ["categoryId", categoryInvalid ? "Wybierz kategorie przedmiotu." : null],
+      ["deliveries", deliveriesInvalid ? "Uzupelnij poprawnie formy realizacji przedmiotu." : null],
     ],
     [
       ...(codeMissing ? ["Kod"] : []),
       ...(titleMissing ? ["Nazwa"] : []),
       ...(categoryInvalid ? ["Kategoria"] : []),
+      ...(deliveriesInvalid ? ["Formy realizacji"] : []),
     ]
   );
 }
 
 export function getSubjectValidationError(formState: SubjectFormState) {
   return getSubjectValidationResult(formState).message;
+}
+
+export function getSubjectsApiErrorMessage(error: unknown, fallbackMessage: string) {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? fallbackMessage;
+  }
+
+  return fallbackMessage;
 }
 
 export function toCreateSubjectRequest(formState: SubjectFormState): CreateSubjectRequest {
@@ -67,12 +126,14 @@ export function toUpdateSubjectRequest(formState: SubjectFormState): UpdateSubje
 
 function parseSubjectFormState(formState: SubjectFormState): ParsedSubjectFormState {
   const parsedCategoryId = Number(formState.categoryId);
+  const deliveries = parseSubjectDeliveries(formState.deliveries);
 
   if (
     !formState.code.trim() ||
     !formState.title.trim() ||
     Number.isNaN(parsedCategoryId) ||
-    parsedCategoryId <= 0
+    parsedCategoryId <= 0 ||
+    deliveries.length === 0
   ) {
     throw new Error("Subject form state is invalid and cannot be converted into a request.");
   }
@@ -82,5 +143,20 @@ function parseSubjectFormState(formState: SubjectFormState): ParsedSubjectFormSt
     title: formState.title.trim(),
     description: formState.description.trim(),
     categoryId: parsedCategoryId,
+    deliveries,
   };
+}
+
+function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateSubjectRequest["deliveries"] {
+  return deliveries.map((delivery, index) => ({
+    id: delivery.id ?? undefined,
+    courseDeliveryFormId: Number(delivery.courseDeliveryFormId),
+    durationMinutes: Math.round(Number(delivery.durationHours.replace(",", ".")) * 60),
+    sortOrder: index + 1,
+  }));
+}
+
+function formatDurationHours(minutes: number) {
+  const hours = minutes / 60;
+  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(2);
 }

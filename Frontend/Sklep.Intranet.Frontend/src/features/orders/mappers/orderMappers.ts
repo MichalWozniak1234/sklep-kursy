@@ -22,7 +22,6 @@ export function toOrderFormState(order: Order): OrderFormState {
     paidAt: order.paidAt ? order.paidAt.slice(0, 16) : "",
     items: order.items.map((item) => ({
       courseId: item.courseId.toString(),
-      quantity: item.quantity.toString(),
     })),
   };
 }
@@ -30,7 +29,7 @@ export function toOrderFormState(order: Order): OrderFormState {
 function toOrderItemRequests(formState: OrderFormState): OrderItemRequest[] {
   return formState.items.map((item) => ({
     courseId: Number(item.courseId),
-    quantity: Number(item.quantity),
+    quantity: 1,
   }));
 }
 
@@ -39,6 +38,11 @@ export function getOrderValidationResult(formState: OrderFormState) {
   const parsedDiscountAmount = Number(formState.discountAmount);
   const parsedStatus = Number(formState.status);
   const parsedItems = toOrderItemRequests(formState);
+  const uniqueCourseIds = new Set(
+    parsedItems
+      .filter((item) => !Number.isNaN(item.courseId) && item.courseId > 0)
+      .map((item) => item.courseId)
+  );
   const buyerInvalid = Number.isNaN(parsedBuyerProfileId) || parsedBuyerProfileId <= 0;
   const discountInvalid = Number.isNaN(parsedDiscountAmount) || parsedDiscountAmount < 0;
   const statusInvalid = Number.isNaN(parsedStatus);
@@ -46,13 +50,13 @@ export function getOrderValidationResult(formState: OrderFormState) {
   const orderedAtMissing = !formState.orderedAt;
   const itemsInvalid =
     parsedItems.length === 0 ||
-    parsedItems.some(
-      (item) =>
-        Number.isNaN(item.courseId) ||
-        item.courseId <= 0 ||
-        Number.isNaN(item.quantity) ||
-        item.quantity <= 0
-    );
+    parsedItems.some((item) => Number.isNaN(item.courseId) || item.courseId <= 0);
+  const duplicateCourses = uniqueCourseIds.size !== parsedItems.length;
+  const itemsError = itemsInvalid
+    ? "Uzupelnij poprawnie pozycje zamowienia."
+    : duplicateCourses
+      ? "Ten sam kurs moze wystapic w zamowieniu tylko raz."
+      : null;
 
   return createValidationResult(
     [
@@ -61,7 +65,7 @@ export function getOrderValidationResult(formState: OrderFormState) {
       ["currency", currencyMissing ? "Uzupelnij walute." : null],
       ["discountAmount", discountInvalid ? "Podaj poprawny rabat." : null],
       ["orderedAt", orderedAtMissing ? "Uzupelnij date zamowienia." : null],
-      ["items", itemsInvalid ? "Uzupelnij poprawnie pozycje zamowienia." : null],
+      ["items", itemsError],
     ],
     [
       ...(buyerInvalid ? ["Kupujacy"] : []),
@@ -69,7 +73,7 @@ export function getOrderValidationResult(formState: OrderFormState) {
       ...(currencyMissing ? ["Waluta"] : []),
       ...(discountInvalid ? ["Rabat"] : []),
       ...(orderedAtMissing ? ["Data zamowienia"] : []),
-      ...(itemsInvalid ? ["Pozycje zamowienia"] : []),
+      ...(itemsError ? ["Pozycje zamowienia"] : []),
     ]
   );
 }

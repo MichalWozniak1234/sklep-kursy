@@ -8,6 +8,7 @@ import {
 } from "@/features/courses/types/course";
 
 interface OrderCoursePickerModalProps {
+  blockedCourseIds: number[];
   courses: Course[];
   isOpen: boolean;
   onClose: () => void;
@@ -16,6 +17,7 @@ interface OrderCoursePickerModalProps {
 }
 
 export default function OrderCoursePickerModal({
+  blockedCourseIds,
   courses,
   isOpen,
   onClose,
@@ -66,7 +68,12 @@ export default function OrderCoursePickerModal({
         <div className="course-filter-modal-list">
           {filteredCourses.map((course) => {
             const isSelected = selectedCourseId === String(course.id);
-            const isDisabled = !isCourseAvailableForOrder(course) && !isSelected;
+            const isBlocked = blockedCourseIds.includes(course.id);
+            const isDisabled = (!isCourseAvailableForOrder(course) || isBlocked) && !isSelected;
+            const availabilityLabel = course.isSoldOut
+              ? "Brak miejsc"
+              : `Wolne miejsca: ${course.availableSeats}`;
+            const duplicateLabel = isBlocked ? " | Kurs juz jest wybrany lub kupiony" : "";
 
             return (
               <button
@@ -80,8 +87,8 @@ export default function OrderCoursePickerModal({
               >
                 <span className="course-filter-option-title">{formatCourseOptionLabel(course)}</span>
                 <span className="course-filter-option-meta">
-                  Status: {course.statusLabel} | Zapisy: {course.enrollmentCount} | Pozycje:{" "}
-                  {course.orderItemCount}
+                  Status: {course.statusLabel} | {availabilityLabel}
+                  {duplicateLabel}
                 </span>
               </button>
             );
@@ -95,4 +102,3 @@ export default function OrderCoursePickerModal({
     </Modal>
   );
 }
-

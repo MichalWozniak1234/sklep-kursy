@@ -263,7 +263,7 @@ export function useOrdersPage() {
             order.items.length === createdOrderSnapshot.items.length &&
             order.items.every((item, index) => {
               const createdItem = createdOrderSnapshot.items[index];
-              return item.courseId === createdItem.courseId && item.quantity === createdItem.quantity;
+              return item.courseId === createdItem.courseId;
             })
         );
 
@@ -319,11 +319,31 @@ export function useOrdersPage() {
     () => orders.find((order) => order.id === selectedId) ?? null,
     [orders, selectedId]
   );
+  const alreadyPurchasedCourseIds = useMemo(() => {
+    const buyerProfileId = Number(formState.buyerProfileId);
+    if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
+      return [];
+    }
+
+    return Array.from(
+      new Set(
+        orders
+          .filter(
+            (order) =>
+              order.buyerProfileId === buyerProfileId &&
+              order.id !== formState.id &&
+              (order.status === 2 || order.status === 5)
+          )
+          .flatMap((order) => order.items.map((item) => item.courseId))
+      )
+    );
+  }, [formState.buyerProfileId, formState.id, orders]);
 
   const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
   const isEditingLocked = formState.id !== null && hasPayments;
 
   return {
+    alreadyPurchasedCourseIds,
     buyers,
     buyerFilter,
     courses,

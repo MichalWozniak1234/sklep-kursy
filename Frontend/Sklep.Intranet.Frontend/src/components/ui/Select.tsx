@@ -5,6 +5,7 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "onC
   label?: string;
   containerClassName?: string;
   error?: string;
+  hideErrorMessage?: boolean;
   onValueChange?: (value: string) => void;
 }
 
@@ -14,6 +15,7 @@ export default function Select({
   id,
   containerClassName,
   error,
+  hideErrorMessage = false,
   onValueChange,
   className,
   ...props
@@ -46,7 +48,7 @@ export default function Select({
     <div className={classes}>
       <label htmlFor={id}>{label}</label>
       {select}
-      {error ? <span className="field-error">{error}</span> : null}
+      {error && !hideErrorMessage ? <span className="field-error">{error}</span> : null}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
+  alreadyPurchasedCourseIds: number[];
   buyers: Buyer[];
   courses: Course[];
   formState: OrderFormState;
@@ -46,6 +47,7 @@ interface OrderFormProps {
 }
 
 export default function OrderForm({
+  alreadyPurchasedCourseIds,
   buyers,
   courses,
   formState,
@@ -90,6 +92,21 @@ export default function OrderForm({
 
   const selectedCourseIdForActiveIndex =
     activeCourseItemIndex === null ? "" : formState.items[activeCourseItemIndex]?.courseId ?? "";
+  const blockedCourseIdsForActiveIndex = useMemo(() => {
+    if (activeCourseItemIndex === null) {
+      return alreadyPurchasedCourseIds;
+    }
+
+    return Array.from(
+      new Set([
+        ...alreadyPurchasedCourseIds,
+        ...formState.items
+          .filter((_, index) => index !== activeCourseItemIndex)
+          .map((item) => Number(item.courseId))
+          .filter((courseId) => !Number.isNaN(courseId) && courseId > 0),
+      ])
+    );
+  }, [activeCourseItemIndex, alreadyPurchasedCourseIds, formState.items]);
 
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -183,7 +200,7 @@ export default function OrderForm({
       <div className={`field ${validationErrors.items ? "field-has-error" : ""}`}>
         <label>Pozycje zamowienia</label>
         <div className="filters-stack">
-          {formState.items.map((item, index) => (
+          {formState.items.map((_, index) => (
             <div key={index} className="form-grid-2">
               <button
                 className={`field-trigger-button ${validationErrors.items ? "field-control-error" : ""}`}
@@ -196,13 +213,7 @@ export default function OrderForm({
               >
                 {selectedCourseLabelByIndex[index] ?? "Wybierz kurs"}
               </button>
-              <div className="actions-row">
-                <Input
-                  error={validationErrors.items}
-                  onValueChange={(value) => onUpdateItemField(index, "quantity", value)}
-                  value={item.quantity}
-                  disabled={isEditingLocked}
-                />
+              <div className="actions-row actions-row-end">
                 <Button
                   variant="danger"
                   onClick={() => onRemoveItem(index)}
@@ -283,6 +294,7 @@ export default function OrderForm({
 
       {isCourseModalOpen && activeCourseItemIndex !== null ? (
         <OrderCoursePickerModal
+          blockedCourseIds={blockedCourseIdsForActiveIndex}
           courses={courses}
           isOpen={isCourseModalOpen}
           onClose={() => {
