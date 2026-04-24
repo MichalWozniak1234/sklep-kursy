@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Buyers;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class BuyersController : ControllerBase
+public class BuyersController : IntranetBaseController
 {
     private readonly IBuyerService _buyerService;
 

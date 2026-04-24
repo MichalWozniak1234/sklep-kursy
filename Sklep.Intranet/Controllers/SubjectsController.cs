@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Subject;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class SubjectsController : ControllerBase
+public class SubjectsController : IntranetBaseController
 {
     private readonly ISubjectService _subjectService;
 

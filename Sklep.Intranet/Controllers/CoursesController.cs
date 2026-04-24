@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Course;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class CoursesController : ControllerBase
+public class CoursesController : IntranetBaseController
 {
     private readonly Lazy<ICourseService> _courseService;
 

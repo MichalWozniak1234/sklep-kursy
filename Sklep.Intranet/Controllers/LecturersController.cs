@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Lecturers;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class LecturersController : ControllerBase
+public class LecturersController : IntranetBaseController
 {
     private readonly ILecturerService _lecturerService;
 

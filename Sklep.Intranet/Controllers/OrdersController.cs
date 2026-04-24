@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class OrdersController : ControllerBase
+public class OrdersController : IntranetBaseController
 {
     private readonly IOrderService _orderService;
 

@@ -6,10 +6,8 @@ using Sklep.Models.Requests.Users;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class UsersController : ControllerBase
+public class UsersController : IntranetBaseController
 {
     private readonly IUserService _userService;
 

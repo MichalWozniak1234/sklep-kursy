@@ -6,10 +6,8 @@ using Sklep.Models.Requests.CourseDeliveryForms;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Backoffice)]
-public class CourseDeliveryFormsController : ControllerBase
+public class CourseDeliveryFormsController : IntranetBaseController
 {
     private readonly ICourseDeliveryFormService _courseDeliveryFormService;
 
