@@ -7,7 +7,7 @@ import {
   type EditableEnrollmentStatusField,
   type EnrollmentStatusFormState,
 } from "@/features/enrollments/types/enrollmentForm";
-import { formatDateTime, formatPercentage } from "@/utils/format";
+import { formatDateTime } from "@/utils/format";
 
 interface EnrollmentFormProps {
   formState: EnrollmentStatusFormState;
@@ -59,11 +59,6 @@ export default function EnrollmentForm({
             </option>
           ))}
         </Select>
-        <Input
-          label="Postep"
-          readOnly
-          value={formatPercentage(selectedEnrollment.progressPercentage)}
-        />
       </div>
 
       <div className="form-grid-2">

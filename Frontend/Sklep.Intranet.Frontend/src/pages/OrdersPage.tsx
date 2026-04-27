@@ -42,15 +42,20 @@ export default function OrdersPage() {
         <OrderForm
           alreadyPurchasedCourseIds={orderPage.alreadyPurchasedCourseIds}
           buyers={orderPage.buyers}
+          canEnableEditMode={orderPage.canEnableEditMode}
           courses={orderPage.courses}
           formState={orderPage.formState}
+          hasLockedEnrollments={orderPage.hasLockedEnrollments}
+          hasPayments={orderPage.hasPayments}
           isCreating={orderPage.isCreating}
-          isEditingLocked={orderPage.isEditingLocked}
+          isEditModeEnabled={orderPage.isEditModeEnabled}
+          isReadOnly={orderPage.isReadOnly}
           isSaving={orderPage.isSaving}
           isUpdatingStatus={orderPage.isUpdatingStatus}
           onAddItem={orderPage.handleAddItem}
           onCancel={orderPage.handleCancel}
           onDelete={() => void orderPage.handleDelete()}
+          onEnableEditMode={orderPage.handleEnableEditMode}
           onRemoveItem={orderPage.handleRemoveItem}
           onSave={() => void orderPage.handleSave()}
           onUpdateField={orderPage.updateField}

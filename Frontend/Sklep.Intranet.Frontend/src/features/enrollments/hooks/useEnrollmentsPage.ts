@@ -30,6 +30,7 @@ const enrollmentSortComparators: Record<
   buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
   subjectCode: (left, right) => left.subjectCode.localeCompare(right.subjectCode),
   subjectTitle: (left, right) => left.subjectTitle.localeCompare(right.subjectTitle),
+  semesterName: (left, right) => left.semesterName.localeCompare(right.semesterName),
   statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
   progressPercentage: (left, right) => left.progressPercentage - right.progressPercentage,
 };
@@ -49,6 +50,9 @@ export function useEnrollmentsPage() {
   );
   const [subjectFilter, setSubjectFilter] = useState(
     initialEnrollmentFiltersState.subjectFilter
+  );
+  const [semesterFilter, setSemesterFilter] = useState(
+    initialEnrollmentFiltersState.semesterFilter
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -85,10 +89,11 @@ export function useEnrollmentsPage() {
       const matchesStatus = !statusFilter || enrollment.status === Number(statusFilter);
       const matchesBuyer = !buyerFilter || enrollment.buyerProfileId === Number(buyerFilter);
       const matchesSubject = !subjectFilter || enrollment.subjectId === Number(subjectFilter);
+      const matchesSemester = !semesterFilter || enrollment.semesterName === semesterFilter;
 
-      return matchesText && matchesStatus && matchesBuyer && matchesSubject;
+      return matchesText && matchesStatus && matchesBuyer && matchesSubject && matchesSemester;
     },
-    [buyerFilter, subjectFilter, searchText, statusFilter]
+    [buyerFilter, searchText, semesterFilter, statusFilter, subjectFilter]
   );
 
   const {
@@ -183,10 +188,23 @@ export function useEnrollmentsPage() {
     () => enrollments.find((item) => item.id === selectedId) ?? null,
     [enrollments, selectedId]
   );
+  const semesters = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          enrollments
+            .map((enrollment) => enrollment.semesterName.trim())
+            .filter((semesterName) => semesterName.length > 0)
+        )
+      ).sort((left, right) => left.localeCompare(right)),
+    [enrollments]
+  );
 
   return {
     buyers,
     buyerFilter,
+    semesterFilter,
+    semesters,
     subjectFilter,
     subjects,
     errorMessage,
@@ -202,6 +220,7 @@ export function useEnrollmentsPage() {
     selectedEnrollment,
     selectedEnrollmentId: selectedId,
     setBuyerFilter,
+    setSemesterFilter,
     setSubjectFilter,
     setSearchText,
     setStatusFilter,

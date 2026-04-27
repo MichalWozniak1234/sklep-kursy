@@ -9,6 +9,9 @@ interface CourseSubjectFilterModalProps {
   onClose: () => void;
   onSelectSubjectId: (value: string) => void;
   selectedSubjectId: string;
+  allowClear?: boolean;
+  clearLabel?: string;
+  clearMeta?: string;
 }
 
 export default function CourseSubjectFilterModal({
@@ -17,6 +20,9 @@ export default function CourseSubjectFilterModal({
   onClose,
   onSelectSubjectId,
   selectedSubjectId,
+  allowClear = false,
+  clearLabel = "Wszystkie przedmioty",
+  clearMeta = "Wyczysc filtr przedmiotu",
 }: CourseSubjectFilterModalProps) {
   const [searchText, setSearchText] = useState("");
 
@@ -42,6 +48,17 @@ export default function CourseSubjectFilterModal({
         />
 
         <div className="course-filter-modal-list">
+          {allowClear ? (
+            <button
+              className={`course-filter-option${selectedSubjectId === "" ? " is-selected" : ""}`}
+              onClick={() => handleSelect("")}
+              type="button"
+            >
+              <span className="course-filter-option-title">{clearLabel}</span>
+              <span className="course-filter-option-meta">{clearMeta}</span>
+            </button>
+          ) : null}
+
           {filteredSubjects.map((subject) => (
             <button
               key={subject.id}

@@ -40,8 +40,19 @@ public class LecturersController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateLecturerRequest request)
     {
-        await _lecturerService.CreateLecturer(request);
-        return Ok();
+        try
+        {
+            await _lecturerService.CreateLecturer(request);
+            return Ok();
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -53,8 +64,19 @@ public class LecturersController : IntranetBaseController
             return BadRequest();
         }
 
-        await _lecturerService.UpdateLecturer(request);
-        return Ok();
+        try
+        {
+            await _lecturerService.UpdateLecturer(request);
+            return Ok();
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]

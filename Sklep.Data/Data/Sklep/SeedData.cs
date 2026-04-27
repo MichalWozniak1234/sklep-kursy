@@ -28,8 +28,9 @@ namespace Sklep.Data.Data.Sklep
 
             var categories = BuildCategories();
             var deliveryForms = BuildCourseDeliveryForms();
+            var lecturerTitles = BuildLecturerTitles();
             var semesters = BuildSemesters();
-            var lecturers = BuildLecturers();
+            var lecturers = BuildLecturers(lecturerTitles);
             var subjects = BuildSubjects(categories, deliveryForms);
             var courses = BuildCourses(subjects, semesters, lecturers);
             var users = BuildUsers();
@@ -42,6 +43,7 @@ namespace Sklep.Data.Data.Sklep
 
             context.Categories.AddRange(categories);
             context.CourseDeliveryForms.AddRange(deliveryForms);
+            context.LecturerTitles.AddRange(lecturerTitles);
             context.Semesters.AddRange(semesters);
             context.Lecturers.AddRange(lecturers);
             context.Subjects.AddRange(subjects);
@@ -173,7 +175,44 @@ namespace Sklep.Data.Data.Sklep
             return semesters;
         }
 
-        private static List<Lecturer> BuildLecturers()
+        private static List<LecturerTitle> BuildLecturerTitles()
+        {
+            return new List<LecturerTitle>
+            {
+                new()
+                {
+                    Name = "mgr",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Name = "dr",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Name = "dr inz.",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Name = "prof.",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Name = "prof. dr hab.",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                }
+            };
+        }
+
+        private static List<Lecturer> BuildLecturers(IReadOnlyList<LecturerTitle> lecturerTitles)
         {
             string[] firstNames =
             {
@@ -189,14 +228,17 @@ namespace Sklep.Data.Data.Sklep
                 "Kurek", "Jablonski", "Malinowski", "Ostrowski", "Piotrowski", "Grabowski",
                 "Michalak", "Zajac", "Czarnecki", "Sikora", "Baran"
             };
-            string[] titlePrefixes = { "mgr", "dr", "dr inz.", "prof.", "prof. dr hab." };
 
             return Enumerable.Range(1, LecturerCount)
                 .Select(index => new Lecturer
                 {
-                    TitlePrefix = titlePrefixes[(index - 1) % titlePrefixes.Length],
+                    LecturerTitle = lecturerTitles[(index - 1) % lecturerTitles.Count],
                     FirstName = firstNames[(index - 1) % firstNames.Length],
                     LastName = $"{lastNames[(index - 1) % lastNames.Length]}-{index:D3}",
+                    Email = $"wykladowca{index:D3}@seed.local",
+                    PhoneNumber = $"+48500{index:D6}"[..12],
+                    Biography =
+                        $"<p>{firstNames[(index - 1) % firstNames.Length]} specjalizuje sie w obszarze dydaktyki akademickiej i prowadzi zajecia praktyczne.</p>",
                     CreateDatetimeAt = SeedTimestamp.AddMinutes(index),
                     IsDeleted = false
                 })
@@ -497,7 +539,7 @@ namespace Sklep.Data.Data.Sklep
                             ? string.Empty
                             : string.Join(
                                 " ",
-                                new[] { lecturer.TitlePrefix, lecturer.FirstName, lecturer.LastName }
+                                new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
                                     .Where(value => !string.IsNullOrWhiteSpace(value))),
                         DeliveryModeSnapshot = course.DefaultDeliveryMode,
                         StartDateSnapshot = course.StartDate,

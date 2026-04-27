@@ -11,5 +11,6 @@ namespace Sklep.Models.DTO.Orders
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
         public decimal LineTotal { get; set; }
+        public int EnrollmentCount { get; set; }
     }
 }

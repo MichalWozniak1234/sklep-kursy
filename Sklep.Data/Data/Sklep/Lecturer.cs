@@ -5,9 +5,13 @@ namespace Sklep.Data.Data.Sklep;
 public class Lecturer : Rekord
 {
     public int Id { get; set; }
-    public string TitlePrefix { get; set; } = string.Empty;
+    public int? LecturerTitleId { get; set; }
+    public LecturerTitle? LecturerTitle { get; set; }
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
+    public string Biography { get; set; } = string.Empty;
     public ICollection<CourseDelivery> CourseDeliveries { get; set; } = new List<CourseDelivery>();
     public ICollection<CourseMeeting> CourseMeetings { get; set; } = new List<CourseMeeting>();
 }

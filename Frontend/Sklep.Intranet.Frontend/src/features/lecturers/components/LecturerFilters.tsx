@@ -1,34 +1,36 @@
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { LecturerSortKey } from "@/features/lecturers/types/lecturerForm";
+import type { LecturerTitle } from "@/features/lecturer-titles/types/lecturerTitle";
 
 interface LecturerFiltersProps {
   firstNameText: string;
   isCreateDisabled?: boolean;
   lastNameText: string;
+  lecturerTitles: LecturerTitle[];
   onCreate: () => void;
   onFirstNameTextChange: (value: string) => void;
   onLastNameTextChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
-  onSortModeChange: (value: LecturerSortKey) => void;
+  onTitleFilterChange: (value: string) => void;
   searchText: string;
-  sortMode: LecturerSortKey;
+  titleFilter: string;
 }
 
 export default function LecturerFilters({
   firstNameText,
   isCreateDisabled = false,
   lastNameText,
+  lecturerTitles,
   onCreate,
   onFirstNameTextChange,
   onLastNameTextChange,
   onRefresh,
   onSearchTextChange,
-  onSortModeChange,
+  onTitleFilterChange,
   searchText,
-  sortMode,
+  titleFilter,
 }: LecturerFiltersProps) {
   return (
     <div className="filters-stack">
@@ -38,13 +40,13 @@ export default function LecturerFilters({
           id="lecturerSearchText"
           label="Wyszukiwanie ogolne"
           onValueChange={onSearchTextChange}
-          placeholder="Imię i nazwisko..."
+          placeholder="Imie i nazwisko..."
           value={searchText}
         />
 
         <Input
           id="lecturerFirstNameText"
-          label="Imię"
+          label="Imie"
           onValueChange={onFirstNameTextChange}
           placeholder="np. Jan"
           value={firstNameText}
@@ -59,15 +61,17 @@ export default function LecturerFilters({
         />
 
         <Select
-          id="lecturerSortMode"
-          label="Sortowanie"
-          onValueChange={(value) => onSortModeChange(value as LecturerSortKey)}
-          value={sortMode}
+          id="lecturerTitleFilter"
+          label="Tytul"
+          onValueChange={onTitleFilterChange}
+          value={titleFilter}
         >
-          <option value="id">Id</option>
-          <option value="fullName">Pelne imie i nazwisko</option>
-          <option value="firstName">Imię</option>
-          <option value="lastName">Nazwisko</option>
+          <option value="">Wszystkie</option>
+          {lecturerTitles.map((lecturerTitle) => (
+            <option key={lecturerTitle.id} value={lecturerTitle.id}>
+              {lecturerTitle.name}
+            </option>
+          ))}
         </Select>
       </div>
 
@@ -76,7 +80,7 @@ export default function LecturerFilters({
           Dodaj
         </Button>
         <div className="filters-actions-group">
-          <Button onClick={onRefresh}>Odśwież</Button>
+          <Button onClick={onRefresh}>Odswiez</Button>
         </div>
       </div>
     </div>

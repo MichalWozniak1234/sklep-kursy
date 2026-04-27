@@ -22,6 +22,8 @@ export function toOrderFormState(order: Order): OrderFormState {
     paidAt: order.paidAt ? order.paidAt.slice(0, 16) : "",
     items: order.items.map((item) => ({
       courseId: item.courseId.toString(),
+      enrollmentCount: item.enrollmentCount,
+      sourceOrderItemId: item.id,
     })),
   };
 }
@@ -94,9 +96,13 @@ export function toCreateOrderRequest(formState: OrderFormState): CreateOrderRequ
   };
 }
 
-export function toUpdateOrderRequest(formState: OrderFormState): UpdateOrderRequest {
+export function toUpdateOrderRequest(
+  formState: OrderFormState,
+  forceEdit = false
+): UpdateOrderRequest {
   return {
     id: formState.id!,
+    forceEdit,
     ...toCreateOrderRequest(formState),
   };
 }

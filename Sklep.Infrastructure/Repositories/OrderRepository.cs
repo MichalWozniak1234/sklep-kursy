@@ -21,6 +21,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             .Include(order => order.User)
             .Include(order => order.BuyerProfile)
             .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
+                .ThenInclude(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
             .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
             .OrderByDescending(order => order.OrderedAt)
             .ToListAsync();
@@ -36,6 +37,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             .Include(order => order.User)
             .Include(order => order.BuyerProfile)
             .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
+                .ThenInclude(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
             .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
             .FirstOrDefaultAsync();
 
@@ -91,6 +93,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var order = await Context.Orders
             .Include(item => item.OrderItems)
+                .ThenInclude(orderItem => orderItem.Enrollments)
             .Include(item => item.Payments)
             .FirstOrDefaultAsync(item => item.Id == request.Id);
 
@@ -99,7 +102,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             return;
         }
 
-        if (order.Payments.Any(payment => !payment.IsDeleted))
+        if (order.Payments.Any(payment => !payment.IsDeleted) && !request.ForceEdit)
         {
             throw new InvalidOperationException(
                 "Nie mozna edytowac danych zamowienia, ktore posiada platnosci. Zmien tylko status.");
@@ -107,6 +110,9 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var buyer = await GetBuyerOrThrow(request.BuyerProfileId);
         var preparedItems = await BuildOrderItems(request.Items);
+        var activeOrderItems = order.OrderItems.Where(item => !item.IsDeleted).ToList();
+
+        EnsureLockedEnrollmentsRemainAttached(order, buyer.Id, preparedItems, activeOrderItems);
 
         await EnsureBuyerDoesNotOwnCoursesAsync(buyer, preparedItems, order.Id);
         await EnsureCoursesHaveAvailableSeatsAsync(preparedItems, order.Id);
@@ -245,6 +251,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             .Include(course => course.Semester)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.Lecturer)
+                    .ThenInclude(lecturer => lecturer!.LecturerTitle)
             .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
             .ToDictionaryAsync(course => course.Id);
 
@@ -451,10 +458,46 @@ public class OrderRepository : BaseRepository, IOrderRepository
                     LecturerFullName = item.LecturerSnapshot,
                     Quantity = item.Quantity,
                     UnitPrice = item.UnitPrice,
-                    LineTotal = item.LineTotal
+                    LineTotal = item.LineTotal,
+                    EnrollmentCount = item.Enrollments.Count(enrollment => !enrollment.IsDeleted)
                 })
                 .ToList()
         };
+    }
+
+    private static void EnsureLockedEnrollmentsRemainAttached(
+        Order order,
+        int nextBuyerProfileId,
+        IReadOnlyCollection<OrderItem> nextItems,
+        IReadOnlyCollection<OrderItem> currentItems)
+    {
+        var currentItemsWithEnrollments = currentItems
+            .Where(item => item.Enrollments.Any(enrollment => !enrollment.IsDeleted))
+            .ToList();
+
+        if (currentItemsWithEnrollments.Count == 0)
+        {
+            return;
+        }
+
+        if (order.BuyerProfileId != nextBuyerProfileId)
+        {
+            throw new InvalidOperationException(
+                "Nie mozna zmienic kupujacego w zamowieniu, ktore posiada aktywne zapisy.");
+        }
+
+        var nextCourseIds = nextItems
+            .Select(item => item.CourseId)
+            .ToHashSet();
+
+        var removedOrChangedItem = currentItemsWithEnrollments
+            .FirstOrDefault(item => !nextCourseIds.Contains(item.CourseId));
+
+        if (removedOrChangedItem is not null)
+        {
+            throw new InvalidOperationException(
+                $"Nie mozna usunac ani zmienic pozycji {BuildCourseDisplayName(removedOrChangedItem.CourseCodeSnapshot, removedOrChangedItem.CourseTitleSnapshot)}, poniewaz posiada aktywne zapisy.");
+        }
     }
 
     private static string BuildBuyerFullName(BuyerProfile? buyer)
@@ -486,7 +529,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         return string.Join(
             " ",
-            new[] { lecturer.TitlePrefix, lecturer.FirstName, lecturer.LastName }
+            new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim()));
     }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import { courseApi } from "@/features/courses/api/courseApi";
@@ -48,6 +49,7 @@ export function useOrdersPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [isEditModeEnabled, setIsEditModeEnabled] = useState(false);
 
   const {
     formState,
@@ -67,6 +69,10 @@ export function useOrdersPage() {
   const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
   const { isSaving: isUpdatingStatus, executeCrudAction: executeStatusAction } =
     useCrudActions(setErrorMessage);
+  const isAdmin = useMemo(() => {
+    const storedSession = loadStoredAuthSession();
+    return storedSession?.user.roles.includes("Admin") ?? false;
+  }, []);
 
   const filterOrder = useCallback(
     (order: Order) => {
@@ -183,28 +189,46 @@ export function useOrdersPage() {
   );
 
   const handleAddItem = useCallback(() => {
-    setFormState((currentFormState) => ({
-      ...currentFormState,
-      items: [...currentFormState.items, createEmptyOrderItemFormState()],
-    }));
-  }, [setFormState]);
+    setFormState((currentFormState) => {
+      const nextFormState = {
+        ...currentFormState,
+        items: [...currentFormState.items, createEmptyOrderItemFormState()],
+      };
+
+      if (Object.keys(validationErrors).length > 0) {
+        const validationResult = getOrderValidationResult(nextFormState);
+        setValidationErrors(validationResult.fieldErrors);
+        setErrorMessage(validationResult.message);
+      }
+
+      return nextFormState;
+    });
+  }, [setFormState, validationErrors]);
 
   const handleRemoveItem = useCallback(
     (index: number) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        items:
-          currentFormState.items.length === 1
-            ? currentFormState.items
-            : currentFormState.items.filter((_, itemIndex) => itemIndex !== index),
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          items: currentFormState.items.filter((_, itemIndex) => itemIndex !== index),
+        };
+
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getOrderValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleSelectOrder = useCallback(
     (order: Order) => {
       setValidationErrors({});
+      setIsEditModeEnabled(false);
       selectEntity(order);
     },
     [selectEntity]
@@ -212,12 +236,14 @@ export function useOrdersPage() {
 
   const handleCreate = useCallback(() => {
     setValidationErrors({});
+    setIsEditModeEnabled(false);
     resetSelection(true);
     setFormState(createEmptyOrderFormState());
   }, [resetSelection, setFormState]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
+    setIsEditModeEnabled(false);
     const restoredOrder = restoreFormState(orders);
 
     if (!restoredOrder) {
@@ -239,7 +265,7 @@ export function useOrdersPage() {
       action:
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
-          : async () => orderApi.updateOrder(toUpdateOrderRequest(formState)),
+          : async () => orderApi.updateOrder(toUpdateOrderRequest(formState, isEditModeEnabled)),
       errorMessage: "Nie udalo sie zapisac zamowienia.",
       getErrorMessage: (error) =>
         getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
@@ -249,6 +275,7 @@ export function useOrdersPage() {
 
     if (wasSaved) {
       setValidationErrors({});
+      setIsEditModeEnabled(false);
       const loadedOrders = await loadOrders();
 
       if (createdOrderSnapshot) {
@@ -272,7 +299,7 @@ export function useOrdersPage() {
         }
       }
     }
-  }, [executeCrudAction, formState, loadOrders, selectEntity]);
+  }, [executeCrudAction, formState, isEditModeEnabled, loadOrders, selectEntity]);
 
   const handleUpdateStatus = useCallback(async () => {
     if (formState.id === null) {
@@ -319,6 +346,11 @@ export function useOrdersPage() {
     () => orders.find((order) => order.id === selectedId) ?? null,
     [orders, selectedId]
   );
+  const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
+  const hasLockedEnrollments = useMemo(
+    () => selectedOrder?.items.some((item) => item.enrollmentCount > 0) ?? false,
+    [selectedOrder]
+  );
   const alreadyPurchasedCourseIds = useMemo(() => {
     const buyerProfileId = Number(formState.buyerProfileId);
     if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
@@ -339,13 +371,22 @@ export function useOrdersPage() {
     );
   }, [formState.buyerProfileId, formState.id, orders]);
 
-  const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
-  const isEditingLocked = formState.id !== null && hasPayments;
+  const canEnableEditMode = isAdmin && formState.id !== null;
+  const isReadOnly = formState.id !== null && !isCreating && !isEditModeEnabled;
+
+  const handleEnableEditMode = useCallback(() => {
+    if (!canEnableEditMode) {
+      return;
+    }
+
+    setIsEditModeEnabled(true);
+  }, [canEnableEditMode]);
 
   return {
     alreadyPurchasedCourseIds,
     buyers,
     buyerFilter,
+    canEnableEditMode,
     courses,
     errorMessage,
     filteredOrders,
@@ -354,16 +395,21 @@ export function useOrdersPage() {
     handleCancel,
     handleCreate,
     handleDelete,
+    handleEnableEditMode,
     handleRemoveItem,
     handleSave,
     handleSelectOrder,
     handleSortChange,
     handleUpdateStatus,
     isCreating,
-    isEditingLocked,
+    isEditModeEnabled,
     isLoading,
+    isReadOnly,
     isSaving,
     isUpdatingStatus,
+    hasLockedEnrollments,
+    hasPayments,
+    isAdmin,
     loadOrders,
     searchText,
     selectedOrder,

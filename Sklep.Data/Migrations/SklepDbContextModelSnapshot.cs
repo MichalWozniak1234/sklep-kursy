@@ -871,6 +871,10 @@ namespace Sklep.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Biography")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreateDatetimeAt")
                         .HasColumnType("datetime2");
 
@@ -889,6 +893,10 @@ namespace Sklep.Data.Migrations
                     b.Property<string>("EditedByUserId")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -900,13 +908,60 @@ namespace Sklep.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("TitlePrefix")
+                    b.Property<int?>("LecturerTitleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LecturerTitleId");
+
                     b.ToTable("Lecturers");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.LecturerTitle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("LecturerTitles");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Order", b =>
@@ -1588,6 +1643,16 @@ namespace Sklep.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Lecturer", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.LecturerTitle", "LecturerTitle")
+                        .WithMany("Lecturers")
+                        .HasForeignKey("LecturerTitleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("LecturerTitle");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Order", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.BuyerProfile", "BuyerProfile")
@@ -1710,6 +1775,11 @@ namespace Sklep.Data.Migrations
                     b.Navigation("CourseDeliveries");
 
                     b.Navigation("CourseMeetings");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.LecturerTitle", b =>
+                {
+                    b.Navigation("Lecturers");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Order", b =>

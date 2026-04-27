@@ -22,6 +22,9 @@ export default function EnrollmentsPage() {
           onBuyerIdChange={enrollmentPage.setBuyerFilter}
           subjectId={enrollmentPage.subjectFilter}
           onSubjectIdChange={enrollmentPage.setSubjectFilter}
+          semester={enrollmentPage.semesterFilter}
+          semesters={enrollmentPage.semesters}
+          onSemesterChange={enrollmentPage.setSemesterFilter}
           buyers={enrollmentPage.buyers}
           subjects={enrollmentPage.subjects}
           onRefresh={() => void enrollmentPage.loadEnrollments()}

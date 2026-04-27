@@ -77,7 +77,7 @@ export interface UpdateCourseRequest extends CreateCourseRequest {
   id: number;
 }
 
-const unavailableCourseStatuses = new Set([6, 7]);
+const unavailableCourseStatuses = new Set([5, 7]);
 
 export function isCourseAvailableForOrder(course: Course) {
   return course.isActive && !unavailableCourseStatuses.has(course.status) && !course.isSoldOut;

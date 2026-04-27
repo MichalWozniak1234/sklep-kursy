@@ -22,6 +22,7 @@ import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
 import LecturersPage from "./pages/LecturersPage";
+import LecturerTitlesPage from "./pages/LecturerTitlesPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
@@ -34,6 +35,7 @@ type ModulePageKey =
   | "courses"
   | "course-delivery-forms"
   | "categories"
+  | "lecturer-titles"
   | "lecturers"
   | "buyers"
   | "users"
@@ -63,28 +65,32 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     label: "Kategorie",
     render: () => <CategoriesPage />,
   },
+  "lecturer-titles": {
+    label: "Tytuly prowadzacych",
+    render: () => <LecturerTitlesPage />,
+  },
   lecturers: {
-    label: "Prowadzący",
+    label: "Prowadzacy",
     render: () => <LecturersPage />,
   },
   buyers: {
-    label: "Kupujący",
+    label: "Kupujacy",
     render: () => <BuyersPage />,
   },
   users: {
-    label: "Użytkownicy",
+    label: "Uzytkownicy",
     render: () => <UsersPage />,
   },
   orders: {
-    label: "Zamówienia",
+    label: "Zamowienia",
     render: () => <OrdersPage />,
   },
   "order-items": {
-    label: "Pozycje zamówień",
+    label: "Pozycje zamowien",
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Płatności",
+    label: "Platnosci",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -102,6 +108,7 @@ const adminModulePageKeys: ModulePageKey[] = [
   "courses",
   "course-delivery-forms",
   "categories",
+  "lecturer-titles",
   "lecturers",
   "users",
   "semesters",
@@ -155,6 +162,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "courses" ||
       hash === "course-delivery-forms" ||
       hash === "categories" ||
+      hash === "lecturer-titles" ||
       hash === "lecturers" ||
       hash === "buyers" ||
       hash === "users" ||
@@ -273,7 +281,7 @@ export default function App() {
       setSession(null);
       clearLocationHash();
       setAuthStatus("anonymous");
-      setAuthErrorMessage("Sesja wygasła. Zaloguj się ponownie.");
+      setAuthErrorMessage("Sesja wygasla. Zaloguj sie ponownie.");
     };
 
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
@@ -334,11 +342,12 @@ export default function App() {
     };
 
     addGroup("program", "Program", ["subjects", "courses", "lecturers", "enrollments"]);
-    addGroup("sales", "Sprzedaż", ["buyers", "orders", "order-items", "payments"]);
+    addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
-    addGroup("dictionaries", "Słowniki", [
+    addGroup("dictionaries", "Slowniki", [
       "categories",
       "course-delivery-forms",
+      "lecturer-titles",
       "semesters",
     ]);
 
@@ -362,7 +371,7 @@ export default function App() {
           <div className="auth-card-copy">
             <span className="auth-kicker">SklepKursy</span>
             <h1>Przygotowywanie sesji</h1>
-            <p>Sprawdzam zapisane logowanie i role użytkownika.</p>
+            <p>Sprawdzam zapisane logowanie i role uzytkownika.</p>
           </div>
         </div>
       </div>
@@ -395,16 +404,16 @@ export default function App() {
     activePage === "home" ? (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona główna
+          Strona glowna
         </a>{" "}
-        / Moduły
+        / Moduly
       </>
     ) : (
       <>
         <a className="app-breadcrumb-link" href="#home">
-          Strona główna
+          Strona glowna
         </a>{" "}
-        / Zarządzanie / {modulePages[activePage].label}
+        / Zarzadzanie / {modulePages[activePage].label}
       </>
     );
 
@@ -414,7 +423,7 @@ export default function App() {
       breadcrumbs={breadcrumbs}
       currentUserName={currentUser.userName}
       currentUserRolesLabel={
-        currentUser.roles.length > 0 ? currentUser.roles.join(", ") : "Brak ról"
+        currentUser.roles.length > 0 ? currentUser.roles.join(", ") : "Brak rol"
       }
       navigationGroups={navigationGroups}
       onLogout={handleLogout}

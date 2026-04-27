@@ -51,6 +51,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
+    public DbSet<LecturerTitle> LecturerTitles => Set<LecturerTitle>();
     public DbSet<Semester> Semesters => Set<Semester>();
     public DbSet<BuyerProfile> BuyerProfiles => Set<BuyerProfile>();
     public DbSet<Address> Addresses => Set<Address>();
@@ -171,6 +172,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
+        modelBuilder.Entity<LecturerTitle>()
+            .HasIndex(lecturerTitle => lecturerTitle.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<CourseDelivery>()
             .HasIndex(courseDelivery => new
             {
@@ -246,6 +252,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(course => course.MainLecturer)
             .WithMany()
             .HasForeignKey(course => course.MainLecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Lecturer>()
+            .HasOne(lecturer => lecturer.LecturerTitle)
+            .WithMany(lecturerTitle => lecturerTitle.Lecturers)
+            .HasForeignKey(lecturer => lecturer.LecturerTitleId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseDelivery>()
@@ -432,6 +444,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);
         ApplySoftDeleteQueryFilter<Lecturer>(modelBuilder);
+        ApplySoftDeleteQueryFilter<LecturerTitle>(modelBuilder);
         ApplySoftDeleteQueryFilter<Order>(modelBuilder);
         ApplySoftDeleteQueryFilter<OrderItem>(modelBuilder);
         ApplySoftDeleteQueryFilter<Payment>(modelBuilder);

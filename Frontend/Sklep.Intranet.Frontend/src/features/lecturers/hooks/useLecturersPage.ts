@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { lecturerTitleApi } from "@/features/lecturer-titles/api/lecturerTitleApi";
+import type { LecturerTitle } from "@/features/lecturer-titles/types/lecturerTitle";
 import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
 import {
   getLecturersApiErrorMessage,
@@ -25,22 +27,27 @@ const lecturerSortComparators: Record<
   (left: Lecturer, right: Lecturer) => number
 > = {
   id: (left, right) => left.id - right.id,
-  titlePrefix: (left, right) => left.titlePrefix.localeCompare(right.titlePrefix),
+  lecturerTitleName: (left, right) =>
+    left.lecturerTitleName.localeCompare(right.lecturerTitleName),
   firstName: (left, right) => left.firstName.localeCompare(right.firstName),
   lastName: (left, right) => left.lastName.localeCompare(right.lastName),
+  email: (left, right) => left.email.localeCompare(right.email),
+  phoneNumber: (left, right) => left.phoneNumber.localeCompare(right.phoneNumber),
   fullName: (left, right) => left.fullName.localeCompare(right.fullName),
 };
 
 export function useLecturersPage() {
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
-  const [searchText, setSearchText] = useState(
-    initialLecturerFiltersState.searchText
-  );
+  const [lecturerTitles, setLecturerTitles] = useState<LecturerTitle[]>([]);
+  const [searchText, setSearchText] = useState(initialLecturerFiltersState.searchText);
   const [firstNameText, setFirstNameText] = useState(
     initialLecturerFiltersState.firstNameText
   );
   const [lastNameText, setLastNameText] = useState(
     initialLecturerFiltersState.lastNameText
+  );
+  const [titleFilter, setTitleFilter] = useState(
+    initialLecturerFiltersState.lecturerTitleId
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -73,10 +80,11 @@ export function useLecturersPage() {
       const matchesLastName = lecturer.lastName
         .toLowerCase()
         .includes(lastNameText.toLowerCase());
+      const matchesTitle = !titleFilter || String(lecturer.lecturerTitleId) === titleFilter;
 
-      return matchesText && matchesFirstName && matchesLastName;
+      return matchesText && matchesFirstName && matchesLastName && matchesTitle;
     },
-    [firstNameText, lastNameText, searchText]
+    [firstNameText, lastNameText, searchText, titleFilter]
   );
 
   const {
@@ -104,16 +112,29 @@ export function useLecturersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading lecturers:", error);
-      setErrorMessage("Nie udało się pobrać prowadzących z API.");
+      setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
       return [];
     } finally {
       setIsLoading(false);
     }
   }, [syncSelection]);
 
+  const loadLecturerTitles = useCallback(async () => {
+    try {
+      const data = await lecturerTitleApi.getAllLecturerTitles();
+      setLecturerTitles(data);
+      return data;
+    } catch (error) {
+      console.error("Error while loading lecturer titles:", error);
+      setErrorMessage("Nie udalo sie pobrac tytulow prowadzacych z API.");
+      return [];
+    }
+  }, []);
+
   useEffect(() => {
     void loadLecturers();
-  }, [loadLecturers]);
+    void loadLecturerTitles();
+  }, [loadLecturerTitles, loadLecturers]);
 
   const updateField = useCallback(
     <TField extends EditableLecturerField>(
@@ -125,6 +146,7 @@ export function useLecturersPage() {
           ...currentFormState,
           [field]: value,
         };
+
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getLecturerValidationResult(nextFormState);
           setValidationErrors(validationResult.fieldErrors);
@@ -160,9 +182,13 @@ export function useLecturersPage() {
     const isCreating = formState.id === null;
     const createdLecturerSnapshot = isCreating
       ? {
-          titlePrefix: formState.titlePrefix.trim().toLowerCase(),
+          lecturerTitleId: formState.lecturerTitleId.trim()
+            ? Number(formState.lecturerTitleId)
+            : null,
           firstName: formState.firstName.trim().toLowerCase(),
           lastName: formState.lastName.trim().toLowerCase(),
+          email: formState.email.trim().toLowerCase(),
+          phoneNumber: formState.phoneNumber.trim(),
         }
       : null;
 
@@ -177,11 +203,11 @@ export function useLecturersPage() {
         formState.id === null
           ? async () => lecturerApi.createLecturer(toCreateLecturerRequest(formState))
           : async () => lecturerApi.updateLecturer(toUpdateLecturerRequest(formState)),
-      errorMessage: "Nie udało się zapisać prowadzącego.",
+      errorMessage: "Nie udalo sie zapisac prowadzacego.",
       getErrorMessage: (error) =>
-        getLecturersApiErrorMessage(error, "Nie udało się zapisać prowadzącego."),
+        getLecturersApiErrorMessage(error, "Nie udalo sie zapisac prowadzacego."),
       logLabel: "saving lecturer",
-      successMessage: "zapisano pomyślnie",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
@@ -191,10 +217,11 @@ export function useLecturersPage() {
       if (createdLecturerSnapshot) {
         const createdLecturer = loadedLecturers.find(
           (lecturer) =>
-            lecturer.titlePrefix.trim().toLowerCase() ===
-              createdLecturerSnapshot.titlePrefix &&
+            lecturer.lecturerTitleId === createdLecturerSnapshot.lecturerTitleId &&
             lecturer.firstName.trim().toLowerCase() === createdLecturerSnapshot.firstName &&
-            lecturer.lastName.trim().toLowerCase() === createdLecturerSnapshot.lastName
+            lecturer.lastName.trim().toLowerCase() === createdLecturerSnapshot.lastName &&
+            lecturer.email.trim().toLowerCase() === createdLecturerSnapshot.email &&
+            lecturer.phoneNumber.trim() === createdLecturerSnapshot.phoneNumber
         );
 
         if (createdLecturer) {
@@ -209,16 +236,16 @@ export function useLecturersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunąć tego prowadzącego?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunac tego prowadzacego?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => lecturerApi.deleteLecturer(formState.id!),
-      errorMessage: "Nie udało się usunąć prowadzącego.",
+      errorMessage: "Nie udalo sie usunac prowadzacego.",
       getErrorMessage: (error) =>
-        getLecturersApiErrorMessage(error, "Nie udało się usunąć prowadzącego."),
+        getLecturersApiErrorMessage(error, "Nie udalo sie usunac prowadzacego."),
       logLabel: "deleting lecturer",
     });
 
@@ -242,6 +269,7 @@ export function useLecturersPage() {
     isLoading,
     isSaving,
     lastNameText,
+    lecturerTitles,
     loadLecturers,
     onSelectLecturer: handleSelectLecturer,
     searchText,
@@ -249,8 +277,10 @@ export function useLecturersPage() {
     setFirstNameText,
     setLastNameText,
     setSearchText,
+    setTitleFilter,
     sortDirection,
     sortKey,
+    titleFilter,
     updateField,
     validationErrors,
   };

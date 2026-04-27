@@ -163,12 +163,14 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Include(course => course.Subject)
             .Include(course => course.Semester)
             .Include(course => course.MainLecturer)
+                .ThenInclude(lecturer => lecturer!.LecturerTitle)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.SubjectDelivery)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.CourseDeliveryForm)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.Lecturer)
+                    .ThenInclude(lecturer => lecturer!.LecturerTitle)
             .Include(course => course.Meetings.Where(item => !item.IsDeleted))
             .Include(course => course.OrderItems.Where(item => !item.IsDeleted))
                 .ThenInclude(orderItem => orderItem.Order)
@@ -508,7 +510,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         return string.Join(
             " ",
-            new[] { lecturer.TitlePrefix, lecturer.FirstName, lecturer.LastName }
+            new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim()));
     }

@@ -11,9 +11,12 @@ import { enrollmentStatusOptions } from "@/features/enrollments/types/enrollment
 interface EnrollmentFiltersProps {
   buyerId: string;
   buyers: Buyer[];
+  semester: string;
+  semesters: string[];
   subjectId: string;
   subjects: Subject[];
   onBuyerIdChange: (value: string) => void;
+  onSemesterChange: (value: string) => void;
   onSubjectIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
@@ -25,9 +28,12 @@ interface EnrollmentFiltersProps {
 export default function EnrollmentFilters({
   buyerId,
   buyers,
+  semester,
+  semesters,
   subjectId,
   subjects,
   onBuyerIdChange,
+  onSemesterChange,
   onSubjectIdChange,
   onRefresh,
   onSearchTextChange,
@@ -90,6 +96,20 @@ export default function EnrollmentFilters({
               {selectedSubject ? `${selectedSubject.code} - ${selectedSubject.title}` : "Wszystkie"}
             </button>
           </div>
+
+          <Select
+            id="enrollmentSemester"
+            label="Semestr"
+            onValueChange={onSemesterChange}
+            value={semester}
+          >
+            <option value="">Wszystkie</option>
+            {semesters.map((semesterName) => (
+              <option key={semesterName} value={semesterName}>
+                {semesterName}
+              </option>
+            ))}
+          </Select>
         </div>
 
         <div className="actions-row actions-row-end">

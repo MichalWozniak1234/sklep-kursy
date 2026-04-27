@@ -1,4 +1,6 @@
+import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
+import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import { courseStatusOptions } from "@/features/courses/types/courseForm";
@@ -40,80 +42,102 @@ export default function CourseFilters({
   semesters,
   subjects,
 }: CourseFiltersProps) {
+  const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const selectedSubjectLabel = useMemo(() => {
+    if (!selectedSubjectId) {
+      return "Wszystkie";
+    }
+
+    const selectedSubject = subjects.find((subject) => String(subject.id) === selectedSubjectId);
+    return selectedSubject ? `${selectedSubject.code} - ${selectedSubject.title}` : "Wszystkie";
+  }, [selectedSubjectId, subjects]);
+
   return (
-    <div className="filters-stack">
-      <div className="filters-grid filters-grid-subjects">
-        <Input
-          containerClassName="field-wide"
-          id="courseSearchText"
-          label="Wyszukiwanie"
-          onValueChange={onSearchTextChange}
-          placeholder="Kod, przedmiot, semestr, prowadzacy..."
-          value={searchText}
-        />
+    <>
+      <div className="filters-stack">
+        <div className="filters-grid filters-grid-subjects">
+          <Input
+            containerClassName="field-wide"
+            id="courseSearchText"
+            label="Wyszukiwanie"
+            onValueChange={onSearchTextChange}
+            placeholder="Kod, przedmiot, semestr, prowadzacy..."
+            value={searchText}
+          />
 
-        <Select
-          id="courseSubjectFilter"
-          label="Przedmiot"
-          onValueChange={onSelectedSubjectIdChange}
-          value={selectedSubjectId}
-        >
-          <option value="">Wszystkie</option>
-          {subjects.map((subject) => (
-            <option key={subject.id} value={subject.id}>
-              {subject.code} - {subject.title}
-            </option>
-          ))}
-        </Select>
+          <div className="field">
+            <label htmlFor="courseSubjectFilterTrigger">Przedmiot</label>
+            <button
+              className="field-trigger-button"
+              id="courseSubjectFilterTrigger"
+              onClick={() => setIsSubjectModalOpen(true)}
+              type="button"
+            >
+              {selectedSubjectLabel}
+            </button>
+          </div>
 
-        <Select
-          id="courseSemesterFilter"
-          label="Semestr"
-          onValueChange={onSelectedSemesterIdChange}
-          value={selectedSemesterId}
-        >
-          <option value="">Wszystkie</option>
-          {semesters.map((semester) => (
-            <option key={semester.id} value={semester.id}>
-              {semester.name}
-            </option>
-          ))}
-        </Select>
+          <Select
+            id="courseSemesterFilter"
+            label="Semestr"
+            onValueChange={onSelectedSemesterIdChange}
+            value={selectedSemesterId}
+          >
+            <option value="">Wszystkie</option>
+            {semesters.map((semester) => (
+              <option key={semester.id} value={semester.id}>
+                {semester.name}
+              </option>
+            ))}
+          </Select>
 
-        <Select
-          id="courseStatusFilter"
-          label="Status"
-          onValueChange={onSelectedStatusChange}
-          value={selectedStatus}
-        >
-          <option value="">Wszystkie</option>
-          {courseStatusOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+          <Select
+            id="courseStatusFilter"
+            label="Status"
+            onValueChange={onSelectedStatusChange}
+            value={selectedStatus}
+          >
+            <option value="">Wszystkie</option>
+            {courseStatusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
 
-        <Select
-          id="courseActivityFilter"
-          label="Aktywnosc"
-          onValueChange={onActiveFilterChange}
-          value={activeFilter}
-        >
-          <option value="">Wszystkie</option>
-          <option value="true">Tylko aktywne</option>
-          <option value="false">Tylko nieaktywne</option>
-        </Select>
-      </div>
+          <Select
+            id="courseActivityFilter"
+            label="Aktywnosc"
+            onValueChange={onActiveFilterChange}
+            value={activeFilter}
+          >
+            <option value="">Wszystkie</option>
+            <option value="true">Tylko aktywne</option>
+            <option value="false">Tylko nieaktywne</option>
+          </Select>
+        </div>
 
-      <div className="actions-row filters-actions-row">
-        <Button onClick={onCreate} disabled={isCreateDisabled}>
-          Dodaj
-        </Button>
-        <div className="filters-actions-group">
-          <Button onClick={onRefresh}>Odswiez</Button>
+        <div className="actions-row filters-actions-row">
+          <Button onClick={onCreate} disabled={isCreateDisabled}>
+            Dodaj
+          </Button>
+          <div className="filters-actions-group">
+            <Button onClick={onRefresh}>Odswiez</Button>
+          </div>
         </div>
       </div>
-    </div>
+      {isSubjectModalOpen ? (
+        <CourseSubjectFilterModal
+          allowClear
+          clearLabel="Wszystkie przedmioty"
+          clearMeta="Wyczysc filtr przedmiotu"
+          isOpen={isSubjectModalOpen}
+          onClose={() => setIsSubjectModalOpen(false)}
+          onSelectSubjectId={onSelectedSubjectIdChange}
+          selectedSubjectId={selectedSubjectId}
+          subjects={subjects}
+        />
+      ) : null}
+    </>
   );
 }

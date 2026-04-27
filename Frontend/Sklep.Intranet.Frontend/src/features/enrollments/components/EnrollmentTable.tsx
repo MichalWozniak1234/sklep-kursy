@@ -5,7 +5,6 @@ import type {
   EnrollmentSortDirection,
   EnrollmentSortKey,
 } from "@/features/enrollments/types/enrollmentForm";
-import { formatPercentage } from "@/utils/format";
 
 interface EnrollmentTableProps {
   enrollments: Enrollment[];
@@ -28,11 +27,11 @@ const sortableColumns = [
   sortableColumn<Enrollment, EnrollmentSortKey>("subjectTitle", "Kurs", (enrollment) =>
     enrollment.subjectTitle
   ),
+  sortableColumn<Enrollment, EnrollmentSortKey>("semesterName", "Semestr", (enrollment) =>
+    enrollment.semesterName
+  ),
   sortableColumn<Enrollment, EnrollmentSortKey>("statusLabel", "Status", (enrollment) =>
     enrollment.statusLabel
-  ),
-  sortableColumn<Enrollment, EnrollmentSortKey>("progressPercentage", "Postep", (enrollment) =>
-    formatPercentage(enrollment.progressPercentage)
   ),
 ];
 

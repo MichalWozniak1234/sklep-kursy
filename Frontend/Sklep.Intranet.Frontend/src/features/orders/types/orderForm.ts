@@ -10,6 +10,8 @@ export type OrderSortDirection = "asc" | "desc";
 
 export interface OrderItemFormState {
   courseId: string;
+  enrollmentCount: number;
+  sourceOrderItemId: number | null;
 }
 
 export interface OrderFormState {
@@ -31,14 +33,18 @@ export interface OrderFiltersState {
 }
 
 export type EditableOrderField = keyof Omit<OrderFormState, "items">;
-export type EditableOrderItemField = keyof OrderItemFormState;
+export type EditableOrderItemField = "courseId";
 
 function createInitialOrderedAt() {
   return new Date().toISOString().slice(0, 16);
 }
 
 export function createEmptyOrderItemFormState(): OrderItemFormState {
-  return { courseId: "" };
+  return {
+    courseId: "",
+    enrollmentCount: 0,
+    sourceOrderItemId: null,
+  };
 }
 
 export function createEmptyOrderFormState(): OrderFormState {

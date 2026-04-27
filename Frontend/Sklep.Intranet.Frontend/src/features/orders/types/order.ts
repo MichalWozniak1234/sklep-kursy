@@ -8,6 +8,7 @@ export interface OrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  enrollmentCount: number;
 }
 
 export interface Order {
@@ -46,4 +47,5 @@ export interface CreateOrderRequest {
 
 export interface UpdateOrderRequest extends CreateOrderRequest {
   id: number;
+  forceEdit: boolean;
 }

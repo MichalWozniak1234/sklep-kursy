@@ -1,20 +1,30 @@
 export interface Lecturer {
   id: number;
-  titlePrefix: string;
+  lecturerTitleId: number | null;
+  lecturerTitleName: string;
   firstName: string;
   lastName: string;
+  email: string;
+  phoneNumber: string;
+  biography: string;
   fullName: string;
 }
 
 export interface CreateLecturerRequest {
-  titlePrefix: string;
+  lecturerTitleId: number | null;
   firstName: string;
   lastName: string;
+  email: string;
+  phoneNumber: string;
+  biography: string;
 }
 
 export interface UpdateLecturerRequest {
   id: number;
-  titlePrefix: string;
+  lecturerTitleId: number | null;
   firstName: string;
   lastName: string;
+  email: string;
+  phoneNumber: string;
+  biography: string;
 }

@@ -11,8 +11,8 @@ export default function LecturersPage() {
     <AdminPageLayout
       errorMessage={lecturerPage.errorMessage}
       successMessage={lecturerPage.successMessage}
-      detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzący" : "Edycja prowadzącego"}
-      listTitle="Prowadzący"
+      detailsTitle={lecturerPage.formState.id === null ? "Nowy prowadzacy" : "Edycja prowadzacego"}
+      listTitle="Prowadzacy"
       filters={
         <LecturerFilters
           searchText={lecturerPage.searchText}
@@ -23,9 +23,10 @@ export default function LecturersPage() {
           onFirstNameTextChange={lecturerPage.setFirstNameText}
           lastNameText={lecturerPage.lastNameText}
           onLastNameTextChange={lecturerPage.setLastNameText}
-          sortMode={lecturerPage.sortKey}
-          onSortModeChange={lecturerPage.handleSortChange}
+          lecturerTitles={lecturerPage.lecturerTitles}
+          onTitleFilterChange={lecturerPage.setTitleFilter}
           onRefresh={() => void lecturerPage.loadLecturers()}
+          titleFilter={lecturerPage.titleFilter}
         />
       }
       list={
@@ -44,6 +45,7 @@ export default function LecturersPage() {
           formState={lecturerPage.formState}
           isCreating={lecturerPage.isCreating}
           isSaving={lecturerPage.isSaving}
+          lecturerTitles={lecturerPage.lecturerTitles}
           onCancel={lecturerPage.handleCancel}
           onDelete={() => void lecturerPage.handleDelete()}
           onSave={() => void lecturerPage.handleSave()}

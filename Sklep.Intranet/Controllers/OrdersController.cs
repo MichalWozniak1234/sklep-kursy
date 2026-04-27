@@ -58,6 +58,11 @@ public class OrdersController : IntranetBaseController
             return BadRequest();
         }
 
+        if (request.ForceEdit && !User.IsInRole(RoleNames.Admin))
+        {
+            return Forbid();
+        }
+
         try
         {
             await _orderService.UpdateOrder(request);

@@ -10,6 +10,7 @@ export interface EnrollmentFiltersState {
   statusFilter: string;
   buyerFilter: string;
   subjectFilter: string;
+  semesterFilter: string;
 }
 
 export type EnrollmentSortKey =
@@ -17,6 +18,7 @@ export type EnrollmentSortKey =
   | "buyerFullName"
   | "subjectCode"
   | "subjectTitle"
+  | "semesterName"
   | "statusLabel"
   | "progressPercentage";
 
@@ -35,6 +37,7 @@ export const initialEnrollmentFiltersState: EnrollmentFiltersState = {
   statusFilter: "",
   buyerFilter: "",
   subjectFilter: "",
+  semesterFilter: "",
 };
 
 export const numericEnrollmentSortKeys: EnrollmentSortKey[] = [

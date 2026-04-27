@@ -20,11 +20,17 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .Select(lecturer => new LecturerDto
             {
                 Id = lecturer.Id,
-                TitlePrefix = lecturer.TitlePrefix,
+                LecturerTitleId = lecturer.LecturerTitleId,
+                LecturerTitleName = lecturer.LecturerTitle != null
+                    ? lecturer.LecturerTitle.Name
+                    : string.Empty,
                 FirstName = lecturer.FirstName,
                 LastName = lecturer.LastName,
+                Email = lecturer.Email,
+                PhoneNumber = lecturer.PhoneNumber,
+                Biography = lecturer.Biography,
                 FullName = BuildLecturerFullName(
-                    lecturer.TitlePrefix,
+                    lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
                     lecturer.FirstName,
                     lecturer.LastName)
             })
@@ -39,11 +45,17 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .Select(lecturer => new LecturerDto
             {
                 Id = lecturer.Id,
-                TitlePrefix = lecturer.TitlePrefix,
+                LecturerTitleId = lecturer.LecturerTitleId,
+                LecturerTitleName = lecturer.LecturerTitle != null
+                    ? lecturer.LecturerTitle.Name
+                    : string.Empty,
                 FirstName = lecturer.FirstName,
                 LastName = lecturer.LastName,
+                Email = lecturer.Email,
+                PhoneNumber = lecturer.PhoneNumber,
+                Biography = lecturer.Biography,
                 FullName = BuildLecturerFullName(
-                    lecturer.TitlePrefix,
+                    lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
                     lecturer.FirstName,
                     lecturer.LastName)
             })
@@ -52,11 +64,16 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
 
     public async Task CreateAsync(CreateLecturerRequest request)
     {
+        await EnsureLecturerTitleExists(request.LecturerTitleId);
+
         Context.Lecturers.Add(new Data.Data.Sklep.Lecturer
         {
-            TitlePrefix = request.TitlePrefix.Trim(),
+            LecturerTitleId = request.LecturerTitleId,
             FirstName = request.FirstName.Trim(),
-            LastName = request.LastName.Trim()
+            LastName = request.LastName.Trim(),
+            Email = request.Email.Trim(),
+            PhoneNumber = request.PhoneNumber.Trim(),
+            Biography = request.Biography.Trim()
         });
 
         await Context.SaveChangesAsync();
@@ -72,9 +89,14 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             return;
         }
 
-        lecturerFromDb.TitlePrefix = request.TitlePrefix.Trim();
+        await EnsureLecturerTitleExists(request.LecturerTitleId);
+
+        lecturerFromDb.LecturerTitleId = request.LecturerTitleId;
         lecturerFromDb.FirstName = request.FirstName.Trim();
         lecturerFromDb.LastName = request.LastName.Trim();
+        lecturerFromDb.Email = request.Email.Trim();
+        lecturerFromDb.PhoneNumber = request.PhoneNumber.Trim();
+        lecturerFromDb.Biography = request.Biography.Trim();
 
         await Context.SaveChangesAsync();
     }
@@ -128,11 +150,27 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         await Context.SaveChangesAsync();
     }
 
-    private static string BuildLecturerFullName(string? titlePrefix, string? firstName, string? lastName)
+    private async Task EnsureLecturerTitleExists(int? lecturerTitleId)
+    {
+        if (!lecturerTitleId.HasValue || lecturerTitleId.Value <= 0)
+        {
+            return;
+        }
+
+        var titleExists = await Context.LecturerTitles
+            .AnyAsync(item => item.Id == lecturerTitleId.Value && !item.IsDeleted);
+
+        if (!titleExists)
+        {
+            throw new InvalidOperationException("Wybrany tytul prowadzacego nie istnieje.");
+        }
+    }
+
+    private static string BuildLecturerFullName(string? titleName, string? firstName, string? lastName)
     {
         return string.Join(
             " ",
-            new[] { titlePrefix, firstName, lastName }
+            new[] { titleName, firstName, lastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim()));
     }
