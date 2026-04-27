@@ -246,6 +246,23 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              id="courseEnrollmentStartAt"
+              label="Start zapisow"
+              onValueChange={(value) => onUpdateField("enrollmentStartAt", value)}
+              type="datetime-local"
+              value={formState.enrollmentStartAt}
+            />
+            <Input
+              id="courseEnrollmentEndAt"
+              label="Koniec zapisow"
+              onValueChange={(value) => onUpdateField("enrollmentEndAt", value)}
+              type="datetime-local"
+              value={formState.enrollmentEndAt}
+            />
+          </div>
+
+          <div className="form-grid-2">
+            <Input
               error={validationErrors.startDate}
               id="courseStartDate"
               label="Data rozpoczecia"
@@ -260,23 +277,6 @@ export default function CourseForm({
               onValueChange={(value) => onUpdateField("endDate", value)}
               type="date"
               value={formState.endDate}
-            />
-          </div>
-
-          <div className="form-grid-2">
-            <Input
-              id="courseEnrollmentStartAt"
-              label="Start zapisow"
-              onValueChange={(value) => onUpdateField("enrollmentStartAt", value)}
-              type="datetime-local"
-              value={formState.enrollmentStartAt}
-            />
-            <Input
-              id="courseEnrollmentEndAt"
-              label="Koniec zapisow"
-              onValueChange={(value) => onUpdateField("enrollmentEndAt", value)}
-              type="datetime-local"
-              value={formState.enrollmentEndAt}
             />
           </div>
 
