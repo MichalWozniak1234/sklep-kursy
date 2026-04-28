@@ -32,7 +32,7 @@ export default function SubjectFilters({
           id="subjectSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, nazwa, opis, kategoria..."
+          placeholder="Kod, nazwa, kategoria..."
           value={searchText}
         />
 
@@ -62,4 +62,3 @@ export default function SubjectFilters({
     </div>
   );
 }
-

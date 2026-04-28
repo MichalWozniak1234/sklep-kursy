@@ -9,8 +9,10 @@ export interface ValidationResult<TField extends string = string> {
 
 export function createValidationResult<TField extends string>(
   fieldEntries: Array<[TField, string | null | undefined]>,
-  summaryLabels?: string[]
+  _summaryLabels?: string[]
 ): ValidationResult<TField> {
+  void _summaryLabels;
+
   const fieldErrors = fieldEntries.reduce<ValidationErrors<TField>>((acc, [field, error]) => {
     if (error) {
       acc[field] = error;
@@ -21,7 +23,7 @@ export function createValidationResult<TField extends string>(
 
   return {
     fieldErrors,
-    message: buildValidationMessage(summaryLabels ?? Object.values(fieldErrors)),
+    message: buildValidationMessage(Object.values(fieldErrors)),
   };
 }
 
@@ -32,17 +34,8 @@ export function hasValidationErrors<TField extends string>(
 }
 
 export function buildValidationMessage(labels: string[]) {
-  const normalizedLabels = labels
+  return labels
     .map((label) => label.trim())
-    .filter(Boolean);
-
-  if (normalizedLabels.length === 0) {
-    return "";
-  }
-
-  if (normalizedLabels.length === 1) {
-    return `Uzupełnij lub popraw pole: ${normalizedLabels[0]}.`;
-  }
-
-  return `Uzupełnij lub popraw pola: ${normalizedLabels.join(", ")}.`;
+    .filter(Boolean)
+    .join(" ");
 }

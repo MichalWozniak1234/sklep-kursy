@@ -160,18 +160,8 @@ export function getCourseValidationResult(formState: CourseFormState) {
       ],
     ],
     [
-      ...(subjectInvalid ? ["Przedmiot"] : []),
-      ...(semesterInvalid ? ["Semestr"] : []),
-      ...(mainLecturerInvalid ? ["Prowadzacy glowny"] : []),
-      ...(codeMissing ? ["Kod kursu"] : []),
-      ...(statusInvalid ? ["Status"] : []),
-      ...(priceInvalid ? ["Cena"] : []),
-      ...(capacityInvalid ? ["Limit miejsc"] : []),
-      ...(startDateInvalid ? ["Data rozpoczecia"] : []),
-      ...(endDateInvalid ? ["Data zakonczenia"] : []),
       ...(enrollmentStartInvalid ? ["Start zapisow"] : []),
       ...(enrollmentEndInvalid ? ["Koniec zapisow"] : []),
-      ...(deliveriesInvalid ? ["Formy realizacji"] : []),
     ]
   );
 }

@@ -1,4 +1,5 @@
 import Button from "@/components/ui/Button";
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import type { LecturerTitleFormState } from "@/features/lecturer-titles/types/lecturerTitleForm";
 
@@ -50,6 +51,7 @@ export default function LecturerTitleForm({
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
     </div>
   );
 }

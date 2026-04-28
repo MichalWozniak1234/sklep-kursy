@@ -2172,22 +2172,47 @@ textarea {
   color: var(--color-text-light);
 }
 
-.error-box {
-  margin: var(--space-3) var(--space-0);
+.error-box,
+.form-status-message-error {
   padding: 10px 12px;
   border: 1px solid #e0b4b4;
   background: #fff3f3;
   color: #9f3a38;
-  border-radius: 14px;
 }
 
-.success-box {
-  margin: var(--space-3) var(--space-0);
+.success-box,
+.form-status-message-success {
   padding: 10px 12px;
   border: 1px solid #bfe6c2;
   background: #effaf1;
   color: var(--color-success);
+}
+
+.error-box,
+.success-box {
+  margin: var(--space-3) var(--space-0);
   border-radius: 14px;
+}
+
+.form-status-message {
+  align-self: stretch;
+  margin-top: 2px;
+  border-radius: 8px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  animation: form-status-message-enter 0.18s ease;
+}
+
+@keyframes form-status-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .modal-backdrop {

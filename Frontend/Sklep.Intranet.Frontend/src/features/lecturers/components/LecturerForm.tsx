@@ -1,3 +1,4 @@
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import RichTextField from "@/components/ui/RichTextField";
@@ -108,6 +109,7 @@ export default function LecturerForm({
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
     </div>
   );
 }

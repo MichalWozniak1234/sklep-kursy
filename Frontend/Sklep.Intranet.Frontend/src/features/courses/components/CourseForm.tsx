@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
@@ -179,7 +180,7 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <div className={`field ${validationErrors.mainLecturerId ? "field-has-error" : ""}`}>
-              <label htmlFor="courseMainLecturerTrigger">Prowadzacy glowny</label>
+              <label htmlFor="courseMainLecturerTrigger">Opiekun kursu</label>
               <button
                 className={`field-trigger-button ${validationErrors.mainLecturerId ? "field-control-error" : ""}`}
                 disabled={isSaving}
@@ -417,7 +418,7 @@ export default function CourseForm({
               <strong>{selectedSemesterLabel || "-"}</strong>
             </div>
             <div className="summary-card">
-              <span>Prowadzacy glowny</span>
+              <span>Opiekun kursu</span>
               <strong>{selectedMainLecturerLabel}</strong>
             </div>
             <div className="summary-card">
@@ -500,6 +501,7 @@ export default function CourseForm({
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
     </div>
   );
 }

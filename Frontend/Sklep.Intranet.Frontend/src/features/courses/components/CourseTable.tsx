@@ -24,7 +24,7 @@ const tableColumns = [
     `${course.subjectCode} - ${course.subjectTitle}`
   ),
   sortableColumn<Course, CourseSortKey>("semesterName", "Semestr", (course) => course.semesterName),
-  sortableColumn<Course, CourseSortKey>("mainLecturerFullName", "Prowadzacy", (course) =>
+  sortableColumn<Course, CourseSortKey>("mainLecturerFullName", "Opiekun", (course) =>
     course.mainLecturerFullName || "-"
   ),
   sortableColumn<Course, CourseSortKey>("statusLabel", "Status", (course) => course.statusLabel),

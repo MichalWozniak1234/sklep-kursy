@@ -1,5 +1,6 @@
 ﻿import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import RichTextField from "@/components/ui/RichTextField";
 import Select from "@/components/ui/Select";
 import type { Category } from "@/features/categories/types/category";
@@ -339,6 +340,7 @@ export default function SubjectForm({
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
     </div>
   );
 }

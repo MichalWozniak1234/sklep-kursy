@@ -87,12 +87,6 @@ export function getSubjectValidationResult(formState: SubjectFormState) {
       ["title", titleMissing ? "Uzupelnij nazwe przedmiotu." : null],
       ["categoryId", categoryInvalid ? "Wybierz kategorie przedmiotu." : null],
       ["deliveries", deliveriesInvalid ? "Uzupelnij poprawnie formy realizacji przedmiotu." : null],
-    ],
-    [
-      ...(codeMissing ? ["Kod"] : []),
-      ...(titleMissing ? ["Nazwa"] : []),
-      ...(categoryInvalid ? ["Kategoria"] : []),
-      ...(deliveriesInvalid ? ["Formy realizacji"] : []),
     ]
   );
 }

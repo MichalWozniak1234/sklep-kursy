@@ -36,13 +36,6 @@ const subjectSortComparators: Record<SubjectSortKey, (left: Subject, right: Subj
   activeCourseCount: (left, right) => left.activeCourseCount - right.activeCourseCount,
 };
 
-const validationSummaryLabels: Record<string, string> = {
-  code: "Kod",
-  title: "Nazwa",
-  categoryId: "Kategoria",
-  deliveries: "Formy realizacji",
-};
-
 function formatTotalDurationHours(deliveries: SubjectFormState["deliveries"]) {
   const totalMinutes = deliveries.reduce((acc, delivery) => {
     const normalized = delivery.durationHours.replace(",", ".").trim();
@@ -107,7 +100,9 @@ export function useSubjectsPage() {
       return;
     }
 
-    const remainingValidationKeys = Object.keys(validationErrors).filter((key) => key !== "deliveries");
+    const remainingValidationMessages = Object.entries(validationErrors)
+      .filter(([key]) => key !== "deliveries")
+      .map(([, message]) => message);
 
     setValidationErrors((currentErrors) => {
       const nextErrors = { ...currentErrors };
@@ -116,9 +111,7 @@ export function useSubjectsPage() {
     });
 
     setErrorMessage(
-      buildValidationMessage(
-        remainingValidationKeys.map((key) => validationSummaryLabels[key] ?? key)
-      )
+      buildValidationMessage(remainingValidationMessages)
     );
   }, [validationErrors]);
 
@@ -127,7 +120,6 @@ export function useSubjectsPage() {
       const haystack = [
         subject.code,
         subject.title,
-        subject.description,
         subject.categoryName,
       ]
         .join(" ")
@@ -312,7 +304,11 @@ export function useSubjectsPage() {
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
       setErrorMessage(validationResult.message);
-      setActiveTab(validationResult.fieldErrors.deliveries ? "organization" : "details");
+      const hasOnlyDeliveriesError =
+        Boolean(validationResult.fieldErrors.deliveries) &&
+        Object.keys(validationResult.fieldErrors).every((key) => key === "deliveries");
+
+      setActiveTab(hasOnlyDeliveriesError ? "organization" : "details");
       return;
     }
 
