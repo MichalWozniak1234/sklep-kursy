@@ -1,12 +1,53 @@
-﻿# An .aiignore file follows the same syntax as a .gitignore file.
-# .gitignore documentation: https://git-scm.com/docs/gitignore
+﻿# Sekrety .NET / konfiguracje
+**/appsettings.json
+**/appsettings.*.json
+**/secrets.json
+**/*.secret.json
 
-# you can ignore files
-.DS_Store
-*.log
-*.tmp
+# Zmienne środowiskowe
+.env
+.env.*
+**/.env
+**/.env.*
 
-# or folders
-dist/
-build/
-out/
+# Connection stringi / hasła / tokeny
+*connection*
+*Connection*
+*credentials*
+*Credentials*
+*password*
+*Password*
+*token*
+*Token*
+*apikey*
+*ApiKey*
+
+# Postman / requesty z tokenami
+postman/
+.postman/
+**/*.postman_collection.json
+**/*.postman_environment.json
+
+# IDE / lokalne ustawienia
+.idea/
+.vs/
+.cursor/
+*.DotSettings.user
+
+# Git / CI
+.git/
+.github/
+
+# Build artifacts
+**/bin/
+**/obj/
+
+# Frontend lokalny
+Frontend/node_modules/
+Frontend/.env
+Frontend/.env.*
+Frontend/.next/
+Frontend/dist/
+
+**/node_modules/
+**/dist/

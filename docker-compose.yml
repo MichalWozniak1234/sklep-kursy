@@ -1,0 +1,17 @@
+services:
+  db:
+    # SQL Server container images are amd64; this keeps Apple Silicon Docker setups explicit.
+    platform: linux/amd64
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sklep-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sklep-sqlserver-data:/var/opt/mssql
+
+volumes:
+  sklep-sqlserver-data:

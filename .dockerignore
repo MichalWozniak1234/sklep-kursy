@@ -23,3 +23,10 @@
 **/values.dev.yaml
 LICENSE
 README.md
+
+**/.env.*
+**/secrets.json
+**/*.secret.json
+**/*.bacpac
+**/*.bak
+**/*.sql

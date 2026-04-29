@@ -8,10 +8,13 @@ public class SklepDbContextFactory : IDesignTimeDbContextFactory<SklepDbContext>
 {
     public SklepDbContext CreateDbContext(string[] args)
     {
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SklepDBContext")
+            ?? throw new InvalidOperationException(
+                "Brak zmiennej środowiskowej ConnectionStrings__SklepDBContext.");
+
         var optionsBuilder = new DbContextOptionsBuilder<SklepDbContext>();
 
-        optionsBuilder.UseSqlServer(
-            "Server=(localdb)\\MSSQLLocalDB;Database=SklepDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True");
+        optionsBuilder.UseSqlServer(connectionString);
 
         return new SklepDbContext(optionsBuilder.Options);
     }

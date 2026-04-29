@@ -56,3 +56,22 @@ nunit-*.xml
 
 .cursor/
 .postman/
+
+
+# Local environment secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Database exports/backups
+*.bacpac
+*.bak
+*.sql
+**/*.bacpac
+**/*.bak
+**/*.sql
+
+# Local secret/config files
+**/secrets.json
+**/*.secret.json
