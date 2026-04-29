@@ -19,7 +19,7 @@ interface OrderItemTableProps {
 
 const sortableColumns = [
   sortableColumn<OrderItem, OrderItemSortKey>("id", "Id", (item) => item.id),
-  sortableColumn<OrderItem, OrderItemSortKey>("orderNumber", "Zamówienie", (item) =>
+  sortableColumn<OrderItem, OrderItemSortKey>("orderNumber", "Zamowienie", (item) =>
     item.orderNumber
   ),
   sortableColumn<OrderItem, OrderItemSortKey>("courseCode", "Kod kursu", (item) =>

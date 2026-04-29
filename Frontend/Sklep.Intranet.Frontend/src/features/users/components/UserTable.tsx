@@ -15,7 +15,7 @@ interface UserTableProps {
   isLoading: boolean;
   onSelectUser: (user: User) => void;
   onSortChange: (sortKey: UserSortKey) => void;
-  selectedUserId: number | null;
+  selectedUserId: string | null;
   sortDirection: UserSortDirection;
   sortKey: UserSortKey;
   users: User[];
@@ -25,12 +25,16 @@ const sortableColumns = [
   sortableColumn<User, UserSortKey>("id", "Id", (user) => user.id),
   sortableColumn<User, UserSortKey>("userName", "Login", (user) => user.userName),
   sortableColumn<User, UserSortKey>("email", "E-mail", (user) => user.email),
+  sortableColumn<User, UserSortKey>("rolesLabel", "Role", (user) => user.rolesLabel),
   sortableColumn<User, UserSortKey>(
     "emailConfirmationLabel",
     "Potwierdzenie",
     (user) => user.emailConfirmationLabel
   ),
   sortableColumn<User, UserSortKey>("status", "Status", (user) => getUserStatusLabel(user)),
+  sortableColumn<User, UserSortKey>("createDatetimeAt", "Utworzono", (user) =>
+    formatDateTime(user.createDatetimeAt)
+  ),
   textColumn<User, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
     formatDateTime(user.lastLoginAt)
   ),

@@ -12,6 +12,7 @@ export type BuyerTab = "personal" | "address" | "account" | "summary";
 
 export interface BuyerFormState {
   id: number | null;
+  userId: string;
   userName: string;
   email: string;
   isEmailConfirmed: boolean;
@@ -71,6 +72,7 @@ export const buyerStatusOptions = [
 
 export const emptyBuyerFormState: BuyerFormState = {
   id: null,
+  userId: "",
   userName: "",
   email: "",
   isEmailConfirmed: false,

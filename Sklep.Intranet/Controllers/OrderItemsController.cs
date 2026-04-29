@@ -1,10 +1,12 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class OrderItemsController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class OrderItemsController : IntranetBaseController
 {
     private readonly IOrderItemService _orderItemService;
 
@@ -31,5 +33,4 @@ public class OrderItemsController : ControllerBase
 
         return Ok(item);
     }
-
 }

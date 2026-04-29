@@ -2,9 +2,11 @@ namespace Sklep.Models.DTO.Users
 {
     public class UserDto
     {
-        public int Id { get; set; }
+        public string Id { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public IList<string> Roles { get; set; } = new List<string>();
+        public string RolesLabel { get; set; } = string.Empty;
         public bool IsEmailConfirmed { get; set; }
         public string EmailConfirmationLabel { get; set; } = string.Empty;
         public bool IsActive { get; set; }

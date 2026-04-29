@@ -1,0 +1,19 @@
+using Sklep.Data.Data.Abstrakcja;
+
+namespace Sklep.Data.Data.Sklep;
+
+public class CourseDelivery : Rekord
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course? Course { get; set; }
+    public int SubjectDeliveryId { get; set; }
+    public SubjectDelivery? SubjectDelivery { get; set; }
+    public int CourseDeliveryFormId { get; set; }
+    public CourseDeliveryForm? CourseDeliveryForm { get; set; }
+    public int? LecturerId { get; set; }
+    public Lecturer? Lecturer { get; set; }
+    public int DurationMinutes { get; set; }
+    public int SortOrder { get; set; }
+    public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
+}

@@ -1,7 +1,9 @@
 export interface User {
-  id: number;
+  id: string;
   userName: string;
   email: string;
+  roles: string[];
+  rolesLabel: string;
   isEmailConfirmed: boolean;
   emailConfirmationLabel: string;
   isActive: boolean;
@@ -24,15 +26,20 @@ export interface CreateUserRequest {
 }
 
 export interface UpdateUserRequest {
-  id: number;
+  id: string;
   userName: string;
   email: string;
   isEmailConfirmed: boolean;
   isActive: boolean;
 }
 
+export interface UpdateUserRolesRequest {
+  id: string;
+  roles: string[];
+}
+
 export interface SetUserPasswordRequest {
-  id: number;
+  id: string;
   newPassword: string;
   confirmPassword: string;
 }

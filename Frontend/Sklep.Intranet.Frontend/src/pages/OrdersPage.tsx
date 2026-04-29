@@ -11,8 +11,8 @@ export default function OrdersPage() {
     <AdminPageLayout
       errorMessage={orderPage.errorMessage}
       successMessage={orderPage.successMessage}
-      detailsTitle={orderPage.formState.id === null ? "Nowe zamówieńie" : "Edycja zamówienia"}
-      listTitle="Zamówienia"
+      detailsTitle={orderPage.formState.id === null ? "Nowe zamowienie" : "Edycja zamowienia"}
+      listTitle="Zamowienia"
       filters={
         <OrderFilters
           searchText={orderPage.searchText}
@@ -40,16 +40,22 @@ export default function OrdersPage() {
       }
       details={
         <OrderForm
+          alreadyPurchasedCourseIds={orderPage.alreadyPurchasedCourseIds}
           buyers={orderPage.buyers}
-          courseEditions={orderPage.courseEditions}
+          canEnableEditMode={orderPage.canEnableEditMode}
+          courses={orderPage.courses}
           formState={orderPage.formState}
+          hasLockedEnrollments={orderPage.hasLockedEnrollments}
+          hasPayments={orderPage.hasPayments}
           isCreating={orderPage.isCreating}
-          isEditingLocked={orderPage.isEditingLocked}
+          isEditModeEnabled={orderPage.isEditModeEnabled}
+          isReadOnly={orderPage.isReadOnly}
           isSaving={orderPage.isSaving}
           isUpdatingStatus={orderPage.isUpdatingStatus}
           onAddItem={orderPage.handleAddItem}
           onCancel={orderPage.handleCancel}
           onDelete={() => void orderPage.handleDelete()}
+          onEnableEditMode={orderPage.handleEnableEditMode}
           onRemoveItem={orderPage.handleRemoveItem}
           onSave={() => void orderPage.handleSave()}
           onUpdateField={orderPage.updateField}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AdminFeedbackContext } from "./AdminFeedbackContext";
 import Panel from "./Panel";
 import TopBar from "./TopBar";
 
@@ -26,24 +27,23 @@ export default function AdminPageLayout({
   successMessage,
 }: AdminPageLayoutProps) {
   return (
-    <div className="admin-page">
-      <TopBar title={title} description={description} />
+    <AdminFeedbackContext.Provider value={{ errorMessage, successMessage }}>
+      <div className="admin-page">
+        <TopBar title={title} description={description} />
 
-      <div className="admin-content">
-        {successMessage ? <div className="success-box">{successMessage}</div> : null}
-        {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
+        <div className="admin-content">
+          <div className="workspace-layout">
+            <div className="workspace-main-column">
+              <Panel title="Filtry">{filters}</Panel>
+              <Panel title={listTitle}>{list}</Panel>
+            </div>
 
-        <div className="workspace-layout">
-          <div className="workspace-main-column">
-            <Panel title="Filtry">{filters}</Panel>
-            <Panel title={listTitle}>{list}</Panel>
-          </div>
-
-          <div className="workspace-side-column">
-            <Panel title={detailsTitle}>{details}</Panel>
+            <div className="workspace-side-column">
+              <Panel title={detailsTitle}>{details}</Panel>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </AdminFeedbackContext.Provider>
   );
 }

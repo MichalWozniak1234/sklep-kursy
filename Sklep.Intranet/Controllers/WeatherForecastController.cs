@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 
 namespace Sklep.Intranet.Controllers
 {
     [ApiController]
     [Route("[controller]")]
+    [Authorize(Roles = RoleNames.Backoffice)]
     public class WeatherForecastController : ControllerBase
     {
         private static readonly string[] Summaries =

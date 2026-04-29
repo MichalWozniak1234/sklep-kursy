@@ -20,10 +20,13 @@ export default function EnrollmentsPage() {
           onStatusChange={enrollmentPage.setStatusFilter}
           buyerId={enrollmentPage.buyerFilter}
           onBuyerIdChange={enrollmentPage.setBuyerFilter}
-          courseId={enrollmentPage.courseFilter}
-          onCourseIdChange={enrollmentPage.setCourseFilter}
+          subjectId={enrollmentPage.subjectFilter}
+          onSubjectIdChange={enrollmentPage.setSubjectFilter}
+          semester={enrollmentPage.semesterFilter}
+          semesters={enrollmentPage.semesters}
+          onSemesterChange={enrollmentPage.setSemesterFilter}
           buyers={enrollmentPage.buyers}
-          courses={enrollmentPage.courses}
+          subjects={enrollmentPage.subjects}
           onRefresh={() => void enrollmentPage.loadEnrollments()}
         />
       }
@@ -50,3 +53,4 @@ export default function EnrollmentsPage() {
     />
   );
 }
+

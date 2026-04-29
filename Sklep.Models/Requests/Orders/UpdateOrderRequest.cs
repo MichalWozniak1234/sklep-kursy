@@ -26,5 +26,7 @@ namespace Sklep.Models.Requests.Orders
 
         [MinLength(1)]
         public IList<OrderItemRequest> Items { get; set; } = new List<OrderItemRequest>();
+
+        public bool ForceEdit { get; set; }
     }
 }

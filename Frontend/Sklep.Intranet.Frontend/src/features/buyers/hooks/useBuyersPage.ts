@@ -33,6 +33,9 @@ const buyerSortComparators: Record<BuyerSortKey, (left: Buyer, right: Buyer) => 
 
 export function useBuyersPage() {
   const [buyers, setBuyers] = useState<Buyer[]>([]);
+  const [availableAccounts, setAvailableAccounts] = useState<
+    import("@/features/buyers/api/buyerApi").BuyerAccountPickerItem[]
+  >([]);
   const [activeTab, setActiveTab] = useState<BuyerTab>("personal");
   const [searchText, setSearchText] = useState(initialBuyerFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(
@@ -114,9 +117,22 @@ export function useBuyersPage() {
     }
   }, [syncSelection]);
 
+  const loadAvailableAccounts = useCallback(async () => {
+    try {
+      const accounts = await buyerApi.getAvailableAccounts();
+      setAvailableAccounts(accounts);
+    } catch (error) {
+      console.error("Error while loading available buyer accounts:", error);
+    }
+  }, []);
+
   useEffect(() => {
     void loadBuyers();
   }, [loadBuyers]);
+
+  useEffect(() => {
+    void loadAvailableAccounts();
+  }, [loadAvailableAccounts]);
 
   const updateField = useCallback(
     <TField extends EditableBuyerField>(field: TField, value: BuyerFormState[TField]) => {
@@ -177,7 +193,7 @@ export function useBuyersPage() {
         validationResult.fieldErrors.lastName
       ) {
         setActiveTab("personal");
-      } else if (validationResult.fieldErrors.userName || validationResult.fieldErrors.email) {
+        } else if (validationResult.fieldErrors.userId) {
         setActiveTab("account");
       }
       return;
@@ -243,6 +259,7 @@ export function useBuyersPage() {
 
   return {
     activeTab,
+    availableAccounts,
     cityFilter,
     errorMessage,
     successMessage,

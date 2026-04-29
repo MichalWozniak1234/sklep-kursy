@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class OrdersController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class OrdersController : IntranetBaseController
 {
     private readonly IOrderService _orderService;
 
@@ -57,6 +58,11 @@ public class OrdersController : ControllerBase
             return BadRequest();
         }
 
+        if (request.ForceEdit && !User.IsInRole(RoleNames.Admin))
+        {
+            return Forbid();
+        }
+
         try
         {
             await _orderService.UpdateOrder(request);
@@ -76,8 +82,15 @@ public class OrdersController : ControllerBase
             return BadRequest();
         }
 
-        await _orderService.UpdateOrderStatus(request);
-        return Ok();
+        try
+        {
+            await _orderService.UpdateOrderStatus(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpDelete("{id:int}")]

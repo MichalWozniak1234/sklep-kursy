@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
 import type { Buyer } from "@/features/buyers/types/buyer";
-import { courseApi } from "@/features/courses/api/courseApi";
-import type { Course } from "@/features/courses/types/course";
+import { subjectApi } from "@/features/subjects/api/subjectApi";
+import type { Subject } from "@/features/subjects/types/subject";
 import { enrollmentApi } from "@/features/enrollments/api/enrollmentApi";
 import {
   getEnrollmentsApiErrorMessage,
@@ -28,8 +28,9 @@ const enrollmentSortComparators: Record<
 > = {
   id: (left, right) => left.id - right.id,
   buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
-  courseCode: (left, right) => left.courseCode.localeCompare(right.courseCode),
-  courseTitle: (left, right) => left.courseTitle.localeCompare(right.courseTitle),
+  subjectCode: (left, right) => left.subjectCode.localeCompare(right.subjectCode),
+  subjectTitle: (left, right) => left.subjectTitle.localeCompare(right.subjectTitle),
+  semesterName: (left, right) => left.semesterName.localeCompare(right.semesterName),
   statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
   progressPercentage: (left, right) => left.progressPercentage - right.progressPercentage,
 };
@@ -37,7 +38,7 @@ const enrollmentSortComparators: Record<
 export function useEnrollmentsPage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [searchText, setSearchText] = useState(
     initialEnrollmentFiltersState.searchText
   );
@@ -47,8 +48,11 @@ export function useEnrollmentsPage() {
   const [buyerFilter, setBuyerFilter] = useState(
     initialEnrollmentFiltersState.buyerFilter
   );
-  const [courseFilter, setCourseFilter] = useState(
-    initialEnrollmentFiltersState.courseFilter
+  const [subjectFilter, setSubjectFilter] = useState(
+    initialEnrollmentFiltersState.subjectFilter
+  );
+  const [semesterFilter, setSemesterFilter] = useState(
+    initialEnrollmentFiltersState.semesterFilter
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -72,9 +76,9 @@ export function useEnrollmentsPage() {
       const haystack = [
         enrollment.buyerFullName,
         enrollment.buyerEmail,
-        enrollment.courseCode,
-        enrollment.courseTitle,
-        enrollment.courseEditionCode,
+        enrollment.subjectCode,
+        enrollment.subjectTitle,
+        enrollment.subjectCode,
         enrollment.semesterName,
         enrollment.orderNumber,
         enrollment.statusLabel,
@@ -84,11 +88,12 @@ export function useEnrollmentsPage() {
       const matchesText = haystack.includes(searchText.toLowerCase());
       const matchesStatus = !statusFilter || enrollment.status === Number(statusFilter);
       const matchesBuyer = !buyerFilter || enrollment.buyerProfileId === Number(buyerFilter);
-      const matchesCourse = !courseFilter || enrollment.courseId === Number(courseFilter);
+      const matchesSubject = !subjectFilter || enrollment.subjectId === Number(subjectFilter);
+      const matchesSemester = !semesterFilter || enrollment.semesterName === semesterFilter;
 
-      return matchesText && matchesStatus && matchesBuyer && matchesCourse;
+      return matchesText && matchesStatus && matchesBuyer && matchesSubject && matchesSemester;
     },
-    [buyerFilter, courseFilter, searchText, statusFilter]
+    [buyerFilter, searchText, semesterFilter, statusFilter, subjectFilter]
   );
 
   const {
@@ -122,9 +127,9 @@ export function useEnrollmentsPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [buyersResult, coursesResult] = await Promise.allSettled([
+    const [buyersResult, subjectsResult] = await Promise.allSettled([
       buyerApi.getAllBuyers(),
-      courseApi.getAllCourses(),
+      subjectApi.getAllSubjects(),
     ]);
 
     if (buyersResult.status === "fulfilled") {
@@ -134,10 +139,10 @@ export function useEnrollmentsPage() {
       setErrorMessage("Nie udało się pobrać kupujących z API.");
     }
 
-    if (coursesResult.status === "fulfilled") {
-      setCourses(coursesResult.value);
+    if (subjectsResult.status === "fulfilled") {
+      setSubjects(subjectsResult.value);
     } else {
-      console.error("Error while loading courses:", coursesResult.reason);
+      console.error("Error while loading subjects:", subjectsResult.reason);
       setErrorMessage("Nie udało się pobrać kursów z API.");
     }
   }, []);
@@ -183,12 +188,25 @@ export function useEnrollmentsPage() {
     () => enrollments.find((item) => item.id === selectedId) ?? null,
     [enrollments, selectedId]
   );
+  const semesters = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          enrollments
+            .map((enrollment) => enrollment.semesterName.trim())
+            .filter((semesterName) => semesterName.length > 0)
+        )
+      ).sort((left, right) => left.localeCompare(right)),
+    [enrollments]
+  );
 
   return {
     buyers,
     buyerFilter,
-    courseFilter,
-    courses,
+    semesterFilter,
+    semesters,
+    subjectFilter,
+    subjects,
     errorMessage,
     filteredEnrollments,
     formState,
@@ -202,7 +220,8 @@ export function useEnrollmentsPage() {
     selectedEnrollment,
     selectedEnrollmentId: selectedId,
     setBuyerFilter,
-    setCourseFilter,
+    setSemesterFilter,
+    setSubjectFilter,
     setSearchText,
     setStatusFilter,
     sortDirection,
@@ -211,3 +230,4 @@ export function useEnrollmentsPage() {
     updateField,
   };
 }
+

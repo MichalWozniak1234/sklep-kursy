@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import type { Course } from "@/features/courses/types/course";
 import type {
   CreateOrderRequest,
   Order,
@@ -21,16 +21,17 @@ export function toOrderFormState(order: Order): OrderFormState {
     orderedAt: order.orderedAt.slice(0, 16),
     paidAt: order.paidAt ? order.paidAt.slice(0, 16) : "",
     items: order.items.map((item) => ({
-      courseEditionId: item.courseEditionId.toString(),
-      quantity: item.quantity.toString(),
+      courseId: item.courseId.toString(),
+      enrollmentCount: item.enrollmentCount,
+      sourceOrderItemId: item.id,
     })),
   };
 }
 
 function toOrderItemRequests(formState: OrderFormState): OrderItemRequest[] {
   return formState.items.map((item) => ({
-    courseEditionId: Number(item.courseEditionId),
-    quantity: Number(item.quantity),
+    courseId: Number(item.courseId),
+    quantity: 1,
   }));
 }
 
@@ -39,6 +40,11 @@ export function getOrderValidationResult(formState: OrderFormState) {
   const parsedDiscountAmount = Number(formState.discountAmount);
   const parsedStatus = Number(formState.status);
   const parsedItems = toOrderItemRequests(formState);
+  const uniqueCourseIds = new Set(
+    parsedItems
+      .filter((item) => !Number.isNaN(item.courseId) && item.courseId > 0)
+      .map((item) => item.courseId)
+  );
   const buyerInvalid = Number.isNaN(parsedBuyerProfileId) || parsedBuyerProfileId <= 0;
   const discountInvalid = Number.isNaN(parsedDiscountAmount) || parsedDiscountAmount < 0;
   const statusInvalid = Number.isNaN(parsedStatus);
@@ -46,30 +52,30 @@ export function getOrderValidationResult(formState: OrderFormState) {
   const orderedAtMissing = !formState.orderedAt;
   const itemsInvalid =
     parsedItems.length === 0 ||
-    parsedItems.some(
-      (item) =>
-        Number.isNaN(item.courseEditionId) ||
-        item.courseEditionId <= 0 ||
-        Number.isNaN(item.quantity) ||
-        item.quantity <= 0
-    );
+    parsedItems.some((item) => Number.isNaN(item.courseId) || item.courseId <= 0);
+  const duplicateCourses = uniqueCourseIds.size !== parsedItems.length;
+  const itemsError = itemsInvalid
+    ? "Uzupelnij poprawnie pozycje zamowienia."
+    : duplicateCourses
+      ? "Ten sam kurs moze wystapic w zamowieniu tylko raz."
+      : null;
 
   return createValidationResult(
     [
-      ["buyerProfileId", buyerInvalid ? "Wybierz kupującego." : null],
-      ["status", statusInvalid ? "Wybierz status zamówienia." : null],
-      ["currency", currencyMissing ? "Uzupełnij walutę." : null],
+      ["buyerProfileId", buyerInvalid ? "Wybierz kupujacego." : null],
+      ["status", statusInvalid ? "Wybierz status zamowienia." : null],
+      ["currency", currencyMissing ? "Uzupelnij walute." : null],
       ["discountAmount", discountInvalid ? "Podaj poprawny rabat." : null],
-      ["orderedAt", orderedAtMissing ? "Uzupełnij datę zamówienia." : null],
-      ["items", itemsInvalid ? "Uzupełnij poprawnie pozycje zamówienia." : null],
+      ["orderedAt", orderedAtMissing ? "Uzupelnij date zamowienia." : null],
+      ["items", itemsError],
     ],
     [
-      ...(buyerInvalid ? ["Kupujący"] : []),
+      ...(buyerInvalid ? ["Kupujacy"] : []),
       ...(statusInvalid ? ["Status"] : []),
       ...(currencyMissing ? ["Waluta"] : []),
       ...(discountInvalid ? ["Rabat"] : []),
-      ...(orderedAtMissing ? ["Data zamówienia"] : []),
-      ...(itemsInvalid ? ["Pozycje zamówienia"] : []),
+      ...(orderedAtMissing ? ["Data zamowienia"] : []),
+      ...(itemsError ? ["Pozycje zamowienia"] : []),
     ]
   );
 }
@@ -90,9 +96,13 @@ export function toCreateOrderRequest(formState: OrderFormState): CreateOrderRequ
   };
 }
 
-export function toUpdateOrderRequest(formState: OrderFormState): UpdateOrderRequest {
+export function toUpdateOrderRequest(
+  formState: OrderFormState,
+  forceEdit = false
+): UpdateOrderRequest {
   return {
     id: formState.id!,
+    forceEdit,
     ...toCreateOrderRequest(formState),
   };
 }
@@ -115,11 +125,6 @@ export function getOrdersApiErrorMessage(error: unknown, fallbackMessage: string
   return fallbackMessage;
 }
 
-export function findCourseEditionById(
-  courseEditions: CourseEdition[],
-  courseEditionId: string
-) {
-  return courseEditions.find(
-    (courseEdition) => courseEdition.id === Number(courseEditionId)
-  ) ?? null;
+export function findCourseById(courses: Course[], courseId: string) {
+  return courses.find((course) => course.id === Number(courseId)) ?? null;
 }

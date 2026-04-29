@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Lecturers;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class LecturersController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class LecturersController : IntranetBaseController
 {
     private readonly ILecturerService _lecturerService;
 
@@ -35,13 +36,26 @@ public class LecturersController : ControllerBase
         return Ok(lecturer);
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateLecturerRequest request)
     {
-        await _lecturerService.CreateLecturer(request);
-        return Ok();
+        try
+        {
+            await _lecturerService.CreateLecturer(request);
+            return Ok();
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateLecturerRequest request)
     {
@@ -50,10 +64,22 @@ public class LecturersController : ControllerBase
             return BadRequest();
         }
 
-        await _lecturerService.UpdateLecturer(request);
-        return Ok();
+        try
+        {
+            await _lecturerService.UpdateLecturer(request);
+            return Ok();
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class EnrollmentsController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class EnrollmentsController : IntranetBaseController
 {
     private readonly IEnrollmentService _enrollmentService;
 

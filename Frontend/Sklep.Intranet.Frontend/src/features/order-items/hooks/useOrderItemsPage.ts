@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { courseEditionApi } from "@/features/course-editions/api/courseEditionApi";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import { courseApi } from "@/features/courses/api/courseApi";
+import type { Course } from "@/features/courses/types/course";
 import { orderItemApi } from "@/features/order-items/api/orderItemApi";
 import { toOrderItemDetailsFormState } from "@/features/order-items/mappers/orderItemMappers";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
@@ -31,13 +31,9 @@ const orderItemSortComparators: Record<
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [courseEditions, setCourseEditions] = useState<CourseEdition[]>([]);
-  const [searchText, setSearchText] = useState(
-    initialOrderItemFiltersState.searchText
-  );
-  const [courseEditionFilter, setCourseEditionFilter] = useState(
-    initialOrderItemFiltersState.courseEditionFilter
-  );
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [searchText, setSearchText] = useState(initialOrderItemFiltersState.searchText);
+  const [courseFilter, setCourseFilter] = useState(initialOrderItemFiltersState.courseFilter);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -53,16 +49,13 @@ export function useOrderItemsPage() {
 
   const filterOrderItem = useCallback(
     (item: OrderItem) => {
-      const haystack = [item.orderNumber, item.courseCode, item.courseTitle]
-        .join(" ")
-        .toLowerCase();
+      const haystack = [item.orderNumber, item.courseCode, item.courseTitle].join(" ").toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesCourseEdition =
-        !courseEditionFilter || item.courseEditionId === Number(courseEditionFilter);
+      const matchesCourse = !courseFilter || item.courseId === Number(courseFilter);
 
-      return matchesText && matchesCourseEdition;
+      return matchesText && matchesCourse;
     },
-    [courseEditionFilter, searchText]
+    [courseFilter, searchText]
   );
 
   const {
@@ -89,30 +82,30 @@ export function useOrderItemsPage() {
       syncSelection(data);
     } catch (error) {
       console.error("Error while loading order items:", error);
-      setErrorMessage("Nie udało się pobrać pozycji zamówień z API.");
+      setErrorMessage("Nie udalo sie pobrac pozycji zamowien z API.");
     } finally {
       setIsLoading(false);
     }
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [ordersResult, courseEditionsResult] = await Promise.allSettled([
+    const [ordersResult, coursesResult] = await Promise.allSettled([
       orderApi.getAllOrders(),
-      courseEditionApi.getAllCourseEditions(),
+      courseApi.getAllCourses(),
     ]);
 
     if (ordersResult.status === "fulfilled") {
       setOrders(ordersResult.value);
     } else {
       console.error("Error while loading orders:", ordersResult.reason);
-      setErrorMessage("Nie udało się pobrać zamówień z API.");
+      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
     }
 
-    if (courseEditionsResult.status === "fulfilled") {
-      setCourseEditions(courseEditionsResult.value);
+    if (coursesResult.status === "fulfilled") {
+      setCourses(coursesResult.value);
     } else {
-      console.error("Error while loading course editions:", courseEditionsResult.reason);
-      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
+      console.error("Error while loading courses:", coursesResult.reason);
+      setErrorMessage("Nie udalo sie pobrac kursow z API.");
     }
   }, []);
 
@@ -131,17 +124,14 @@ export function useOrderItemsPage() {
     [orders, selectedOrderItem?.orderId]
   );
 
-  const selectedCourseEdition = useMemo(
-    () =>
-      courseEditions.find(
-        (courseEdition) => courseEdition.id === selectedOrderItem?.courseEditionId
-      ) ?? null,
-    [courseEditions, selectedOrderItem?.courseEditionId]
+  const selectedCourse = useMemo(
+    () => courses.find((course) => course.id === selectedOrderItem?.courseId) ?? null,
+    [courses, selectedOrderItem?.courseId]
   );
 
   return {
-    courseEditionFilter,
-    courseEditions,
+    courseFilter,
+    courses,
     errorMessage,
     filteredOrderItems,
     handleSortChange,
@@ -150,11 +140,11 @@ export function useOrderItemsPage() {
     onSelectOrderItem: selectEntity,
     orders,
     searchText,
-    selectedCourseEdition,
+    selectedCourse,
     selectedOrder,
     selectedOrderItem,
     selectedOrderItemId: selectedId,
-    setCourseEditionFilter,
+    setCourseFilter,
     setSearchText,
     sortDirection,
     sortKey,

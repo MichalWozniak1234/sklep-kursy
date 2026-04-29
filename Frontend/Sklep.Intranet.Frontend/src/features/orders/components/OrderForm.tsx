@@ -1,12 +1,15 @@
+import { useMemo, useState } from "react";
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import {
-  formatCourseEditionOptionLabel,
-  isCourseEditionAvailableForOrder,
-  type CourseEdition,
-} from "@/features/course-editions/types/courseEdition";
+  formatCourseOptionLabel,
+  type Course,
+} from "@/features/courses/types/course";
+import OrderBuyerPickerModal from "@/features/orders/components/OrderBuyerPickerModal";
+import OrderCoursePickerModal from "@/features/orders/components/OrderCoursePickerModal";
 import type { Order } from "@/features/orders/types/order";
 import {
   orderStatusOptions,
@@ -17,16 +20,22 @@ import {
 import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
+  alreadyPurchasedCourseIds: number[];
   buyers: Buyer[];
-  courseEditions: CourseEdition[];
+  courses: Course[];
   formState: OrderFormState;
   isCreating: boolean;
-  isEditingLocked: boolean;
+  canEnableEditMode: boolean;
+  hasLockedEnrollments: boolean;
+  hasPayments: boolean;
+  isEditModeEnabled: boolean;
+  isReadOnly: boolean;
   isSaving: boolean;
   isUpdatingStatus: boolean;
   onAddItem: () => void;
   onCancel: () => void;
   onDelete: () => void;
+  onEnableEditMode: () => void;
   onRemoveItem: (index: number) => void;
   onSave: () => void;
   onUpdateField: <TField extends EditableOrderField>(
@@ -44,16 +53,22 @@ interface OrderFormProps {
 }
 
 export default function OrderForm({
+  alreadyPurchasedCourseIds,
   buyers,
-  courseEditions,
+  canEnableEditMode,
+  courses,
   formState,
+  hasLockedEnrollments,
+  hasPayments,
   isCreating,
-  isEditingLocked,
+  isEditModeEnabled,
+  isReadOnly,
   isSaving,
   isUpdatingStatus,
   onAddItem,
   onCancel,
   onDelete,
+  onEnableEditMode,
   onRemoveItem,
   onSave,
   onUpdateField,
@@ -62,15 +77,108 @@ export default function OrderForm({
   selectedOrder,
   validationErrors,
 }: OrderFormProps) {
+  const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
+  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const [activeCourseItemIndex, setActiveCourseItemIndex] = useState<number | null>(null);
+  const selectedBuyerLabel = useMemo(() => {
+    if (formState.buyerProfileId) {
+      const match = buyers.find((buyer) => String(buyer.id) === formState.buyerProfileId);
+      if (match) {
+        return match.fullName;
+      }
+    }
+    return "Wybierz kupującego";
+  }, [buyers, formState.buyerProfileId]);
+
+  const selectedCourseLabelByIndex = useMemo(() => {
+    return formState.items.map((item) => {
+      if (!item.courseId) {
+        return "Wybierz kurs";
+      }
+
+      const match = courses.find((course) => String(course.id) === item.courseId);
+      return match ? formatCourseOptionLabel(match) : "Wybrany kurs";
+    });
+  }, [courses, formState.items]);
+
+  const selectedCourseIdForActiveIndex =
+    activeCourseItemIndex === null ? "" : formState.items[activeCourseItemIndex]?.courseId ?? "";
+  const blockedCourseIdsForActiveIndex = useMemo(() => {
+    if (activeCourseItemIndex === null) {
+      return alreadyPurchasedCourseIds;
+    }
+
+    return Array.from(
+      new Set([
+        ...alreadyPurchasedCourseIds,
+        ...formState.items
+          .filter((_, index) => index !== activeCourseItemIndex)
+          .map((item) => Number(item.courseId))
+          .filter((courseId) => !Number.isNaN(courseId) && courseId > 0),
+      ])
+    );
+  }, [activeCourseItemIndex, alreadyPurchasedCourseIds, formState.items]);
+  const summary = useMemo(() => {
+    const normalizedCurrency = formState.currency.trim().toUpperCase() || "PLN";
+    const parsedDiscountAmount = Number(formState.discountAmount);
+    const discountAmount = Number.isFinite(parsedDiscountAmount) ? parsedDiscountAmount : 0;
+    const resolvedItems = formState.items.map((item) => {
+      const course = courses.find((candidate) => String(candidate.id) === item.courseId) ?? null;
+      return {
+        course,
+        lineTotal: course?.price ?? 0,
+      };
+    });
+    const subtotalAmount = resolvedItems.reduce((total, item) => total + item.lineTotal, 0);
+    const totalAmount = subtotalAmount - discountAmount;
+    const incompleteItemsCount = resolvedItems.filter((item) => item.course === null).length;
+
+    return {
+      currency: normalizedCurrency,
+      discountAmount,
+      hasIncompleteItems: incompleteItemsCount > 0,
+      incompleteItemsCount,
+      itemsCount: formState.items.length,
+      subtotalAmount,
+      totalAmount,
+    };
+  }, [courses, formState.currency, formState.discountAmount, formState.items]);
+
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
 
+  const canEditItems = isCreating || isEditModeEnabled;
+  const hasNoItems = formState.items.length === 0;
+
   return (
     <div className="details-form">
-      {isEditingLocked ? (
+      {isReadOnly ? (
+        <div className="order-edit-lock-banner">
+          <div>
+            <strong>Edycja zamowienia jest zablokowana.</strong>
+            {/* <span>Wlacz edycje, aby zmienic dane lub pozycje zamowienia.</span> */}
+          </div>
+          {canEnableEditMode ? (
+            <Button onClick={onEnableEditMode}>Włącz edycję</Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {isEditModeEnabled ? (
+        <div className="order-edit-mode-banner">
+          <strong>Tryb edycji administratora jest aktywny.</strong>
+          <span>
+            {hasPayments
+              ? "Mozesz zapisac zmiany mimo platnosci, ale pozycje z aktywnymi zapisami pozostaja zablokowane."
+              : "Mozesz zapisac zmiany zamowienia. Pozycje z aktywnymi zapisami pozostaja zablokowane."}
+          </span>
+        </div>
+      ) : null}
+
+      {hasLockedEnrollments ? (
         <div className="empty-box">
-          To zamówieńie ma płatności. Moźesz zmienić tylko status i date płatności.
+          Co najmniej jedna pozycja ma aktywne zapisy. Takiej pozycji nie mozna usunac ani podmienic kursu.
         </div>
       ) : null}
 
@@ -81,21 +189,21 @@ export default function OrderForm({
           readOnly
           value={formState.orderNumber || "(generowany automatycznie)"}
         />
-        <Select
-          error={validationErrors.buyerProfileId}
-          id="buyerProfileId"
-          label="Kupujący"
-          onValueChange={(value) => onUpdateField("buyerProfileId", value)}
-          value={formState.buyerProfileId}
-          disabled={isEditingLocked}
-        >
-          <option value="">Wybierz kupującego</option>
-          {buyers.map((buyer) => (
-            <option key={buyer.id} value={buyer.id}>
-              {buyer.fullName}
-            </option>
-          ))}
-        </Select>
+        <div className={`field ${validationErrors.buyerProfileId ? "field-has-error" : ""}`}>
+          <label htmlFor="orderBuyerProfileTrigger">Kupujący</label>
+          <button
+            className={`field-trigger-button ${validationErrors.buyerProfileId ? "field-control-error" : ""}`}
+            disabled={isReadOnly}
+            id="orderBuyerProfileTrigger"
+            onClick={() => setIsBuyerModalOpen(true)}
+            type="button"
+          >
+            {selectedBuyerLabel}
+          </button>
+          {validationErrors.buyerProfileId ? (
+            <span className="field-error">{validationErrors.buyerProfileId}</span>
+          ) : null}
+        </div>
       </div>
 
       <div className="form-grid-2">
@@ -105,6 +213,7 @@ export default function OrderForm({
           label="Status"
           onValueChange={(value) => onUpdateField("status", value)}
           value={formState.status}
+          disabled={isReadOnly}
         >
           {orderStatusOptions.map((option) => (
             <option key={option.value} value={option.value}>
@@ -118,7 +227,7 @@ export default function OrderForm({
           label="Waluta"
           onValueChange={(value) => onUpdateField("currency", value)}
           value={formState.currency}
-          disabled={isEditingLocked}
+          disabled={isReadOnly}
         />
       </div>
 
@@ -126,19 +235,20 @@ export default function OrderForm({
         <Input
           error={validationErrors.orderedAt}
           id="orderedAt"
-          label="Data zamówienia"
+          label="Data zamowienia"
           onValueChange={(value) => onUpdateField("orderedAt", value)}
           type="datetime-local"
           value={formState.orderedAt}
-          disabled={isEditingLocked}
+          disabled={isReadOnly}
         />
         <Input
           error={validationErrors.paidAt}
           id="paidAt"
-          label="Data płatności"
+          label="Data platnosci"
           onValueChange={(value) => onUpdateField("paidAt", value)}
           type="datetime-local"
           value={formState.paidAt}
+          disabled={isReadOnly}
         />
       </div>
 
@@ -148,55 +258,61 @@ export default function OrderForm({
         label="Rabat"
         onValueChange={(value) => onUpdateField("discountAmount", value)}
         value={formState.discountAmount}
-        disabled={isEditingLocked}
+        disabled={isReadOnly}
       />
 
       <div className={`field ${validationErrors.items ? "field-has-error" : ""}`}>
-        <label>Pozycje zamówienia</label>
+        <label>Pozycje zamowienia</label>
         <div className="filters-stack">
-          {formState.items.map((item, index) => (
-            <div key={index} className="form-grid-2">
-              <Select
-                error={validationErrors.items}
-                onValueChange={(value) =>
-                  onUpdateItemField(index, "courseEditionId", value)
-                }
-                value={item.courseEditionId}
-                disabled={isEditingLocked}
-              >
-                <option value="">Wybierz wydanie kursu</option>
-                {courseEditions.map((courseEdition) => (
-                  <option
-                    key={courseEdition.id}
-                    value={courseEdition.id}
-                    disabled={
-                      !isCourseEditionAvailableForOrder(courseEdition) &&
-                      item.courseEditionId !== courseEdition.id.toString()
-                    }
+          {formState.items.map((item, index) => {
+            const itemHasEnrollments = item.enrollmentCount > 0;
+            const itemEditLocked = !canEditItems || itemHasEnrollments;
+
+            return (
+              <div key={item.sourceOrderItemId ?? `new-${index}`} className="order-item-editor">
+                <div className="order-item-editor-main">
+                  <button
+                    className={`field-trigger-button ${validationErrors.items ? "field-control-error" : ""}`}
+                    onClick={() => {
+                      setActiveCourseItemIndex(index);
+                      setIsCourseModalOpen(true);
+                    }}
+                    type="button"
+                    disabled={itemEditLocked}
                   >
-                    {formatCourseEditionOptionLabel(courseEdition)}
-                  </option>
-                ))}
-              </Select>
-              <div className="actions-row">
-                <Input
-                  error={validationErrors.items}
-                  onValueChange={(value) => onUpdateItemField(index, "quantity", value)}
-                  value={item.quantity}
-                  disabled={isEditingLocked}
-                />
-                <Button
-                  variant="danger"
-                  onClick={() => onRemoveItem(index)}
-                  disabled={isEditingLocked || formState.items.length === 1}
-                >
-                  Usuń
-                </Button>
+                    {selectedCourseLabelByIndex[index] ?? "Wybierz kurs"}
+                  </button>
+                  {/* <span className="order-item-editor-hint">
+                    {itemHasEnrollments
+                      ? "Pozycja ma aktywne zapisy i nie moze byc zmieniona."
+                      : "Kliknij nazwe kursu albo uzyj przycisku Zmien kurs."}
+                  </span> */}
+                </div>
+                <div className="actions-row actions-row-end order-item-editor-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setActiveCourseItemIndex(index);
+                      setIsCourseModalOpen(true);
+                    }}
+                    disabled={itemEditLocked}
+                  >
+                    Zmien kurs
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => onRemoveItem(index)}
+                    disabled={itemEditLocked}
+                  >
+                    Usun
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
+          {hasNoItems ? <div className="empty-box">Brak pozycji. Dodaj kurs do zamowienia.</div> : null}
           <div className="actions-row actions-row-end">
-            <Button onClick={onAddItem} disabled={isEditingLocked}>
+            <Button onClick={onAddItem} disabled={!canEditItems}>
               Dodaj pozycje
             </Button>
           </div>
@@ -204,24 +320,34 @@ export default function OrderForm({
         {validationErrors.items ? <span className="field-error">{validationErrors.items}</span> : null}
       </div>
 
-      {selectedOrder ? (
-        <div className="summary-grid">
-          <div className="summary-card">
-            <span>Pozycje</span>
-            <strong>{selectedOrder.items.length}</strong>
-          </div>
-          <div className="summary-card">
-            <span>Suma</span>
-            <strong>
-              {formatMoney(selectedOrder.subtotalAmount, selectedOrder.currency)}
-            </strong>
-          </div>
-          <div className="summary-card">
-            <span>Do zaplaty</span>
-            <strong>
-              {formatMoney(selectedOrder.totalAmount, selectedOrder.currency)}
-            </strong>
-          </div>
+      <div className="summary-grid">
+        <div className="summary-card">
+          <span>Pozycje</span>
+          <strong>{summary.itemsCount}</strong>
+        </div>
+        <div className="summary-card">
+          <span>Suma</span>
+          <strong>{formatMoney(summary.subtotalAmount, summary.currency)}</strong>
+        </div>
+        <div className="summary-card">
+          <span>Rabat</span>
+          <strong>{formatMoney(summary.discountAmount, summary.currency)}</strong>
+        </div>
+        <div className="summary-card">
+          <span>Do zaplaty</span>
+          <strong>{formatMoney(summary.totalAmount, summary.currency)}</strong>
+        </div>
+      </div>
+      {summary.hasIncompleteItems ? (
+        <div className="empty-box">
+          {summary.incompleteItemsCount === 1
+            ? "Jedna pozycja nie ma jeszcze wybranego kursu, wiec podsumowanie nie jest kompletne."
+            : `${summary.incompleteItemsCount} pozycje nie maja jeszcze wybranego kursu, wiec podsumowanie nie jest kompletne.`}
+        </div>
+      ) : null}
+      {summary.totalAmount < 0 ? (
+        <div className="empty-box">
+          Rabat jest obecnie wiekszy niz suma pozycji. Takiego zamowienia nie da sie zapisac.
         </div>
       ) : null}
 
@@ -229,13 +355,13 @@ export default function OrderForm({
         <Button
           variant="success"
           onClick={onSave}
-          disabled={isSaving || isEditingLocked}
+          disabled={isSaving || isReadOnly}
         >
           {isSaving ? "Zapisywanie..." : "Zapisz dane"}
         </Button>
         <Button
           onClick={onUpdateStatus}
-          disabled={isUpdatingStatus || formState.id === null}
+          disabled={isUpdatingStatus || formState.id === null || isReadOnly}
         >
           {isUpdatingStatus ? "Zmiana statusu..." : "Zmien status"}
         </Button>
@@ -250,12 +376,37 @@ export default function OrderForm({
           <Button
             variant="danger"
             onClick={onDelete}
-            disabled={isSaving || isUpdatingStatus}
+            disabled={isSaving || isUpdatingStatus || isReadOnly}
           >
-            Usuń
+            Usun
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
+
+      {isBuyerModalOpen ? (
+        <OrderBuyerPickerModal
+          buyers={buyers}
+          isOpen={isBuyerModalOpen}
+          onClose={() => setIsBuyerModalOpen(false)}
+          onSelectBuyerId={(value) => onUpdateField("buyerProfileId", value)}
+          selectedBuyerId={formState.buyerProfileId}
+        />
+      ) : null}
+
+      {isCourseModalOpen && activeCourseItemIndex !== null ? (
+        <OrderCoursePickerModal
+          blockedCourseIds={blockedCourseIdsForActiveIndex}
+          courses={courses}
+          isOpen={isCourseModalOpen}
+          onClose={() => {
+            setIsCourseModalOpen(false);
+            setActiveCourseItemIndex(null);
+          }}
+          onSelectCourseId={(value) => onUpdateItemField(activeCourseItemIndex, "courseId", value)}
+          selectedCourseId={selectedCourseIdForActiveIndex}
+        />
+      ) : null}
     </div>
   );
 }

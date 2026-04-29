@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Users;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class UsersController : ControllerBase
+[Authorize(Roles = RoleNames.Admin)]
+public class UsersController : IntranetBaseController
 {
     private readonly IUserService _userService;
 
@@ -22,8 +23,15 @@ public class UsersController : ControllerBase
         return Ok(users);
     }
 
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("roles/available")]
+    public async Task<IActionResult> GetAvailableRoles()
+    {
+        var roles = await _userService.GetAvailableRoles();
+        return Ok(roles);
+    }
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(string id)
     {
         var user = await _userService.GetUser(id);
         if (user is null)
@@ -32,6 +40,18 @@ public class UsersController : ControllerBase
         }
 
         return Ok(user);
+    }
+
+    [HttpGet("{id}/roles")]
+    public async Task<IActionResult> GetRoles(string id)
+    {
+        var userRoles = await _userService.GetUserRoles(id);
+        if (userRoles is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(userRoles);
     }
 
     [HttpPost]
@@ -48,8 +68,8 @@ public class UsersController : ControllerBase
         }
     }
 
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest request)
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateUserRequest request)
     {
         if (id != request.Id)
         {
@@ -67,8 +87,27 @@ public class UsersController : ControllerBase
         }
     }
 
-    [HttpPost("{id:int}/set-password")]
-    public async Task<IActionResult> SetPassword(int id, [FromBody] SetUserPasswordRequest request)
+    [HttpPut("{id}/roles")]
+    public async Task<IActionResult> UpdateRoles(string id, [FromBody] UpdateUserRolesRequest request)
+    {
+        if (id != request.Id)
+        {
+            return BadRequest();
+        }
+
+        try
+        {
+            await _userService.UpdateUserRoles(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpPost("{id}/set-password")]
+    public async Task<IActionResult> SetPassword(string id, [FromBody] SetUserPasswordRequest request)
     {
         if (id != request.Id)
         {
@@ -86,8 +125,8 @@ public class UsersController : ControllerBase
         }
     }
 
-    [HttpPost("{id:int}/activate")]
-    public async Task<IActionResult> Activate(int id)
+    [HttpPost("{id}/activate")]
+    public async Task<IActionResult> Activate(string id)
     {
         try
         {
@@ -100,36 +139,36 @@ public class UsersController : ControllerBase
         }
     }
 
-    [HttpPost("{id:int}/deactivate")]
-    public async Task<IActionResult> Deactivate(int id)
+    [HttpPost("{id}/deactivate")]
+    public async Task<IActionResult> Deactivate(string id)
     {
         await _userService.DeactivateUser(id);
         return Ok();
     }
 
-    [HttpPost("{id:int}/confirm-email")]
-    public async Task<IActionResult> ConfirmEmail(int id)
+    [HttpPost("{id}/confirm-email")]
+    public async Task<IActionResult> ConfirmEmail(string id)
     {
         await _userService.ConfirmEmail(id);
         return Ok();
     }
 
-    [HttpPost("{id:int}/unconfirm-email")]
-    public async Task<IActionResult> UnconfirmEmail(int id)
+    [HttpPost("{id}/unconfirm-email")]
+    public async Task<IActionResult> UnconfirmEmail(string id)
     {
         await _userService.UnconfirmEmail(id);
         return Ok();
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id)
     {
         await _userService.DeleteUser(id);
         return Ok();
     }
 
-    [HttpPost("{id:int}/restore")]
-    public async Task<IActionResult> Restore(int id)
+    [HttpPost("{id}/restore")]
+    public async Task<IActionResult> Restore(string id)
     {
         await _userService.RestoreUser(id);
         return Ok();

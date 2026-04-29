@@ -1,128 +1,199 @@
 using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
-using Sklep.Interfaces.Services;
-using Sklep.Services.Services;
+using Sklep.Data.Data.Sklep.Identity;
 
-namespace Sklep.Intranet
+namespace Sklep.Intranet;
+
+public class Program
 {
-    public class Program
+    public static void Main(string[] args)
     {
-        public static void Main(string[] args)
+        var app = BuildApplication(args);
+        ApplyAutomaticMigrations(app);
+        InitializeSeedData(app);
+        InitializeIdentityData(app).GetAwaiter().GetResult();
+        ConfigureEnvironment(app);
+        ConfigureHttpPipeline(app);
+        app.Run();
+    }
+
+    private static WebApplication BuildApplication(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddOpenApi();
+        builder.Services.Configure<RequestLocalizationOptions>(options =>
         {
-            var app = BuildApplication(args);
-            ApplyAutomaticMigrations(app);
-            InitializeSeedData(app);
-            ConfigureEnvironment(app);
-            ConfigureHttpPipeline(app);
-            app.Run();
-        }
+            var supportedCultures = new[] { new CultureInfo("pl-PL") };
 
-        private static WebApplication BuildApplication(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+            options.DefaultRequestCulture = new RequestCulture("pl-PL");
+            options.SupportedCultures = supportedCultures;
+            options.SupportedUICultures = supportedCultures;
+        });
 
-            builder.Services.AddControllers();
-            builder.Services.AddProblemDetails();
-            builder.Services.AddOpenApi();
-            builder.Services.Configure<RequestLocalizationOptions>(options =>
+        builder.Services.AddDbContext<SklepDbContext>(options =>
+            options.UseSqlServer(
+                builder.Configuration.GetConnectionString("SklepDBContext")
+                    ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
+                sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+        builder.Services.AddIdentityCore<User>(options =>
             {
-                var supportedCultures = new[] { new CultureInfo("pl-PL") };
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+            })
+            .AddRoles<Role>()
+            .AddEntityFrameworkStores<SklepDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
 
-                options.DefaultRequestCulture = new RequestCulture("pl-PL");
-                options.SupportedCultures = supportedCultures;
-                options.SupportedUICultures = supportedCultures;
-            });
+        var jwtSection = builder.Configuration.GetSection("Jwt");
+        var jwtKey = jwtSection["Key"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Key.");
+        var jwtIssuer = jwtSection["Issuer"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Issuer.");
+        var jwtAudience = jwtSection["Audience"]
+            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Audience.");
 
-            builder.Services.AddDbContext<SklepDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("SklepDBContext")
-                        ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
-                    sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
-
-            builder.Services.AddCors(options =>
+        builder.Services
+            .AddAuthentication(options =>
             {
-                options.AddPolicy("ReactFrontend", policy =>
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    policy
-                        .WithOrigins("http://localhost:5173", "http://localhost:5174")
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                });
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = jwtIssuer,
+                    ValidAudience = jwtAudience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                    ClockSkew = TimeSpan.FromMinutes(1)
+                };
             });
 
-            DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+        builder.Services.AddAuthorization();
 
-            return builder.Build();
-        }
-
-        private static void ApplyAutomaticMigrations(WebApplication app)
+        builder.Services.AddCors(options =>
         {
-            using var scope = app.Services.CreateScope();
-            var services = scope.ServiceProvider;
-
-            try
+            options.AddPolicy("ReactFrontend", policy =>
             {
-                var context = services.GetRequiredService<SklepDbContext>();
-                context.Database.Migrate();
-            }
-            catch (Exception ex)
-            {
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Wystąpił błąd podczas migracji bazy danych.");
-            }
-        }
+                policy
+                    .WithOrigins("http://localhost:5173", "http://localhost:5174")
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
+            });
+        });
 
-        private static void InitializeSeedData(WebApplication app)
+        DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+
+        return builder.Build();
+    }
+
+    private static void ApplyAutomaticMigrations(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
         {
-            using var scope = app.Services.CreateScope();
-            var services = scope.ServiceProvider;
-
-            try
-            {
-                var context = services.GetRequiredService<SklepDbContext>();
-                SeedData.Initialize(context);
-            }
-            catch (Exception ex)
-            {
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
-            }
+            var context = services.GetRequiredService<SklepDbContext>();
+            context.Database.Migrate();
         }
-
-        private static void ConfigureEnvironment(WebApplication app)
+        catch (Exception ex)
         {
-            if (!app.Environment.IsDevelopment())
-            {
-                app.UseExceptionHandler("/error");
-                app.UseHsts();
-            }
-            else
-            {
-                app.MapOpenApi();
-            }
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Wystąpił błąd podczas migracji bazy danych.");
         }
+    }
 
-        private static void ConfigureHttpPipeline(WebApplication app)
+    private static void InitializeSeedData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
         {
-            app.UseRequestLocalization();
-
-            var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
-
-            if (!runningInContainer)
-            {
-                app.UseHttpsRedirection();
-            }
-
-            app.UseCors("ReactFrontend");
-
-            app.UseAuthorization();
-
-            app.MapControllers();
+            var context = services.GetRequiredService<SklepDbContext>();
+            SeedData.Initialize(context);
         }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
+        }
+    }
+
+    private static async Task InitializeIdentityData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
+        {
+            var userManager = services.GetRequiredService<UserManager<User>>();
+            var roleManager = services.GetRequiredService<RoleManager<Role>>();
+            await IdentitySeedData.InitializeAsync(userManager, roleManager);
+        }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji ról i użytkowników Identity.");
+        }
+    }
+
+    private static void ConfigureEnvironment(WebApplication app)
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseExceptionHandler("/error");
+            app.UseHsts();
+        }
+        else
+        {
+            app.MapOpenApi();
+
+            app.UseSwaggerUI(options =>
+            {
+                options.SwaggerEndpoint("/openapi/v1.json", "Sklep.Intranet v1");
+            });
+        }
+    }
+
+    private static void ConfigureHttpPipeline(WebApplication app)
+    {
+        app.UseRequestLocalization();
+
+        var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
+
+        if (!runningInContainer)
+        {
+            app.UseHttpsRedirection();
+        }
+
+        app.UseCors("ReactFrontend");
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapControllers();
     }
 }

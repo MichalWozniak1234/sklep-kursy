@@ -1,31 +1,32 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Categories;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class CategoriesController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class CategoriesController : IntranetBaseController
 {
-    private readonly ICategoryService _categoryService;
+    private readonly Lazy<ICategoryService> _categoryService;
 
-    public CategoriesController(ICategoryService categoryService)
+    public CategoriesController(IServiceProvider serviceProvider)
     {
-        _categoryService = categoryService;
+        _categoryService = serviceProvider.GetRequiredService<Lazy<ICategoryService>>();
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var categories = await _categoryService.GetAllCategories();
+        var categories = await _categoryService.Value.GetAllCategories();
         return Ok(categories);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var category = await _categoryService.GetCategory(id);
+        var category = await _categoryService.Value.GetCategory(id);
 
         if (category is null)
         {
@@ -35,13 +36,15 @@ public class CategoriesController : ControllerBase
         return Ok(category);
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
-        await _categoryService.CreateCategory(request);
+        await _categoryService.Value.CreateCategory(request);
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCategoryRequest request)
     {
@@ -50,16 +53,17 @@ public class CategoriesController : ControllerBase
             return BadRequest();
         }
 
-        await _categoryService.UpdateCategory(request);
+        await _categoryService.Value.UpdateCategory(request);
         return Ok();
     }
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
         try
         {
-            await _categoryService.DeleteCategory(id);
+            await _categoryService.Value.DeleteCategory(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

@@ -1,60 +1,25 @@
-using Microsoft.EntityFrameworkCore;
-using Sklep.Data.Data;
+using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.OrderItems;
-using Sklep.Services.Abstrakcja;
 
-namespace Sklep.Services.Services
+namespace Sklep.Services.Services;
+
+public class OrderItemService : IOrderItemService
 {
-    public class OrderItemService : BaseService, IOrderItemService
+    private readonly IOrderItemRepository _orderItemRepository;
+
+    public OrderItemService(IOrderItemRepository orderItemRepository)
     {
-        public OrderItemService(SklepDbContext context)
-            : base(context)
-        {
-        }
+        _orderItemRepository = orderItemRepository;
+    }
 
-        public async Task<IList<OrderItemDto>> GetAllOrderItems()
-        {
-            var items = await _context.OrderItems
-                .AsNoTracking()
-                .Where(item => !item.IsDeleted)
-                .Include(item => item.Order)
-                .Include(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
-                .OrderByDescending(item => item.Id)
-                .ToListAsync();
+    public async Task<IList<OrderItemDto>> GetAllOrderItems()
+    {
+        return await _orderItemRepository.GetAllAsync();
+    }
 
-            return items.Select(MapOrderItemDto).ToList();
-        }
-
-        public async Task<OrderItemDto?> GetOrderItem(int id)
-        {
-            var item = await _context.OrderItems
-                .AsNoTracking()
-                .Where(item => !item.IsDeleted && item.Id == id)
-                .Include(item => item.Order)
-                .Include(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
-                .FirstOrDefaultAsync();
-
-            return item is null ? null : MapOrderItemDto(item);
-        }
-
-        private static OrderItemDto MapOrderItemDto(Data.Data.Sklep.OrderItem item)
-        {
-            return new OrderItemDto
-            {
-                Id = item.Id,
-                OrderId = item.OrderId,
-                OrderNumber = item.Order?.OrderNumber ?? string.Empty,
-                CourseEditionId = item.CourseEditionId,
-                CourseCode = item.CourseCodeSnapshot,
-                CourseTitle = item.CourseTitleSnapshot,
-                SemesterName = item.SemesterNameSnapshot,
-                MainLecturerFullName = item.MainLecturerSnapshot,
-                Quantity = item.Quantity,
-                UnitPrice = item.UnitPrice,
-                LineTotal = item.LineTotal,
-                EnrollmentCount = item.Enrollments.Count
-            };
-        }
+    public async Task<OrderItemDto?> GetOrderItem(int id)
+    {
+        return await _orderItemRepository.GetByIdAsync(id);
     }
 }

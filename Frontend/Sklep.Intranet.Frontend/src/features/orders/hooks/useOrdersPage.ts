@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import { courseEditionApi } from "@/features/course-editions/api/courseEditionApi";
-import type { CourseEdition } from "@/features/course-editions/types/courseEdition";
+import type { Buyer } from "@/features/buyers/types/buyer";
+import { courseApi } from "@/features/courses/api/courseApi";
+import type { Course } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationResult,
@@ -22,7 +24,6 @@ import {
   type OrderFormState,
   type OrderSortKey,
 } from "@/features/orders/types/orderForm";
-import type { Buyer } from "@/features/buyers/types/buyer";
 import type { Order } from "@/features/orders/types/order";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
@@ -40,7 +41,7 @@ const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => 
 export function useOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [courseEditions, setCourseEditions] = useState<CourseEdition[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
   const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);
@@ -48,6 +49,7 @@ export function useOrdersPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [isEditModeEnabled, setIsEditModeEnabled] = useState(false);
 
   const {
     formState,
@@ -67,15 +69,14 @@ export function useOrdersPage() {
   const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
   const { isSaving: isUpdatingStatus, executeCrudAction: executeStatusAction } =
     useCrudActions(setErrorMessage);
+  const isAdmin = useMemo(() => {
+    const storedSession = loadStoredAuthSession();
+    return storedSession?.user.roles.includes("Admin") ?? false;
+  }, []);
 
   const filterOrder = useCallback(
     (order: Order) => {
-      const haystack = [
-        order.orderNumber,
-        order.buyerFullName,
-        order.buyerEmail,
-        order.statusLabel,
-      ]
+      const haystack = [order.orderNumber, order.buyerFullName, order.buyerEmail, order.statusLabel]
         .join(" ")
         .toLowerCase();
       const matchesText = haystack.includes(searchText.toLowerCase());
@@ -112,7 +113,7 @@ export function useOrdersPage() {
       return data;
     } catch (error) {
       console.error("Error while loading orders:", error);
-      setErrorMessage("Nie udało się pobrać zamówień z API.");
+      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
       return [];
     } finally {
       setIsLoading(false);
@@ -120,23 +121,23 @@ export function useOrdersPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [buyersResult, courseEditionsResult] = await Promise.allSettled([
+    const [buyersResult, coursesResult] = await Promise.allSettled([
       buyerApi.getAllBuyers(),
-      courseEditionApi.getAllCourseEditions(),
+      courseApi.getAllCourses(),
     ]);
 
     if (buyersResult.status === "fulfilled") {
       setBuyers(buyersResult.value);
     } else {
       console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udało się pobrać kupujących z API.");
+      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
     }
 
-    if (courseEditionsResult.status === "fulfilled") {
-      setCourseEditions(courseEditionsResult.value);
+    if (coursesResult.status === "fulfilled") {
+      setCourses(coursesResult.value);
     } else {
-      console.error("Error while loading course editions:", courseEditionsResult.reason);
-      setErrorMessage("Nie udało się pobrać wydań kursów z API.");
+      console.error("Error while loading courses:", coursesResult.reason);
+      setErrorMessage("Nie udalo sie pobrac kursow z API.");
     }
   }, []);
 
@@ -152,6 +153,7 @@ export function useOrdersPage() {
           ...currentFormState,
           [field]: value,
         };
+
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getOrderValidationResult(nextFormState);
           setValidationErrors(validationResult.fieldErrors);
@@ -173,6 +175,7 @@ export function useOrdersPage() {
             itemIndex === index ? { ...item, [field]: value } : item
           ),
         };
+
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getOrderValidationResult(nextFormState);
           setValidationErrors(validationResult.fieldErrors);
@@ -186,28 +189,46 @@ export function useOrdersPage() {
   );
 
   const handleAddItem = useCallback(() => {
-    setFormState((currentFormState) => ({
-      ...currentFormState,
-      items: [...currentFormState.items, createEmptyOrderItemFormState()],
-    }));
-  }, [setFormState]);
+    setFormState((currentFormState) => {
+      const nextFormState = {
+        ...currentFormState,
+        items: [...currentFormState.items, createEmptyOrderItemFormState()],
+      };
+
+      if (Object.keys(validationErrors).length > 0) {
+        const validationResult = getOrderValidationResult(nextFormState);
+        setValidationErrors(validationResult.fieldErrors);
+        setErrorMessage(validationResult.message);
+      }
+
+      return nextFormState;
+    });
+  }, [setFormState, validationErrors]);
 
   const handleRemoveItem = useCallback(
     (index: number) => {
-      setFormState((currentFormState) => ({
-        ...currentFormState,
-        items:
-          currentFormState.items.length === 1
-            ? currentFormState.items
-            : currentFormState.items.filter((_, itemIndex) => itemIndex !== index),
-      }));
+      setFormState((currentFormState) => {
+        const nextFormState = {
+          ...currentFormState,
+          items: currentFormState.items.filter((_, itemIndex) => itemIndex !== index),
+        };
+
+        if (Object.keys(validationErrors).length > 0) {
+          const validationResult = getOrderValidationResult(nextFormState);
+          setValidationErrors(validationResult.fieldErrors);
+          setErrorMessage(validationResult.message);
+        }
+
+        return nextFormState;
+      });
     },
-    [setFormState]
+    [setFormState, validationErrors]
   );
 
   const handleSelectOrder = useCallback(
     (order: Order) => {
       setValidationErrors({});
+      setIsEditModeEnabled(false);
       selectEntity(order);
     },
     [selectEntity]
@@ -215,13 +236,16 @@ export function useOrdersPage() {
 
   const handleCreate = useCallback(() => {
     setValidationErrors({});
+    setIsEditModeEnabled(false);
     resetSelection(true);
     setFormState(createEmptyOrderFormState());
   }, [resetSelection, setFormState]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
+    setIsEditModeEnabled(false);
     const restoredOrder = restoreFormState(orders);
+
     if (!restoredOrder) {
       setFormState(createEmptyOrderFormState());
     }
@@ -229,8 +253,7 @@ export function useOrdersPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getOrderValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdOrderSnapshot = isCreating ? toCreateOrderRequest(formState) : null;
+    const createdOrderSnapshot = formState.id === null ? toCreateOrderRequest(formState) : null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -242,16 +265,17 @@ export function useOrdersPage() {
       action:
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
-          : async () => orderApi.updateOrder(toUpdateOrderRequest(formState)),
-      errorMessage: "Nie udało się zapisać zamówienia.",
+          : async () => orderApi.updateOrder(toUpdateOrderRequest(formState, isEditModeEnabled)),
+      errorMessage: "Nie udalo sie zapisac zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udało się zapisać zamówienia."),
+        getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
       logLabel: "saving order",
-      successMessage: "zapisano pomyślnie",
+      successMessage: "zapisano pomyslnie",
     });
 
     if (wasSaved) {
       setValidationErrors({});
+      setIsEditModeEnabled(false);
       const loadedOrders = await loadOrders();
 
       if (createdOrderSnapshot) {
@@ -266,10 +290,7 @@ export function useOrdersPage() {
             order.items.length === createdOrderSnapshot.items.length &&
             order.items.every((item, index) => {
               const createdItem = createdOrderSnapshot.items[index];
-              return (
-                item.courseEditionId === createdItem.courseEditionId &&
-                item.quantity === createdItem.quantity
-              );
+              return item.courseId === createdItem.courseId;
             })
         );
 
@@ -278,7 +299,7 @@ export function useOrdersPage() {
         }
       }
     }
-  }, [executeCrudAction, formState, loadOrders, selectEntity]);
+  }, [executeCrudAction, formState, isEditModeEnabled, loadOrders, selectEntity]);
 
   const handleUpdateStatus = useCallback(async () => {
     if (formState.id === null) {
@@ -287,12 +308,9 @@ export function useOrdersPage() {
 
     const wasUpdated = await executeStatusAction({
       action: async () => orderApi.updateOrderStatus(toUpdateOrderStatusRequest(formState)),
-      errorMessage: "Nie udało się zaktualizować statusu zamówienia.",
+      errorMessage: "Nie udalo sie zaktualizowac statusu zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(
-          error,
-          "Nie udało się zaktualizować statusu zamówienia."
-        ),
+        getOrdersApiErrorMessage(error, "Nie udalo sie zaktualizowac statusu zamowienia."),
       logLabel: "updating order status",
     });
 
@@ -306,16 +324,16 @@ export function useOrdersPage() {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunąć to zamówieńie?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunac to zamowienie?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => orderApi.deleteOrder(formState.id!),
-      errorMessage: "Nie udało się usunąć zamówienia.",
+      errorMessage: "Nie udalo sie usunac zamowienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udało się usunąć zamówienia."),
+        getOrdersApiErrorMessage(error, "Nie udalo sie usunac zamowienia."),
       logLabel: "deleting order",
     });
 
@@ -329,30 +347,69 @@ export function useOrdersPage() {
     [orders, selectedId]
   );
   const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
-  const isEditingLocked = formState.id !== null && hasPayments;
+  const hasLockedEnrollments = useMemo(
+    () => selectedOrder?.items.some((item) => item.enrollmentCount > 0) ?? false,
+    [selectedOrder]
+  );
+  const alreadyPurchasedCourseIds = useMemo(() => {
+    const buyerProfileId = Number(formState.buyerProfileId);
+    if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
+      return [];
+    }
+
+    return Array.from(
+      new Set(
+        orders
+          .filter(
+            (order) =>
+              order.buyerProfileId === buyerProfileId &&
+              order.id !== formState.id &&
+              (order.status === 2 || order.status === 5)
+          )
+          .flatMap((order) => order.items.map((item) => item.courseId))
+      )
+    );
+  }, [formState.buyerProfileId, formState.id, orders]);
+
+  const canEnableEditMode = isAdmin && formState.id !== null;
+  const isReadOnly = formState.id !== null && !isCreating && !isEditModeEnabled;
+
+  const handleEnableEditMode = useCallback(() => {
+    if (!canEnableEditMode) {
+      return;
+    }
+
+    setIsEditModeEnabled(true);
+  }, [canEnableEditMode]);
 
   return {
+    alreadyPurchasedCourseIds,
     buyers,
     buyerFilter,
-    courseEditions,
+    canEnableEditMode,
+    courses,
     errorMessage,
-    successMessage,
     filteredOrders,
     formState,
     handleAddItem,
     handleCancel,
     handleCreate,
     handleDelete,
+    handleEnableEditMode,
     handleRemoveItem,
     handleSave,
     handleSelectOrder,
     handleSortChange,
     handleUpdateStatus,
     isCreating,
-    isEditingLocked,
+    isEditModeEnabled,
     isLoading,
+    isReadOnly,
     isSaving,
     isUpdatingStatus,
+    hasLockedEnrollments,
+    hasPayments,
+    isAdmin,
     loadOrders,
     searchText,
     selectedOrder,
@@ -363,6 +420,7 @@ export function useOrdersPage() {
     sortDirection,
     sortKey,
     statusFilter,
+    successMessage,
     updateField,
     updateItemField,
     validationErrors,

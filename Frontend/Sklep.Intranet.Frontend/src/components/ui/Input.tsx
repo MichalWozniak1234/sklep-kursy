@@ -4,6 +4,7 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChan
   label?: string;
   containerClassName?: string;
   error?: string;
+  hideErrorMessage?: boolean;
   onValueChange?: (value: string) => void;
 }
 
@@ -12,6 +13,7 @@ export default function Input({
   id,
   containerClassName,
   error,
+  hideErrorMessage = false,
   onValueChange,
   className,
   ...props
@@ -40,7 +42,7 @@ export default function Input({
     <div className={classes}>
       <label htmlFor={id}>{label}</label>
       {input}
-      {error ? <span className="field-error">{error}</span> : null}
+      {error && !hideErrorMessage ? <span className="field-error">{error}</span> : null}
     </div>
   );
 }

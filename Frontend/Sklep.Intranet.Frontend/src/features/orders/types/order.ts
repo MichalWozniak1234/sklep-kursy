@@ -1,13 +1,14 @@
 export interface OrderItem {
   id: number;
-  courseEditionId: number;
+  courseId: number;
   courseCode: string;
   courseTitle: string;
   semesterName: string;
-  mainLecturerFullName: string;
+  lecturerFullName: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  enrollmentCount: number;
 }
 
 export interface Order {
@@ -30,7 +31,7 @@ export interface Order {
 }
 
 export interface OrderItemRequest {
-  courseEditionId: number;
+  courseId: number;
   quantity: number;
 }
 
@@ -46,4 +47,5 @@ export interface CreateOrderRequest {
 
 export interface UpdateOrderRequest extends CreateOrderRequest {
   id: number;
+  forceEdit: boolean;
 }

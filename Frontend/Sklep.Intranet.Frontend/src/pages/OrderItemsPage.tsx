@@ -10,15 +10,15 @@ export default function OrderItemsPage() {
   return (
     <AdminPageLayout
       errorMessage={orderItemPage.errorMessage}
-      detailsTitle="Szczegóły pozycji"
-      listTitle="Pozycje zamówień"
+      detailsTitle="Szczegoly pozycji"
+      listTitle="Pozycje zamowien"
       filters={
         <OrderItemFilters
           searchText={orderItemPage.searchText}
           onSearchTextChange={orderItemPage.setSearchText}
-          courseEditionId={orderItemPage.courseEditionFilter}
-          onCourseEditionIdChange={orderItemPage.setCourseEditionFilter}
-          courseEditions={orderItemPage.courseEditions}
+          courseId={orderItemPage.courseFilter}
+          onCourseIdChange={orderItemPage.setCourseFilter}
+          courses={orderItemPage.courses}
           onRefresh={() => void orderItemPage.loadOrderItems()}
         />
       }
@@ -35,7 +35,7 @@ export default function OrderItemsPage() {
       }
       details={
         <OrderItemForm
-          selectedCourseEdition={orderItemPage.selectedCourseEdition}
+          selectedCourse={orderItemPage.selectedCourse}
           selectedOrder={orderItemPage.selectedOrder}
           selectedOrderItem={orderItemPage.selectedOrderItem}
         />

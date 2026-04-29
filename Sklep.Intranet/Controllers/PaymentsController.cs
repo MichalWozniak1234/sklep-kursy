@@ -1,11 +1,12 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 
 namespace Sklep.Intranet.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public class PaymentsController : ControllerBase
+[Authorize(Roles = RoleNames.Backoffice)]
+public class PaymentsController : IntranetBaseController
 {
     private readonly IPaymentService _paymentService;
 

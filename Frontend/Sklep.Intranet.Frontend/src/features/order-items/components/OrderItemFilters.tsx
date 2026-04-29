@@ -1,73 +1,66 @@
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import CourseEditionFilterModal from "@/features/course-editions/components/CourseEditionFilterModal";
-import {
-  formatCourseEditionOptionLabel,
-  type CourseEdition,
-} from "@/features/course-editions/types/courseEdition";
+import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
+import { formatCourseOptionLabel, type Course } from "@/features/courses/types/course";
 
 interface OrderItemFiltersProps {
-  courseEditionId: string;
-  courseEditions: CourseEdition[];
-  onCourseEditionIdChange: (value: string) => void;
+  courseId: string;
+  courses: Course[];
+  onCourseIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   searchText: string;
 }
 
 export default function OrderItemFilters({
-  courseEditionId,
-  courseEditions,
-  onCourseEditionIdChange,
+  courseId,
+  courses,
+  onCourseIdChange,
   onRefresh,
   onSearchTextChange,
   searchText,
 }: OrderItemFiltersProps) {
-  const [isCourseEditionModalOpen, setIsCourseEditionModalOpen] = useState(false);
-  const selectedCourseEdition =
-    courseEditions.find((courseEdition) => String(courseEdition.id) === courseEditionId) ??
-    null;
+  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const selectedCourse = courses.find((course) => String(course.id) === courseId) ?? null;
 
   return (
     <>
       <div className="filters-stack">
-        <div className="filters-grid filters-grid-courses">
+        <div className="filters-grid filters-grid-subjects">
           <Input
             containerClassName="field-wide"
             id="orderItemSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamówienia, kod kursu, nazwa kursu..."
+            placeholder="Numer zamowienia, kod kursu, nazwa kursu..."
             value={searchText}
           />
 
           <div className="field">
-            <label htmlFor="orderItemCourseEditionIdTrigger">Wydanie kursu</label>
+            <label htmlFor="orderItemCourseIdTrigger">Kurs</label>
             <button
               className="field-trigger-button"
-              id="orderItemCourseEditionIdTrigger"
-              onClick={() => setIsCourseEditionModalOpen(true)}
+              id="orderItemCourseIdTrigger"
+              onClick={() => setIsCourseModalOpen(true)}
               type="button"
             >
-              {selectedCourseEdition
-                ? formatCourseEditionOptionLabel(selectedCourseEdition)
-                : "Wszystkie"}
+              {selectedCourse ? formatCourseOptionLabel(selectedCourse) : "Wszystkie"}
             </button>
           </div>
         </div>
 
         <div className="actions-row actions-row-end">
-          <Button onClick={onRefresh}>Odśwież</Button>
+          <Button onClick={onRefresh}>Odswiez</Button>
         </div>
       </div>
 
-      <CourseEditionFilterModal
-        courseEditions={courseEditions}
-        isOpen={isCourseEditionModalOpen}
-        onClose={() => setIsCourseEditionModalOpen(false)}
-        onSelectCourseEditionId={onCourseEditionIdChange}
-        selectedCourseEditionId={courseEditionId}
+      <CourseFilterModal
+        courses={courses}
+        isOpen={isCourseModalOpen}
+        onClose={() => setIsCourseModalOpen(false)}
+        onSelectCourseId={onCourseIdChange}
+        selectedCourseId={courseId}
       />
     </>
   );

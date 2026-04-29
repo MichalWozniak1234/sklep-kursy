@@ -1,0 +1,298 @@
+using Microsoft.EntityFrameworkCore;
+using Sklep.Data.Data;
+using Sklep.Data.Data.Sklep;
+using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Interfaces.Repositories;
+using Sklep.Models.DTO.Subject;
+using Sklep.Models.Requests.Subject;
+
+namespace Sklep.Infrastructure.Repositories;
+
+public class SubjectRepository : BaseRepository, ISubjectRepository
+{
+    public SubjectRepository(SklepDbContext context) : base(context) { }
+
+    public async Task<IList<SubjectDto>> GetAllAsync()
+    {
+        return await Context.Subjects
+            .AsNoTracking()
+            .Select(subject => new SubjectDto
+            {
+                Id = subject.Id,
+                Code = subject.Code,
+                Title = subject.Title,
+                Description = subject.Description,
+                CategoryId = subject.CategoryId,
+                CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
+                Deliveries = subject.Deliveries
+                    .OrderBy(delivery => delivery.SortOrder)
+                    .Select(delivery => new SubjectDeliveryDto
+                    {
+                        Id = delivery.Id,
+                        CourseDeliveryFormId = delivery.CourseDeliveryFormId,
+                        CourseDeliveryFormName = delivery.CourseDeliveryForm != null
+                            ? delivery.CourseDeliveryForm.Name
+                            : string.Empty,
+                        DurationMinutes = delivery.DurationMinutes,
+                        SortOrder = delivery.SortOrder
+                    })
+                    .ToList(),
+                TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
+                CourseCount = subject.Courses.Count(course => !course.IsDeleted),
+                ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
+            })
+            .ToListAsync();
+    }
+
+    public async Task<SubjectDto?> GetByIdAsync(int id)
+    {
+        return await Context.Subjects
+            .AsNoTracking()
+            .Where(subject => subject.Id == id)
+            .Select(subject => new SubjectDto
+            {
+                Id = subject.Id,
+                Code = subject.Code,
+                Title = subject.Title,
+                Description = subject.Description,
+                CategoryId = subject.CategoryId,
+                CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
+                Deliveries = subject.Deliveries
+                    .OrderBy(delivery => delivery.SortOrder)
+                    .Select(delivery => new SubjectDeliveryDto
+                    {
+                        Id = delivery.Id,
+                        CourseDeliveryFormId = delivery.CourseDeliveryFormId,
+                        CourseDeliveryFormName = delivery.CourseDeliveryForm != null
+                            ? delivery.CourseDeliveryForm.Name
+                            : string.Empty,
+                        DurationMinutes = delivery.DurationMinutes,
+                        SortOrder = delivery.SortOrder
+                    })
+                    .ToList(),
+                TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
+                CourseCount = subject.Courses.Count(course => !course.IsDeleted),
+                ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
+            })
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task CreateAsync(CreateSubjectRequest request)
+    {
+        await ValidateRequestAsync(
+            request.Code,
+            request.Title,
+            request.CategoryId,
+            request.Deliveries);
+
+        var subject = new Subject
+        {
+            Code = request.Code.Trim(),
+            Title = request.Title.Trim(),
+            Description = request.Description.Trim(),
+            CategoryId = request.CategoryId
+        };
+
+        ApplyDeliveries(subject, request.Deliveries);
+        Context.Subjects.Add(subject);
+        await Context.SaveChangesAsync();
+    }
+
+    public async Task UpdateAsync(UpdateSubjectRequest request)
+    {
+        await ValidateRequestAsync(
+            request.Code,
+            request.Title,
+            request.CategoryId,
+            request.Deliveries,
+            request.Id);
+
+        var subjectFromDb = await Context.Subjects
+            .Include(subject => subject.Deliveries)
+            .FirstOrDefaultAsync(subject => subject.Id == request.Id);
+
+        if (subjectFromDb is null)
+        {
+            return;
+        }
+
+        subjectFromDb.Code = request.Code.Trim();
+        subjectFromDb.Title = request.Title.Trim();
+        subjectFromDb.Description = request.Description.Trim();
+        subjectFromDb.CategoryId = request.CategoryId;
+        ApplyDeliveries(subjectFromDb, request.Deliveries);
+
+        await Context.SaveChangesAsync();
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        var subject = await Context.Subjects
+            .FirstOrDefaultAsync(item => item.Id == id);
+
+        if (subject is null)
+        {
+            return;
+        }
+
+        var hasCourses = await Context.Courses
+            .AnyAsync(course => course.SubjectId == id && !course.IsDeleted);
+
+        if (hasCourses)
+        {
+            throw new InvalidOperationException(
+                "Nie można usunąć przedmiotu, który posiada przypisane kursy.");
+        }
+
+        subject.IsDeleted = true;
+
+        foreach (var delivery in await Context.SubjectDeliveries
+                     .Where(item => item.SubjectId == id)
+                     .ToListAsync())
+        {
+            delivery.IsDeleted = true;
+        }
+
+        await Context.SaveChangesAsync();
+    }
+
+    private async Task ValidateRequestAsync(
+        string code,
+        string title,
+        int categoryId,
+        IList<SubjectDeliveryRequest> deliveries,
+        int? subjectId = null)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new InvalidOperationException("Kod przedmiotu jest wymagany.");
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new InvalidOperationException("Nazwa przedmiotu jest wymagana.");
+        }
+
+        if (categoryId <= 0)
+        {
+            throw new InvalidOperationException("Kategoria przedmiotu jest wymagana.");
+        }
+
+        if (deliveries.Count == 0)
+        {
+            throw new InvalidOperationException("Dodaj przynajmniej jedna forme realizacji przedmiotu.");
+        }
+
+        if (deliveries.Any(delivery => delivery.CourseDeliveryFormId <= 0))
+        {
+            throw new InvalidOperationException("Jedna z form realizacji jest nieprawidlowa.");
+        }
+
+        if (deliveries.Any(delivery => delivery.DurationMinutes <= 0))
+        {
+            throw new InvalidOperationException("Kazda forma realizacji musi miec dodatnia liczbe minut.");
+        }
+
+        var distinctDeliveryFormIds = deliveries
+            .Select(delivery => delivery.CourseDeliveryFormId)
+            .Distinct()
+            .ToList();
+
+        if (distinctDeliveryFormIds.Count != deliveries.Count)
+        {
+            throw new InvalidOperationException("Ta sama forma realizacji moze wystapic tylko raz w przedmiocie.");
+        }
+
+        var categoryExists = await Context.Categories
+            .AnyAsync(category => category.Id == categoryId && !category.IsDeleted);
+
+        if (!categoryExists)
+        {
+            throw new InvalidOperationException("Wybrana kategoria nie istnieje.");
+        }
+
+        var existingDeliveryFormsCount = await Context.CourseDeliveryForms
+            .CountAsync(form => distinctDeliveryFormIds.Contains(form.Id) && !form.IsDeleted);
+
+        if (existingDeliveryFormsCount != distinctDeliveryFormIds.Count)
+        {
+            throw new InvalidOperationException("Jedna z wybranych form realizacji nie istnieje.");
+        }
+
+        var normalizedCode = code.Trim();
+        var codeExists = await Context.Subjects
+            .AnyAsync(subject =>
+                subject.Code == normalizedCode &&
+                !subject.IsDeleted &&
+                (!subjectId.HasValue || subject.Id != subjectId.Value));
+
+        if (codeExists)
+        {
+            throw new InvalidOperationException("Kod przedmiotu musi byc unikalny.");
+        }
+
+        if (subjectId.HasValue)
+        {
+            var requestedDeliveryIds = deliveries
+                .Where(delivery => delivery.Id.HasValue)
+                .Select(delivery => delivery.Id!.Value)
+                .Distinct()
+                .ToList();
+
+            if (requestedDeliveryIds.Count > 0)
+            {
+                var existingDeliveryIds = await Context.SubjectDeliveries
+                    .Where(delivery => delivery.SubjectId == subjectId.Value && requestedDeliveryIds.Contains(delivery.Id))
+                    .Select(delivery => delivery.Id)
+                    .ToListAsync();
+
+                if (existingDeliveryIds.Count != requestedDeliveryIds.Count)
+                {
+                    throw new InvalidOperationException("Jedna z form realizacji nie nalezy do edytowanego przedmiotu.");
+                }
+            }
+        }
+    }
+
+    private static void ApplyDeliveries(Subject subject, IEnumerable<SubjectDeliveryRequest> deliveries)
+    {
+        var normalizedDeliveries = deliveries
+            .OrderBy(delivery => delivery.SortOrder)
+            .Select((delivery, index) => new
+            {
+                delivery.Id,
+                delivery.CourseDeliveryFormId,
+                delivery.DurationMinutes,
+                SortOrder = index + 1
+            })
+            .ToList();
+
+        var existingDeliveries = subject.Deliveries.ToDictionary(delivery => delivery.Id);
+        var retainedDeliveryIds = new HashSet<int>();
+
+        foreach (var delivery in normalizedDeliveries)
+        {
+            if (delivery.Id.HasValue && existingDeliveries.TryGetValue(delivery.Id.Value, out var existingDelivery))
+            {
+                existingDelivery.CourseDeliveryFormId = delivery.CourseDeliveryFormId;
+                existingDelivery.DurationMinutes = delivery.DurationMinutes;
+                existingDelivery.SortOrder = delivery.SortOrder;
+                existingDelivery.IsDeleted = false;
+                retainedDeliveryIds.Add(existingDelivery.Id);
+                continue;
+            }
+
+            subject.Deliveries.Add(new SubjectDelivery
+            {
+                CourseDeliveryFormId = delivery.CourseDeliveryFormId,
+                DurationMinutes = delivery.DurationMinutes,
+                SortOrder = delivery.SortOrder
+            });
+        }
+
+        foreach (var existingDelivery in subject.Deliveries.Where(delivery => delivery.Id != 0 && !retainedDeliveryIds.Contains(delivery.Id)))
+        {
+            existingDelivery.IsDeleted = true;
+        }
+    }
+}

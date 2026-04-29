@@ -1,7 +1,7 @@
+import AdminPageLayout from "@/components/common/AdminPageLayout";
 import CourseFilters from "@/features/courses/components/CourseFilters";
 import CourseForm from "@/features/courses/components/CourseForm";
 import CourseTable from "@/features/courses/components/CourseTable";
-import AdminPageLayout from "@/components/common/AdminPageLayout";
 import { useCoursesPage } from "@/features/courses/hooks/useCoursesPage";
 
 export default function CoursesPage() {
@@ -15,21 +15,26 @@ export default function CoursesPage() {
       listTitle="Kursy"
       filters={
         <CourseFilters
-          searchText={coursePage.searchText}
+          activeFilter={coursePage.activeFilter}
+          subjects={coursePage.subjects}
           isCreateDisabled={coursePage.isSaving}
+          onActiveFilterChange={coursePage.setActiveFilter}
           onCreate={coursePage.handleCreate}
-          onSearchTextChange={coursePage.setSearchText}
-          selectedCategoryId={coursePage.selectedCategoryId}
-          onSelectedCategoryIdChange={coursePage.setSelectedCategoryId}
-          promotionFilter={coursePage.promotionFilter}
-          onPromotionFilterChange={coursePage.setPromotionFilter}
-          categories={coursePage.categories}
           onRefresh={() => void coursePage.loadCourses()}
+          onSearchTextChange={coursePage.setSearchText}
+          onSelectedSubjectIdChange={coursePage.setSelectedSubjectId}
+          onSelectedSemesterIdChange={coursePage.setSelectedSemesterId}
+          onSelectedStatusChange={coursePage.setSelectedStatus}
+          searchText={coursePage.searchText}
+          selectedSubjectId={coursePage.selectedSubjectId}
+          selectedSemesterId={coursePage.selectedSemesterId}
+          selectedStatus={coursePage.selectedStatus}
+          semesters={coursePage.semesters}
         />
       }
       list={
         <CourseTable
-          courses={coursePage.filteredCourses}
+          courses={coursePage.courses}
           isLoading={coursePage.isLoading}
           onSelectCourse={coursePage.onSelectCourse}
           onSortChange={coursePage.handleSortChange}
@@ -41,16 +46,19 @@ export default function CoursesPage() {
       details={
         <CourseForm
           activeTab={coursePage.activeTab}
-          categories={coursePage.categories}
+          subjects={coursePage.subjects}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
+          lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
           onTabChange={coursePage.setActiveTab}
+          onUpdateDeliveryField={coursePage.updateDeliveryField}
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
+          semesters={coursePage.semesters}
           validationErrors={coursePage.validationErrors}
         />
       }

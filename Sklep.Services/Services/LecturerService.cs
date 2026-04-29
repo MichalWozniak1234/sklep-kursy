@@ -1,145 +1,71 @@
-using Microsoft.EntityFrameworkCore;
-using Sklep.Data.Data;
-using Sklep.Data.Data.Sklep;
+using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Lecturers;
 using Sklep.Models.Requests.Lecturers;
-using Sklep.Services.Abstrakcja;
+using System.Text.RegularExpressions;
 
-namespace Sklep.Services.Services
+namespace Sklep.Services.Services;
+
+public class LecturerService : ILecturerService
 {
-    public class LecturerService : BaseService, ILecturerService
+    private readonly ILecturerRepository _lecturerRepository;
+    private static readonly Regex EmailRegex =
+        new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$", RegexOptions.Compiled);
+    private static readonly Regex PhoneRegex =
+        new(@"^[+]?[\d\s().-]{5,}$", RegexOptions.Compiled);
+
+    public LecturerService(ILecturerRepository lecturerRepository)
     {
-        public LecturerService(SklepDbContext context)
-            : base(context)
+        _lecturerRepository = lecturerRepository;
+    }
+
+    public async Task<IList<LecturerDto>> GetAllLecturers()
+    {
+        return await _lecturerRepository.GetAllAsync();
+    }
+
+    public async Task<LecturerDto?> GetLecturer(int id)
+    {
+        return await _lecturerRepository.GetByIdAsync(id);
+    }
+
+    public async Task CreateLecturer(CreateLecturerRequest request)
+    {
+        ValidateContactData(request.Email, request.PhoneNumber);
+        await _lecturerRepository.CreateAsync(request);
+    }
+
+    public async Task UpdateLecturer(UpdateLecturerRequest request)
+    {
+        ValidateContactData(request.Email, request.PhoneNumber);
+        await _lecturerRepository.UpdateAsync(request);
+    }
+
+    public async Task DeleteLecturer(int id)
+    {
+        await _lecturerRepository.DeleteAsync(id);
+    }
+
+    private static void ValidateContactData(string? email, string? phoneNumber)
+    {
+        var emailTrimmed = email?.Trim() ?? string.Empty;
+        if (emailTrimmed.Length == 0)
         {
+            throw new ArgumentException("Uzupelnij adres e-mail prowadzacego.", nameof(email));
+        }
+        if (emailTrimmed.Length > 0 && !EmailRegex.IsMatch(emailTrimmed))
+        {
+            throw new ArgumentException("Adres e-mail ma nieprawidlowy format.", nameof(email));
         }
 
-        public async Task<IList<LecturerDto>> GetAllLecturers()
+        var phoneTrimmed = phoneNumber?.Trim() ?? string.Empty;
+        if (phoneTrimmed.Length == 0)
         {
-            return await _context.Lecturers
-                .AsNoTracking()
-                .Where(lecturer => !lecturer.IsDeleted)
-                .OrderBy(lecturer => lecturer.LastName)
-                .ThenBy(lecturer => lecturer.FirstName)
-                .Select(lecturer => new LecturerDto
-                {
-                    Id = lecturer.Id,
-                    TitlePrefix = lecturer.TitlePrefix,
-                    FirstName = lecturer.FirstName,
-                    LastName = lecturer.LastName,
-                    FullName = BuildLecturerFullName(
-                        lecturer.TitlePrefix,
-                        lecturer.FirstName,
-                        lecturer.LastName)
-                })
-                .ToListAsync();
+            throw new ArgumentException("Uzupelnij numer telefonu prowadzacego.", nameof(phoneNumber));
         }
-
-        public async Task<LecturerDto?> GetLecturer(int id)
+        if (phoneTrimmed.Length > 0 && !PhoneRegex.IsMatch(phoneTrimmed))
         {
-            return await _context.Lecturers
-                .AsNoTracking()
-                .Where(lecturer => !lecturer.IsDeleted && lecturer.Id == id)
-                .Select(lecturer => new LecturerDto
-                {
-                    Id = lecturer.Id,
-                    TitlePrefix = lecturer.TitlePrefix,
-                    FirstName = lecturer.FirstName,
-                    LastName = lecturer.LastName,
-                    FullName = BuildLecturerFullName(
-                        lecturer.TitlePrefix,
-                        lecturer.FirstName,
-                        lecturer.LastName)
-                })
-                .FirstOrDefaultAsync();
-        }
-
-        public async Task CreateLecturer(CreateLecturerRequest request)
-        {
-            var lecturer = new Lecturer
-            {
-                TitlePrefix = request.TitlePrefix.Trim(),
-                FirstName = request.FirstName.Trim(),
-                LastName = request.LastName.Trim(),
-                CreateDatetimeAt = DateTime.UtcNow,
-                IsDeleted = false
-            };
-
-            _context.Lecturers.Add(lecturer);
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task UpdateLecturer(UpdateLecturerRequest request)
-        {
-            var lecturerFromDb = await _context.Lecturers
-                .FirstOrDefaultAsync(lecturer => lecturer.Id == request.Id && !lecturer.IsDeleted);
-
-            if (lecturerFromDb is null)
-            {
-                return;
-            }
-
-            lecturerFromDb.TitlePrefix = request.TitlePrefix.Trim();
-            lecturerFromDb.FirstName = request.FirstName.Trim();
-            lecturerFromDb.LastName = request.LastName.Trim();
-            lecturerFromDb.EditDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task DeleteLecturer(int id)
-        {
-            var lecturer = await _context.Lecturers
-                .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
-
-            if (lecturer is null)
-            {
-                return;
-            }
-
-            var isAssignedToEdition = await _context.CourseEditionLecturers
-                .AnyAsync(item =>
-                    item.LecturerId == id &&
-                    !item.IsDeleted &&
-                    item.CourseEdition != null &&
-                    !item.CourseEdition.IsDeleted);
-
-            if (isAssignedToEdition)
-            {
-                throw new InvalidOperationException(
-                    "Nie można usunąć prowadzącego, który jest przypisany do wydań kursów.");
-            }
-
-            var isAssignedToMeeting = await _context.CourseMeetings
-                .AnyAsync(item =>
-                    item.LecturerId == id &&
-                    !item.IsDeleted &&
-                    item.CourseEdition != null &&
-                    !item.CourseEdition.IsDeleted);
-
-            if (isAssignedToMeeting)
-            {
-                throw new InvalidOperationException(
-                    "Nie można usunąć prowadzącego, który jest przypisany do harmonogramu.");
-            }
-
-            lecturer.IsDeleted = true;
-            lecturer.DeleteDatetimeAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-        }
-
-        private static string BuildLecturerFullName(
-            string? titlePrefix,
-            string? firstName,
-            string? lastName)
-        {
-            return string.Join(
-                " ",
-                new[] { titlePrefix, firstName, lastName }
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => value!.Trim()));
+            throw new ArgumentException("Numer telefonu ma nieprawidlowy format.", nameof(phoneNumber));
         }
     }
 }

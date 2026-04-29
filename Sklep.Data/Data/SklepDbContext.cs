@@ -1,33 +1,123 @@
+using System.Linq.Expressions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Sklep.Data.Data.Abstrakcja;
+using Sklep.Data.Data.Audit;
+using Sklep.Data.Data.Security;
 using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Interfaces.Context;
 
 namespace Sklep.Data.Data;
 
-public class SklepDbContext : DbContext
+public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUserClaim<string>, UserRole, IdentityUserLogin<string>, IdentityRoleClaim<string>, IdentityUserToken<string>>
 {
-    public SklepDbContext(DbContextOptions<SklepDbContext> options) : base(options)
+    private static readonly HashSet<string> SensitiveAuditProperties =
+    [
+        nameof(IAuditableEntity.CreateDatetimeAt),
+        nameof(IAuditableEntity.CreatedByUserId),
+        nameof(IAuditableEntity.EditDatetimeAt),
+        nameof(IAuditableEntity.EditedByUserId),
+        nameof(IAuditableEntity.DeleteDatetimeAt),
+        nameof(IAuditableEntity.DeletedByUserId),
+        nameof(IdentityUser.PasswordHash),
+        nameof(IdentityUser.SecurityStamp),
+        nameof(IdentityUser.ConcurrencyStamp),
+        nameof(IdentityUser.NormalizedEmail),
+        nameof(IdentityUser.NormalizedUserName),
+        nameof(IdentityUser.TwoFactorEnabled),
+        nameof(IdentityUser.PhoneNumberConfirmed),
+        nameof(IdentityUser.AccessFailedCount),
+        nameof(IdentityUser.LockoutEnabled),
+        nameof(IdentityUser.LockoutEnd),
+        nameof(IdentityUserToken<string>.Value)
+    ];
+
+    private readonly ICurrentUserContext? _currentUserContext;
+
+    public SklepDbContext(DbContextOptions<SklepDbContext> options, ICurrentUserContext? currentUserContext = null)
+        : base(options)
     {
+        _currentUserContext = currentUserContext;
     }
 
+    public DbSet<Subject> Subjects => Set<Subject>();
+    public DbSet<SubjectDelivery> SubjectDeliveries => Set<SubjectDelivery>();
     public DbSet<Course> Courses => Set<Course>();
-    public DbSet<CourseEdition> CourseEditions => Set<CourseEdition>();
-    public DbSet<CourseEditionLecturer> CourseEditionLecturers => Set<CourseEditionLecturer>();
+    public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
+    public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
+    public DbSet<LecturerTitle> LecturerTitles => Set<LecturerTitle>();
     public DbSet<Semester> Semesters => Set<Semester>();
-    public DbSet<User> Users => Set<User>();
     public DbSet<BuyerProfile> BuyerProfiles => Set<BuyerProfile>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
+
+    public override int SaveChanges()
+    {
+        return SaveChangesAsync().GetAwaiter().GetResult();
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        return SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        return SaveChangesAsync(true, cancellationToken);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ChangeTracker.DetectChanges();
+
+        var utcNow = DateTime.UtcNow;
+        var actorUserId = _currentUserContext?.UserId;
+        var actorEmail = _currentUserContext?.Email;
+        var hasActiveTransaction = Database.CurrentTransaction is not null;
+
+        if (hasActiveTransaction)
+        {
+            var auditEntries = PrepareAuditEntries(utcNow, actorUserId);
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            await PersistAuditEntriesAsync(auditEntries, utcNow, actorUserId, actorEmail, cancellationToken);
+            return result;
+        }
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var auditEntries = PrepareAuditEntries(utcNow, actorUserId);
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            await PersistAuditEntriesAsync(auditEntries, utcNow, actorUserId, actorEmail, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return result;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<CourseEdition>()
-            .Property(courseEdition => courseEdition.Price)
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Course>()
+            .Property(course => course.Price)
             .HasPrecision(10, 2);
 
         modelBuilder.Entity<Order>()
@@ -58,25 +148,22 @@ public class SklepDbContext : DbContext
             .Property(enrollment => enrollment.ProgressPercentage)
             .HasPrecision(5, 2);
 
-        modelBuilder.Entity<User>()
-            .HasIndex(user => user.UserName)
-            .IsUnique();
-
-        modelBuilder.Entity<User>()
-            .HasIndex(user => user.Email)
-            .IsUnique();
-
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
+
+        modelBuilder.Entity<Subject>()
+            .HasIndex(subject => subject.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         modelBuilder.Entity<Course>()
             .HasIndex(course => course.Code)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasIndex(courseEdition => courseEdition.EditionCode)
+        modelBuilder.Entity<CourseDeliveryForm>()
+            .HasIndex(courseDeliveryForm => courseDeliveryForm.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -85,10 +172,45 @@ public class SklepDbContext : DbContext
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasIndex(assignment => new { assignment.CourseEditionId, assignment.RoleType })
+        modelBuilder.Entity<LecturerTitle>()
+            .HasIndex(lecturerTitle => lecturerTitle.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasIndex(courseDelivery => new
+            {
+                courseDelivery.CourseId,
+                courseDelivery.SortOrder
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<SubjectDelivery>()
+            .HasIndex(subjectDelivery => new
+            {
+                subjectDelivery.SubjectId,
+                subjectDelivery.SortOrder
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<User>()
+            .HasIndex(user => user.NormalizedUserName)
+            .HasDatabaseName("UserNameIndex")
+            .IsUnique()
+            .HasFilter("[NormalizedUserName] IS NOT NULL AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<User>()
+            .HasIndex(user => user.NormalizedEmail)
+            .HasDatabaseName("EmailIndex")
+            .HasFilter("[NormalizedEmail] IS NOT NULL AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<Role>()
+            .HasIndex(role => role.NormalizedName)
+            .HasDatabaseName("RoleNameIndex")
+            .IsUnique()
+            .HasFilter("[NormalizedName] IS NOT NULL AND [IsDeleted] = 0");
 
         modelBuilder.Entity<User>()
             .HasOne(user => user.BuyerProfile)
@@ -96,34 +218,82 @@ public class SklepDbContext : DbContext
             .HasForeignKey<BuyerProfile>(profile => profile.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasOne(courseEdition => courseEdition.Course)
-            .WithMany(course => course.Editions)
-            .HasForeignKey(courseEdition => courseEdition.CourseId)
+        modelBuilder.Entity<Subject>()
+            .HasOne(subject => subject.Category)
+            .WithMany(category => category.Subjects)
+            .HasForeignKey(subject => subject.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEdition>()
-            .HasOne(courseEdition => courseEdition.Semester)
-            .WithMany(semester => semester.CourseEditions)
-            .HasForeignKey(courseEdition => courseEdition.SemesterId)
+        modelBuilder.Entity<SubjectDelivery>()
+            .HasOne(subjectDelivery => subjectDelivery.Subject)
+            .WithMany(subject => subject.Deliveries)
+            .HasForeignKey(subjectDelivery => subjectDelivery.SubjectId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasOne(assignment => assignment.CourseEdition)
-            .WithMany(courseEdition => courseEdition.LecturerAssignments)
-            .HasForeignKey(assignment => assignment.CourseEditionId)
+        modelBuilder.Entity<SubjectDelivery>()
+            .HasOne(subjectDelivery => subjectDelivery.CourseDeliveryForm)
+            .WithMany()
+            .HasForeignKey(subjectDelivery => subjectDelivery.CourseDeliveryFormId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseEditionLecturer>()
-            .HasOne(assignment => assignment.Lecturer)
-            .WithMany(lecturer => lecturer.CourseEditionLecturers)
-            .HasForeignKey(assignment => assignment.LecturerId)
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.Subject)
+            .WithMany(subject => subject.Courses)
+            .HasForeignKey(course => course.SubjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.Semester)
+            .WithMany(semester => semester.Courses)
+            .HasForeignKey(course => course.SemesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.MainLecturer)
+            .WithMany()
+            .HasForeignKey(course => course.MainLecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Lecturer>()
+            .HasOne(lecturer => lecturer.LecturerTitle)
+            .WithMany(lecturerTitle => lecturerTitle.Lecturers)
+            .HasForeignKey(lecturer => lecturer.LecturerTitleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.Course)
+            .WithMany(course => course.Deliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.SubjectDelivery)
+            .WithMany(subjectDelivery => subjectDelivery.CourseDeliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.SubjectDeliveryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.CourseDeliveryForm)
+            .WithMany(courseDeliveryForm => courseDeliveryForm.CourseDeliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.CourseDeliveryFormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDelivery>()
+            .HasOne(courseDelivery => courseDelivery.Lecturer)
+            .WithMany(lecturer => lecturer.CourseDeliveries)
+            .HasForeignKey(courseDelivery => courseDelivery.LecturerId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
-            .HasOne(meeting => meeting.CourseEdition)
-            .WithMany(courseEdition => courseEdition.Meetings)
-            .HasForeignKey(meeting => meeting.CourseEditionId)
+            .HasOne(meeting => meeting.Course)
+            .WithMany(course => course.Meetings)
+            .HasForeignKey(meeting => meeting.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.CourseDelivery)
+            .WithMany(delivery => delivery.Meetings)
+            .HasForeignKey(meeting => meeting.CourseDeliveryId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
@@ -169,9 +339,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<OrderItem>()
-            .HasOne(orderItem => orderItem.CourseEdition)
-            .WithMany(courseEdition => courseEdition.OrderItems)
-            .HasForeignKey(orderItem => orderItem.CourseEditionId)
+            .HasOne(orderItem => orderItem.Course)
+            .WithMany(course => course.OrderItems)
+            .HasForeignKey(orderItem => orderItem.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Payment>()
@@ -187,9 +357,9 @@ public class SklepDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()
-            .HasOne(enrollment => enrollment.CourseEdition)
-            .WithMany(courseEdition => courseEdition.Enrollments)
-            .HasForeignKey(enrollment => enrollment.CourseEditionId)
+            .HasOne(enrollment => enrollment.Course)
+            .WithMany(course => course.Enrollments)
+            .HasForeignKey(enrollment => enrollment.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Enrollment>()
@@ -198,6 +368,295 @@ public class SklepDbContext : DbContext
             .HasForeignKey(enrollment => enrollment.OrderItemId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.ActionType)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.ActorUserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.ActorEmail)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.EntityName)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.EntityId)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.OccurredAtUtc);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.ActorUserId);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => new { log.EntityName, log.EntityId });
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.EventType)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserNameOrEmail)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.FailureReason)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.IpAddress)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SecurityLog>()
+            .Property(log => log.UserAgent)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.OccurredAtUtc);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.EventType);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.UserId);
+
+        modelBuilder.Entity<SecurityLog>()
+            .HasIndex(log => log.UserNameOrEmail);
+
+        ApplySoftDeleteQueryFilter<User>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Role>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Address>(modelBuilder);
+        ApplySoftDeleteQueryFilter<BuyerProfile>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Category>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Course>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Lecturer>(modelBuilder);
+        ApplySoftDeleteQueryFilter<LecturerTitle>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Order>(modelBuilder);
+        ApplySoftDeleteQueryFilter<OrderItem>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Payment>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Semester>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Subject>(modelBuilder);
+        ApplySoftDeleteQueryFilter<SubjectDelivery>(modelBuilder);
+    }
+
+    private static void ApplySoftDeleteQueryFilter<TEntity>(ModelBuilder modelBuilder)
+        where TEntity : class, IAuditableEntity
+    {
+        modelBuilder.Entity<TEntity>().HasQueryFilter(entity => !entity.IsDeleted);
+    }
+
+    private List<AuditEntry> PrepareAuditEntries(DateTime utcNow, string? actorUserId)
+    {
+        var auditEntries = new List<AuditEntry>();
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is AuditLog or SecurityLog || entry.State is EntityState.Detached or EntityState.Unchanged)
+            {
+                continue;
+            }
+
+            if (entry.Entity is IAuditableEntity auditableEntity)
+            {
+                HandleAuditMetadata(entry, auditableEntity, utcNow, actorUserId);
+            }
+
+            var auditEntry = BuildAuditEntry(entry);
+            if (auditEntry is null)
+            {
+                continue;
+            }
+
+            auditEntries.Add(auditEntry);
+        }
+
+        return auditEntries;
+    }
+
+    private static void HandleAuditMetadata(EntityEntry entry, IAuditableEntity auditableEntity, DateTime utcNow, string? actorUserId)
+    {
+        switch (entry.State)
+        {
+            case EntityState.Added:
+                auditableEntity.CreateDatetimeAt = utcNow;
+                auditableEntity.CreatedByUserId = actorUserId;
+                auditableEntity.IsDeleted = false;
+                break;
+
+            case EntityState.Modified:
+                var isDeletedProperty = entry.Property(nameof(IAuditableEntity.IsDeleted));
+                var isSoftDelete = isDeletedProperty.IsModified &&
+                                   isDeletedProperty.CurrentValue is true &&
+                                   isDeletedProperty.OriginalValue is false;
+                var isRestore = isDeletedProperty.IsModified &&
+                                isDeletedProperty.CurrentValue is false &&
+                                isDeletedProperty.OriginalValue is true;
+
+                if (isSoftDelete)
+                {
+                    auditableEntity.DeleteDatetimeAt = utcNow;
+                    auditableEntity.DeletedByUserId = actorUserId;
+                }
+
+                if (isRestore)
+                {
+                    auditableEntity.DeleteDatetimeAt = null;
+                    auditableEntity.DeletedByUserId = null;
+                }
+
+                auditableEntity.EditDatetimeAt = utcNow;
+                auditableEntity.EditedByUserId = actorUserId;
+                break;
+
+            case EntityState.Deleted:
+                entry.State = EntityState.Modified;
+                auditableEntity.IsDeleted = true;
+                auditableEntity.DeleteDatetimeAt = utcNow;
+                auditableEntity.DeletedByUserId = actorUserId;
+                auditableEntity.EditDatetimeAt = utcNow;
+                auditableEntity.EditedByUserId = actorUserId;
+                break;
+        }
+    }
+
+    private static AuditEntry? BuildAuditEntry(EntityEntry entry)
+    {
+        var auditEntry = new AuditEntry(entry)
+        {
+            EntityName = entry.Metadata.ClrType.Name,
+            ActionType = ResolveActionType(entry)
+        };
+
+        foreach (var property in entry.Properties)
+        {
+            if (property.Metadata.IsShadowProperty() || SensitiveAuditProperties.Contains(property.Metadata.Name))
+            {
+                continue;
+            }
+
+            if (property.IsTemporary)
+            {
+                auditEntry.TemporaryProperties.Add(property);
+                continue;
+            }
+
+            if (property.Metadata.IsPrimaryKey())
+            {
+                auditEntry.KeyValues[property.Metadata.Name] = property.CurrentValue;
+                continue;
+            }
+
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    auditEntry.NewValues[property.Metadata.Name] = property.CurrentValue;
+                    break;
+
+                case EntityState.Modified:
+                    if (!property.IsModified)
+                    {
+                        continue;
+                    }
+
+                    if (Equals(property.OriginalValue, property.CurrentValue))
+                    {
+                        continue;
+                    }
+
+                    auditEntry.OldValues[property.Metadata.Name] = property.OriginalValue;
+                    auditEntry.NewValues[property.Metadata.Name] = property.CurrentValue;
+                    break;
+
+                case EntityState.Deleted:
+                    auditEntry.OldValues[property.Metadata.Name] = property.OriginalValue;
+                    break;
+            }
+        }
+
+        if (auditEntry.ActionType == AuditActionType.Update.ToString() && auditEntry.NewValues.Count == 0)
+        {
+            return null;
+        }
+
+        return auditEntry;
+    }
+
+    private static string ResolveActionType(EntityEntry entry)
+    {
+        if (entry.State == EntityState.Added)
+        {
+            return AuditActionType.Create.ToString();
+        }
+
+        if (entry.State == EntityState.Deleted)
+        {
+            return AuditActionType.Delete.ToString();
+        }
+
+        if (entry.Entity is not IAuditableEntity)
+        {
+            return AuditActionType.Update.ToString();
+        }
+
+        var isDeletedProperty = entry.Properties.FirstOrDefault(property => property.Metadata.Name == nameof(IAuditableEntity.IsDeleted));
+        if (isDeletedProperty?.IsModified == true)
+        {
+            if (isDeletedProperty.CurrentValue is true && isDeletedProperty.OriginalValue is false)
+            {
+                return AuditActionType.SoftDelete.ToString();
+            }
+
+            if (isDeletedProperty.CurrentValue is false && isDeletedProperty.OriginalValue is true)
+            {
+                return AuditActionType.Restore.ToString();
+            }
+        }
+
+        return AuditActionType.Update.ToString();
+    }
+
+    private async Task PersistAuditEntriesAsync(IEnumerable<AuditEntry> auditEntries, DateTime utcNow, string? actorUserId, string? actorEmail, CancellationToken cancellationToken)
+    {
+        var pendingEntries = auditEntries.ToList();
+        if (pendingEntries.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var auditEntry in pendingEntries.Where(entry => entry.HasTemporaryProperties))
+        {
+            foreach (var property in auditEntry.TemporaryProperties)
+            {
+                if (property.Metadata.IsPrimaryKey())
+                {
+                    auditEntry.KeyValues[property.Metadata.Name] = property.CurrentValue;
+                }
+                else
+                {
+                    auditEntry.NewValues[property.Metadata.Name] = property.CurrentValue;
+                }
+            }
+        }
+
+        var auditLogs = pendingEntries
+            .Select(entry => entry.ToAuditLog(utcNow, actorUserId, actorEmail))
+            .ToList();
+
+        AuditLogs.AddRange(auditLogs);
+        await base.SaveChangesAsync(true, cancellationToken);
     }
 }

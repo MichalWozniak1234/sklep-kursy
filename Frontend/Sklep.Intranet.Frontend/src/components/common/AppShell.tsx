@@ -18,6 +18,9 @@ interface AppShellProps {
   navigationGroups: NavigationGroup[];
   activeKey: string;
   breadcrumbs?: ReactNode;
+  currentUserName: string;
+  currentUserRolesLabel: string;
+  onLogout: () => void;
 }
 
 export default function AppShell({
@@ -25,9 +28,11 @@ export default function AppShell({
   navigationGroups,
   activeKey,
   breadcrumbs,
+  currentUserName,
+  currentUserRolesLabel,
+  onLogout,
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(navigationGroups.map((group) => [group.key, true]))
   );
@@ -41,26 +46,13 @@ export default function AppShell({
   );
 
   useEffect(() => {
-    setExpandedGroups((currentState) => {
-      const nextState = { ...currentState };
-
-      navigationGroups.forEach((group) => {
-        if (!(group.key in nextState)) {
-          nextState[group.key] = true;
-        }
-      });
-
-      return nextState;
-    });
-  }, [navigationGroups]);
-
-  useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 1100px)");
 
     const updateViewport = (event?: MediaQueryListEvent) => {
       const matches = event?.matches ?? mediaQuery.matches;
-      setIsMobileViewport(matches);
-      setIsSidebarOpen(false);
+      if (matches) {
+        setIsSidebarOpen(false);
+      }
     };
 
     updateViewport();
@@ -70,21 +62,6 @@ export default function AppShell({
       mediaQuery.removeEventListener("change", updateViewport);
     };
   }, []);
-
-  useEffect(() => {
-    if (!activeGroupKey) {
-      return;
-    }
-
-    setExpandedGroups((currentState) => ({
-      ...currentState,
-      [activeGroupKey]: true,
-    }));
-
-    if (isMobileViewport) {
-      setIsSidebarOpen(false);
-    }
-  }, [activeGroupKey, isMobileViewport]);
 
   const toggleGroup = (groupKey: string) => {
     setExpandedGroups((currentState) => ({
@@ -129,7 +106,8 @@ export default function AppShell({
 
         <nav className="app-nav" aria-label="Nawigacja panelu">
           {navigationGroups.map((group) => {
-            const isExpanded = expandedGroups[group.key] ?? true;
+            const isExpanded =
+              (expandedGroups[group.key] ?? true) || group.key === activeGroupKey;
             const isGroupActive = group.items.some((item) => item.key === activeKey);
 
             return (
@@ -169,8 +147,20 @@ export default function AppShell({
 
       <div className="app-content">
         <div className="app-toolbar">
-          <div className="app-breadcrumbs">
-            {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
+          <div className="app-toolbar-content">
+            <div className="app-breadcrumbs">
+              {breadcrumbs ?? "Strona glowna / Zarzadzanie / Moduly"}
+            </div>
+
+            <div className="app-toolbar-actions">
+              <div className="app-user-pill">
+                <strong>{currentUserName}</strong>
+                <span>{currentUserRolesLabel}</span>
+              </div>
+              <button className="app-toolbar-logout" onClick={onLogout} type="button">
+                Wyloguj
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
@@ -7,7 +8,7 @@ import {
   type EditableEnrollmentStatusField,
   type EnrollmentStatusFormState,
 } from "@/features/enrollments/types/enrollmentForm";
-import { formatDateTime, formatPercentage } from "@/utils/format";
+import { formatDateTime } from "@/utils/format";
 
 interface EnrollmentFormProps {
   formState: EnrollmentStatusFormState;
@@ -39,10 +40,10 @@ export default function EnrollmentForm({
       <Input
         label="Kurs"
         readOnly
-        value={`${selectedEnrollment.courseCode} - ${selectedEnrollment.courseTitle}`}
+        value={`${selectedEnrollment.subjectCode} - ${selectedEnrollment.subjectTitle}`}
       />
       <div className="form-grid-2">
-        <Input label="Kod wydania" readOnly value={selectedEnrollment.courseEditionCode} />
+        <Input label="Kod wydania" readOnly value={selectedEnrollment.subjectCode} />
         <Input label="Semestr" readOnly value={selectedEnrollment.semesterName} />
       </div>
 
@@ -59,11 +60,6 @@ export default function EnrollmentForm({
             </option>
           ))}
         </Select>
-        <Input
-          label="Postep"
-          readOnly
-          value={formatPercentage(selectedEnrollment.progressPercentage)}
-        />
       </div>
 
       <div className="form-grid-2">
@@ -101,6 +97,8 @@ export default function EnrollmentForm({
           {isUpdatingStatus ? "Zmiana statusu..." : "Zmien status"}
         </Button>
       </div>
+      <FormStatusMessage />
     </div>
   );
 }
+

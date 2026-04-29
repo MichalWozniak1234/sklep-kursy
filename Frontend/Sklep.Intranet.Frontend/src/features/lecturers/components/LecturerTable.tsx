@@ -18,14 +18,16 @@ interface LecturerTableProps {
 
 const sortableColumns = [
   sortableColumn<Lecturer, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
-  sortableColumn<Lecturer, LecturerSortKey>("titlePrefix", "Tytul", (lecturer) =>
-    lecturer.titlePrefix || "-"
+  sortableColumn<Lecturer, LecturerSortKey>("lecturerTitleName", "Tytul", (lecturer) =>
+    lecturer.lecturerTitleName || "-"
   ),
-  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imię", (lecturer) =>
-    lecturer.firstName
-  ),
+  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imie", (lecturer) => lecturer.firstName),
   sortableColumn<Lecturer, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>
     lecturer.lastName
+  ),
+  sortableColumn<Lecturer, LecturerSortKey>("email", "E-mail", (lecturer) => lecturer.email || "-"),
+  sortableColumn<Lecturer, LecturerSortKey>("phoneNumber", "Telefon", (lecturer) =>
+    lecturer.phoneNumber || "-"
   ),
   sortableColumn<Lecturer, LecturerSortKey>("fullName", "Pelne imie i nazwisko", (lecturer) =>
     lecturer.fullName

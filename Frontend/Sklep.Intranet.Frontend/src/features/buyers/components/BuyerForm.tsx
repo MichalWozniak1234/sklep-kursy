@@ -1,7 +1,9 @@
+import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
+import BuyerAccountPickerModal from "@/features/buyers/components/BuyerAccountPickerModal";
 import {
   genderOptions,
   identityDocumentTypeOptions,
@@ -10,9 +12,11 @@ import {
   type EditableBuyerField,
 } from "@/features/buyers/types/buyerForm";
 import { formatMoney } from "@/utils/format";
+import { useState } from "react";
 
 interface BuyerFormProps {
   activeTab: BuyerTab;
+  availableAccounts: import("@/features/buyers/api/buyerApi").BuyerAccountPickerItem[];
   formState: BuyerFormState;
   isCreating: boolean;
   isSaving: boolean;
@@ -37,6 +41,7 @@ const tabs: { key: BuyerTab; label: string }[] = [
 
 export default function BuyerForm({
   activeTab,
+  availableAccounts,
   formState,
   isCreating,
   isSaving,
@@ -48,6 +53,8 @@ export default function BuyerForm({
   selectedBuyer,
   validationErrors,
 }: BuyerFormProps) {
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+
   if (!selectedBuyer && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
@@ -251,26 +258,64 @@ export default function BuyerForm({
             <p>Parametry konta powiązanego z profilem kupującego.</p>
           </div>
 
+          <BuyerAccountPickerModal
+            accounts={availableAccounts}
+            isOpen={isAccountModalOpen}
+            onClose={() => setIsAccountModalOpen(false)}
+            onSelectAccount={(account) => {
+              onUpdateField("userId", account.id);
+              onUpdateField("userName", account.userName);
+              onUpdateField("email", account.email);
+              onUpdateField("isEmailConfirmed", account.isEmailConfirmed);
+              onUpdateField("isActive", account.isActive);
+            }}
+            selectedUserId={formState.userId}
+          />
+
           <div className="form-grid-2">
             <Input
-              error={validationErrors.userName}
+              error={validationErrors.userId}
               id="userName"
               label="Login"
-              onValueChange={(value) => onUpdateField("userName", value)}
+              readOnly
               value={formState.userName}
             />
             <Input
-              error={validationErrors.email}
+              readOnly
               id="email"
               label="E-mail"
-              onValueChange={(value) => onUpdateField("email", value)}
               value={formState.email}
             />
+            <div className="actions-row">
+              <Button
+                onClick={() => setIsAccountModalOpen(true)}
+                disabled={isSaving}
+                type="button"
+              >
+                Wybierz konto
+              </Button>
+              {formState.userId ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    onUpdateField("userId", "");
+                    onUpdateField("userName", "");
+                    onUpdateField("email", "");
+                    onUpdateField("isEmailConfirmed", false);
+                    onUpdateField("isActive", true);
+                  }}
+                  disabled={isSaving}
+                  type="button"
+                >
+                  Wyczyść
+                </Button>
+              ) : null}
+            </div>
             <label className="checkbox-field">
               <input
                 type="checkbox"
                 checked={formState.isEmailConfirmed}
-                onChange={(event) => onUpdateField("isEmailConfirmed", event.target.checked)}
+                disabled
               />
               Email potwierdzony
             </label>
@@ -278,7 +323,7 @@ export default function BuyerForm({
               <input
                 type="checkbox"
                 checked={formState.isActive}
-                onChange={(event) => onUpdateField("isActive", event.target.checked)}
+                disabled
               />
               Konto aktywne
             </label>
@@ -323,6 +368,7 @@ export default function BuyerForm({
           </Button>
         ) : null}
       </div>
+      <FormStatusMessage />
     </div>
   );
 }
