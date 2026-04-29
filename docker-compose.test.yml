@@ -1,0 +1,17 @@
+services:
+  db-test:
+    # SQL Server container images are amd64; this keeps Apple Silicon Docker setups explicit.
+    platform: linux/amd64
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sklep-sqlserver-test
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_TEST_SA_PASSWORD:-LocalTest123!}"
+    ports:
+      - "1434:1433"
+    volumes:
+      - sklep-sqlserver-test-data:/var/opt/mssql
+
+volumes:
+  sklep-sqlserver-test-data:
