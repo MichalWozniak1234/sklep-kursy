@@ -60,8 +60,8 @@ export default function CategoryFilters({
           value={nameLength}
         >
           <option value="all">Wszystkie</option>
-          <option value="short">Krotkie do 8 znakow</option>
-          <option value="long">Dluzsze niz 8 znakow</option>
+          <option value="short">Krotkie do 8 znaków</option>
+          <option value="long">Dłuższe niz 8 znaków</option>
         </Select>
       </div>
 
