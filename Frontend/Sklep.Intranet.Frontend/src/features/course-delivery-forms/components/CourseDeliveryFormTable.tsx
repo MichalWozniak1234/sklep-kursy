@@ -19,6 +19,11 @@ interface CourseDeliveryFormTableProps {
 const tableColumns = [
   sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>("id", "Id", (item) => item.id),
   sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>("name", "Nazwa", (item) => item.name),
+  sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>(
+    "hourlyRate",
+    "Stawka godzinowa",
+    (item) => item.hourlyRate
+  ),
 ];
 
 export default function CourseDeliveryFormTable({

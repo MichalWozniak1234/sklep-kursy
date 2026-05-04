@@ -225,6 +225,12 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              id="courseSuggestedPrice"
+              label="Cena sugerowana"
+              readOnly
+              value={formState.suggestedPrice || "0"}
+            />
+            <Input
               error={validationErrors.price}
               id="coursePrice"
               label="Cena"
@@ -242,6 +248,12 @@ export default function CourseForm({
               onValueChange={(value) => onUpdateField("capacity", value)}
               type="number"
               value={formState.capacity}
+            />
+            <Input
+              id="courseDefaultDeliveryMode"
+              label="Domyslny tryb realizacji"
+              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
+              value={formState.defaultDeliveryMode}
             />
           </div>
 
@@ -278,21 +290,6 @@ export default function CourseForm({
               onValueChange={(value) => onUpdateField("endDate", value)}
               type="date"
               value={formState.endDate}
-            />
-          </div>
-
-          <div className="form-grid-2">
-            <Input
-              id="courseDefaultLocation"
-              label="Domyslna lokalizacja"
-              onValueChange={(value) => onUpdateField("defaultLocation", value)}
-              value={formState.defaultLocation}
-            />
-            <Input
-              id="courseDefaultDeliveryMode"
-              label="Domyslny tryb realizacji"
-              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
-              value={formState.defaultDeliveryMode}
             />
           </div>
 

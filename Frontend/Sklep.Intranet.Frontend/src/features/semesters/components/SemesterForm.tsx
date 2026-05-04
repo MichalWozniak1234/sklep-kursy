@@ -130,6 +130,26 @@ export default function SemesterForm({
             value={formState.endDate}
           />
         </div>
+
+        <div className="form-grid-2">
+          <Input
+            error={validationErrors.enrollmentStartAt}
+            id="semesterEnrollmentStartAt"
+            label="Domyslny start zapisow"
+            onValueChange={(value) => onUpdateField("enrollmentStartAt", value)}
+            type="datetime-local"
+            value={formState.enrollmentStartAt}
+          />
+
+          <Input
+            error={validationErrors.enrollmentEndAt}
+            id="semesterEnrollmentEndAt"
+            label="Domyslny koniec zapisow"
+            onValueChange={(value) => onUpdateField("enrollmentEndAt", value)}
+            type="datetime-local"
+            value={formState.enrollmentEndAt}
+          />
+        </div>
       </section>
 
       <div className="editor-footer-actions">

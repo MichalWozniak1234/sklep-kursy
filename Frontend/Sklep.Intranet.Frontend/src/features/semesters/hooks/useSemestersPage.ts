@@ -31,6 +31,10 @@ const semesterSortComparators: Record<
   academicYearEnd: (left, right) => left.academicYearEnd - right.academicYearEnd,
   startDate: (left, right) => left.startDate.localeCompare(right.startDate),
   endDate: (left, right) => left.endDate.localeCompare(right.endDate),
+  enrollmentStartAt: (left, right) =>
+    (left.enrollmentStartAt ?? "").localeCompare(right.enrollmentStartAt ?? ""),
+  enrollmentEndAt: (left, right) =>
+    (left.enrollmentEndAt ?? "").localeCompare(right.enrollmentEndAt ?? ""),
 };
 
 export function useSemestersPage() {

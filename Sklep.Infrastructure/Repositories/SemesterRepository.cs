@@ -25,7 +25,9 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
                 AcademicYearStart = item.AcademicYearStart,
                 AcademicYearEnd = item.AcademicYearEnd,
                 StartDate = item.StartDate,
-                EndDate = item.EndDate
+                EndDate = item.EndDate,
+                EnrollmentStartAt = item.EnrollmentStartAt,
+                EnrollmentEndAt = item.EnrollmentEndAt
             })
             .ToListAsync();
     }
@@ -43,7 +45,9 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
                 AcademicYearStart = item.AcademicYearStart,
                 AcademicYearEnd = item.AcademicYearEnd,
                 StartDate = item.StartDate,
-                EndDate = item.EndDate
+                EndDate = item.EndDate,
+                EnrollmentStartAt = item.EnrollmentStartAt,
+                EnrollmentEndAt = item.EnrollmentEndAt
             })
             .FirstOrDefaultAsync();
     }
@@ -54,8 +58,12 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
         int academicYearStart,
         int academicYearEnd,
         DateTime startDate,
-        DateTime endDate)
+        DateTime endDate,
+        DateTime? enrollmentStartAt,
+        DateTime? enrollmentEndAt)
     {
+        ValidateEnrollmentDates(enrollmentStartAt, enrollmentEndAt);
+
         Context.Semesters.Add(new Semester
         {
             Name = name,
@@ -63,7 +71,9 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
             AcademicYearStart = academicYearStart,
             AcademicYearEnd = academicYearEnd,
             StartDate = startDate,
-            EndDate = endDate
+            EndDate = endDate,
+            EnrollmentStartAt = enrollmentStartAt,
+            EnrollmentEndAt = enrollmentEndAt
         });
 
         await Context.SaveChangesAsync();
@@ -76,8 +86,12 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
         int academicYearStart,
         int academicYearEnd,
         DateTime startDate,
-        DateTime endDate)
+        DateTime endDate,
+        DateTime? enrollmentStartAt,
+        DateTime? enrollmentEndAt)
     {
+        ValidateEnrollmentDates(enrollmentStartAt, enrollmentEndAt);
+
         var semester = await Context.Semesters
             .FirstOrDefaultAsync(item => item.Id == id);
 
@@ -92,10 +106,22 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
         semester.AcademicYearEnd = academicYearEnd;
         semester.StartDate = startDate;
         semester.EndDate = endDate;
+        semester.EnrollmentStartAt = enrollmentStartAt;
+        semester.EnrollmentEndAt = enrollmentEndAt;
 
         await Context.SaveChangesAsync();
 
         return true;
+    }
+
+    private static void ValidateEnrollmentDates(DateTime? enrollmentStartAt, DateTime? enrollmentEndAt)
+    {
+        if (enrollmentStartAt.HasValue &&
+            enrollmentEndAt.HasValue &&
+            enrollmentStartAt > enrollmentEndAt)
+        {
+            throw new InvalidOperationException("Domyslne okno zapisow jest nieprawidlowe.");
+        }
     }
 
     public async Task<bool> HasActiveCoursesAsync(int id)

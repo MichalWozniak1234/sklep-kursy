@@ -15,6 +15,7 @@ export interface Subject {
   categoryName: string;
   deliveries: SubjectDelivery[];
   totalDurationMinutes: number;
+  suggestedPrice: number;
   courseCount: number;
   activeCourseCount: number;
 }

@@ -10,7 +10,7 @@ interface CourseDeliveryFormFormProps {
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
-  onUpdateField: (field: "name", value: string) => void;
+  onUpdateField: (field: "name" | "hourlyRate", value: string) => void;
   validationErrors: Record<string, string>;
 }
 
@@ -36,6 +36,17 @@ export default function CourseDeliveryFormForm({
         label="Nazwa"
         onValueChange={(value) => onUpdateField("name", value)}
         value={formState.name}
+      />
+
+      <Input
+        error={validationErrors.hourlyRate}
+        id="courseDeliveryFormHourlyRate"
+        label="Stawka godzinowa"
+        min="0"
+        onValueChange={(value) => onUpdateField("hourlyRate", value)}
+        step="0.01"
+        type="number"
+        value={formState.hourlyRate}
       />
 
       <div className="actions-row">

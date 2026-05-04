@@ -24,6 +24,8 @@ import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
 import type { Subject } from "@/features/subjects/types/subject";
+import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
+import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
@@ -66,6 +68,7 @@ export function useCoursesPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
+  const [defaultCourseCapacity, setDefaultCourseCapacity] = useState(emptyCourseFormState.capacity);
   const [activeTab, setActiveTab] = useState<CourseTab>("details");
   const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
   const [selectedSubjectId, setSelectedSubjectId] = useState(
@@ -165,10 +168,16 @@ export function useCoursesPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [subjectsResult, semestersResult, lecturersResult] = await Promise.allSettled([
+    const [
+      subjectsResult,
+      semestersResult,
+      lecturersResult,
+      defaultCourseCapacityResult,
+    ] = await Promise.allSettled([
       subjectApi.getAllSubjects(),
       semesterApi.getAllSemesters(),
       lecturerApi.getAllLecturers(),
+      systemParameterApi.getSystemParameterByKey(SystemParameterKeys.defaultCourseCapacity),
     ]);
 
     if (subjectsResult.status === "fulfilled") {
@@ -181,6 +190,13 @@ export function useCoursesPage() {
 
     if (lecturersResult.status === "fulfilled") {
       setLecturers(lecturersResult.value);
+    }
+
+    if (defaultCourseCapacityResult.status === "fulfilled") {
+      const parsedDefaultCourseCapacity = Number(defaultCourseCapacityResult.value.value);
+      if (Number.isInteger(parsedDefaultCourseCapacity) && parsedDefaultCourseCapacity > 0) {
+        setDefaultCourseCapacity(defaultCourseCapacityResult.value.value);
+      }
     }
 
     if (
@@ -218,18 +234,39 @@ export function useCoursesPage() {
           [field]: value,
         };
 
+        if (field === "price") {
+          updated.isPriceManuallyChanged = true;
+        }
+
+        if (field === "enrollmentStartAt") {
+          updated.isEnrollmentStartManuallyChanged = true;
+        }
+
+        if (field === "enrollmentEndAt") {
+          updated.isEnrollmentEndManuallyChanged = true;
+        }
+
         if (field === "subjectId") {
           const match = subjects.find((subject) => String(subject.id) === value);
           if (match) {
+            const suggestedPrice = match.suggestedPrice.toString();
             updated.subjectDisplayName = `${match.code} - ${match.title}`;
             updated.deliveries = match.deliveries.map((delivery, index) =>
               createCourseDeliveryStateFromSubjectDelivery(delivery, index + 1)
             );
             updated.totalDurationHours = formatTotalDurationHours(updated.deliveries);
+            updated.suggestedPrice = suggestedPrice;
+            if (!updated.isPriceManuallyChanged) {
+              updated.price = suggestedPrice;
+            }
           } else {
             updated.subjectDisplayName = "";
             updated.deliveries = [];
             updated.totalDurationHours = "0";
+            updated.suggestedPrice = "0";
+            if (!updated.isPriceManuallyChanged) {
+              updated.price = "0";
+            }
           }
         }
 
@@ -237,6 +274,12 @@ export function useCoursesPage() {
           const match = semesters.find((semester) => String(semester.id) === value);
           if (match) {
             updated.semesterName = match.name;
+            if (!updated.isEnrollmentStartManuallyChanged) {
+              updated.enrollmentStartAt = toDateTimeInputValue(match.enrollmentStartAt);
+            }
+            if (!updated.isEnrollmentEndManuallyChanged) {
+              updated.enrollmentEndAt = toDateTimeInputValue(match.enrollmentEndAt);
+            }
           }
         }
 
@@ -249,6 +292,7 @@ export function useCoursesPage() {
 
         return updated;
       });
+
     },
     [lecturers, semesters, setFormState, subjects]
   );
@@ -280,7 +324,11 @@ export function useCoursesPage() {
     setActiveTab("details");
     setValidationErrors({});
     resetSelection(true);
-  }, [resetSelection]);
+    setFormState((currentFormState) => ({
+      ...currentFormState,
+      capacity: defaultCourseCapacity,
+    }));
+  }, [defaultCourseCapacity, resetSelection, setFormState]);
 
   const handleSave = useCallback(async () => {
     const validationResult = getCourseValidationResult(formState);
@@ -342,17 +390,39 @@ export function useCoursesPage() {
         if (createdCourse) {
           setActiveTab("details");
           selectEntity(createdCourse);
+          const subject = subjects.find((item) => item.id === createdCourse.subjectId);
+          if (subject) {
+            setFormState((current) =>
+              current.id === createdCourse.id
+                ? {
+                    ...current,
+                    suggestedPrice: subject.suggestedPrice.toString(),
+                  }
+                : current
+            );
+          }
         }
       }
     }
-  }, [executeCrudAction, formState, loadCourses, selectEntity]);
+  }, [executeCrudAction, formState, loadCourses, selectEntity, setFormState, subjects]);
 
   const handleSelectCourse = useCallback(
     (course: Course) => {
       setActiveTab("details");
       selectEntity(course);
+      const subject = subjects.find((item) => item.id === course.subjectId);
+      if (subject) {
+        setFormState((current) =>
+          current.id === course.id
+            ? {
+                ...current,
+                suggestedPrice: subject.suggestedPrice.toString(),
+              }
+            : current
+        );
+      }
     },
-    [selectEntity]
+    [selectEntity, setFormState, subjects]
   );
 
   const selectedCourse = courses.find((course) => course.id === selectedId) ?? null;
@@ -417,4 +487,8 @@ export function useCoursesPage() {
     updateDeliveryField,
     updateFormField,
   };
+}
+
+function toDateTimeInputValue(value: string | null) {
+  return value ? value.slice(0, 16) : "";
 }

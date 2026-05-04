@@ -103,36 +103,42 @@ namespace Sklep.Data.Data.Sklep
                 new()
                 {
                     Name = "Wyklad",
+                    HourlyRate = 120m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Cwiczenia",
+                    HourlyRate = 100m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Laboratorium",
+                    HourlyRate = 130m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Projekt",
+                    HourlyRate = 110m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Repetytorium",
+                    HourlyRate = 90m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Warsztat",
+                    HourlyRate = 140m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 }
@@ -279,6 +285,7 @@ namespace Sklep.Data.Data.Sklep
                     };
 
                     subject.Deliveries = BuildSubjectDeliveries(subject, deliveryForms, index);
+                    subject.SuggestedPrice = CalculateSuggestedPrice(subject.Deliveries);
                     return subject;
                 })
                 .ToList();
@@ -382,6 +389,14 @@ namespace Sklep.Data.Data.Sklep
                     };
                 })
                 .ToList() ?? new List<CourseDelivery>();
+        }
+
+        private static decimal CalculateSuggestedPrice(IEnumerable<SubjectDelivery> deliveries)
+        {
+            var suggestedPrice = deliveries.Sum(delivery =>
+                delivery.DurationMinutes / 60m * (delivery.CourseDeliveryForm?.HourlyRate ?? 0m));
+
+            return Math.Round(suggestedPrice, 0, MidpointRounding.AwayFromZero);
         }
 
         private static List<User> BuildUsers()

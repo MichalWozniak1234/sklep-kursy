@@ -12,15 +12,21 @@ export function toCourseDeliveryFormFormState(
   return {
     id: courseDeliveryForm.id,
     name: courseDeliveryForm.name,
+    hourlyRate: courseDeliveryForm.hourlyRate.toString(),
   };
 }
 
 export function getCourseDeliveryFormValidationResult(formState: CourseDeliveryFormFormState) {
   const nameMissing = !formState.name.trim();
+  const parsedHourlyRate = Number(formState.hourlyRate);
+  const hourlyRateInvalid = Number.isNaN(parsedHourlyRate) || parsedHourlyRate < 0;
 
   return createValidationResult(
-    [["name", nameMissing ? "Uzupelnij nazwe formy realizacji." : null]],
-    [...(nameMissing ? ["Nazwa"] : [])]
+    [
+      ["name", nameMissing ? "Uzupelnij nazwe formy realizacji." : null],
+      ["hourlyRate", hourlyRateInvalid ? "Podaj poprawna stawke godzinowa." : null],
+    ],
+    [...(nameMissing ? ["Nazwa"] : []), ...(hourlyRateInvalid ? ["Stawka godzinowa"] : [])]
   );
 }
 
@@ -29,6 +35,7 @@ export function toCreateCourseDeliveryFormRequest(
 ): CreateCourseDeliveryFormRequest {
   return {
     name: formState.name.trim(),
+    hourlyRate: Number(formState.hourlyRate),
   };
 }
 
@@ -42,5 +49,6 @@ export function toUpdateCourseDeliveryFormRequest(
   return {
     id: formState.id,
     name: formState.name.trim(),
+    hourlyRate: Number(formState.hourlyRate),
   };
 }

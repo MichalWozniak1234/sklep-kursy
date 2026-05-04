@@ -12,7 +12,9 @@ public interface ISemesterRepository
         int academicYearStart,
         int academicYearEnd,
         DateTime startDate,
-        DateTime endDate);
+        DateTime endDate,
+        DateTime? enrollmentStartAt,
+        DateTime? enrollmentEndAt);
     Task<bool> UpdateAsync(
         int id,
         string name,
@@ -20,7 +22,9 @@ public interface ISemesterRepository
         int academicYearStart,
         int academicYearEnd,
         DateTime startDate,
-        DateTime endDate);
+        DateTime endDate,
+        DateTime? enrollmentStartAt,
+        DateTime? enrollmentEndAt);
     Task<bool> HasActiveCoursesAsync(int id);
     Task<bool> SoftDeleteAsync(int id);
 }

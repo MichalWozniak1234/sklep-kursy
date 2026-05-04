@@ -34,8 +34,15 @@ public class CourseDeliveryFormsController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCourseDeliveryFormRequest request)
     {
-        await _courseDeliveryFormService.CreateCourseDeliveryForm(request);
-        return Ok();
+        try
+        {
+            await _courseDeliveryFormService.CreateCourseDeliveryForm(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -47,15 +54,29 @@ public class CourseDeliveryFormsController : IntranetBaseController
             return BadRequest();
         }
 
-        await _courseDeliveryFormService.UpdateCourseDeliveryForm(request);
-        return Ok();
+        try
+        {
+            await _courseDeliveryFormService.UpdateCourseDeliveryForm(request);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await _courseDeliveryFormService.DeleteCourseDeliveryForm(id);
-        return Ok();
+        try
+        {
+            await _courseDeliveryFormService.DeleteCourseDeliveryForm(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

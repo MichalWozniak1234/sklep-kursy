@@ -25,6 +25,7 @@ const sortComparators: Record<
 > = {
   id: (left, right) => left.id - right.id,
   name: (left, right) => left.name.localeCompare(right.name),
+  hourlyRate: (left, right) => left.hourlyRate - right.hourlyRate,
 };
 
 export function useCourseDeliveryFormsPage() {

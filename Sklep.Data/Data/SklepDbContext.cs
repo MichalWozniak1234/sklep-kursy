@@ -59,6 +59,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
+    public DbSet<SystemParameter> SystemParameters => Set<SystemParameter>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
 
@@ -120,6 +121,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(course => course.Price)
             .HasPrecision(10, 2);
 
+        modelBuilder.Entity<CourseDeliveryForm>()
+            .Property(form => form.HourlyRate)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<Subject>()
+            .Property(subject => subject.SuggestedPrice)
+            .HasPrecision(10, 2);
+
         modelBuilder.Entity<Order>()
             .Property(order => order.SubtotalAmount)
             .HasPrecision(10, 2);
@@ -148,6 +157,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(enrollment => enrollment.ProgressPercentage)
             .HasPrecision(5, 2);
 
+        modelBuilder.Entity<SystemParameter>()
+            .Property(parameter => parameter.Key)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<SystemParameter>()
+            .Property(parameter => parameter.Name)
+            .HasMaxLength(256);
+
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
@@ -174,6 +191,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         modelBuilder.Entity<LecturerTitle>()
             .HasIndex(lecturerTitle => lecturerTitle.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<SystemParameter>()
+            .HasIndex(parameter => parameter.Key)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -449,6 +471,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<OrderItem>(modelBuilder);
         ApplySoftDeleteQueryFilter<Payment>(modelBuilder);
         ApplySoftDeleteQueryFilter<Semester>(modelBuilder);
+        ApplySoftDeleteQueryFilter<SystemParameter>(modelBuilder);
         ApplySoftDeleteQueryFilter<Subject>(modelBuilder);
         ApplySoftDeleteQueryFilter<SubjectDelivery>(modelBuilder);
     }

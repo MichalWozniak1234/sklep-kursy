@@ -32,7 +32,9 @@ public class SemesterService : ISemesterService
             request.AcademicYearStart,
             request.AcademicYearEnd,
             request.StartDate,
-            request.EndDate);
+            request.EndDate,
+            request.EnrollmentStartAt,
+            request.EnrollmentEndAt);
     }
 
     public async Task UpdateSemester(UpdateSemesterRequest request)
@@ -44,7 +46,9 @@ public class SemesterService : ISemesterService
             request.AcademicYearStart,
             request.AcademicYearEnd,
             request.StartDate,
-            request.EndDate);
+            request.EndDate,
+            request.EnrollmentStartAt,
+            request.EnrollmentEndAt);
     }
 
     public async Task DeleteSemester(int id)
