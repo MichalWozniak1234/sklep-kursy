@@ -297,23 +297,73 @@ export function useCoursesPage() {
     [lecturers, semesters, setFormState, subjects]
   );
 
-  const updateDeliveryField = useCallback(
-    (index: number, value: string) => {
+  const updateDeliveryLecturerField = useCallback(
+    (deliveryIndex: number, lecturerIndex: number, value: string) => {
       setFormState((current) => ({
         ...current,
-        deliveries: current.deliveries.map((delivery, currentIndex) =>
-          currentIndex === index
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) =>
+          currentDeliveryIndex === deliveryIndex
             ? {
                 ...delivery,
-                lecturerId: value,
-                lecturerFullName:
-                  lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ?? "",
+                lecturers: delivery.lecturers.map((deliveryLecturer, currentLecturerIndex) =>
+                  currentLecturerIndex === lecturerIndex
+                    ? {
+                        lecturerId: value,
+                        lecturerFullName:
+                          lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ??
+                          "",
+                      }
+                    : deliveryLecturer
+                ),
               }
             : delivery
         ),
       }));
     },
     [lecturers, setFormState]
+  );
+
+  const addDeliveryLecturer = useCallback(
+    (deliveryIndex: number) => {
+      setFormState((current) => ({
+        ...current,
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) =>
+          currentDeliveryIndex === deliveryIndex
+            ? {
+                ...delivery,
+                lecturers: [...delivery.lecturers, { lecturerId: "", lecturerFullName: "" }],
+              }
+            : delivery
+        ),
+      }));
+    },
+    [setFormState]
+  );
+
+  const removeDeliveryLecturer = useCallback(
+    (deliveryIndex: number, lecturerIndex: number) => {
+      setFormState((current) => ({
+        ...current,
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) => {
+          if (currentDeliveryIndex !== deliveryIndex) {
+            return delivery;
+          }
+
+          const nextLecturers = delivery.lecturers.filter(
+            (_, currentLecturerIndex) => currentLecturerIndex !== lecturerIndex
+          );
+
+          return {
+            ...delivery,
+            lecturers:
+              nextLecturers.length > 0
+                ? nextLecturers
+                : [{ lecturerId: "", lecturerFullName: "" }],
+          };
+        }),
+      }));
+    },
+    [setFormState]
   );
 
   const handleCancel = useCallback(() => {
@@ -353,7 +403,9 @@ export function useCoursesPage() {
     const mainLecturerId = formState.mainLecturerId ? Number(formState.mainLecturerId) : null;
     const mainLecturerMissingInDeliveries =
       mainLecturerId !== null &&
-      !formState.deliveries.some((delivery) => Number(delivery.lecturerId) === mainLecturerId);
+      !formState.deliveries.some((delivery) =>
+        delivery.lecturers.some((lecturer) => Number(lecturer.lecturerId) === mainLecturerId)
+      );
 
     if (mainLecturerMissingInDeliveries) {
       const shouldContinue = window.confirm(
@@ -484,7 +536,9 @@ export function useCoursesPage() {
     subjects,
     successMessage,
     validationErrors,
-    updateDeliveryField,
+    addDeliveryLecturer,
+    removeDeliveryLecturer,
+    updateDeliveryLecturerField,
     updateFormField,
   };
 }

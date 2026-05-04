@@ -48,6 +48,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
+    public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
@@ -300,10 +301,25 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(courseDelivery => courseDelivery.CourseDeliveryFormId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<CourseDelivery>()
-            .HasOne(courseDelivery => courseDelivery.Lecturer)
-            .WithMany(lecturer => lecturer.CourseDeliveries)
-            .HasForeignKey(courseDelivery => courseDelivery.LecturerId)
+        modelBuilder.Entity<CourseDeliveryLecturer>()
+            .HasIndex(courseDeliveryLecturer => new
+            {
+                courseDeliveryLecturer.CourseDeliveryId,
+                courseDeliveryLecturer.LecturerId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseDeliveryLecturer>()
+            .HasOne(courseDeliveryLecturer => courseDeliveryLecturer.CourseDelivery)
+            .WithMany(courseDelivery => courseDelivery.Lecturers)
+            .HasForeignKey(courseDeliveryLecturer => courseDeliveryLecturer.CourseDeliveryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryLecturer>()
+            .HasOne(courseDeliveryLecturer => courseDeliveryLecturer.Lecturer)
+            .WithMany(lecturer => lecturer.CourseDeliveryLecturers)
+            .HasForeignKey(courseDeliveryLecturer => courseDeliveryLecturer.LecturerId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
@@ -463,6 +479,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Course>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);
         ApplySoftDeleteQueryFilter<Lecturer>(modelBuilder);

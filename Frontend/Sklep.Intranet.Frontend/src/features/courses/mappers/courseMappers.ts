@@ -32,11 +32,10 @@ export function createCourseDeliveryStateFromSubjectDelivery(
     id: null,
     subjectDeliveryId: delivery.id.toString(),
     courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
-    lecturerId: "",
+    lecturers: [{ lecturerId: "", lecturerFullName: "" }],
     durationHours: formatDurationHours(delivery.durationMinutes),
     sortOrder,
     courseDeliveryFormName: delivery.courseDeliveryFormName,
-    lecturerFullName: "",
   };
 }
 
@@ -70,11 +69,18 @@ export function toCourseFormState(course: Course): CourseFormState {
       id: delivery.id,
       subjectDeliveryId: delivery.subjectDeliveryId.toString(),
       courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
-      lecturerId: delivery.lecturerId?.toString() ?? "",
+      lecturers:
+        delivery.lecturers.length > 0
+          ? delivery.lecturers
+              .sort((left, right) => left.sortOrder - right.sortOrder)
+              .map((lecturer) => ({
+                lecturerId: lecturer.lecturerId.toString(),
+                lecturerFullName: lecturer.lecturerFullName,
+              }))
+          : [{ lecturerId: "", lecturerFullName: "" }],
       durationHours: formatDurationHours(delivery.durationMinutes),
       sortOrder: delivery.sortOrder,
       courseDeliveryFormName: delivery.courseDeliveryFormName,
-      lecturerFullName: delivery.lecturerFullName,
     })),
     subjectDisplayName: `${course.subjectCode} - ${course.subjectTitle}`,
     semesterName: course.semesterName,
@@ -139,9 +145,14 @@ export function getCourseValidationResult(formState: CourseFormState) {
       (delivery) =>
         Number.isNaN(delivery.subjectDeliveryId) ||
         delivery.subjectDeliveryId <= 0 ||
-        delivery.lecturerId === null ||
-        Number.isNaN(delivery.lecturerId) ||
-        delivery.lecturerId <= 0
+        delivery.lecturers.length === 0 ||
+        delivery.lecturers.some(
+          (lecturer) =>
+            Number.isNaN(lecturer.lecturerId) ||
+            lecturer.lecturerId <= 0
+        ) ||
+        new Set(delivery.lecturers.map((lecturer) => lecturer.lecturerId)).size !==
+          delivery.lecturers.length
     ) ||
     hasDuplicateDeliveries;
 
@@ -229,7 +240,12 @@ function parseCourseDeliveries(deliveries: CourseDeliveryFormState[]): CreateCou
   return deliveries.map((delivery, index) => ({
     id: delivery.id ?? undefined,
     subjectDeliveryId: Number(delivery.subjectDeliveryId),
-    lecturerId: delivery.lecturerId ? Number(delivery.lecturerId) : null,
+    lecturers: delivery.lecturers
+      .filter((lecturer) => lecturer.lecturerId)
+      .map((lecturer, lecturerIndex) => ({
+        lecturerId: Number(lecturer.lecturerId),
+        sortOrder: lecturerIndex + 1,
+      })),
     sortOrder: index + 1,
   }));
 }

@@ -111,11 +111,12 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             return;
         }
 
-        var isAssignedToCourseDelivery = await Context.CourseDeliveries
+        var isAssignedToCourseDelivery = await Context.CourseDeliveryLecturers
             .AnyAsync(item =>
                 item.LecturerId == id &&
-                item.Course != null &&
-                !item.Course.IsDeleted);
+                item.CourseDelivery != null &&
+                item.CourseDelivery.Course != null &&
+                !item.CourseDelivery.Course.IsDeleted);
 
         if (isAssignedToCourseDelivery)
         {

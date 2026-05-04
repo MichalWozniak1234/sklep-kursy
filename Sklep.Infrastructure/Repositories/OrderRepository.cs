@@ -250,8 +250,9 @@ public class OrderRepository : BaseRepository, IOrderRepository
             .Include(course => course.Subject)
             .Include(course => course.Semester)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
-                .ThenInclude(delivery => delivery.Lecturer)
-                    .ThenInclude(lecturer => lecturer!.LecturerTitle)
+                .ThenInclude(delivery => delivery.Lecturers.Where(item => !item.IsDeleted))
+                    .ThenInclude(deliveryLecturer => deliveryLecturer.Lecturer)
+                        .ThenInclude(lecturer => lecturer!.LecturerTitle)
             .Where(course => courseIds.Contains(course.Id) && !course.IsDeleted)
             .ToDictionaryAsync(course => course.Id);
 
@@ -516,22 +517,27 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
     private static string BuildLecturerSnapshot(Course course)
     {
-        var lecturer = course.Deliveries
-            .Where(item => item.Lecturer != null && !item.Lecturer.IsDeleted)
+        var lecturers = course.Deliveries
             .OrderBy(item => item.SortOrder)
-            .Select(item => item.Lecturer)
-            .FirstOrDefault();
+            .SelectMany(item => item.Lecturers
+                .Where(lecturer => lecturer.Lecturer != null && !lecturer.Lecturer.IsDeleted)
+                .OrderBy(lecturer => lecturer.SortOrder)
+                .Select(lecturer => lecturer.Lecturer!))
+            .GroupBy(lecturer => lecturer.Id)
+            .Select(group => group.First())
+            .ToList();
 
-        if (lecturer is null)
+        if (lecturers.Count == 0)
         {
             return string.Empty;
         }
 
-        return string.Join(
-            " ",
-            new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Select(value => value!.Trim()));
+        return string.Join(", ", lecturers.Select(lecturer =>
+            string.Join(
+                " ",
+                new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value!.Trim()))));
     }
 
     private static OrderStatus GetValidatedOrderStatus(int status)

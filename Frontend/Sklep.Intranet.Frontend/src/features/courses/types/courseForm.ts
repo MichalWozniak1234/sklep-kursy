@@ -1,14 +1,18 @@
 import type { SortDirection } from "@/hooks/useSortableList";
 
+export interface CourseDeliveryLecturerFormState {
+  lecturerId: string;
+  lecturerFullName: string;
+}
+
 export interface CourseDeliveryFormState {
   id: number | null;
   subjectDeliveryId: string;
   courseDeliveryFormId: string;
-  lecturerId: string;
+  lecturers: CourseDeliveryLecturerFormState[];
   durationHours: string;
   sortOrder: number;
   courseDeliveryFormName: string;
-  lecturerFullName: string;
 }
 
 export interface CourseFormState {

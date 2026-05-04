@@ -55,7 +55,9 @@ export default function CoursesPage() {
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
           onTabChange={coursePage.setActiveTab}
-          onUpdateDeliveryField={coursePage.updateDeliveryField}
+          onAddDeliveryLecturer={coursePage.addDeliveryLecturer}
+          onRemoveDeliveryLecturer={coursePage.removeDeliveryLecturer}
+          onUpdateDeliveryLecturerField={coursePage.updateDeliveryLecturerField}
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
           semesters={coursePage.semesters}
