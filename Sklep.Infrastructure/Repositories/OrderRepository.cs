@@ -44,7 +44,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return order is null ? null : MapOrderDto(order);
     }
 
-    public async Task CreateAsync(CreateOrderRequest request)
+    public async Task<OrderDto> CreateAsync(CreateOrderRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -83,9 +83,12 @@ public class OrderRepository : BaseRepository, IOrderRepository
         Context.Orders.Add(order);
         await Context.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        return await GetByIdAsync(order.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac zapisanego zamowienia.");
     }
 
-    public async Task UpdateAsync(UpdateOrderRequest request)
+    public async Task<OrderDto?> UpdateAsync(UpdateOrderRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -99,7 +102,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (order is null)
         {
-            return;
+            return null;
         }
 
         if (order.Payments.Any(payment => !payment.IsDeleted) && !request.ForceEdit)
@@ -148,9 +151,11 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         await Context.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        return await GetByIdAsync(order.Id);
     }
 
-    public async Task UpdateStatusAsync(UpdateOrderStatusRequest request)
+    public async Task<OrderDto?> UpdateStatusAsync(UpdateOrderStatusRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -162,7 +167,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         if (order is null)
         {
-            return;
+            return null;
         }
 
         if (IsSeatOccupyingStatus(status))
@@ -179,6 +184,8 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         await Context.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        return await GetByIdAsync(order.Id);
     }
 
     public async Task DeleteAsync(int id)

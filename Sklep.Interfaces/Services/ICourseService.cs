@@ -7,8 +7,8 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<CourseDto>> GetAllCourses();
         Task<CourseDto?> GetCourse(int id);
-        Task CreateCourse(CreateCourseRequest request);
-        Task UpdateCourse(UpdateCourseRequest request);
+        Task<CourseDto> CreateCourse(CreateCourseRequest request);
+        Task<CourseDto?> UpdateCourse(UpdateCourseRequest request);
         Task DeleteCourse(int id);
     }
 }

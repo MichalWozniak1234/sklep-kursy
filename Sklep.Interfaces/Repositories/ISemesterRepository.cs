@@ -6,7 +6,7 @@ public interface ISemesterRepository
 {
     Task<IList<SemesterDto>> GetAllAsync();
     Task<SemesterDto?> GetByIdAsync(int id);
-    Task AddAsync(
+    Task<SemesterDto> AddAsync(
         string name,
         int type,
         int academicYearStart,
@@ -15,7 +15,7 @@ public interface ISemesterRepository
         DateTime endDate,
         DateTime? enrollmentStartAt,
         DateTime? enrollmentEndAt);
-    Task<bool> UpdateAsync(
+    Task<SemesterDto?> UpdateAsync(
         int id,
         string name,
         int type,

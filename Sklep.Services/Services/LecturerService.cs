@@ -29,16 +29,16 @@ public class LecturerService : ILecturerService
         return await _lecturerRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateLecturer(CreateLecturerRequest request)
+    public async Task<LecturerDto> CreateLecturer(CreateLecturerRequest request)
     {
         ValidateContactData(request.Email, request.PhoneNumber);
-        await _lecturerRepository.CreateAsync(request);
+        return await _lecturerRepository.CreateAsync(request);
     }
 
-    public async Task UpdateLecturer(UpdateLecturerRequest request)
+    public async Task<LecturerDto?> UpdateLecturer(UpdateLecturerRequest request)
     {
         ValidateContactData(request.Email, request.PhoneNumber);
-        await _lecturerRepository.UpdateAsync(request);
+        return await _lecturerRepository.UpdateAsync(request);
     }
 
     public async Task DeleteLecturer(int id)

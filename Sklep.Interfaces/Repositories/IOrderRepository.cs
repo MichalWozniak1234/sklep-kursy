@@ -7,8 +7,8 @@ public interface IOrderRepository
 {
     Task<IList<OrderDto>> GetAllAsync();
     Task<OrderDto?> GetByIdAsync(int id);
-    Task CreateAsync(CreateOrderRequest request);
-    Task UpdateAsync(UpdateOrderRequest request);
-    Task UpdateStatusAsync(UpdateOrderStatusRequest request);
+    Task<OrderDto> CreateAsync(CreateOrderRequest request);
+    Task<OrderDto?> UpdateAsync(UpdateOrderRequest request);
+    Task<OrderDto?> UpdateStatusAsync(UpdateOrderStatusRequest request);
     Task DeleteAsync(int id);
 }

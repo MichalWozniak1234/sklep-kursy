@@ -9,9 +9,9 @@ namespace Sklep.Interfaces.Services
 
         Task<CategoryDto?> GetCategory(int id);
 
-        Task CreateCategory(CreateCategoryRequest request);
+        Task<CategoryDto> CreateCategory(CreateCategoryRequest request);
 
-        Task UpdateCategory(UpdateCategoryRequest request);
+        Task<CategoryDto?> UpdateCategory(UpdateCategoryRequest request);
 
         Task DeleteCategory(int id);
     }

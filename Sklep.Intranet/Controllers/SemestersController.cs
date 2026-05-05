@@ -42,8 +42,8 @@ public class SemestersController : IntranetBaseController
     {
         try
         {
-            await _semesterService.CreateSemester(request);
-            return Ok();
+            var semester = await _semesterService.CreateSemester(request);
+            return Ok(semester);
         }
         catch (InvalidOperationException exception)
         {
@@ -62,8 +62,14 @@ public class SemestersController : IntranetBaseController
 
         try
         {
-            await _semesterService.UpdateSemester(request);
-            return Ok();
+            var semester = await _semesterService.UpdateSemester(request);
+
+            if (semester is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(semester);
         }
         catch (InvalidOperationException exception)
         {

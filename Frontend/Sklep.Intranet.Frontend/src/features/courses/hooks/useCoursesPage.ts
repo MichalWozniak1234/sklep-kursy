@@ -82,6 +82,7 @@ export function useCoursesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -99,7 +100,10 @@ export function useCoursesPage() {
     toFormState: toCourseFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterCourse = useCallback(
     (course: Course) => {
@@ -140,6 +144,7 @@ export function useCoursesPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Course, CourseSortKey>({
     compareMap: courseSortComparators,
     filterItem: filterCourse,
@@ -382,15 +387,7 @@ export function useCoursesPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getCourseValidationResult(formState);
-    const createdCourseSnapshot =
-      formState.id === null
-        ? {
-            subjectId: Number(formState.subjectId),
-            semesterId: Number(formState.semesterId),
-            code: formState.code.trim().toLowerCase(),
-            startDate: formState.startDate,
-          }
-        : null;
+    const isNewCourse = formState.id === null;
 
     if (hasValidationErrors(validationResult)) {
       setValidationErrors(validationResult.fieldErrors as Record<string, string>);
@@ -416,9 +413,9 @@ export function useCoursesPage() {
       }
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedCourse, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewCourse
           ? async () => courseApi.createCourse(toCreateCourseRequest(formState))
           : async () => courseApi.updateCourse(toUpdateCourseRequest(formState)),
       errorMessage: "Nie udalo sie zapisac kursu.",
@@ -427,36 +424,41 @@ export function useCoursesPage() {
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
-      const loadedCourses = await loadCourses();
-
-      if (createdCourseSnapshot) {
-        const createdCourse = loadedCourses.find(
-          (course) =>
-            course.subjectId === createdCourseSnapshot.subjectId &&
-            course.semesterId === createdCourseSnapshot.semesterId &&
-            course.code.trim().toLowerCase() === createdCourseSnapshot.code &&
-            course.startDate.slice(0, 10) === createdCourseSnapshot.startDate
-        );
-
-        if (createdCourse) {
-          setActiveTab("details");
-          selectEntity(createdCourse);
-          const subject = subjects.find((item) => item.id === createdCourse.subjectId);
-          if (subject) {
-            setFormState((current) =>
-              current.id === createdCourse.id
-                ? {
-                    ...current,
-                    suggestedPrice: subject.suggestedPrice.toString(),
-                  }
-                : current
-            );
-          }
-        }
-      }
+    if (!wasSuccessful || !savedCourse) {
+      return;
     }
-  }, [executeCrudAction, formState, loadCourses, selectEntity, setFormState, subjects]);
+
+    setCourses((currentCourses) =>
+      isNewCourse
+        ? [savedCourse, ...currentCourses.filter((course) => course.id !== savedCourse.id)]
+        : currentCourses.map((course) => (course.id === savedCourse.id ? savedCourse : course))
+    );
+
+    if (isNewCourse) {
+      setSort("id", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+    }
+
+    selectEntity(savedCourse);
+    const subject = subjects.find((item) => item.id === savedCourse.subjectId);
+    if (subject) {
+      setFormState((current) =>
+        current.id === savedCourse.id
+          ? {
+              ...current,
+              suggestedPrice: subject.suggestedPrice.toString(),
+            }
+          : current
+      );
+    }
+  }, [
+    executeCrudActionWithResult,
+    formState,
+    selectEntity,
+    setFormState,
+    setSort,
+    subjects,
+  ]);
 
   const handleSelectCourse = useCallback(
     (course: Course) => {
@@ -533,6 +535,7 @@ export function useCoursesPage() {
     setSelectedSubjectId,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     subjects,
     successMessage,
     validationErrors,

@@ -68,7 +68,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         return buyer is null ? null : MapBuyerDto(buyer);
     }
 
-    public async Task CreateAsync(CreateBuyerRequest request)
+    public async Task<BuyerDto> CreateAsync(CreateBuyerRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
@@ -115,9 +115,12 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
 
         Context.BuyerProfiles.Add(buyer);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(buyer.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kupujacego.");
     }
 
-    public async Task UpdateAsync(UpdateBuyerRequest request)
+    public async Task<BuyerDto?> UpdateAsync(UpdateBuyerRequest request)
     {
         var buyer = await Context.BuyerProfiles
             .Include(item => item.User)
@@ -125,7 +128,7 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
 
         if (buyer is null || buyer.User is null || buyer.User.IsDeleted)
         {
-            return;
+            return null;
         }
 
         buyer.User.UserName = request.UserName.Trim();
@@ -155,6 +158,8 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         buyer.PostOffice = request.PostOffice.Trim();
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(buyer.Id);
     }
 
     public async Task DeleteAsync(int id)

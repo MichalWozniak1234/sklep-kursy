@@ -40,8 +40,8 @@ public class CategoriesController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
-        await _categoryService.Value.CreateCategory(request);
-        return Ok();
+        var category = await _categoryService.Value.CreateCategory(request);
+        return Ok(category);
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -53,8 +53,14 @@ public class CategoriesController : IntranetBaseController
             return BadRequest();
         }
 
-        await _categoryService.Value.UpdateCategory(request);
-        return Ok();
+        var category = await _categoryService.Value.UpdateCategory(request);
+
+        if (category is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(category);
     }
 
     [Authorize(Roles = RoleNames.Admin)]

@@ -11,6 +11,7 @@ interface LecturerTableProps {
   lecturers: Lecturer[];
   onSelectLecturer: (lecturer: Lecturer) => void;
   onSortChange: (sortKey: LecturerSortKey) => void;
+  resetToFirstPageKey: number;
   selectedLecturerId: number | null;
   sortDirection: LecturerSortDirection;
   sortKey: LecturerSortKey;
@@ -39,6 +40,7 @@ export default function LecturerTable({
   lecturers,
   onSelectLecturer,
   onSortChange,
+  resetToFirstPageKey,
   selectedLecturerId,
   sortDirection,
   sortKey,
@@ -51,6 +53,7 @@ export default function LecturerTable({
       items={lecturers}
       onSelectRow={onSelectLecturer}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedLecturerId}
       sortDirection={sortDirection}
       sortKey={sortKey}

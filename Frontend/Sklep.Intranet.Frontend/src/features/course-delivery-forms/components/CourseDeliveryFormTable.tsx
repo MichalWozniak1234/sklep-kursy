@@ -11,6 +11,7 @@ interface CourseDeliveryFormTableProps {
   isLoading: boolean;
   onSelectCourseDeliveryForm: (courseDeliveryForm: CourseDeliveryForm) => void;
   onSortChange: (sortKey: CourseDeliveryFormSortKey) => void;
+  resetToFirstPageKey: number;
   selectedCourseDeliveryFormId: number | null;
   sortDirection: CourseDeliveryFormSortDirection;
   sortKey: CourseDeliveryFormSortKey;
@@ -31,6 +32,7 @@ export default function CourseDeliveryFormTable({
   isLoading,
   onSelectCourseDeliveryForm,
   onSortChange,
+  resetToFirstPageKey,
   selectedCourseDeliveryFormId,
   sortDirection,
   sortKey,
@@ -43,6 +45,7 @@ export default function CourseDeliveryFormTable({
       items={courseDeliveryForms}
       onSelectRow={onSelectCourseDeliveryForm}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedCourseDeliveryFormId}
       sortDirection={sortDirection}
       sortKey={sortKey}

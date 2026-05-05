@@ -42,8 +42,8 @@ public class LecturersController : IntranetBaseController
     {
         try
         {
-            await _lecturerService.CreateLecturer(request);
-            return Ok();
+            var lecturer = await _lecturerService.CreateLecturer(request);
+            return CreatedAtAction(nameof(GetById), new { id = lecturer.Id }, lecturer);
         }
         catch (ArgumentException exception)
         {
@@ -66,8 +66,14 @@ public class LecturersController : IntranetBaseController
 
         try
         {
-            await _lecturerService.UpdateLecturer(request);
-            return Ok();
+            var lecturer = await _lecturerService.UpdateLecturer(request);
+
+            if (lecturer is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(lecturer);
         }
         catch (ArgumentException exception)
         {

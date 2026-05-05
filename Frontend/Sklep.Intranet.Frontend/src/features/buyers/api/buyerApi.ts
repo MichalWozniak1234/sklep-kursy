@@ -25,12 +25,14 @@ export const buyerApi = {
     return response.data;
   },
 
-  async createBuyer(request: CreateBuyerRequest): Promise<void> {
-    await apiClient.post("/buyers", request);
+  async createBuyer(request: CreateBuyerRequest): Promise<Buyer> {
+    const response = await apiClient.post<Buyer>("/buyers", request);
+    return response.data;
   },
 
-  async updateBuyer(request: UpdateBuyerRequest): Promise<void> {
-    await apiClient.put(`/buyers/${request.id}`, request);
+  async updateBuyer(request: UpdateBuyerRequest): Promise<Buyer> {
+    const response = await apiClient.put<Buyer>(`/buyers/${request.id}`, request);
+    return response.data;
   },
 
   async deleteBuyer(buyerId: number): Promise<void> {

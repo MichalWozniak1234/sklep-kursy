@@ -54,9 +54,15 @@ export function useSortableList<TItem, TSortKey extends string>({
     [getDefaultSortDirection, sortKey]
   );
 
+  const setSort = useCallback((nextSortKey: TSortKey, nextSortDirection?: SortDirection) => {
+    setSortKey(nextSortKey);
+    setSortDirection(nextSortDirection ?? getDefaultSortDirection(nextSortKey));
+  }, [getDefaultSortDirection]);
+
   return {
     handleSortChange,
     items: sortedItems,
+    setSort,
     sortDirection,
     sortKey,
   };

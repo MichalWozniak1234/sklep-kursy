@@ -7,8 +7,8 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<CourseDeliveryFormDto>> GetAllCourseDeliveryForms();
         Task<CourseDeliveryFormDto?> GetCourseDeliveryForm(int id);
-        Task CreateCourseDeliveryForm(CreateCourseDeliveryFormRequest request);
-        Task UpdateCourseDeliveryForm(UpdateCourseDeliveryFormRequest request);
+    Task<CourseDeliveryFormDto> CreateCourseDeliveryForm(CreateCourseDeliveryFormRequest request);
+    Task<CourseDeliveryFormDto?> UpdateCourseDeliveryForm(UpdateCourseDeliveryFormRequest request);
         Task DeleteCourseDeliveryForm(int id);
     }
 }

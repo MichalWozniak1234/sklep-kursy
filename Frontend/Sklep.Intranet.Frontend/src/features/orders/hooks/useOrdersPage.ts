@@ -48,6 +48,7 @@ export function useOrdersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isEditModeEnabled, setIsEditModeEnabled] = useState(false);
 
@@ -66,8 +67,11 @@ export function useOrdersPage() {
     toFormState: toOrderFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
-  const { isSaving: isUpdatingStatus, executeCrudAction: executeStatusAction } =
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
+  const { isSaving: isUpdatingStatus, executeCrudActionWithResult: executeStatusActionWithResult } =
     useCrudActions(setErrorMessage);
   const isAdmin = useMemo(() => {
     const storedSession = loadStoredAuthSession();
@@ -93,6 +97,7 @@ export function useOrdersPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Order, OrderSortKey>({
     compareMap: orderSortComparators,
     filterItem: filterOrder,
@@ -253,7 +258,7 @@ export function useOrdersPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getOrderValidationResult(formState);
-    const createdOrderSnapshot = formState.id === null ? toCreateOrderRequest(formState) : null;
+    const isCreatingNow = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -261,7 +266,7 @@ export function useOrdersPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const saveResult = await executeCrudActionWithResult({
       action:
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
@@ -273,40 +278,33 @@ export function useOrdersPage() {
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
+    if (saveResult.wasSuccessful && saveResult.data) {
+      const savedOrder = saveResult.data;
       setValidationErrors({});
       setIsEditModeEnabled(false);
-      const loadedOrders = await loadOrders();
-
-      if (createdOrderSnapshot) {
-        const createdOrder = loadedOrders.find(
-          (order) =>
-            order.buyerProfileId === createdOrderSnapshot.buyerProfileId &&
-            order.status === createdOrderSnapshot.status &&
-            order.currency === createdOrderSnapshot.currency &&
-            order.discountAmount === createdOrderSnapshot.discountAmount &&
-            order.orderedAt === createdOrderSnapshot.orderedAt &&
-            order.paidAt === createdOrderSnapshot.paidAt &&
-            order.items.length === createdOrderSnapshot.items.length &&
-            order.items.every((item, index) => {
-              const createdItem = createdOrderSnapshot.items[index];
-              return item.courseId === createdItem.courseId;
-            })
-        );
-
-        if (createdOrder) {
-          selectEntity(createdOrder);
+      setOrders((currentOrders) => {
+        if (isCreatingNow) {
+          return [savedOrder, ...currentOrders];
         }
+
+        return currentOrders.map((order) => (order.id === savedOrder.id ? savedOrder : order));
+      });
+
+      selectEntity(savedOrder);
+
+      if (isCreatingNow) {
+        setSort("id", "desc");
+        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
       }
     }
-  }, [executeCrudAction, formState, isEditModeEnabled, loadOrders, selectEntity]);
+  }, [executeCrudActionWithResult, formState, isEditModeEnabled, selectEntity, setSort]);
 
   const handleUpdateStatus = useCallback(async () => {
     if (formState.id === null) {
       return;
     }
 
-    const wasUpdated = await executeStatusAction({
+    const { data: updatedOrder, wasSuccessful } = await executeStatusActionWithResult({
       action: async () => orderApi.updateOrderStatus(toUpdateOrderStatusRequest(formState)),
       errorMessage: "Nie udalo sie zaktualizowac statusu zamowienia.",
       getErrorMessage: (error) =>
@@ -314,10 +312,13 @@ export function useOrdersPage() {
       logLabel: "updating order status",
     });
 
-    if (wasUpdated) {
-      await loadOrders();
+    if (wasSuccessful && updatedOrder) {
+      setOrders((currentOrders) =>
+        currentOrders.map((order) => (order.id === updatedOrder.id ? updatedOrder : order))
+      );
+      selectEntity(updatedOrder);
     }
-  }, [executeStatusAction, formState, loadOrders]);
+  }, [executeStatusActionWithResult, formState, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -421,6 +422,7 @@ export function useOrdersPage() {
     sortKey,
     statusFilter,
     successMessage,
+    tableResetToFirstPageKey,
     updateField,
     updateItemField,
     validationErrors,

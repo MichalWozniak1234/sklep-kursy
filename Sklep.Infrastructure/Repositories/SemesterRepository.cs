@@ -52,7 +52,7 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task AddAsync(
+    public async Task<SemesterDto> AddAsync(
         string name,
         int type,
         int academicYearStart,
@@ -64,7 +64,7 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
     {
         ValidateEnrollmentDates(enrollmentStartAt, enrollmentEndAt);
 
-        Context.Semesters.Add(new Semester
+        var semester = new Semester
         {
             Name = name,
             Type = (SemesterType)type,
@@ -74,12 +74,17 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
             EndDate = endDate,
             EnrollmentStartAt = enrollmentStartAt,
             EnrollmentEndAt = enrollmentEndAt
-        });
+        };
+
+        Context.Semesters.Add(semester);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(semester.Id)
+            ?? throw new InvalidOperationException("Nie udało się pobrać zapisanego semestru.");
     }
 
-    public async Task<bool> UpdateAsync(
+    public async Task<SemesterDto?> UpdateAsync(
         int id,
         string name,
         int type,
@@ -97,7 +102,7 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
 
         if (semester is null)
         {
-            return false;
+            return null;
         }
 
         semester.Name = name;
@@ -111,7 +116,7 @@ public class SemesterRepository : BaseRepository, ISemesterRepository
 
         await Context.SaveChangesAsync();
 
-        return true;
+        return await GetByIdAsync(semester.Id);
     }
 
     private static void ValidateEnrollmentDates(DateTime? enrollmentStartAt, DateTime? enrollmentEndAt)

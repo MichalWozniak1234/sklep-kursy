@@ -24,14 +24,14 @@ public class CourseDeliveryFormService : ICourseDeliveryFormService
         return await _courseDeliveryFormRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateCourseDeliveryForm(CreateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto> CreateCourseDeliveryForm(CreateCourseDeliveryFormRequest request)
     {
-        await _courseDeliveryFormRepository.CreateAsync(request);
+        return await _courseDeliveryFormRepository.CreateAsync(request);
     }
 
-    public async Task UpdateCourseDeliveryForm(UpdateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto?> UpdateCourseDeliveryForm(UpdateCourseDeliveryFormRequest request)
     {
-        await _courseDeliveryFormRepository.UpdateAsync(request);
+        return await _courseDeliveryFormRepository.UpdateAsync(request);
     }
 
     public async Task DeleteCourseDeliveryForm(int id)

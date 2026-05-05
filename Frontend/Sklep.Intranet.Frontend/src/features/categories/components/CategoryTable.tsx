@@ -11,6 +11,7 @@ interface CategoryTableProps {
   isLoading: boolean;
   onSelectCategory: (category: Category) => void;
   onSortChange: (sortKey: CategorySortKey) => void;
+  resetToFirstPageKey: number;
   selectedCategoryId: number | null;
   sortDirection: CategorySortDirection;
   sortKey: CategorySortKey;
@@ -26,6 +27,7 @@ export default function CategoryTable({
   isLoading,
   onSelectCategory,
   onSortChange,
+  resetToFirstPageKey,
   selectedCategoryId,
   sortDirection,
   sortKey,
@@ -38,6 +40,7 @@ export default function CategoryTable({
       items={categories}
       onSelectRow={onSelectCategory}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedCategoryId}
       sortDirection={sortDirection}
       sortKey={sortKey}

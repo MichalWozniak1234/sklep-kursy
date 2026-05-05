@@ -42,8 +42,8 @@ public class SubjectsController : IntranetBaseController
     {
         try
         {
-            await _subjectService.CreateSubject(request);
-            return Ok();
+            var subject = await _subjectService.CreateSubject(request);
+            return CreatedAtAction(nameof(GetById), new { id = subject.Id }, subject);
         }
         catch (InvalidOperationException exception)
         {
@@ -62,8 +62,14 @@ public class SubjectsController : IntranetBaseController
 
         try
         {
-            await _subjectService.UpdateSubject(request);
-            return Ok();
+            var subject = await _subjectService.UpdateSubject(request);
+
+            if (subject is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(subject);
         }
         catch (InvalidOperationException exception)
         {

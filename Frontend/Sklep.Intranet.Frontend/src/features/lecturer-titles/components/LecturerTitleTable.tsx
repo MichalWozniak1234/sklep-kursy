@@ -11,6 +11,7 @@ interface LecturerTitleTableProps {
   lecturerTitles: LecturerTitle[];
   onSelectLecturerTitle: (lecturerTitle: LecturerTitle) => void;
   onSortChange: (sortKey: LecturerTitleSortKey) => void;
+  resetToFirstPageKey: number;
   selectedLecturerTitleId: number | null;
   sortDirection: LecturerTitleSortDirection;
   sortKey: LecturerTitleSortKey;
@@ -26,6 +27,7 @@ export default function LecturerTitleTable({
   lecturerTitles,
   onSelectLecturerTitle,
   onSortChange,
+  resetToFirstPageKey,
   selectedLecturerTitleId,
   sortDirection,
   sortKey,
@@ -38,6 +40,7 @@ export default function LecturerTitleTable({
       items={lecturerTitles}
       onSelectRow={onSelectLecturerTitle}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedLecturerTitleId}
       sortDirection={sortDirection}
       sortKey={sortKey}

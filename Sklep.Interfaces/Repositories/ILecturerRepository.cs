@@ -7,7 +7,7 @@ public interface ILecturerRepository
 {
     Task<IList<LecturerDto>> GetAllAsync();
     Task<LecturerDto?> GetByIdAsync(int id);
-    Task CreateAsync(CreateLecturerRequest request);
-    Task UpdateAsync(UpdateLecturerRequest request);
+    Task<LecturerDto> CreateAsync(CreateLecturerRequest request);
+    Task<LecturerDto?> UpdateAsync(UpdateLecturerRequest request);
     Task DeleteAsync(int id);
 }

@@ -40,27 +40,32 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto> CreateAsync(CreateCourseDeliveryFormRequest request)
     {
         ValidateRequest(request);
 
-        Context.CourseDeliveryForms.Add(new CourseDeliveryForm
+        var courseDeliveryForm = new CourseDeliveryForm
         {
             Name = request.Name.Trim(),
             HourlyRate = request.HourlyRate
-        });
+        };
+
+        Context.CourseDeliveryForms.Add(courseDeliveryForm);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(courseDeliveryForm.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac zapisanej formy realizacji.");
     }
 
-    public async Task UpdateAsync(UpdateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto?> UpdateAsync(UpdateCourseDeliveryFormRequest request)
     {
         var item = await Context.CourseDeliveryForms
             .FirstOrDefaultAsync(courseDeliveryForm => courseDeliveryForm.Id == request.Id);
 
         if (item is null)
         {
-            return;
+            return null;
         }
 
         ValidateRequest(request);
@@ -76,6 +81,8 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
         }
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(item.Id);
     }
 
     public async Task DeleteAsync(int id)

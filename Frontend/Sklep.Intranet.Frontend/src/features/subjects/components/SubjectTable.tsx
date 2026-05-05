@@ -11,6 +11,7 @@ interface SubjectTableProps {
   isLoading: boolean;
   onSelectSubject: (subject: Subject) => void;
   onSortChange: (sortKey: SubjectSortKey) => void;
+  resetToFirstPageKey: number;
   selectedSubjectId: number | null;
   sortDirection: SubjectSortDirection;
   sortKey: SubjectSortKey;
@@ -34,6 +35,7 @@ export default function SubjectTable({
   isLoading,
   onSelectSubject,
   onSortChange,
+  resetToFirstPageKey,
   selectedSubjectId,
   sortDirection,
   sortKey,
@@ -46,6 +48,7 @@ export default function SubjectTable({
       items={subjects}
       onSelectRow={onSelectSubject}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedSubjectId}
       sortDirection={sortDirection}
       sortKey={sortKey}

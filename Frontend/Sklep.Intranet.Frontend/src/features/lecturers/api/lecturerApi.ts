@@ -16,12 +16,14 @@ export const lecturerApi = {
     return response.data;
   },
 
-  async createLecturer(request: CreateLecturerRequest): Promise<void> {
-    await apiClient.post("/lecturers", request);
+  async createLecturer(request: CreateLecturerRequest): Promise<Lecturer> {
+    const response = await apiClient.post<Lecturer>("/lecturers", request);
+    return response.data;
   },
 
-  async updateLecturer(request: UpdateLecturerRequest): Promise<void> {
-    await apiClient.put(`/lecturers/${request.id}`, request);
+  async updateLecturer(request: UpdateLecturerRequest): Promise<Lecturer> {
+    const response = await apiClient.put<Lecturer>(`/lecturers/${request.id}`, request);
+    return response.data;
   },
 
   async deleteLecturer(lecturerId: number): Promise<void> {

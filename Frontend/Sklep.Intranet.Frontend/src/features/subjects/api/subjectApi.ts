@@ -12,12 +12,14 @@ export const subjectApi = {
     return response.data;
   },
 
-  async createSubject(request: CreateSubjectRequest): Promise<void> {
-    await apiClient.post("/subjects", request);
+  async createSubject(request: CreateSubjectRequest): Promise<Subject> {
+    const response = await apiClient.post<Subject>("/subjects", request);
+    return response.data;
   },
 
-  async updateSubject(request: UpdateSubjectRequest): Promise<void> {
-    await apiClient.put(`/subjects/${request.id}`, request);
+  async updateSubject(request: UpdateSubjectRequest): Promise<Subject> {
+    const response = await apiClient.put<Subject>(`/subjects/${request.id}`, request);
+    return response.data;
   },
 
   async deleteSubject(subjectId: number): Promise<void> {

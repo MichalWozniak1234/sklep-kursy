@@ -9,9 +9,9 @@ public interface IUserRepository
     Task<UserDto?> GetByIdAsync(string id);
     Task<IList<string>> GetAvailableRolesAsync();
     Task<UserRolesDto?> GetRolesAsync(string id);
-    Task CreateAsync(CreateUserRequest request);
-    Task UpdateAsync(UpdateUserRequest request);
-    Task UpdateRolesAsync(UpdateUserRolesRequest request);
+    Task<UserDto> CreateAsync(CreateUserRequest request);
+    Task<UserDto?> UpdateAsync(UpdateUserRequest request);
+    Task<UserDto?> UpdateRolesAsync(UpdateUserRolesRequest request);
     Task SetPasswordAsync(SetUserPasswordRequest request);
     Task ActivateAsync(string id);
     Task DeactivateAsync(string id);

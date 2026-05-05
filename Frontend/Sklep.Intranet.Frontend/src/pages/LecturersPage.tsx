@@ -35,6 +35,7 @@ export default function LecturersPage() {
           lecturers={lecturerPage.filteredLecturers}
           onSelectLecturer={lecturerPage.onSelectLecturer}
           onSortChange={lecturerPage.handleSortChange}
+          resetToFirstPageKey={lecturerPage.tableResetToFirstPageKey}
           selectedLecturerId={lecturerPage.selectedLecturerId}
           sortDirection={lecturerPage.sortDirection}
           sortKey={lecturerPage.sortKey}

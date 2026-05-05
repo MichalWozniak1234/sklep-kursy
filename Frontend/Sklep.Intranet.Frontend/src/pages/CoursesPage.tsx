@@ -38,6 +38,7 @@ export default function CoursesPage() {
           isLoading={coursePage.isLoading}
           onSelectCourse={coursePage.onSelectCourse}
           onSortChange={coursePage.handleSortChange}
+          resetToFirstPageKey={coursePage.tableResetToFirstPageKey}
           selectedCourseId={coursePage.selectedCourseId}
           sortDirection={coursePage.sortDirection}
           sortKey={coursePage.sortKey}

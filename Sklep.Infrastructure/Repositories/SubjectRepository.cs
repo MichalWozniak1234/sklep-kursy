@@ -79,7 +79,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateSubjectRequest request)
+    public async Task<SubjectDto> CreateAsync(CreateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -99,9 +99,12 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         subject.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
         Context.Subjects.Add(subject);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(subject.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego przedmiotu.");
     }
 
-    public async Task UpdateAsync(UpdateSubjectRequest request)
+    public async Task<SubjectDto?> UpdateAsync(UpdateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -116,7 +119,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
 
         if (subjectFromDb is null)
         {
-            return;
+            return null;
         }
 
         subjectFromDb.Code = request.Code.Trim();
@@ -127,6 +130,8 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         subjectFromDb.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(subjectFromDb.Id);
     }
 
     public async Task DeleteAsync(int id)

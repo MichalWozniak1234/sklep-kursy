@@ -12,6 +12,7 @@ interface CourseTableProps {
   isLoading: boolean;
   onSelectCourse: (course: Course) => void;
   onSortChange: (sortKey: CourseSortKey) => void;
+  resetToFirstPageKey: number;
   selectedCourseId: number | null;
   sortDirection: CourseSortDirection;
   sortKey: CourseSortKey;
@@ -44,6 +45,7 @@ export default function CourseTable({
   isLoading,
   onSelectCourse,
   onSortChange,
+  resetToFirstPageKey,
   selectedCourseId,
   sortDirection,
   sortKey,
@@ -56,6 +58,7 @@ export default function CourseTable({
       items={courses}
       onSelectRow={onSelectCourse}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedCourseId}
       sortDirection={sortDirection}
       sortKey={sortKey}

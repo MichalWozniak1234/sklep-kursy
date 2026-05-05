@@ -28,6 +28,7 @@ export default function LecturerTitlesPage() {
           lecturerTitles={page.lecturerTitles}
           onSelectLecturerTitle={page.onSelectLecturerTitle}
           onSortChange={page.handleSortChange}
+          resetToFirstPageKey={page.tableResetToFirstPageKey}
           selectedLecturerTitleId={page.selectedLecturerTitleId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}

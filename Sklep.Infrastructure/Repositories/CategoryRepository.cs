@@ -37,30 +37,35 @@ public class CategoryRepository : BaseRepository, ICategoryRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task AddAsync(string name)
+    public async Task<CategoryDto> AddAsync(string name)
     {
-        Context.Categories.Add(new Category
+        var category = new Category
         {
             Name = name
-        });
+        };
+
+        Context.Categories.Add(category);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(category.Id)
+            ?? throw new InvalidOperationException("Nie udało się pobrać zapisanej kategorii.");
     }
 
-    public async Task<bool> UpdateNameAsync(int id, string name)
+    public async Task<CategoryDto?> UpdateNameAsync(int id, string name)
     {
         var category = await Context.Categories
             .FirstOrDefaultAsync(item => item.Id == id);
 
         if (category is null)
         {
-            return false;
+            return null;
         }
 
         category.Name = name;
         await Context.SaveChangesAsync();
 
-        return true;
+        return await GetByIdAsync(category.Id);
     }
 
     public async Task<bool> HasActiveSubjectsAsync(int id)

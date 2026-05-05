@@ -48,8 +48,8 @@ public class BuyersController : IntranetBaseController
     {
         try
         {
-            await _buyerService.CreateBuyer(request);
-            return Ok();
+            var buyer = await _buyerService.CreateBuyer(request);
+            return CreatedAtAction(nameof(GetById), new { id = buyer.Id }, buyer);
         }
         catch (InvalidOperationException exception)
         {
@@ -67,8 +67,14 @@ public class BuyersController : IntranetBaseController
 
         try
         {
-            await _buyerService.UpdateBuyer(request);
-            return Ok();
+            var buyer = await _buyerService.UpdateBuyer(request);
+
+            if (buyer is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(buyer);
         }
         catch (InvalidOperationException exception)
         {

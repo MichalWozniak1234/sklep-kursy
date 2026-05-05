@@ -16,12 +16,14 @@ export const courseApi = {
     return response.data;
   },
 
-  async createCourse(request: CreateCourseRequest): Promise<void> {
-    await apiClient.post("/courses", request);
+  async createCourse(request: CreateCourseRequest): Promise<Course> {
+    const response = await apiClient.post<Course>("/courses", request);
+    return response.data;
   },
 
-  async updateCourse(request: UpdateCourseRequest): Promise<void> {
-    await apiClient.put(`/courses/${request.id}`, request);
+  async updateCourse(request: UpdateCourseRequest): Promise<Course> {
+    const response = await apiClient.put<Course>(`/courses/${request.id}`, request);
+    return response.data;
   },
 
   async deleteCourse(courseId: number): Promise<void> {

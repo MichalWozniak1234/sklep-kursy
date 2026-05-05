@@ -31,6 +31,7 @@ export default function SemestersPage() {
           isLoading={semesterPage.isLoading}
           onSelectSemester={semesterPage.onSelectSemester}
           onSortChange={semesterPage.handleSortChange}
+          resetToFirstPageKey={semesterPage.tableResetToFirstPageKey}
           selectedSemesterId={semesterPage.selectedSemesterId}
           semesters={semesterPage.filteredSemesters}
           sortDirection={semesterPage.sortDirection}

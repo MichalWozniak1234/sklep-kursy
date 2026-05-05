@@ -13,6 +13,7 @@ interface SemesterTableProps {
   isLoading: boolean;
   onSelectSemester: (semester: Semester) => void;
   onSortChange: (sortKey: SemesterSortKey) => void;
+  resetToFirstPageKey: number;
   selectedSemesterId: number | null;
   semesters: Semester[];
   sortDirection: SemesterSortDirection;
@@ -43,6 +44,7 @@ export default function SemesterTable({
   isLoading,
   onSelectSemester,
   onSortChange,
+  resetToFirstPageKey,
   selectedSemesterId,
   semesters,
   sortDirection,
@@ -56,6 +58,7 @@ export default function SemesterTable({
       items={semesters}
       onSelectRow={onSelectSemester}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedSemesterId}
       sortDirection={sortDirection}
       sortKey={sortKey}

@@ -33,6 +33,7 @@ export default function OrdersPage() {
           onSelectOrder={orderPage.handleSelectOrder}
           onSortChange={orderPage.handleSortChange}
           orders={orderPage.filteredOrders}
+          resetToFirstPageKey={orderPage.tableResetToFirstPageKey}
           selectedOrderId={orderPage.selectedOrderId}
           sortDirection={orderPage.sortDirection}
           sortKey={orderPage.sortKey}

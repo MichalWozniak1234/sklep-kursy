@@ -1,3 +1,4 @@
+import axios from "axios";
 import type {
   CourseDeliveryForm,
   CreateCourseDeliveryFormRequest,
@@ -28,6 +29,14 @@ export function getCourseDeliveryFormValidationResult(formState: CourseDeliveryF
     ],
     [...(nameMissing ? ["Nazwa"] : []), ...(hourlyRateInvalid ? ["Stawka godzinowa"] : [])]
   );
+}
+
+export function getCourseDeliveryFormsApiErrorMessage(error: unknown, fallbackMessage: string) {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? fallbackMessage;
+  }
+
+  return fallbackMessage;
 }
 
 export function toCreateCourseDeliveryFormRequest(

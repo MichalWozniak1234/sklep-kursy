@@ -63,6 +63,7 @@ export function useSubjectsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -80,7 +81,10 @@ export function useSubjectsPage() {
     toFormState: toSubjectFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const refreshValidationState = useCallback(
     (nextFormState: SubjectFormState) => {
@@ -138,6 +142,7 @@ export function useSubjectsPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Subject, SubjectSortKey>({
     compareMap: subjectSortComparators,
     filterItem: filterSubject,
@@ -291,15 +296,7 @@ export function useSubjectsPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getSubjectValidationResult(formState);
-    const createdSubjectSnapshot =
-      formState.id === null
-        ? {
-            code: formState.code.trim().toLowerCase(),
-            title: formState.title.trim().toLowerCase(),
-            description: formState.description.trim(),
-            categoryId: Number(formState.categoryId),
-          }
-        : null;
+    const isNewSubject = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -312,9 +309,9 @@ export function useSubjectsPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedSubject, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewSubject
           ? async () => subjectApi.createSubject(toCreateSubjectRequest(formState))
           : async () => subjectApi.updateSubject(toUpdateSubjectRequest(formState)),
       errorMessage: "Nie udalo sie zapisac przedmiotu.",
@@ -324,26 +321,26 @@ export function useSubjectsPage() {
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
-      setValidationErrors({});
-      const loadedSubjects = await loadSubjects();
-
-      if (createdSubjectSnapshot) {
-        const createdSubject = loadedSubjects.find(
-          (subject) =>
-            subject.code.trim().toLowerCase() === createdSubjectSnapshot.code &&
-            subject.title.trim().toLowerCase() === createdSubjectSnapshot.title &&
-            subject.description.trim() === createdSubjectSnapshot.description &&
-            subject.categoryId === createdSubjectSnapshot.categoryId
-        );
-
-        if (createdSubject) {
-          setActiveTab("details");
-          selectEntity(createdSubject);
-        }
-      }
+    if (!wasSuccessful || !savedSubject) {
+      return;
     }
-  }, [executeCrudAction, formState, loadSubjects, selectEntity]);
+
+    setValidationErrors({});
+    setSubjects((currentSubjects) =>
+      isNewSubject
+        ? [savedSubject, ...currentSubjects.filter((subject) => subject.id !== savedSubject.id)]
+        : currentSubjects.map((subject) =>
+            subject.id === savedSubject.id ? savedSubject : subject
+          )
+    );
+
+    if (isNewSubject) {
+      setSort("id", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+    }
+
+    selectEntity(savedSubject);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleSelectSubject = useCallback(
     (subject: Subject) => {
@@ -407,6 +404,7 @@ export function useSubjectsPage() {
     setSelectedCategoryId,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     successMessage,
     updateDeliveryField,
     updateFormField,

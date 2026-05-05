@@ -36,8 +36,8 @@ public class CourseDeliveryFormsController : IntranetBaseController
     {
         try
         {
-            await _courseDeliveryFormService.CreateCourseDeliveryForm(request);
-            return Ok();
+            var courseDeliveryForm = await _courseDeliveryFormService.CreateCourseDeliveryForm(request);
+            return CreatedAtAction(nameof(GetById), new { id = courseDeliveryForm.Id }, courseDeliveryForm);
         }
         catch (InvalidOperationException exception)
         {
@@ -56,8 +56,14 @@ public class CourseDeliveryFormsController : IntranetBaseController
 
         try
         {
-            await _courseDeliveryFormService.UpdateCourseDeliveryForm(request);
-            return Ok();
+            var courseDeliveryForm = await _courseDeliveryFormService.UpdateCourseDeliveryForm(request);
+
+            if (courseDeliveryForm is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(courseDeliveryForm);
         }
         catch (InvalidOperationException exception)
         {

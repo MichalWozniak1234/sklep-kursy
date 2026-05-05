@@ -41,8 +41,8 @@ public class OrdersController : IntranetBaseController
     {
         try
         {
-            await _orderService.CreateOrder(request);
-            return Ok();
+            var order = await _orderService.CreateOrder(request);
+            return CreatedAtAction(nameof(GetById), new { id = order.Id }, order);
         }
         catch (InvalidOperationException exception)
         {
@@ -65,8 +65,14 @@ public class OrdersController : IntranetBaseController
 
         try
         {
-            await _orderService.UpdateOrder(request);
-            return Ok();
+            var order = await _orderService.UpdateOrder(request);
+
+            if (order is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(order);
         }
         catch (InvalidOperationException exception)
         {
@@ -84,8 +90,14 @@ public class OrdersController : IntranetBaseController
 
         try
         {
-            await _orderService.UpdateOrderStatus(request);
-            return Ok();
+            var order = await _orderService.UpdateOrderStatus(request);
+
+            if (order is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(order);
         }
         catch (InvalidOperationException exception)
         {

@@ -7,7 +7,7 @@ public interface ISubjectRepository
 {
     Task<IList<SubjectDto>> GetAllAsync();
     Task<SubjectDto?> GetByIdAsync(int id);
-    Task CreateAsync(CreateSubjectRequest request);
-    Task UpdateAsync(UpdateSubjectRequest request);
+    Task<SubjectDto> CreateAsync(CreateSubjectRequest request);
+    Task<SubjectDto?> UpdateAsync(UpdateSubjectRequest request);
     Task DeleteAsync(int id);
 }

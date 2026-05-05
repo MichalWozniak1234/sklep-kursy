@@ -12,6 +12,7 @@ interface OrderTableProps {
   onSelectOrder: (order: Order) => void;
   onSortChange: (sortKey: OrderSortKey) => void;
   orders: Order[];
+  resetToFirstPageKey: number;
   selectedOrderId: number | null;
   sortDirection: OrderSortDirection;
   sortKey: OrderSortKey;
@@ -35,6 +36,7 @@ export default function OrderTable({
   onSelectOrder,
   onSortChange,
   orders,
+  resetToFirstPageKey,
   selectedOrderId,
   sortDirection,
   sortKey,
@@ -47,6 +49,7 @@ export default function OrderTable({
       items={orders}
       onSelectRow={onSelectOrder}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedOrderId}
       sortDirection={sortDirection}
       sortKey={sortKey}

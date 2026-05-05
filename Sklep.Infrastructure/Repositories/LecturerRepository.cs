@@ -62,11 +62,11 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateLecturerRequest request)
+    public async Task<LecturerDto> CreateAsync(CreateLecturerRequest request)
     {
         await EnsureLecturerTitleExists(request.LecturerTitleId);
 
-        Context.Lecturers.Add(new Data.Data.Sklep.Lecturer
+        var lecturer = new Data.Data.Sklep.Lecturer
         {
             LecturerTitleId = request.LecturerTitleId,
             FirstName = request.FirstName.Trim(),
@@ -74,19 +74,23 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             Email = request.Email.Trim(),
             PhoneNumber = request.PhoneNumber.Trim(),
             Biography = request.Biography.Trim()
-        });
+        };
 
+        Context.Lecturers.Add(lecturer);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(lecturer.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego prowadzacego.");
     }
 
-    public async Task UpdateAsync(UpdateLecturerRequest request)
+    public async Task<LecturerDto?> UpdateAsync(UpdateLecturerRequest request)
     {
         var lecturerFromDb = await Context.Lecturers
             .FirstOrDefaultAsync(lecturer => lecturer.Id == request.Id);
 
         if (lecturerFromDb is null)
         {
-            return;
+            return null;
         }
 
         await EnsureLecturerTitleExists(request.LecturerTitleId);
@@ -99,6 +103,8 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         lecturerFromDb.Biography = request.Biography.Trim();
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(lecturerFromDb.Id);
     }
 
     public async Task DeleteAsync(int id)

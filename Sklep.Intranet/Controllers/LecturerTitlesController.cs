@@ -34,8 +34,15 @@ public class LecturerTitlesController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateLecturerTitleRequest request)
     {
-        await _lecturerTitleService.CreateLecturerTitle(request);
-        return Ok();
+        try
+        {
+            var lecturerTitle = await _lecturerTitleService.CreateLecturerTitle(request);
+            return CreatedAtAction(nameof(GetById), new { id = lecturerTitle.Id }, lecturerTitle);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -47,15 +54,35 @@ public class LecturerTitlesController : IntranetBaseController
             return BadRequest();
         }
 
-        await _lecturerTitleService.UpdateLecturerTitle(request);
-        return Ok();
+        try
+        {
+            var lecturerTitle = await _lecturerTitleService.UpdateLecturerTitle(request);
+
+            if (lecturerTitle is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(lecturerTitle);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await _lecturerTitleService.DeleteLecturerTitle(id);
-        return Ok();
+        try
+        {
+            await _lecturerTitleService.DeleteLecturerTitle(id);
+            return Ok();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

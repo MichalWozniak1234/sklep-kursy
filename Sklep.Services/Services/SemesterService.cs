@@ -24,9 +24,9 @@ public class SemesterService : ISemesterService
         return await _semesterRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateSemester(CreateSemesterRequest request)
+    public async Task<SemesterDto> CreateSemester(CreateSemesterRequest request)
     {
-        await _semesterRepository.AddAsync(
+        return await _semesterRepository.AddAsync(
             request.Name.Trim(),
             request.Type,
             request.AcademicYearStart,
@@ -37,9 +37,9 @@ public class SemesterService : ISemesterService
             request.EnrollmentEndAt);
     }
 
-    public async Task UpdateSemester(UpdateSemesterRequest request)
+    public async Task<SemesterDto?> UpdateSemester(UpdateSemesterRequest request)
     {
-        await _semesterRepository.UpdateAsync(
+        return await _semesterRepository.UpdateAsync(
             request.Id,
             request.Name.Trim(),
             request.Type,

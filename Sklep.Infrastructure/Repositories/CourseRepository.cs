@@ -30,7 +30,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return course is null ? null : MapCourseDto(course);
     }
 
-    public async Task CreateAsync(CreateCourseRequest request)
+    public async Task<CourseDto> CreateAsync(CreateCourseRequest request)
     {
         var subjectDeliveries = await ValidateRequest(request);
 
@@ -61,9 +61,12 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         Context.Courses.Add(course);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(course.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kursu.");
     }
 
-    public async Task UpdateAsync(UpdateCourseRequest request)
+    public async Task<CourseDto?> UpdateAsync(UpdateCourseRequest request)
     {
         var course = await Context.Courses
             .Include(item => item.Deliveries)
@@ -75,7 +78,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (course is null)
         {
-            return;
+            return null;
         }
 
         var subjectDeliveries = await ValidateRequest(request, course);
@@ -114,6 +117,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Sum(item => item.DurationMinutes);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(course.Id);
     }
 
     public async Task DeleteAsync(int id)

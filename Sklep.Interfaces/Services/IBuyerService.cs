@@ -8,8 +8,8 @@ namespace Sklep.Interfaces.Services
         Task<IList<BuyerDto>> GetAllBuyers();
         Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts();
         Task<BuyerDto?> GetBuyer(int id);
-        Task CreateBuyer(CreateBuyerRequest request);
-        Task UpdateBuyer(UpdateBuyerRequest request);
+        Task<BuyerDto> CreateBuyer(CreateBuyerRequest request);
+        Task<BuyerDto?> UpdateBuyer(UpdateBuyerRequest request);
         Task DeleteBuyer(int id);
     }
 }
