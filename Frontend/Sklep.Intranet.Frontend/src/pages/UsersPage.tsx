@@ -36,6 +36,7 @@ export default function UsersPage() {
           isLoading={userPage.isLoading}
           onSelectUser={userPage.handleSelectUser}
           onSortChange={userPage.handleSortChange}
+          resetToFirstPageKey={userPage.tableResetToFirstPageKey}
           selectedUserId={userPage.selectedUserId}
           sortDirection={userPage.sortDirection}
           sortKey={userPage.sortKey}

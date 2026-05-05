@@ -24,14 +24,14 @@ public class CategoryService : ICategoryService
         return await _categoryRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateCategory(CreateCategoryRequest request)
+    public async Task<CategoryDto> CreateCategory(CreateCategoryRequest request)
     {
-        await _categoryRepository.AddAsync(request.Name);
+        return await _categoryRepository.AddAsync(request.Name);
     }
 
-    public async Task UpdateCategory(UpdateCategoryRequest request)
+    public async Task<CategoryDto?> UpdateCategory(UpdateCategoryRequest request)
     {
-        await _categoryRepository.UpdateNameAsync(request.Id, request.Name);
+        return await _categoryRepository.UpdateNameAsync(request.Id, request.Name);
     }
 
     public async Task DeleteCategory(int id)

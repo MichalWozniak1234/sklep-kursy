@@ -24,6 +24,8 @@ import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
 import type { Subject } from "@/features/subjects/types/subject";
+import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
+import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
@@ -66,6 +68,7 @@ export function useCoursesPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
+  const [defaultCourseCapacity, setDefaultCourseCapacity] = useState(emptyCourseFormState.capacity);
   const [activeTab, setActiveTab] = useState<CourseTab>("details");
   const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
   const [selectedSubjectId, setSelectedSubjectId] = useState(
@@ -79,6 +82,7 @@ export function useCoursesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -96,7 +100,10 @@ export function useCoursesPage() {
     toFormState: toCourseFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterCourse = useCallback(
     (course: Course) => {
@@ -137,6 +144,7 @@ export function useCoursesPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Course, CourseSortKey>({
     compareMap: courseSortComparators,
     filterItem: filterCourse,
@@ -165,10 +173,16 @@ export function useCoursesPage() {
   }, [syncSelection]);
 
   const loadReferenceData = useCallback(async () => {
-    const [subjectsResult, semestersResult, lecturersResult] = await Promise.allSettled([
+    const [
+      subjectsResult,
+      semestersResult,
+      lecturersResult,
+      defaultCourseCapacityResult,
+    ] = await Promise.allSettled([
       subjectApi.getAllSubjects(),
       semesterApi.getAllSemesters(),
       lecturerApi.getAllLecturers(),
+      systemParameterApi.getSystemParameterByKey(SystemParameterKeys.defaultCourseCapacity),
     ]);
 
     if (subjectsResult.status === "fulfilled") {
@@ -181,6 +195,13 @@ export function useCoursesPage() {
 
     if (lecturersResult.status === "fulfilled") {
       setLecturers(lecturersResult.value);
+    }
+
+    if (defaultCourseCapacityResult.status === "fulfilled") {
+      const parsedDefaultCourseCapacity = Number(defaultCourseCapacityResult.value.value);
+      if (Number.isInteger(parsedDefaultCourseCapacity) && parsedDefaultCourseCapacity > 0) {
+        setDefaultCourseCapacity(defaultCourseCapacityResult.value.value);
+      }
     }
 
     if (
@@ -218,18 +239,39 @@ export function useCoursesPage() {
           [field]: value,
         };
 
+        if (field === "price") {
+          updated.isPriceManuallyChanged = true;
+        }
+
+        if (field === "enrollmentStartAt") {
+          updated.isEnrollmentStartManuallyChanged = true;
+        }
+
+        if (field === "enrollmentEndAt") {
+          updated.isEnrollmentEndManuallyChanged = true;
+        }
+
         if (field === "subjectId") {
           const match = subjects.find((subject) => String(subject.id) === value);
           if (match) {
+            const suggestedPrice = match.suggestedPrice.toString();
             updated.subjectDisplayName = `${match.code} - ${match.title}`;
             updated.deliveries = match.deliveries.map((delivery, index) =>
               createCourseDeliveryStateFromSubjectDelivery(delivery, index + 1)
             );
             updated.totalDurationHours = formatTotalDurationHours(updated.deliveries);
+            updated.suggestedPrice = suggestedPrice;
+            if (!updated.isPriceManuallyChanged) {
+              updated.price = suggestedPrice;
+            }
           } else {
             updated.subjectDisplayName = "";
             updated.deliveries = [];
             updated.totalDurationHours = "0";
+            updated.suggestedPrice = "0";
+            if (!updated.isPriceManuallyChanged) {
+              updated.price = "0";
+            }
           }
         }
 
@@ -237,6 +279,12 @@ export function useCoursesPage() {
           const match = semesters.find((semester) => String(semester.id) === value);
           if (match) {
             updated.semesterName = match.name;
+            if (!updated.isEnrollmentStartManuallyChanged) {
+              updated.enrollmentStartAt = toDateTimeInputValue(match.enrollmentStartAt);
+            }
+            if (!updated.isEnrollmentEndManuallyChanged) {
+              updated.enrollmentEndAt = toDateTimeInputValue(match.enrollmentEndAt);
+            }
           }
         }
 
@@ -249,27 +297,78 @@ export function useCoursesPage() {
 
         return updated;
       });
+
     },
     [lecturers, semesters, setFormState, subjects]
   );
 
-  const updateDeliveryField = useCallback(
-    (index: number, value: string) => {
+  const updateDeliveryLecturerField = useCallback(
+    (deliveryIndex: number, lecturerIndex: number, value: string) => {
       setFormState((current) => ({
         ...current,
-        deliveries: current.deliveries.map((delivery, currentIndex) =>
-          currentIndex === index
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) =>
+          currentDeliveryIndex === deliveryIndex
             ? {
                 ...delivery,
-                lecturerId: value,
-                lecturerFullName:
-                  lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ?? "",
+                lecturers: delivery.lecturers.map((deliveryLecturer, currentLecturerIndex) =>
+                  currentLecturerIndex === lecturerIndex
+                    ? {
+                        lecturerId: value,
+                        lecturerFullName:
+                          lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ??
+                          "",
+                      }
+                    : deliveryLecturer
+                ),
               }
             : delivery
         ),
       }));
     },
     [lecturers, setFormState]
+  );
+
+  const addDeliveryLecturer = useCallback(
+    (deliveryIndex: number) => {
+      setFormState((current) => ({
+        ...current,
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) =>
+          currentDeliveryIndex === deliveryIndex
+            ? {
+                ...delivery,
+                lecturers: [...delivery.lecturers, { lecturerId: "", lecturerFullName: "" }],
+              }
+            : delivery
+        ),
+      }));
+    },
+    [setFormState]
+  );
+
+  const removeDeliveryLecturer = useCallback(
+    (deliveryIndex: number, lecturerIndex: number) => {
+      setFormState((current) => ({
+        ...current,
+        deliveries: current.deliveries.map((delivery, currentDeliveryIndex) => {
+          if (currentDeliveryIndex !== deliveryIndex) {
+            return delivery;
+          }
+
+          const nextLecturers = delivery.lecturers.filter(
+            (_, currentLecturerIndex) => currentLecturerIndex !== lecturerIndex
+          );
+
+          return {
+            ...delivery,
+            lecturers:
+              nextLecturers.length > 0
+                ? nextLecturers
+                : [{ lecturerId: "", lecturerFullName: "" }],
+          };
+        }),
+      }));
+    },
+    [setFormState]
   );
 
   const handleCancel = useCallback(() => {
@@ -280,19 +379,15 @@ export function useCoursesPage() {
     setActiveTab("details");
     setValidationErrors({});
     resetSelection(true);
-  }, [resetSelection]);
+    setFormState((currentFormState) => ({
+      ...currentFormState,
+      capacity: defaultCourseCapacity,
+    }));
+  }, [defaultCourseCapacity, resetSelection, setFormState]);
 
   const handleSave = useCallback(async () => {
     const validationResult = getCourseValidationResult(formState);
-    const createdCourseSnapshot =
-      formState.id === null
-        ? {
-            subjectId: Number(formState.subjectId),
-            semesterId: Number(formState.semesterId),
-            code: formState.code.trim().toLowerCase(),
-            startDate: formState.startDate,
-          }
-        : null;
+    const isNewCourse = formState.id === null;
 
     if (hasValidationErrors(validationResult)) {
       setValidationErrors(validationResult.fieldErrors as Record<string, string>);
@@ -305,7 +400,9 @@ export function useCoursesPage() {
     const mainLecturerId = formState.mainLecturerId ? Number(formState.mainLecturerId) : null;
     const mainLecturerMissingInDeliveries =
       mainLecturerId !== null &&
-      !formState.deliveries.some((delivery) => Number(delivery.lecturerId) === mainLecturerId);
+      !formState.deliveries.some((delivery) =>
+        delivery.lecturers.some((lecturer) => Number(lecturer.lecturerId) === mainLecturerId)
+      );
 
     if (mainLecturerMissingInDeliveries) {
       const shouldContinue = window.confirm(
@@ -316,9 +413,9 @@ export function useCoursesPage() {
       }
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedCourse, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewCourse
           ? async () => courseApi.createCourse(toCreateCourseRequest(formState))
           : async () => courseApi.updateCourse(toUpdateCourseRequest(formState)),
       errorMessage: "Nie udalo sie zapisac kursu.",
@@ -327,32 +424,59 @@ export function useCoursesPage() {
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
-      const loadedCourses = await loadCourses();
-
-      if (createdCourseSnapshot) {
-        const createdCourse = loadedCourses.find(
-          (course) =>
-            course.subjectId === createdCourseSnapshot.subjectId &&
-            course.semesterId === createdCourseSnapshot.semesterId &&
-            course.code.trim().toLowerCase() === createdCourseSnapshot.code &&
-            course.startDate.slice(0, 10) === createdCourseSnapshot.startDate
-        );
-
-        if (createdCourse) {
-          setActiveTab("details");
-          selectEntity(createdCourse);
-        }
-      }
+    if (!wasSuccessful || !savedCourse) {
+      return;
     }
-  }, [executeCrudAction, formState, loadCourses, selectEntity]);
+
+    setCourses((currentCourses) =>
+      isNewCourse
+        ? [savedCourse, ...currentCourses.filter((course) => course.id !== savedCourse.id)]
+        : currentCourses.map((course) => (course.id === savedCourse.id ? savedCourse : course))
+    );
+
+    if (isNewCourse) {
+      setSort("id", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+    }
+
+    selectEntity(savedCourse);
+    const subject = subjects.find((item) => item.id === savedCourse.subjectId);
+    if (subject) {
+      setFormState((current) =>
+        current.id === savedCourse.id
+          ? {
+              ...current,
+              suggestedPrice: subject.suggestedPrice.toString(),
+            }
+          : current
+      );
+    }
+  }, [
+    executeCrudActionWithResult,
+    formState,
+    selectEntity,
+    setFormState,
+    setSort,
+    subjects,
+  ]);
 
   const handleSelectCourse = useCallback(
     (course: Course) => {
       setActiveTab("details");
       selectEntity(course);
+      const subject = subjects.find((item) => item.id === course.subjectId);
+      if (subject) {
+        setFormState((current) =>
+          current.id === course.id
+            ? {
+                ...current,
+                suggestedPrice: subject.suggestedPrice.toString(),
+              }
+            : current
+        );
+      }
     },
-    [selectEntity]
+    [selectEntity, setFormState, subjects]
   );
 
   const selectedCourse = courses.find((course) => course.id === selectedId) ?? null;
@@ -411,10 +535,17 @@ export function useCoursesPage() {
     setSelectedSubjectId,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     subjects,
     successMessage,
     validationErrors,
-    updateDeliveryField,
+    addDeliveryLecturer,
+    removeDeliveryLecturer,
+    updateDeliveryLecturerField,
     updateFormField,
   };
+}
+
+function toDateTimeInputValue(value: string | null) {
+  return value ? value.slice(0, 16) : "";
 }

@@ -6,8 +6,8 @@ public interface ICategoryRepository
 {
     Task<IList<CategoryDto>> GetAllAsync();
     Task<CategoryDto?> GetByIdAsync(int id);
-    Task AddAsync(string name);
-    Task<bool> UpdateNameAsync(int id, string name);
+    Task<CategoryDto> AddAsync(string name);
+    Task<CategoryDto?> UpdateNameAsync(int id, string name);
     Task<bool> HasActiveSubjectsAsync(int id);
     Task<bool> SoftDeleteAsync(int id);
 }

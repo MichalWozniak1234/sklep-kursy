@@ -30,6 +30,7 @@ export default function SubjectsPage() {
           isLoading={subjectPage.isLoading}
           onSelectSubject={subjectPage.onSelectSubject}
           onSortChange={subjectPage.handleSortChange}
+          resetToFirstPageKey={subjectPage.tableResetToFirstPageKey}
           selectedSubjectId={subjectPage.selectedSubjectId}
           sortDirection={subjectPage.sortDirection}
           sortKey={subjectPage.sortKey}

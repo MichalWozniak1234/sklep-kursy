@@ -34,19 +34,19 @@ public class UserService : IUserService
         return await _userRepository.GetRolesAsync(id);
     }
 
-    public async Task CreateUser(CreateUserRequest request)
+    public async Task<UserDto> CreateUser(CreateUserRequest request)
     {
-        await _userRepository.CreateAsync(request);
+        return await _userRepository.CreateAsync(request);
     }
 
-    public async Task UpdateUser(UpdateUserRequest request)
+    public async Task<UserDto?> UpdateUser(UpdateUserRequest request)
     {
-        await _userRepository.UpdateAsync(request);
+        return await _userRepository.UpdateAsync(request);
     }
 
-    public async Task UpdateUserRoles(UpdateUserRolesRequest request)
+    public async Task<UserDto?> UpdateUserRoles(UpdateUserRolesRequest request)
     {
-        await _userRepository.UpdateRolesAsync(request);
+        return await _userRepository.UpdateRolesAsync(request);
     }
 
     public async Task SetPassword(SetUserPasswordRequest request)

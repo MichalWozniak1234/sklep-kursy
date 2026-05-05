@@ -33,6 +33,7 @@ export default function CategoriesPage() {
           isLoading={categoryPage.isLoading}
           onSelectCategory={categoryPage.onSelectCategory}
           onSortChange={categoryPage.handleSortChange}
+          resetToFirstPageKey={categoryPage.tableResetToFirstPageKey}
           selectedCategoryId={categoryPage.selectedCategoryId}
           sortDirection={categoryPage.sortDirection}
           sortKey={categoryPage.sortKey}

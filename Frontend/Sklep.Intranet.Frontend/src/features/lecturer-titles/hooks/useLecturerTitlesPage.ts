@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { lecturerTitleApi } from "@/features/lecturer-titles/api/lecturerTitleApi";
 import {
   getLecturerTitleValidationResult,
+  getLecturerTitlesApiErrorMessage,
   toCreateLecturerTitleRequest,
   toLecturerTitleFormState,
   toUpdateLecturerTitleRequest,
@@ -33,6 +34,7 @@ export function useLecturerTitlesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -50,13 +52,17 @@ export function useLecturerTitlesPage() {
     toFormState: toLecturerTitleFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const {
     items: filteredLecturerTitles,
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<LecturerTitle, LecturerTitleSortKey>({
     compareMap: sortComparators,
     filterItem: (item) => item.name.toLowerCase().includes(searchText.toLowerCase()),
@@ -113,6 +119,7 @@ export function useLecturerTitlesPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getLecturerTitleValidationResult(formState);
+    const isCreatingNow = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -120,21 +127,38 @@ export function useLecturerTitlesPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const saveResult = await executeCrudActionWithResult({
       action:
         formState.id === null
           ? async () => lecturerTitleApi.createLecturerTitle(toCreateLecturerTitleRequest(formState))
           : async () => lecturerTitleApi.updateLecturerTitle(toUpdateLecturerTitleRequest(formState)),
       errorMessage: "Nie udalo sie zapisac tytulu prowadzacego.",
+      getErrorMessage: (error) =>
+        getLecturerTitlesApiErrorMessage(error, "Nie udalo sie zapisac tytulu prowadzacego."),
       logLabel: "saving lecturer title",
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
+    if (saveResult.wasSuccessful && saveResult.data) {
+      const savedLecturerTitle = saveResult.data;
       setValidationErrors({});
-      await loadLecturerTitles();
+      setLecturerTitles((currentLecturerTitles) => {
+        if (isCreatingNow) {
+          return [savedLecturerTitle, ...currentLecturerTitles];
+        }
+
+        return currentLecturerTitles.map((lecturerTitle) =>
+          lecturerTitle.id === savedLecturerTitle.id ? savedLecturerTitle : lecturerTitle
+        );
+      });
+      selectEntity(savedLecturerTitle);
+
+      if (isCreatingNow) {
+        setSort("id", "desc");
+        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+      }
     }
-  }, [executeCrudAction, formState, loadLecturerTitles]);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -144,6 +168,8 @@ export function useLecturerTitlesPage() {
     const wasDeleted = await executeCrudAction({
       action: async () => lecturerTitleApi.deleteLecturerTitle(formState.id!),
       errorMessage: "Nie udalo sie usunac tytulu prowadzacego.",
+      getErrorMessage: (error) =>
+        getLecturerTitlesApiErrorMessage(error, "Nie udalo sie usunac tytulu prowadzacego."),
       logLabel: "deleting lecturer title",
     });
 
@@ -172,6 +198,7 @@ export function useLecturerTitlesPage() {
     sortDirection,
     sortKey,
     successMessage,
+    tableResetToFirstPageKey,
     updateField,
     validationErrors,
   };

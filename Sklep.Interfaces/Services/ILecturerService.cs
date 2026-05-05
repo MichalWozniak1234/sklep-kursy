@@ -9,9 +9,9 @@ namespace Sklep.Interfaces.Services
 
         Task<LecturerDto?> GetLecturer(int id);
 
-        Task CreateLecturer(CreateLecturerRequest request);
+        Task<LecturerDto> CreateLecturer(CreateLecturerRequest request);
 
-        Task UpdateLecturer(UpdateLecturerRequest request);
+        Task<LecturerDto?> UpdateLecturer(UpdateLecturerRequest request);
 
         Task DeleteLecturer(int id);
     }

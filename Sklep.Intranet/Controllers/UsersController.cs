@@ -59,8 +59,8 @@ public class UsersController : IntranetBaseController
     {
         try
         {
-            await _userService.CreateUser(request);
-            return Ok();
+            var user = await _userService.CreateUser(request);
+            return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
         }
         catch (InvalidOperationException exception)
         {
@@ -78,8 +78,14 @@ public class UsersController : IntranetBaseController
 
         try
         {
-            await _userService.UpdateUser(request);
-            return Ok();
+            var user = await _userService.UpdateUser(request);
+
+            if (user is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(user);
         }
         catch (InvalidOperationException exception)
         {
@@ -97,8 +103,14 @@ public class UsersController : IntranetBaseController
 
         try
         {
-            await _userService.UpdateUserRoles(request);
-            return Ok();
+            var user = await _userService.UpdateUserRoles(request);
+
+            if (user is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(user);
         }
         catch (InvalidOperationException exception)
         {

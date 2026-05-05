@@ -1,14 +1,18 @@
 import type { SortDirection } from "@/hooks/useSortableList";
 
+export interface CourseDeliveryLecturerFormState {
+  lecturerId: string;
+  lecturerFullName: string;
+}
+
 export interface CourseDeliveryFormState {
   id: number | null;
   subjectDeliveryId: string;
   courseDeliveryFormId: string;
-  lecturerId: string;
+  lecturers: CourseDeliveryLecturerFormState[];
   durationHours: string;
   sortOrder: number;
   courseDeliveryFormName: string;
-  lecturerFullName: string;
 }
 
 export interface CourseFormState {
@@ -20,10 +24,14 @@ export interface CourseFormState {
   isActive: string;
   status: string;
   isPromoted: string;
+  suggestedPrice: string;
   price: string;
+  isPriceManuallyChanged: boolean;
   capacity: string;
   enrollmentStartAt: string;
   enrollmentEndAt: string;
+  isEnrollmentStartManuallyChanged: boolean;
+  isEnrollmentEndManuallyChanged: boolean;
   startDate: string;
   endDate: string;
   isCertified: string;
@@ -75,6 +83,10 @@ export type EditableCourseField = Exclude<
   | "orderItemCount"
   | "enrollmentCount"
   | "totalDurationHours"
+  | "suggestedPrice"
+  | "isPriceManuallyChanged"
+  | "isEnrollmentStartManuallyChanged"
+  | "isEnrollmentEndManuallyChanged"
 >;
 
 export const emptyCourseFormState: CourseFormState = {
@@ -86,10 +98,14 @@ export const emptyCourseFormState: CourseFormState = {
   isActive: "true",
   status: "0",
   isPromoted: "false",
+  suggestedPrice: "0",
   price: "0",
+  isPriceManuallyChanged: false,
   capacity: "1000",
   enrollmentStartAt: "",
   enrollmentEndAt: "",
+  isEnrollmentStartManuallyChanged: false,
+  isEnrollmentEndManuallyChanged: false,
   startDate: "",
   endDate: "",
   isCertified: "false",

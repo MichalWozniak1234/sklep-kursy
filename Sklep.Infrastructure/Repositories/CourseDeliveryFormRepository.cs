@@ -20,7 +20,8 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
             .Select(item => new CourseDeliveryFormDto
             {
                 Id = item.Id,
-                Name = item.Name
+                Name = item.Name,
+                HourlyRate = item.HourlyRate
             })
             .ToListAsync();
     }
@@ -33,33 +34,55 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
             .Select(item => new CourseDeliveryFormDto
             {
                 Id = item.Id,
-                Name = item.Name
+                Name = item.Name,
+                HourlyRate = item.HourlyRate
             })
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto> CreateAsync(CreateCourseDeliveryFormRequest request)
     {
-        Context.CourseDeliveryForms.Add(new CourseDeliveryForm
+        ValidateRequest(request);
+
+        var courseDeliveryForm = new CourseDeliveryForm
         {
-            Name = request.Name.Trim()
-        });
+            Name = request.Name.Trim(),
+            HourlyRate = request.HourlyRate
+        };
+
+        Context.CourseDeliveryForms.Add(courseDeliveryForm);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(courseDeliveryForm.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac zapisanej formy realizacji.");
     }
 
-    public async Task UpdateAsync(UpdateCourseDeliveryFormRequest request)
+    public async Task<CourseDeliveryFormDto?> UpdateAsync(UpdateCourseDeliveryFormRequest request)
     {
         var item = await Context.CourseDeliveryForms
             .FirstOrDefaultAsync(courseDeliveryForm => courseDeliveryForm.Id == request.Id);
 
         if (item is null)
         {
-            return;
+            return null;
         }
 
+        ValidateRequest(request);
+
+        var hourlyRateChanged = item.HourlyRate != request.HourlyRate;
+
         item.Name = request.Name.Trim();
+        item.HourlyRate = request.HourlyRate;
+
+        if (hourlyRateChanged)
+        {
+            await RecalculateSubjectSuggestedPricesAsync(item.Id);
+        }
+
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(item.Id);
     }
 
     public async Task DeleteAsync(int id)
@@ -81,5 +104,39 @@ public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormR
 
         item.IsDeleted = true;
         await Context.SaveChangesAsync();
+    }
+
+    private static void ValidateRequest(CreateCourseDeliveryFormRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            throw new InvalidOperationException("Nazwa formy realizacji jest wymagana.");
+        }
+
+        if (request.HourlyRate < 0m)
+        {
+            throw new InvalidOperationException("Stawka godzinowa nie moze byc ujemna.");
+        }
+    }
+
+    private async Task RecalculateSubjectSuggestedPricesAsync(int courseDeliveryFormId)
+    {
+        var subjects = await Context.Subjects
+            .Include(subject => subject.Deliveries.Where(delivery => !delivery.IsDeleted))
+                .ThenInclude(delivery => delivery.CourseDeliveryForm)
+            .Where(subject => subject.Deliveries.Any(delivery =>
+                delivery.CourseDeliveryFormId == courseDeliveryFormId &&
+                !delivery.IsDeleted))
+            .ToListAsync();
+
+        foreach (var subject in subjects)
+        {
+            subject.SuggestedPrice = SubjectRepository.CalculateSuggestedPrice(
+                subject.Deliveries
+                    .Where(delivery => !delivery.IsDeleted)
+                    .Select(delivery => (
+                        delivery.DurationMinutes,
+                        delivery.CourseDeliveryForm?.HourlyRate ?? 0m)));
+        }
     }
 }

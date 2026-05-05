@@ -11,9 +11,8 @@ public class CourseDelivery : Rekord
     public SubjectDelivery? SubjectDelivery { get; set; }
     public int CourseDeliveryFormId { get; set; }
     public CourseDeliveryForm? CourseDeliveryForm { get; set; }
-    public int? LecturerId { get; set; }
-    public Lecturer? Lecturer { get; set; }
     public int DurationMinutes { get; set; }
     public int SortOrder { get; set; }
+    public ICollection<CourseDeliveryLecturer> Lecturers { get; set; } = new List<CourseDeliveryLecturer>();
     public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
 }

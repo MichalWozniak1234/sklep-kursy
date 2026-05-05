@@ -26,7 +26,13 @@ interface CourseFormProps {
   onDelete: () => void;
   onSave: () => void;
   onTabChange: (tab: CourseTab) => void;
-  onUpdateDeliveryField: (index: number, value: string) => void;
+  onAddDeliveryLecturer: (deliveryIndex: number) => void;
+  onRemoveDeliveryLecturer: (deliveryIndex: number, lecturerIndex: number) => void;
+  onUpdateDeliveryLecturerField: (
+    deliveryIndex: number,
+    lecturerIndex: number,
+    value: string
+  ) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   selectedCourse: Course | null;
   semesters: Semester[];
@@ -50,7 +56,9 @@ export default function CourseForm({
   onDelete,
   onSave,
   onTabChange,
-  onUpdateDeliveryField,
+  onAddDeliveryLecturer,
+  onRemoveDeliveryLecturer,
+  onUpdateDeliveryLecturerField,
   onUpdateField,
   selectedCourse,
   semesters,
@@ -58,7 +66,10 @@ export default function CourseForm({
   validationErrors,
 }: CourseFormProps) {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
-  const [activeLecturerModalIndex, setActiveLecturerModalIndex] = useState<number | null>(null);
+  const [activeLecturerModalIndex, setActiveLecturerModalIndex] = useState<{
+    deliveryIndex: number;
+    lecturerIndex: number;
+  } | null>(null);
   const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
   const selectedSubjectLabel = useMemo(() => {
     if (formState.subjectId) {
@@ -97,7 +108,11 @@ export default function CourseForm({
     if (activeLecturerModalIndex === null) {
       return "";
     }
-    return formState.deliveries[activeLecturerModalIndex]?.lecturerId ?? "";
+    return (
+      formState.deliveries[activeLecturerModalIndex.deliveryIndex]?.lecturers[
+        activeLecturerModalIndex.lecturerIndex
+      ]?.lecturerId ?? ""
+    );
   }, [activeLecturerModalIndex, formState.deliveries]);
 
   if (!selectedCourse && !isCreating) {
@@ -225,6 +240,12 @@ export default function CourseForm({
 
           <div className="form-grid-2">
             <Input
+              id="courseSuggestedPrice"
+              label="Cena sugerowana"
+              readOnly
+              value={formState.suggestedPrice || "0"}
+            />
+            <Input
               error={validationErrors.price}
               id="coursePrice"
               label="Cena"
@@ -242,6 +263,12 @@ export default function CourseForm({
               onValueChange={(value) => onUpdateField("capacity", value)}
               type="number"
               value={formState.capacity}
+            />
+            <Input
+              id="courseDefaultDeliveryMode"
+              label="Domyslny tryb realizacji"
+              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
+              value={formState.defaultDeliveryMode}
             />
           </div>
 
@@ -278,21 +305,6 @@ export default function CourseForm({
               onValueChange={(value) => onUpdateField("endDate", value)}
               type="date"
               value={formState.endDate}
-            />
-          </div>
-
-          <div className="form-grid-2">
-            <Input
-              id="courseDefaultLocation"
-              label="Domyslna lokalizacja"
-              onValueChange={(value) => onUpdateField("defaultLocation", value)}
-              value={formState.defaultLocation}
-            />
-            <Input
-              id="courseDefaultDeliveryMode"
-              label="Domyslny tryb realizacji"
-              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
-              value={formState.defaultDeliveryMode}
             />
           </div>
 
@@ -376,19 +388,51 @@ export default function CourseForm({
                   </div>
 
                   <div className="field">
-                    <label htmlFor={`courseDeliveryLecturerTrigger-${index}`}>Prowadzacy</label>
-                    <button
-                      className="field-trigger-button"
+                    <label>Prowadzacy</label>
+                    <div className="editor-list">
+                      {delivery.lecturers.map((deliveryLecturer, lecturerIndex) => (
+                        <div
+                          key={`${delivery.subjectDeliveryId}-${lecturerIndex}`}
+                          className="actions-row"
+                        >
+                          <button
+                            className="field-trigger-button"
+                            disabled={isSaving}
+                            id={`courseDeliveryLecturerTrigger-${index}-${lecturerIndex}`}
+                            onClick={() =>
+                              setActiveLecturerModalIndex({
+                                deliveryIndex: index,
+                                lecturerIndex,
+                              })
+                            }
+                            type="button"
+                          >
+                            {deliveryLecturer.lecturerFullName ||
+                              lecturers.find(
+                                (lecturer) =>
+                                  lecturer.id === Number(deliveryLecturer.lecturerId)
+                              )?.fullName ||
+                              "Bez przypisania"}
+                          </button>
+                          {lecturerIndex > 0 ? (
+                            <Button
+                              variant="danger"
+                              onClick={() => onRemoveDeliveryLecturer(index, lecturerIndex)}
+                              disabled={isSaving}
+                            >
+                              -
+                            </Button>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => onAddDeliveryLecturer(index)}
                       disabled={isSaving}
-                      id={`courseDeliveryLecturerTrigger-${index}`}
-                      onClick={() => setActiveLecturerModalIndex(index)}
-                      type="button"
                     >
-                      {delivery.lecturerFullName ||
-                        lecturers.find((lecturer) => lecturer.id === Number(delivery.lecturerId))
-                          ?.fullName ||
-                        "Bez przypisania"}
-                    </button>
+                      +
+                    </Button>
                   </div>
 
                   {validationErrors.deliveries ? (
@@ -441,9 +485,17 @@ export default function CourseForm({
                 <span>{delivery.courseDeliveryFormName || "Forma realizacji"}</span>
                 <strong>{delivery.durationHours || "0"} godz.</strong>
                 <span>
-                  {delivery.lecturerFullName ||
-                    lecturers.find((lecturer) => lecturer.id === Number(delivery.lecturerId))
-                      ?.fullName ||
+                  {delivery.lecturers
+                    .map(
+                      (deliveryLecturer) =>
+                        deliveryLecturer.lecturerFullName ||
+                        lecturers.find(
+                          (lecturer) => lecturer.id === Number(deliveryLecturer.lecturerId)
+                        )?.fullName ||
+                        ""
+                    )
+                    .filter(Boolean)
+                    .join(", ") ||
                     "Bez przypisanego prowadzacego"}
                 </span>
               </div>
@@ -468,7 +520,11 @@ export default function CourseForm({
           isOpen
           onClose={() => setActiveLecturerModalIndex(null)}
           onSelectLecturerId={(value) => {
-            onUpdateDeliveryField(activeLecturerModalIndex, value);
+            onUpdateDeliveryLecturerField(
+              activeLecturerModalIndex.deliveryIndex,
+              activeLecturerModalIndex.lecturerIndex,
+              value
+            );
           }}
           selectedLecturerId={activeLecturerModalId}
           allowClear={false}

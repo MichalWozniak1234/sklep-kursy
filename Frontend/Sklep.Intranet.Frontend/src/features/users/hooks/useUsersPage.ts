@@ -55,6 +55,7 @@ export function useUsersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -72,7 +73,10 @@ export function useUsersPage() {
     toFormState: toUserFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
   const { isSaving: isChangingPassword, executeCrudAction: executePasswordAction } =
     useCrudActions(setErrorMessage);
 
@@ -113,6 +117,7 @@ export function useUsersPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<User, UserSortKey>({
     compareMap: userSortComparators,
     filterItem: filterUser,
@@ -204,13 +209,7 @@ export function useUsersPage() {
       formState.id === null
         ? getCreateUserValidationResult(formState)
         : getUserValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdUserSnapshot = isCreating
-      ? {
-          userName: formState.userName.trim().toLowerCase(),
-          email: formState.email.trim().toLowerCase(),
-        }
-      : null;
+    const isNewUser = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -219,9 +218,9 @@ export function useUsersPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedUser, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewUser
           ? async () => userApi.createUser(toCreateUserRequest(formState))
           : async () => userApi.updateUser(toUpdateUserRequest(formState)),
       errorMessage: "Nie udało się zapisać użtkownika.",
@@ -231,67 +230,59 @@ export function useUsersPage() {
       successMessage: "zapisano pomyślnie",
     });
 
-    if (wasSaved) {
-      setValidationErrors({});
-      let loadedUsers = await loadUsers();
-
-      if (createdUserSnapshot) {
-        const createdUser = loadedUsers.find(
-          (user) =>
-            user.userName.trim().toLowerCase() === createdUserSnapshot.userName &&
-            user.email.trim().toLowerCase() === createdUserSnapshot.email
-        );
-
-        if (createdUser) {
-          if (formState.roles.length > 0) {
-            const rolesSaved = await executeCrudAction({
-              action: async () =>
-                userApi.updateUserRoles({ id: createdUser.id, roles: formState.roles }),
-              errorMessage: "Nie udało się ustawić ról użtkownika.",
-              getErrorMessage: (error) =>
-                getUsersApiErrorMessage(error, "Nie udało się ustawić ról użtkownika."),
-              logLabel: "setting user roles",
-            });
-
-            if (rolesSaved) {
-              loadedUsers = await loadUsers();
-            }
-          }
-
-          setActiveTab("account");
-          const updatedCreatedUser =
-            loadedUsers.find((user) => user.id === createdUser.id) ?? createdUser;
-          selectEntity(updatedCreatedUser);
-        }
-      }
-
-      if (formState.id !== null) {
-        const selectedUser = loadedUsers.find((user) => user.id === formState.id) ?? null;
-        if (selectedUser) {
-          const currentRoles = selectedUser.roles ?? [];
-          const requestedRoles = formState.roles ?? [];
-          const normalize = (roles: string[]) =>
-            roles.map((role) => role.trim().toLowerCase()).filter(Boolean).sort();
-
-          const rolesChanged =
-            JSON.stringify(normalize(currentRoles)) !== JSON.stringify(normalize(requestedRoles));
-
-          if (rolesChanged) {
-            await executeCrudAction({
-              action: async () =>
-                userApi.updateUserRoles({ id: selectedUser.id, roles: requestedRoles }),
-              errorMessage: "Nie udało się zmienić ról użtkownika.",
-              getErrorMessage: (error) =>
-                getUsersApiErrorMessage(error, "Nie udało się zmienić ról użtkownika."),
-              logLabel: "updating user roles",
-            });
-
-            await loadUsers();
-          }
-        }
-      }
+    if (!wasSuccessful || !savedUser) {
+      return;
     }
-  }, [executeCrudAction, formState, loadUsers, selectEntity]);
+
+    let userToStore = savedUser;
+    const requestedRoles = formState.roles ?? [];
+    const normalizeRoles = (roles: string[]) =>
+      roles.map((role) => role.trim().toLowerCase()).filter(Boolean).sort();
+    const rolesChanged =
+      isNewUser
+        ? requestedRoles.length > 0
+        : JSON.stringify(normalizeRoles(savedUser.roles ?? [])) !==
+          JSON.stringify(normalizeRoles(requestedRoles));
+
+    if (rolesChanged) {
+      const { data: userWithRoles, wasSuccessful: wereRolesSaved } =
+        await executeCrudActionWithResult({
+          action: async () => userApi.updateUserRoles({ id: savedUser.id, roles: requestedRoles }),
+          errorMessage: isNewUser
+            ? "Nie udalo sie ustawic rol uzytkownika."
+            : "Nie udalo sie zmienic rol uzytkownika.",
+          getErrorMessage: (error) =>
+            getUsersApiErrorMessage(
+              error,
+              isNewUser
+                ? "Nie udalo sie ustawic rol uzytkownika."
+                : "Nie udalo sie zmienic rol uzytkownika."
+            ),
+          logLabel: isNewUser ? "setting user roles" : "updating user roles",
+          successMessage: "zapisano pomyslnie",
+        });
+
+      if (!wereRolesSaved || !userWithRoles) {
+        return;
+      }
+
+      userToStore = userWithRoles;
+    }
+
+    setValidationErrors({});
+    setUsers((currentUsers) =>
+      isNewUser
+        ? [userToStore, ...currentUsers.filter((user) => user.id !== userToStore.id)]
+        : currentUsers.map((user) => (user.id === userToStore.id ? userToStore : user))
+    );
+
+    if (isNewUser) {
+      setSort("createDatetimeAt", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+    }
+
+    selectEntity(userToStore);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleSetPassword = useCallback(async () => {
     if (formState.id === null) {
@@ -447,6 +438,7 @@ export function useUsersPage() {
     setSearchText,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     updateField,
     validationErrors,
   };

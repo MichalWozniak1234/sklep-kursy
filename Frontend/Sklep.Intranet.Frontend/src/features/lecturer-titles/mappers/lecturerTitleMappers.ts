@@ -1,3 +1,4 @@
+import axios from "axios";
 import type {
   CreateLecturerTitleRequest,
   LecturerTitle,
@@ -20,6 +21,14 @@ export function getLecturerTitleValidationResult(formState: LecturerTitleFormSta
     [["name", nameMissing ? "Uzupelnij nazwe tytulu prowadzacego." : null]],
     [...(nameMissing ? ["Nazwa"] : [])]
   );
+}
+
+export function getLecturerTitlesApiErrorMessage(error: unknown, fallbackMessage: string) {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? fallbackMessage;
+  }
+
+  return fallbackMessage;
 }
 
 export function toCreateLecturerTitleRequest(

@@ -42,8 +42,8 @@ public class CoursesController : IntranetBaseController
     {
         try
         {
-            await _courseService.Value.CreateCourse(request);
-            return Ok();
+            var course = await _courseService.Value.CreateCourse(request);
+            return CreatedAtAction(nameof(GetById), new { id = course.Id }, course);
         }
         catch (InvalidOperationException exception)
         {
@@ -62,8 +62,14 @@ public class CoursesController : IntranetBaseController
 
         try
         {
-            await _courseService.Value.UpdateCourse(request);
-            return Ok();
+            var course = await _courseService.Value.UpdateCourse(request);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
         }
         catch (InvalidOperationException exception)
         {

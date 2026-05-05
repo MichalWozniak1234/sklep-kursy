@@ -16,12 +16,14 @@ export const categoryApi = {
     return response.data;
   },
 
-  async createCategory(request: CreateCategoryRequest): Promise<void> {
-    await apiClient.post("/categories", request);
+  async createCategory(request: CreateCategoryRequest): Promise<Category> {
+    const response = await apiClient.post<Category>("/categories", request);
+    return response.data;
   },
 
-  async updateCategory(request: UpdateCategoryRequest): Promise<void> {
-    await apiClient.put(`/categories/${request.id}`, request);
+  async updateCategory(request: UpdateCategoryRequest): Promise<Category> {
+    const response = await apiClient.put<Category>(`/categories/${request.id}`, request);
+    return response.data;
   },
 
   async deleteCategory(categoryId: number): Promise<void> {

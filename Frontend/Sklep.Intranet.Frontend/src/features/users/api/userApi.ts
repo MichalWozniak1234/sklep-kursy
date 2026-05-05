@@ -20,12 +20,14 @@ export const userApi = {
     return response.data;
   },
 
-  async createUser(request: CreateUserRequest): Promise<void> {
-    await apiClient.post("/users", request);
+  async createUser(request: CreateUserRequest): Promise<User> {
+    const response = await apiClient.post<User>("/users", request);
+    return response.data;
   },
 
-  async updateUser(request: UpdateUserRequest): Promise<void> {
-    await apiClient.put(`/users/${request.id}`, request);
+  async updateUser(request: UpdateUserRequest): Promise<User> {
+    const response = await apiClient.put<User>(`/users/${request.id}`, request);
+    return response.data;
   },
 
   async getAvailableRoles(): Promise<string[]> {
@@ -33,8 +35,9 @@ export const userApi = {
     return response.data;
   },
 
-  async updateUserRoles(request: UpdateUserRolesRequest): Promise<void> {
-    await apiClient.put(`/users/${request.id}/roles`, request);
+  async updateUserRoles(request: UpdateUserRolesRequest): Promise<User> {
+    const response = await apiClient.put<User>(`/users/${request.id}/roles`, request);
+    return response.data;
   },
 
   async setPassword(request: SetUserPasswordRequest): Promise<void> {

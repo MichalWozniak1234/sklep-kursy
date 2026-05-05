@@ -31,6 +31,10 @@ const semesterSortComparators: Record<
   academicYearEnd: (left, right) => left.academicYearEnd - right.academicYearEnd,
   startDate: (left, right) => left.startDate.localeCompare(right.startDate),
   endDate: (left, right) => left.endDate.localeCompare(right.endDate),
+  enrollmentStartAt: (left, right) =>
+    (left.enrollmentStartAt ?? "").localeCompare(right.enrollmentStartAt ?? ""),
+  enrollmentEndAt: (left, right) =>
+    (left.enrollmentEndAt ?? "").localeCompare(right.enrollmentEndAt ?? ""),
 };
 
 export function useSemestersPage() {
@@ -40,6 +44,7 @@ export function useSemestersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -57,7 +62,10 @@ export function useSemestersPage() {
     toFormState: toSemesterFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterSemester = useCallback(
     (semester: Semester) => {
@@ -78,6 +86,7 @@ export function useSemestersPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Semester, SemesterSortKey>({
     compareMap: semesterSortComparators,
     filterItem: filterSemester,
@@ -152,7 +161,6 @@ export function useSemestersPage() {
   const handleSave = useCallback(async () => {
     const validationResult = getSemesterValidationResult(formState);
     const isCreatingNow = formState.id === null;
-    const createdSemesterName = formState.name.trim().toLowerCase();
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -160,7 +168,7 @@ export function useSemestersPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const saveResult = await executeCrudActionWithResult({
       action:
         formState.id === null
           ? async () => semesterApi.createSemester(toCreateSemesterRequest(formState))
@@ -172,21 +180,26 @@ export function useSemestersPage() {
       successMessage: "zapisano pomyślnie",
     });
 
-    if (wasSaved) {
+    if (saveResult.wasSuccessful && saveResult.data) {
+      const savedSemester = saveResult.data;
       setValidationErrors({});
-      const loadedSemesters = await loadSemesters();
+      setSemesters((currentSemesters) => {
+        if (isCreatingNow) {
+          return [savedSemester, ...currentSemesters];
+        }
+
+        return currentSemesters.map((semester) =>
+          semester.id === savedSemester.id ? savedSemester : semester
+        );
+      });
+      selectEntity(savedSemester);
 
       if (isCreatingNow) {
-        const createdSemester = loadedSemesters.find(
-          (semester) => semester.name.trim().toLowerCase() === createdSemesterName
-        );
-
-        if (createdSemester) {
-          selectEntity(createdSemester);
-        }
+        setSort("id", "desc");
+        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
       }
     }
-  }, [executeCrudAction, formState, loadSemesters, selectEntity]);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -232,6 +245,7 @@ export function useSemestersPage() {
     setTypeFilter,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     typeFilter,
     updateField,
     validationErrors,

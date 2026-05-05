@@ -40,8 +40,15 @@ public class SemestersController : IntranetBaseController
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateSemesterRequest request)
     {
-        await _semesterService.CreateSemester(request);
-        return Ok();
+        try
+        {
+            var semester = await _semesterService.CreateSemester(request);
+            return Ok(semester);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -53,8 +60,21 @@ public class SemestersController : IntranetBaseController
             return BadRequest();
         }
 
-        await _semesterService.UpdateSemester(request);
-        return Ok();
+        try
+        {
+            var semester = await _semesterService.UpdateSemester(request);
+
+            if (semester is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(semester);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [Authorize(Roles = RoleNames.Admin)]

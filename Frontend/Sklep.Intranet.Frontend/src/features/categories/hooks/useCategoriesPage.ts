@@ -42,6 +42,7 @@ export function useCategoriesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -59,7 +60,10 @@ export function useCategoriesPage() {
     toFormState: toCategoryFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterCategory = useCallback(
     (category: Category) => {
@@ -82,6 +86,7 @@ export function useCategoriesPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Category, CategorySortKey>({
     compareMap: categorySortComparators,
     filterItem: filterCategory,
@@ -155,8 +160,7 @@ export function useCategoriesPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getCategoryValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdCategoryName = formState.name.trim();
+    const isCreatingNow = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -164,7 +168,7 @@ export function useCategoriesPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const saveResult = await executeCrudActionWithResult({
       action:
         formState.id === null
           ? async () => categoryApi.createCategory(toCreateCategoryRequest(formState))
@@ -176,21 +180,26 @@ export function useCategoriesPage() {
       successMessage: "zapisano pomyślnie",
     });
 
-    if (wasSaved) {
+    if (saveResult.wasSuccessful && saveResult.data) {
+      const savedCategory = saveResult.data;
       setValidationErrors({});
-      const loadedCategories = await loadCategories();
-
-      if (isCreating) {
-        const createdCategory = loadedCategories.find(
-          (category) => category.name.trim().toLowerCase() === createdCategoryName.toLowerCase()
-        );
-
-        if (createdCategory) {
-          selectEntity(createdCategory);
+      setCategories((currentCategories) => {
+        if (isCreatingNow) {
+          return [savedCategory, ...currentCategories];
         }
+
+        return currentCategories.map((category) =>
+          category.id === savedCategory.id ? savedCategory : category
+        );
+      });
+      selectEntity(savedCategory);
+
+      if (isCreatingNow) {
+        setSort("id", "desc");
+        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
       }
     }
-  }, [executeCrudAction, formState, loadCategories, selectEntity]);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -245,6 +254,7 @@ export function useCategoriesPage() {
     sortDirection,
     sortKey,
     startsWith,
+    tableResetToFirstPageKey,
     updateField,
     validationErrors,
     onSelectCategory: handleSelectCategory,

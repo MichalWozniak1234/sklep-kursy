@@ -24,19 +24,19 @@ public class OrderService : IOrderService
         return await _orderRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateOrder(CreateOrderRequest request)
+    public async Task<OrderDto> CreateOrder(CreateOrderRequest request)
     {
-        await _orderRepository.CreateAsync(request);
+        return await _orderRepository.CreateAsync(request);
     }
 
-    public async Task UpdateOrder(UpdateOrderRequest request)
+    public async Task<OrderDto?> UpdateOrder(UpdateOrderRequest request)
     {
-        await _orderRepository.UpdateAsync(request);
+        return await _orderRepository.UpdateAsync(request);
     }
 
-    public async Task UpdateOrderStatus(UpdateOrderStatusRequest request)
+    public async Task<OrderDto?> UpdateOrderStatus(UpdateOrderStatusRequest request)
     {
-        await _orderRepository.UpdateStatusAsync(request);
+        return await _orderRepository.UpdateStatusAsync(request);
     }
 
     public async Task DeleteOrder(int id)

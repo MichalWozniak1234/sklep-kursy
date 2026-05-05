@@ -38,28 +38,35 @@ public class LecturerTitleRepository : BaseRepository, ILecturerTitleRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateLecturerTitleRequest request)
+    public async Task<LecturerTitleDto> CreateAsync(CreateLecturerTitleRequest request)
     {
-        Context.LecturerTitles.Add(new LecturerTitle
+        var lecturerTitle = new LecturerTitle
         {
             Name = request.Name.Trim()
-        });
+        };
+
+        Context.LecturerTitles.Add(lecturerTitle);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(lecturerTitle.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac zapisanego tytulu prowadzacego.");
     }
 
-    public async Task UpdateAsync(UpdateLecturerTitleRequest request)
+    public async Task<LecturerTitleDto?> UpdateAsync(UpdateLecturerTitleRequest request)
     {
         var item = await Context.LecturerTitles
             .FirstOrDefaultAsync(lecturerTitle => lecturerTitle.Id == request.Id);
 
         if (item is null)
         {
-            return;
+            return null;
         }
 
         item.Name = request.Name.Trim();
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(item.Id);
     }
 
     public async Task DeleteAsync(int id)

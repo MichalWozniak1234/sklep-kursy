@@ -1,10 +1,16 @@
+export interface CourseDeliveryLecturer {
+  id: number;
+  lecturerId: number;
+  lecturerFullName: string;
+  sortOrder: number;
+}
+
 export interface CourseDelivery {
   id: number;
   subjectDeliveryId: number;
   courseDeliveryFormId: number;
   courseDeliveryFormName: string;
-  lecturerId: number | null;
-  lecturerFullName: string;
+  lecturers: CourseDeliveryLecturer[];
   durationMinutes: number;
   sortOrder: number;
 }
@@ -47,7 +53,12 @@ export interface Course {
 export interface CreateCourseDeliveryRequest {
   id?: number;
   subjectDeliveryId: number;
-  lecturerId: number | null;
+  lecturers: CreateCourseDeliveryLecturerRequest[];
+  sortOrder: number;
+}
+
+export interface CreateCourseDeliveryLecturerRequest {
+  lecturerId: number;
   sortOrder: number;
 }
 

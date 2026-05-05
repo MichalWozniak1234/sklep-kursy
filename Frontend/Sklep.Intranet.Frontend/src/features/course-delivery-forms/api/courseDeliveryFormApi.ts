@@ -11,12 +11,17 @@ export const courseDeliveryFormApi = {
     return response.data;
   },
 
-  async createCourseDeliveryForm(request: CreateCourseDeliveryFormRequest): Promise<void> {
-    await apiClient.post("/coursedeliveryforms", request);
+  async createCourseDeliveryForm(request: CreateCourseDeliveryFormRequest): Promise<CourseDeliveryForm> {
+    const response = await apiClient.post<CourseDeliveryForm>("/coursedeliveryforms", request);
+    return response.data;
   },
 
-  async updateCourseDeliveryForm(request: UpdateCourseDeliveryFormRequest): Promise<void> {
-    await apiClient.put(`/coursedeliveryforms/${request.id}`, request);
+  async updateCourseDeliveryForm(request: UpdateCourseDeliveryFormRequest): Promise<CourseDeliveryForm> {
+    const response = await apiClient.put<CourseDeliveryForm>(
+      `/coursedeliveryforms/${request.id}`,
+      request
+    );
+    return response.data;
   },
 
   async deleteCourseDeliveryForm(id: number): Promise<void> {

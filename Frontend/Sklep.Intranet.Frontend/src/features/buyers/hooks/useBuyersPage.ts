@@ -45,6 +45,7 @@ export function useBuyersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -62,7 +63,10 @@ export function useBuyersPage() {
     toFormState: toBuyerFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterBuyer = useCallback(
     (buyer: Buyer) => {
@@ -90,6 +94,7 @@ export function useBuyersPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Buyer, BuyerSortKey>({
     compareMap: buyerSortComparators,
     filterItem: filterBuyer,
@@ -175,15 +180,7 @@ export function useBuyersPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getBuyerValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdBuyerSnapshot = isCreating
-      ? {
-          userName: formState.userName.trim().toLowerCase(),
-          email: formState.email.trim().toLowerCase(),
-          firstName: formState.firstName.trim().toLowerCase(),
-          lastName: formState.lastName.trim().toLowerCase(),
-        }
-      : null;
+    const isNewBuyer = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -199,9 +196,9 @@ export function useBuyersPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedBuyer, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewBuyer
           ? async () => buyerApi.createBuyer(toCreateBuyerRequest(formState))
           : async () => buyerApi.updateBuyer(toUpdateBuyerRequest(formState)),
       errorMessage: "Nie udało się zapisać kupującego.",
@@ -211,26 +208,27 @@ export function useBuyersPage() {
       successMessage: "zapisano pomyślnie",
     });
 
-    if (wasSaved) {
-      setValidationErrors({});
-      const loadedBuyers = await loadBuyers();
-
-      if (createdBuyerSnapshot) {
-        const createdBuyer = loadedBuyers.find(
-          (buyer) =>
-            buyer.userName.trim().toLowerCase() === createdBuyerSnapshot.userName &&
-            buyer.email.trim().toLowerCase() === createdBuyerSnapshot.email &&
-            buyer.firstName.trim().toLowerCase() === createdBuyerSnapshot.firstName &&
-            buyer.lastName.trim().toLowerCase() === createdBuyerSnapshot.lastName
-        );
-
-        if (createdBuyer) {
-          setActiveTab("personal");
-          selectEntity(createdBuyer);
-        }
-      }
+    if (!wasSuccessful || !savedBuyer) {
+      return;
     }
-  }, [executeCrudAction, formState, loadBuyers, selectEntity]);
+
+    setValidationErrors({});
+    setBuyers((currentBuyers) =>
+      isNewBuyer
+        ? [savedBuyer, ...currentBuyers.filter((buyer) => buyer.id !== savedBuyer.id)]
+        : currentBuyers.map((buyer) => (buyer.id === savedBuyer.id ? savedBuyer : buyer))
+    );
+
+    if (isNewBuyer) {
+      setSort("id", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+      setAvailableAccounts((currentAccounts) =>
+        currentAccounts.filter((account) => account.id !== savedBuyer.userId)
+      );
+    }
+
+    selectEntity(savedBuyer);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -285,6 +283,7 @@ export function useBuyersPage() {
     sortDirection,
     sortKey,
     statusFilter,
+    tableResetToFirstPageKey,
     updateField,
     validationErrors,
   };

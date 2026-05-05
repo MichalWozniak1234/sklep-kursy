@@ -16,6 +16,8 @@ export function toSemesterFormState(semester: Semester): SemesterFormState {
     academicYearEnd: semester.academicYearEnd.toString(),
     startDate: toDateInputValue(semester.startDate),
     endDate: toDateInputValue(semester.endDate),
+    enrollmentStartAt: toDateTimeInputValue(semester.enrollmentStartAt),
+    enrollmentEndAt: toDateTimeInputValue(semester.enrollmentEndAt),
   };
 }
 
@@ -25,6 +27,12 @@ export function getSemesterValidationResult(formState: SemesterFormState) {
   const parsedAcademicYearEnd = Number(formState.academicYearEnd);
   const parsedStartDate = new Date(formState.startDate);
   const parsedEndDate = new Date(formState.endDate);
+  const parsedEnrollmentStartAt = formState.enrollmentStartAt
+    ? new Date(formState.enrollmentStartAt)
+    : null;
+  const parsedEnrollmentEndAt = formState.enrollmentEndAt
+    ? new Date(formState.enrollmentEndAt)
+    : null;
   const nameMissing = !formState.name.trim();
   const typeInvalid = ![0, 1].includes(parsedType);
   const academicYearStartInvalid =
@@ -35,10 +43,18 @@ export function getSemesterValidationResult(formState: SemesterFormState) {
   const endDateInvalid =
     Number.isNaN(parsedEndDate.getTime()) ||
     (!startDateInvalid && parsedEndDate < parsedStartDate);
+  const enrollmentStartInvalid =
+    parsedEnrollmentStartAt !== null && Number.isNaN(parsedEnrollmentStartAt.getTime());
+  const enrollmentEndInvalid =
+    parsedEnrollmentEndAt !== null &&
+    (Number.isNaN(parsedEnrollmentEndAt.getTime()) ||
+      (!enrollmentStartInvalid &&
+        parsedEnrollmentStartAt !== null &&
+        parsedEnrollmentEndAt < parsedEnrollmentStartAt));
 
   return createValidationResult(
     [
-      ["name", nameMissing ? "Uzupełnij nazwę semestru." : null],
+      ["name", nameMissing ? "Uzupelnij nazwe semestru." : null],
       ["type", typeInvalid ? "Wybierz typ semestru." : null],
       [
         "academicYearStart",
@@ -48,8 +64,16 @@ export function getSemesterValidationResult(formState: SemesterFormState) {
         "academicYearEnd",
         academicYearEndInvalid ? "Podaj poprawny rok akademicki do." : null,
       ],
-      ["startDate", startDateInvalid ? "Uzupełnij datę startu." : null],
-      ["endDate", endDateInvalid ? "Uzupełnij poprawną datę zakończenia." : null],
+      ["startDate", startDateInvalid ? "Uzupelnij date startu." : null],
+      ["endDate", endDateInvalid ? "Uzupelnij poprawna date zakonczenia." : null],
+      [
+        "enrollmentStartAt",
+        enrollmentStartInvalid ? "Podaj poprawny domyslny start zapisow." : null,
+      ],
+      [
+        "enrollmentEndAt",
+        enrollmentEndInvalid ? "Podaj poprawny domyslny koniec zapisow." : null,
+      ],
     ],
     [
       ...(nameMissing ? ["Nazwa"] : []),
@@ -57,7 +81,9 @@ export function getSemesterValidationResult(formState: SemesterFormState) {
       ...(academicYearStartInvalid ? ["Rok akademicki od"] : []),
       ...(academicYearEndInvalid ? ["Rok akademicki do"] : []),
       ...(startDateInvalid ? ["Data startu"] : []),
-      ...(endDateInvalid ? ["Data zakończenia"] : []),
+      ...(endDateInvalid ? ["Data zakonczenia"] : []),
+      ...(enrollmentStartInvalid ? ["Domyslny start zapisow"] : []),
+      ...(enrollmentEndInvalid ? ["Domyslny koniec zapisow"] : []),
     ]
   );
 }
@@ -66,15 +92,11 @@ export function getSemesterValidationError(formState: SemesterFormState) {
   return getSemesterValidationResult(formState).message;
 }
 
-export function toCreateSemesterRequest(
-  formState: SemesterFormState
-): CreateSemesterRequest {
+export function toCreateSemesterRequest(formState: SemesterFormState): CreateSemesterRequest {
   return parseSemesterFormState(formState);
 }
 
-export function toUpdateSemesterRequest(
-  formState: SemesterFormState
-): UpdateSemesterRequest {
+export function toUpdateSemesterRequest(formState: SemesterFormState): UpdateSemesterRequest {
   return {
     id: formState.id!,
     ...parseSemesterFormState(formState),
@@ -128,9 +150,19 @@ function parseSemesterFormState(formState: SemesterFormState): CreateSemesterReq
     academicYearEnd: parsedAcademicYearEnd,
     startDate: formState.startDate,
     endDate: formState.endDate,
+    enrollmentStartAt: formState.enrollmentStartAt
+      ? new Date(formState.enrollmentStartAt).toISOString()
+      : null,
+    enrollmentEndAt: formState.enrollmentEndAt
+      ? new Date(formState.enrollmentEndAt).toISOString()
+      : null,
   };
 }
 
-function toDateInputValue(value: string) {
+function toDateInputValue(value: string | null) {
   return value ? value.slice(0, 10) : "";
+}
+
+function toDateTimeInputValue(value: string | null) {
+  return value ? value.slice(0, 16) : "";
 }

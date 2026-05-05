@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { courseDeliveryFormApi } from "@/features/course-delivery-forms/api/courseDeliveryFormApi";
 import {
   getCourseDeliveryFormValidationResult,
+  getCourseDeliveryFormsApiErrorMessage,
   toCourseDeliveryFormFormState,
   toCreateCourseDeliveryFormRequest,
   toUpdateCourseDeliveryFormRequest,
@@ -25,6 +26,7 @@ const sortComparators: Record<
 > = {
   id: (left, right) => left.id - right.id,
   name: (left, right) => left.name.localeCompare(right.name),
+  hourlyRate: (left, right) => left.hourlyRate - right.hourlyRate,
 };
 
 export function useCourseDeliveryFormsPage() {
@@ -33,6 +35,7 @@ export function useCourseDeliveryFormsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -50,13 +53,17 @@ export function useCourseDeliveryFormsPage() {
     toFormState: toCourseDeliveryFormFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const {
     items: filteredCourseDeliveryForms,
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<CourseDeliveryForm, CourseDeliveryFormSortKey>({
     compareMap: sortComparators,
     filterItem: (item) => item.name.toLowerCase().includes(searchText.toLowerCase()),
@@ -113,6 +120,7 @@ export function useCourseDeliveryFormsPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getCourseDeliveryFormValidationResult(formState);
+    const isCreatingNow = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -120,7 +128,7 @@ export function useCourseDeliveryFormsPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const saveResult = await executeCrudActionWithResult({
       action:
         formState.id === null
           ? async () => courseDeliveryFormApi.createCourseDeliveryForm(
@@ -130,15 +138,35 @@ export function useCourseDeliveryFormsPage() {
               toUpdateCourseDeliveryFormRequest(formState)
             ),
       errorMessage: "Nie udalo sie zapisac formy realizacji.",
+      getErrorMessage: (error) =>
+        getCourseDeliveryFormsApiErrorMessage(error, "Nie udalo sie zapisac formy realizacji."),
       logLabel: "saving course delivery form",
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
+    if (saveResult.wasSuccessful && saveResult.data) {
+      const savedCourseDeliveryForm = saveResult.data;
       setValidationErrors({});
-      await loadCourseDeliveryForms();
+      setCourseDeliveryForms((currentCourseDeliveryForms) => {
+        if (isCreatingNow) {
+          return [savedCourseDeliveryForm, ...currentCourseDeliveryForms];
+        }
+
+        return currentCourseDeliveryForms.map((courseDeliveryForm) =>
+          courseDeliveryForm.id === savedCourseDeliveryForm.id
+            ? savedCourseDeliveryForm
+            : courseDeliveryForm
+        );
+      });
+
+      selectEntity(savedCourseDeliveryForm);
+
+      if (isCreatingNow) {
+        setSort("id", "desc");
+        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+      }
     }
-  }, [executeCrudAction, formState, loadCourseDeliveryForms]);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -148,6 +176,8 @@ export function useCourseDeliveryFormsPage() {
     const wasDeleted = await executeCrudAction({
       action: async () => courseDeliveryFormApi.deleteCourseDeliveryForm(formState.id!),
       errorMessage: "Nie udalo sie usunac formy realizacji.",
+      getErrorMessage: (error) =>
+        getCourseDeliveryFormsApiErrorMessage(error, "Nie udalo sie usunac formy realizacji."),
       logLabel: "deleting course delivery form",
     });
 
@@ -176,6 +206,7 @@ export function useCourseDeliveryFormsPage() {
     sortDirection,
     sortKey,
     successMessage,
+    tableResetToFirstPageKey,
     updateField,
     validationErrors,
   };

@@ -7,7 +7,7 @@ public interface ICourseDeliveryFormRepository
 {
     Task<IList<CourseDeliveryFormDto>> GetAllAsync();
     Task<CourseDeliveryFormDto?> GetByIdAsync(int id);
-    Task CreateAsync(CreateCourseDeliveryFormRequest request);
-    Task UpdateAsync(UpdateCourseDeliveryFormRequest request);
+    Task<CourseDeliveryFormDto> CreateAsync(CreateCourseDeliveryFormRequest request);
+    Task<CourseDeliveryFormDto?> UpdateAsync(UpdateCourseDeliveryFormRequest request);
     Task DeleteAsync(int id);
 }

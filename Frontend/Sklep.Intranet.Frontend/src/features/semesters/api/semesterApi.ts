@@ -16,12 +16,14 @@ export const semesterApi = {
     return response.data;
   },
 
-  async createSemester(request: CreateSemesterRequest): Promise<void> {
-    await apiClient.post("/semesters", request);
+  async createSemester(request: CreateSemesterRequest): Promise<Semester> {
+    const response = await apiClient.post<Semester>("/semesters", request);
+    return response.data;
   },
 
-  async updateSemester(request: UpdateSemesterRequest): Promise<void> {
-    await apiClient.put(`/semesters/${request.id}`, request);
+  async updateSemester(request: UpdateSemesterRequest): Promise<Semester> {
+    const response = await apiClient.put<Semester>(`/semesters/${request.id}`, request);
+    return response.data;
   },
 
   async deleteSemester(semesterId: number): Promise<void> {

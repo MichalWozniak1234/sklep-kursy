@@ -9,9 +9,9 @@ namespace Sklep.Interfaces.Services
         Task<UserDto?> GetUser(string id);
         Task<IList<string>> GetAvailableRoles();
         Task<UserRolesDto?> GetUserRoles(string id);
-        Task CreateUser(CreateUserRequest request);
-        Task UpdateUser(UpdateUserRequest request);
-        Task UpdateUserRoles(UpdateUserRolesRequest request);
+        Task<UserDto> CreateUser(CreateUserRequest request);
+        Task<UserDto?> UpdateUser(UpdateUserRequest request);
+        Task<UserDto?> UpdateUserRoles(UpdateUserRolesRequest request);
         Task SetPassword(SetUserPasswordRequest request);
         Task ActivateUser(string id);
         Task DeactivateUser(string id);

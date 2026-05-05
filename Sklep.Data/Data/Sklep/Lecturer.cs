@@ -12,6 +12,6 @@ public class Lecturer : Rekord
     public string Email { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;
     public string Biography { get; set; } = string.Empty;
-    public ICollection<CourseDelivery> CourseDeliveries { get; set; } = new List<CourseDelivery>();
+    public ICollection<CourseDeliveryLecturer> CourseDeliveryLecturers { get; set; } = new List<CourseDeliveryLecturer>();
     public ICollection<CourseMeeting> CourseMeetings { get; set; } = new List<CourseMeeting>();
 }

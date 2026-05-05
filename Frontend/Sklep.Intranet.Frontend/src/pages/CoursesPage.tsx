@@ -38,6 +38,7 @@ export default function CoursesPage() {
           isLoading={coursePage.isLoading}
           onSelectCourse={coursePage.onSelectCourse}
           onSortChange={coursePage.handleSortChange}
+          resetToFirstPageKey={coursePage.tableResetToFirstPageKey}
           selectedCourseId={coursePage.selectedCourseId}
           sortDirection={coursePage.sortDirection}
           sortKey={coursePage.sortKey}
@@ -55,7 +56,9 @@ export default function CoursesPage() {
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
           onTabChange={coursePage.setActiveTab}
-          onUpdateDeliveryField={coursePage.updateDeliveryField}
+          onAddDeliveryLecturer={coursePage.addDeliveryLecturer}
+          onRemoveDeliveryLecturer={coursePage.removeDeliveryLecturer}
+          onUpdateDeliveryLecturerField={coursePage.updateDeliveryLecturerField}
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
           semesters={coursePage.semesters}

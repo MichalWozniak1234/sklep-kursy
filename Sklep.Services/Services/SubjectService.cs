@@ -24,14 +24,14 @@ public class SubjectService : ISubjectService
         return await _subjectRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateSubject(CreateSubjectRequest request)
+    public async Task<SubjectDto> CreateSubject(CreateSubjectRequest request)
     {
-        await _subjectRepository.CreateAsync(request);
+        return await _subjectRepository.CreateAsync(request);
     }
 
-    public async Task UpdateSubject(UpdateSubjectRequest request)
+    public async Task<SubjectDto?> UpdateSubject(UpdateSubjectRequest request)
     {
-        await _subjectRepository.UpdateAsync(request);
+        return await _subjectRepository.UpdateAsync(request);
     }
 
     public async Task DeleteSubject(int id)

@@ -96,7 +96,7 @@ public class UserRepository : BaseRepository, IUserRepository
         };
     }
 
-    public async Task CreateAsync(CreateUserRequest request)
+    public async Task<UserDto> CreateAsync(CreateUserRequest request)
     {
         var user = new User
         {
@@ -109,16 +109,19 @@ public class UserRepository : BaseRepository, IUserRepository
 
         var result = await _userManager.CreateAsync(user, request.Password);
         ThrowIfFailed(result);
+
+        return await GetByIdAsync(user.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego uzytkownika.");
     }
 
-    public async Task UpdateAsync(UpdateUserRequest request)
+    public async Task<UserDto?> UpdateAsync(UpdateUserRequest request)
     {
         var user = await Context.Users
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(item => item.Id == request.Id);
         if (user is null)
         {
-            return;
+            return null;
         }
 
         user.UserName = request.UserName.Trim();
@@ -128,16 +131,18 @@ public class UserRepository : BaseRepository, IUserRepository
 
         var result = await _userManager.UpdateAsync(user);
         ThrowIfFailed(result);
+
+        return await GetByIdAsync(user.Id);
     }
 
-    public async Task UpdateRolesAsync(UpdateUserRolesRequest request)
+    public async Task<UserDto?> UpdateRolesAsync(UpdateUserRolesRequest request)
     {
         var user = await Context.Users
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(item => item.Id == request.Id);
         if (user is null)
         {
-            return;
+            return null;
         }
 
         var requestedRoles = request.Roles
@@ -176,6 +181,8 @@ public class UserRepository : BaseRepository, IUserRepository
             var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
             ThrowIfFailed(addResult);
         }
+
+        return await GetByIdAsync(user.Id);
     }
 
     public async Task SetPasswordAsync(SetUserPasswordRequest request)

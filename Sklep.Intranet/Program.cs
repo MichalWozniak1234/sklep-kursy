@@ -17,6 +17,7 @@ public class Program
     {
         var app = BuildApplication(args);
         ApplyAutomaticMigrations(app);
+        InitializeSystemParameterData(app);
         InitializeSeedData(app);
         InitializeIdentityData(app).GetAwaiter().GetResult();
         ConfigureEnvironment(app);
@@ -139,6 +140,23 @@ public class Program
         {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji danych.");
+        }
+    }
+
+    private static void InitializeSystemParameterData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
+        {
+            var context = services.GetRequiredService<SklepDbContext>();
+            SystemParameterSeedData.Initialize(context);
+        }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Wystapil blad podczas inicjalizacji parametrow systemu.");
         }
     }
 

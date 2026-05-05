@@ -13,16 +13,19 @@ export const orderApi = {
     return response.data;
   },
 
-  async createOrder(request: CreateOrderRequest): Promise<void> {
-    await apiClient.post("/orders", request);
+  async createOrder(request: CreateOrderRequest): Promise<Order> {
+    const response = await apiClient.post<Order>("/orders", request);
+    return response.data;
   },
 
-  async updateOrder(request: UpdateOrderRequest): Promise<void> {
-    await apiClient.put(`/orders/${request.id}`, request);
+  async updateOrder(request: UpdateOrderRequest): Promise<Order> {
+    const response = await apiClient.put<Order>(`/orders/${request.id}`, request);
+    return response.data;
   },
 
-  async updateOrderStatus(request: UpdateOrderStatusRequest): Promise<void> {
-    await apiClient.patch(`/orders/${request.id}/status`, request);
+  async updateOrderStatus(request: UpdateOrderStatusRequest): Promise<Order> {
+    const response = await apiClient.patch<Order>(`/orders/${request.id}/status`, request);
+    return response.data;
   },
 
   async deleteOrder(orderId: number): Promise<void> {

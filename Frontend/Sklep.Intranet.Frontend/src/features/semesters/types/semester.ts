@@ -6,6 +6,8 @@ export interface Semester {
   academicYearEnd: number;
   startDate: string;
   endDate: string;
+  enrollmentStartAt: string | null;
+  enrollmentEndAt: string | null;
 }
 
 export interface CreateSemesterRequest {
@@ -15,6 +17,8 @@ export interface CreateSemesterRequest {
   academicYearEnd: number;
   startDate: string;
   endDate: string;
+  enrollmentStartAt: string | null;
+  enrollmentEndAt: string | null;
 }
 
 export interface UpdateSemesterRequest extends CreateSemesterRequest {

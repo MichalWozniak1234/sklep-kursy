@@ -7,8 +7,8 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<LecturerTitleDto>> GetAllLecturerTitles();
         Task<LecturerTitleDto?> GetLecturerTitle(int id);
-        Task CreateLecturerTitle(CreateLecturerTitleRequest request);
-        Task UpdateLecturerTitle(UpdateLecturerTitleRequest request);
+        Task<LecturerTitleDto> CreateLecturerTitle(CreateLecturerTitleRequest request);
+        Task<LecturerTitleDto?> UpdateLecturerTitle(UpdateLecturerTitleRequest request);
         Task DeleteLecturerTitle(int id);
     }
 }

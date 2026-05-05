@@ -24,14 +24,14 @@ public class LecturerTitleService : ILecturerTitleService
         return await _lecturerTitleRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateLecturerTitle(CreateLecturerTitleRequest request)
+    public async Task<LecturerTitleDto> CreateLecturerTitle(CreateLecturerTitleRequest request)
     {
-        await _lecturerTitleRepository.CreateAsync(request);
+        return await _lecturerTitleRepository.CreateAsync(request);
     }
 
-    public async Task UpdateLecturerTitle(UpdateLecturerTitleRequest request)
+    public async Task<LecturerTitleDto?> UpdateLecturerTitle(UpdateLecturerTitleRequest request)
     {
-        await _lecturerTitleRepository.UpdateAsync(request);
+        return await _lecturerTitleRepository.UpdateAsync(request);
     }
 
     public async Task DeleteLecturerTitle(int id)

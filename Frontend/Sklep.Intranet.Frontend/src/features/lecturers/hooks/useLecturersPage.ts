@@ -52,6 +52,7 @@ export function useLecturersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -69,7 +70,10 @@ export function useLecturersPage() {
     toFormState: toLecturerFormState,
   });
 
-  const { isSaving, executeCrudAction } = useCrudActions(setErrorMessage, setSuccessMessage);
+  const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
+    setErrorMessage,
+    setSuccessMessage
+  );
 
   const filterLecturer = useCallback(
     (lecturer: Lecturer) => {
@@ -92,6 +96,7 @@ export function useLecturersPage() {
     sortDirection,
     sortKey,
     handleSortChange,
+    setSort,
   } = useSortableList<Lecturer, LecturerSortKey>({
     compareMap: lecturerSortComparators,
     filterItem: filterLecturer,
@@ -179,18 +184,7 @@ export function useLecturersPage() {
 
   const handleSave = useCallback(async () => {
     const validationResult = getLecturerValidationResult(formState);
-    const isCreating = formState.id === null;
-    const createdLecturerSnapshot = isCreating
-      ? {
-          lecturerTitleId: formState.lecturerTitleId.trim()
-            ? Number(formState.lecturerTitleId)
-            : null,
-          firstName: formState.firstName.trim().toLowerCase(),
-          lastName: formState.lastName.trim().toLowerCase(),
-          email: formState.email.trim().toLowerCase(),
-          phoneNumber: formState.phoneNumber.trim(),
-        }
-      : null;
+    const isNewLecturer = formState.id === null;
 
     if (validationResult.message) {
       setValidationErrors(validationResult.fieldErrors);
@@ -198,9 +192,9 @@ export function useLecturersPage() {
       return;
     }
 
-    const wasSaved = await executeCrudAction({
+    const { data: savedLecturer, wasSuccessful } = await executeCrudActionWithResult({
       action:
-        formState.id === null
+        isNewLecturer
           ? async () => lecturerApi.createLecturer(toCreateLecturerRequest(formState))
           : async () => lecturerApi.updateLecturer(toUpdateLecturerRequest(formState)),
       errorMessage: "Nie udalo sie zapisac prowadzacego.",
@@ -210,26 +204,29 @@ export function useLecturersPage() {
       successMessage: "zapisano pomyslnie",
     });
 
-    if (wasSaved) {
-      setValidationErrors({});
-      const loadedLecturers = await loadLecturers();
-
-      if (createdLecturerSnapshot) {
-        const createdLecturer = loadedLecturers.find(
-          (lecturer) =>
-            lecturer.lecturerTitleId === createdLecturerSnapshot.lecturerTitleId &&
-            lecturer.firstName.trim().toLowerCase() === createdLecturerSnapshot.firstName &&
-            lecturer.lastName.trim().toLowerCase() === createdLecturerSnapshot.lastName &&
-            lecturer.email.trim().toLowerCase() === createdLecturerSnapshot.email &&
-            lecturer.phoneNumber.trim() === createdLecturerSnapshot.phoneNumber
-        );
-
-        if (createdLecturer) {
-          selectEntity(createdLecturer);
-        }
-      }
+    if (!wasSuccessful || !savedLecturer) {
+      return;
     }
-  }, [executeCrudAction, formState, loadLecturers, selectEntity]);
+
+    setValidationErrors({});
+    setLecturers((currentLecturers) =>
+      isNewLecturer
+        ? [
+            savedLecturer,
+            ...currentLecturers.filter((lecturer) => lecturer.id !== savedLecturer.id),
+          ]
+        : currentLecturers.map((lecturer) =>
+            lecturer.id === savedLecturer.id ? savedLecturer : lecturer
+          )
+    );
+
+    if (isNewLecturer) {
+      setSort("id", "desc");
+      setTableResetToFirstPageKey((current) => current + 1);
+    }
+
+    selectEntity(savedLecturer);
+  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -280,6 +277,7 @@ export function useLecturersPage() {
     setTitleFilter,
     sortDirection,
     sortKey,
+    tableResetToFirstPageKey,
     titleFilter,
     updateField,
     validationErrors,

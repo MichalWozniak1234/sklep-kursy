@@ -8,6 +8,8 @@ export interface SemesterFormState {
   academicYearEnd: string;
   startDate: string;
   endDate: string;
+  enrollmentStartAt: string;
+  enrollmentEndAt: string;
 }
 
 export interface SemesterFiltersState {
@@ -22,7 +24,9 @@ export type SemesterSortKey =
   | "academicYearStart"
   | "academicYearEnd"
   | "startDate"
-  | "endDate";
+  | "endDate"
+  | "enrollmentStartAt"
+  | "enrollmentEndAt";
 
 export type SemesterSortDirection = SortDirection;
 export type EditableSemesterField = keyof SemesterFormState;
@@ -35,6 +39,8 @@ export const emptySemesterFormState: SemesterFormState = {
   academicYearEnd: "",
   startDate: "",
   endDate: "",
+  enrollmentStartAt: "",
+  enrollmentEndAt: "",
 };
 
 export const initialSemesterFiltersState: SemesterFiltersState = {

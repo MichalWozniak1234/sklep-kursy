@@ -11,6 +11,7 @@ interface CourseDeliveryFormTableProps {
   isLoading: boolean;
   onSelectCourseDeliveryForm: (courseDeliveryForm: CourseDeliveryForm) => void;
   onSortChange: (sortKey: CourseDeliveryFormSortKey) => void;
+  resetToFirstPageKey: number;
   selectedCourseDeliveryFormId: number | null;
   sortDirection: CourseDeliveryFormSortDirection;
   sortKey: CourseDeliveryFormSortKey;
@@ -19,6 +20,11 @@ interface CourseDeliveryFormTableProps {
 const tableColumns = [
   sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>("id", "Id", (item) => item.id),
   sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>("name", "Nazwa", (item) => item.name),
+  sortableColumn<CourseDeliveryForm, CourseDeliveryFormSortKey>(
+    "hourlyRate",
+    "Stawka godzinowa",
+    (item) => item.hourlyRate
+  ),
 ];
 
 export default function CourseDeliveryFormTable({
@@ -26,6 +32,7 @@ export default function CourseDeliveryFormTable({
   isLoading,
   onSelectCourseDeliveryForm,
   onSortChange,
+  resetToFirstPageKey,
   selectedCourseDeliveryFormId,
   sortDirection,
   sortKey,
@@ -38,6 +45,7 @@ export default function CourseDeliveryFormTable({
       items={courseDeliveryForms}
       onSelectRow={onSelectCourseDeliveryForm}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedCourseDeliveryFormId}
       sortDirection={sortDirection}
       sortKey={sortKey}

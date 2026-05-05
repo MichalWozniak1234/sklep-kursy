@@ -29,14 +29,14 @@ public class BuyerService : IBuyerService
         return await _buyerRepository.GetByIdAsync(id);
     }
 
-    public async Task CreateBuyer(CreateBuyerRequest request)
+    public async Task<BuyerDto> CreateBuyer(CreateBuyerRequest request)
     {
-        await _buyerRepository.CreateAsync(request);
+        return await _buyerRepository.CreateAsync(request);
     }
 
-    public async Task UpdateBuyer(UpdateBuyerRequest request)
+    public async Task<BuyerDto?> UpdateBuyer(UpdateBuyerRequest request)
     {
-        await _buyerRepository.UpdateAsync(request);
+        return await _buyerRepository.UpdateAsync(request);
     }
 
     public async Task DeleteBuyer(int id)

@@ -11,6 +11,7 @@ interface BuyerTableProps {
   isLoading: boolean;
   onSelectBuyer: (buyer: Buyer) => void;
   onSortChange: (sortKey: BuyerSortKey) => void;
+  resetToFirstPageKey: number;
   selectedBuyerId: number | null;
   sortDirection: BuyerSortDirection;
   sortKey: BuyerSortKey;
@@ -30,6 +31,7 @@ export default function BuyerTable({
   isLoading,
   onSelectBuyer,
   onSortChange,
+  resetToFirstPageKey,
   selectedBuyerId,
   sortDirection,
   sortKey,
@@ -42,6 +44,7 @@ export default function BuyerTable({
       items={buyers}
       onSelectRow={onSelectBuyer}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedBuyerId}
       sortDirection={sortDirection}
       sortKey={sortKey}

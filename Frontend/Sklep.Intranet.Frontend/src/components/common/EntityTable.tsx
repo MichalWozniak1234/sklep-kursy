@@ -13,6 +13,7 @@ interface EntityTableProps<TItem, TSortKey extends string> {
   items: TItem[];
   onSelectRow: (item: TItem) => void;
   onSortChange: (sortKey: TSortKey) => void;
+  resetToFirstPageKey?: number;
   selectedRowId: number | string | null;
   sortDirection: SortDirection;
   sortKey: TSortKey;
@@ -26,19 +27,32 @@ export default function EntityTable<TItem, TSortKey extends string>({
   items,
   onSelectRow,
   onSortChange,
+  resetToFirstPageKey,
   selectedRowId,
   sortDirection,
   sortKey,
 }: EntityTableProps<TItem, TSortKey>) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [pageState, setPageState] = useState<{
+    page: number;
+    resetKey: number | null;
+  }>({
+    page: 1,
+    resetKey: null,
+  });
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentResetKey = resetToFirstPageKey ?? null;
+  const currentPage = pageState.resetKey === currentResetKey ? pageState.page : 1;
   const safePage = Math.min(Math.max(currentPage, 1), totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const pagedItems = items.slice(startIndex, startIndex + PAGE_SIZE);
   const handlePageChange = useMemo(
-    () => (nextPage: number) => setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages)),
-    [totalPages]
+    () => (nextPage: number) =>
+      setPageState({
+        page: Math.min(Math.max(nextPage, 1), totalPages),
+        resetKey: currentResetKey,
+      }),
+    [currentResetKey, totalPages]
   );
 
   if (isLoading) {

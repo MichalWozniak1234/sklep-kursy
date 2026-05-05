@@ -7,7 +7,7 @@ public interface ICourseRepository
 {
     Task<IList<CourseDto>> GetAllAsync();
     Task<CourseDto?> GetByIdAsync(int id);
-    Task CreateAsync(CreateCourseRequest request);
-    Task UpdateAsync(UpdateCourseRequest request);
+    Task<CourseDto> CreateAsync(CreateCourseRequest request);
+    Task<CourseDto?> UpdateAsync(UpdateCourseRequest request);
     Task DeleteAsync(int id);
 }

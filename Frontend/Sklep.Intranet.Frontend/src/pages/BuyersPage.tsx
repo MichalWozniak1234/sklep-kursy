@@ -32,6 +32,7 @@ export default function BuyersPage() {
           isLoading={buyerPage.isLoading}
           onSelectBuyer={buyerPage.handleSelectBuyer}
           onSortChange={buyerPage.handleSortChange}
+          resetToFirstPageKey={buyerPage.tableResetToFirstPageKey}
           selectedBuyerId={buyerPage.selectedBuyerId}
           sortDirection={buyerPage.sortDirection}
           sortKey={buyerPage.sortKey}

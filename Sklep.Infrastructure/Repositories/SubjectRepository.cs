@@ -38,6 +38,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                     })
                     .ToList(),
                 TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
+                SuggestedPrice = subject.SuggestedPrice,
                 CourseCount = subject.Courses.Count(course => !course.IsDeleted),
                 ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
             })
@@ -71,13 +72,14 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                     })
                     .ToList(),
                 TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
+                SuggestedPrice = subject.SuggestedPrice,
                 CourseCount = subject.Courses.Count(course => !course.IsDeleted),
                 ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
             })
             .FirstOrDefaultAsync();
     }
 
-    public async Task CreateAsync(CreateSubjectRequest request)
+    public async Task<SubjectDto> CreateAsync(CreateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -94,11 +96,15 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         };
 
         ApplyDeliveries(subject, request.Deliveries);
+        subject.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
         Context.Subjects.Add(subject);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(subject.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego przedmiotu.");
     }
 
-    public async Task UpdateAsync(UpdateSubjectRequest request)
+    public async Task<SubjectDto?> UpdateAsync(UpdateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -113,7 +119,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
 
         if (subjectFromDb is null)
         {
-            return;
+            return null;
         }
 
         subjectFromDb.Code = request.Code.Trim();
@@ -121,8 +127,11 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         subjectFromDb.Description = request.Description.Trim();
         subjectFromDb.CategoryId = request.CategoryId;
         ApplyDeliveries(subjectFromDb, request.Deliveries);
+        subjectFromDb.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(subjectFromDb.Id);
     }
 
     public async Task DeleteAsync(int id)
@@ -294,5 +303,30 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         {
             existingDelivery.IsDeleted = true;
         }
+    }
+
+    private async Task<decimal> CalculateSuggestedPriceAsync(IEnumerable<SubjectDeliveryRequest> deliveries)
+    {
+        var normalizedDeliveries = deliveries.ToList();
+        var deliveryFormIds = normalizedDeliveries
+            .Select(delivery => delivery.CourseDeliveryFormId)
+            .Distinct()
+            .ToList();
+
+        var hourlyRates = await Context.CourseDeliveryForms
+            .Where(form => deliveryFormIds.Contains(form.Id) && !form.IsDeleted)
+            .ToDictionaryAsync(form => form.Id, form => form.HourlyRate);
+
+        return CalculateSuggestedPrice(normalizedDeliveries.Select(delivery => (
+            delivery.DurationMinutes,
+            hourlyRates.GetValueOrDefault(delivery.CourseDeliveryFormId))));
+    }
+
+    internal static decimal CalculateSuggestedPrice(IEnumerable<(int DurationMinutes, decimal HourlyRate)> deliveries)
+    {
+        var suggestedPrice = deliveries.Sum(delivery =>
+            delivery.DurationMinutes / 60m * delivery.HourlyRate);
+
+        return Math.Round(suggestedPrice, 0, MidpointRounding.AwayFromZero);
     }
 }

@@ -15,6 +15,7 @@ interface UserTableProps {
   isLoading: boolean;
   onSelectUser: (user: User) => void;
   onSortChange: (sortKey: UserSortKey) => void;
+  resetToFirstPageKey: number;
   selectedUserId: string | null;
   sortDirection: UserSortDirection;
   sortKey: UserSortKey;
@@ -47,6 +48,7 @@ export default function UserTable({
   isLoading,
   onSelectUser,
   onSortChange,
+  resetToFirstPageKey,
   selectedUserId,
   sortDirection,
   sortKey,
@@ -60,6 +62,7 @@ export default function UserTable({
       items={users}
       onSelectRow={onSelectUser}
       onSortChange={onSortChange}
+      resetToFirstPageKey={resetToFirstPageKey}
       selectedRowId={selectedUserId}
       sortDirection={sortDirection}
       sortKey={sortKey}

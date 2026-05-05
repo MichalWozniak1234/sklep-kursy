@@ -7,8 +7,8 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<SubjectDto>> GetAllSubjects();
         Task<SubjectDto?> GetSubject(int id);
-        Task CreateSubject(CreateSubjectRequest request);
-        Task UpdateSubject(UpdateSubjectRequest request);
+        Task<SubjectDto> CreateSubject(CreateSubjectRequest request);
+        Task<SubjectDto?> UpdateSubject(UpdateSubjectRequest request);
         Task DeleteSubject(int id);
     }
 }

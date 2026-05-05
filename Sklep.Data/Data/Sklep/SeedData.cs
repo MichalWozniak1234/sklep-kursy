@@ -103,36 +103,42 @@ namespace Sklep.Data.Data.Sklep
                 new()
                 {
                     Name = "Wyklad",
+                    HourlyRate = 120m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Cwiczenia",
+                    HourlyRate = 100m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Laboratorium",
+                    HourlyRate = 130m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Projekt",
+                    HourlyRate = 110m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Repetytorium",
+                    HourlyRate = 90m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 },
                 new()
                 {
                     Name = "Warsztat",
+                    HourlyRate = 140m,
                     CreateDatetimeAt = SeedTimestamp,
                     IsDeleted = false
                 }
@@ -279,6 +285,7 @@ namespace Sklep.Data.Data.Sklep
                     };
 
                     subject.Deliveries = BuildSubjectDeliveries(subject, deliveryForms, index);
+                    subject.SuggestedPrice = CalculateSuggestedPrice(subject.Deliveries);
                     return subject;
                 })
                 .ToList();
@@ -324,7 +331,7 @@ namespace Sklep.Data.Data.Sklep
                     course.TotalDurationMinutes = deliveries.Sum(item => item.DurationMinutes);
                     course.MainLecturer = deliveries
                         .OrderBy(item => item.SortOrder)
-                        .Select(item => item.Lecturer)
+                        .Select(item => GetPrimaryDeliveryLecturer(item))
                         .FirstOrDefault();
 
                     return course;
@@ -374,7 +381,16 @@ namespace Sklep.Data.Data.Sklep
                         Course = course,
                         SubjectDelivery = subjectDelivery,
                         CourseDeliveryForm = subjectDelivery.CourseDeliveryForm,
-                        Lecturer = lecturer,
+                        Lecturers =
+                        [
+                            new CourseDeliveryLecturer
+                            {
+                                Lecturer = lecturer,
+                                SortOrder = 1,
+                                CreateDatetimeAt = SeedTimestamp.AddDays(courseIndex / 7).AddMinutes(index),
+                                IsDeleted = false
+                            }
+                        ],
                         DurationMinutes = subjectDelivery.DurationMinutes,
                         SortOrder = subjectDelivery.SortOrder,
                         CreateDatetimeAt = SeedTimestamp.AddDays(courseIndex / 7).AddMinutes(index),
@@ -382,6 +398,23 @@ namespace Sklep.Data.Data.Sklep
                     };
                 })
                 .ToList() ?? new List<CourseDelivery>();
+        }
+
+        private static decimal CalculateSuggestedPrice(IEnumerable<SubjectDelivery> deliveries)
+        {
+            var suggestedPrice = deliveries.Sum(delivery =>
+                delivery.DurationMinutes / 60m * (delivery.CourseDeliveryForm?.HourlyRate ?? 0m));
+
+            return Math.Round(suggestedPrice, 0, MidpointRounding.AwayFromZero);
+        }
+
+        private static Lecturer? GetPrimaryDeliveryLecturer(CourseDelivery delivery)
+        {
+            return delivery.Lecturers
+                .Where(item => !item.IsDeleted)
+                .OrderBy(item => item.SortOrder)
+                .Select(item => item.Lecturer)
+                .FirstOrDefault();
         }
 
         private static List<User> BuildUsers()
@@ -503,7 +536,7 @@ namespace Sklep.Data.Data.Sklep
                     var course = activeCourses[(index * 11) % activeCourses.Count];
                     var lecturer = course.Deliveries
                         .OrderBy(item => item.SortOrder)
-                        .Select(item => item.Lecturer)
+                        .Select(item => GetPrimaryDeliveryLecturer(item))
                         .FirstOrDefault();
                     var subtotal = course.Price;
                     var discount = index % 5 == 0 ? 50m : 0m;
@@ -633,7 +666,7 @@ namespace Sklep.Data.Data.Sklep
                     {
                         Course = course,
                         CourseDelivery = delivery,
-                        Lecturer = delivery.Lecturer!,
+                        Lecturer = GetPrimaryDeliveryLecturer(delivery)!,
                         MeetingType = MapMeetingType(delivery.CourseDeliveryForm?.Name),
                         StartAt = startAt,
                         EndAt = startAt.AddMinutes(90),

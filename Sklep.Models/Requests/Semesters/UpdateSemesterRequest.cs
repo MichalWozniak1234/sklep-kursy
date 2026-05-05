@@ -23,5 +23,9 @@ namespace Sklep.Models.Requests.Semesters
         public DateTime StartDate { get; set; }
 
         public DateTime EndDate { get; set; }
+
+        public DateTime? EnrollmentStartAt { get; set; }
+
+        public DateTime? EnrollmentEndAt { get; set; }
     }
 }

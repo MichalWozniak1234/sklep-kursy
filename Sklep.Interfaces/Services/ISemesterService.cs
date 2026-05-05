@@ -7,8 +7,8 @@ namespace Sklep.Interfaces.Services
     {
         Task<IList<SemesterDto>> GetAllSemesters();
         Task<SemesterDto?> GetSemester(int id);
-        Task CreateSemester(CreateSemesterRequest request);
-        Task UpdateSemester(UpdateSemesterRequest request);
+        Task<SemesterDto> CreateSemester(CreateSemesterRequest request);
+        Task<SemesterDto?> UpdateSemester(UpdateSemesterRequest request);
         Task DeleteSemester(int id);
     }
 }

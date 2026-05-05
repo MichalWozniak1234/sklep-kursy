@@ -28,6 +28,7 @@ export default function CourseDeliveryFormsPage() {
           isLoading={page.isLoading}
           onSelectCourseDeliveryForm={page.onSelectCourseDeliveryForm}
           onSortChange={page.handleSortChange}
+          resetToFirstPageKey={page.tableResetToFirstPageKey}
           selectedCourseDeliveryFormId={page.selectedCourseDeliveryFormId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}

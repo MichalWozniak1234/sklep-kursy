@@ -30,7 +30,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return course is null ? null : MapCourseDto(course);
     }
 
-    public async Task CreateAsync(CreateCourseRequest request)
+    public async Task<CourseDto> CreateAsync(CreateCourseRequest request)
     {
         var subjectDeliveries = await ValidateRequest(request);
 
@@ -61,12 +61,16 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         Context.Courses.Add(course);
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(course.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kursu.");
     }
 
-    public async Task UpdateAsync(UpdateCourseRequest request)
+    public async Task<CourseDto?> UpdateAsync(UpdateCourseRequest request)
     {
         var course = await Context.Courses
             .Include(item => item.Deliveries)
+                .ThenInclude(delivery => delivery.Lecturers)
             .Include(item => item.Meetings)
             .Include(item => item.OrderItems)
             .Include(item => item.Enrollments)
@@ -74,7 +78,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         if (course is null)
         {
-            return;
+            return null;
         }
 
         var subjectDeliveries = await ValidateRequest(request, course);
@@ -113,6 +117,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Sum(item => item.DurationMinutes);
 
         await Context.SaveChangesAsync();
+
+        return await GetByIdAsync(course.Id);
     }
 
     public async Task DeleteAsync(int id)
@@ -122,6 +128,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Include(item => item.Enrollments)
             .Include(item => item.Meetings)
             .Include(item => item.Deliveries)
+                .ThenInclude(delivery => delivery.Lecturers)
             .FirstOrDefaultAsync(item => item.Id == id);
 
         if (course is null)
@@ -146,6 +153,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
         foreach (var delivery in course.Deliveries.Where(item => !item.IsDeleted))
         {
             delivery.IsDeleted = true;
+            foreach (var lecturer in delivery.Lecturers.Where(item => !item.IsDeleted))
+            {
+                lecturer.IsDeleted = true;
+            }
         }
 
         foreach (var meeting in course.Meetings.Where(item => !item.IsDeleted))
@@ -169,8 +180,9 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.CourseDeliveryForm)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
-                .ThenInclude(delivery => delivery.Lecturer)
-                    .ThenInclude(lecturer => lecturer!.LecturerTitle)
+                .ThenInclude(delivery => delivery.Lecturers.Where(item => !item.IsDeleted))
+                    .ThenInclude(deliveryLecturer => deliveryLecturer.Lecturer)
+                        .ThenInclude(lecturer => lecturer!.LecturerTitle)
             .Include(course => course.Meetings.Where(item => !item.IsDeleted))
             .Include(course => course.OrderItems.Where(item => !item.IsDeleted))
                 .ThenInclude(orderItem => orderItem.Order)
@@ -246,16 +258,24 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Prowadzacy glowny jest wymagany.");
         }
 
-        if (request.Deliveries.Any(item => !item.LecturerId.HasValue || item.LecturerId.Value <= 0))
+        if (request.Deliveries.Any(item =>
+                item.Lecturers.Count == 0 ||
+                item.Lecturers.Any(lecturer => lecturer.LecturerId <= 0)))
         {
             throw new InvalidOperationException("Kazda forma realizacji kursu musi miec przypisanego prowadzacego.");
         }
 
         var lecturerIds = request.Deliveries
-            .Where(item => item.LecturerId.HasValue)
-            .Select(item => item.LecturerId!.Value)
+            .SelectMany(item => item.Lecturers.Select(lecturer => lecturer.LecturerId))
             .Distinct()
             .ToList();
+
+        if (request.Deliveries.Any(item =>
+                item.Lecturers.Select(lecturer => lecturer.LecturerId).Distinct().Count() !=
+                item.Lecturers.Count))
+        {
+            throw new InvalidOperationException("Ten sam prowadzacy nie moze byc przypisany dwa razy do jednej formy realizacji.");
+        }
 
         if (lecturerIds.Count > 0)
         {
@@ -391,14 +411,16 @@ public class CourseRepository : BaseRepository, ICourseRepository
         foreach (var requestDelivery in deliveries.OrderBy(item => item.SortOrder))
         {
             var subjectDelivery = subjectDeliveries.First(item => item.Id == requestDelivery.SubjectDeliveryId);
-            course.Deliveries.Add(new CourseDelivery
+            var courseDelivery = new CourseDelivery
             {
                 SubjectDeliveryId = subjectDelivery.Id,
                 CourseDeliveryFormId = subjectDelivery.CourseDeliveryFormId,
-                LecturerId = requestDelivery.LecturerId,
                 DurationMinutes = subjectDelivery.DurationMinutes,
                 SortOrder = subjectDelivery.SortOrder
-            });
+            };
+
+            SyncDeliveryLecturers(courseDelivery, requestDelivery.Lecturers);
+            course.Deliveries.Add(courseDelivery);
         }
     }
 
@@ -410,6 +432,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
         foreach (var delivery in course.Deliveries.Where(item => !item.IsDeleted))
         {
             delivery.IsDeleted = true;
+            foreach (var lecturer in delivery.Lecturers.Where(item => !item.IsDeleted))
+            {
+                lecturer.IsDeleted = true;
+            }
         }
 
         CreateDeliveriesFromSubject(course, deliveries, subjectDeliveries);
@@ -429,15 +455,37 @@ public class CourseRepository : BaseRepository, ICourseRepository
             }
 
             var delivery = existingDeliveries[requestDelivery.Id.Value];
-            delivery.LecturerId = requestDelivery.LecturerId;
             delivery.SortOrder = requestDelivery.SortOrder;
+            SyncDeliveryLecturers(delivery, requestDelivery.Lecturers);
+        }
+    }
 
-            foreach (var meeting in course.Meetings.Where(item =>
-                         !item.IsDeleted &&
-                         item.CourseDeliveryId == delivery.Id))
+    private static void SyncDeliveryLecturers(
+        CourseDelivery delivery,
+        IEnumerable<CourseDeliveryLecturerRequest> lecturerRequests)
+    {
+        foreach (var lecturer in delivery.Lecturers.Where(item => !item.IsDeleted))
+        {
+            lecturer.IsDeleted = true;
+        }
+
+        foreach (var lecturerRequest in lecturerRequests.OrderBy(item => item.SortOrder))
+        {
+            var existingLecturer = delivery.Lecturers.FirstOrDefault(item =>
+                item.LecturerId == lecturerRequest.LecturerId);
+
+            if (existingLecturer is null)
             {
-                meeting.LecturerId = requestDelivery.LecturerId!.Value;
+                delivery.Lecturers.Add(new CourseDeliveryLecturer
+                {
+                    LecturerId = lecturerRequest.LecturerId,
+                    SortOrder = lecturerRequest.SortOrder
+                });
+                continue;
             }
+
+            existingLecturer.IsDeleted = false;
+            existingLecturer.SortOrder = lecturerRequest.SortOrder;
         }
     }
 
@@ -486,8 +534,17 @@ public class CourseRepository : BaseRepository, ICourseRepository
                     SubjectDeliveryId = item.SubjectDeliveryId,
                     CourseDeliveryFormId = item.CourseDeliveryFormId,
                     CourseDeliveryFormName = item.CourseDeliveryForm?.Name ?? string.Empty,
-                    LecturerId = item.LecturerId,
-                    LecturerFullName = BuildLecturerFullName(item.Lecturer),
+                    Lecturers = item.Lecturers
+                        .Where(lecturer => !lecturer.IsDeleted)
+                        .OrderBy(lecturer => lecturer.SortOrder)
+                        .Select(lecturer => new CourseDeliveryLecturerDto
+                        {
+                            Id = lecturer.Id,
+                            LecturerId = lecturer.LecturerId,
+                            LecturerFullName = BuildLecturerFullName(lecturer.Lecturer),
+                            SortOrder = lecturer.SortOrder
+                        })
+                        .ToList(),
                     DurationMinutes = item.DurationMinutes,
                     SortOrder = item.SortOrder
                 })
