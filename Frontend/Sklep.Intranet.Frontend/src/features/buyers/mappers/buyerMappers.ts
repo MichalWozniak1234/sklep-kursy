@@ -42,17 +42,22 @@ export function getBuyerValidationResult(formState: BuyerFormState) {
   const userIdMissing = !formState.userId.trim();
   const firstNameMissing = !formState.firstName.trim();
   const lastNameMissing = !formState.lastName.trim();
+  const contactEmailValue = formState.contactEmail.trim();
+  const contactEmailInvalid =
+    Boolean(contactEmailValue) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmailValue);
 
   return createValidationResult(
     [
       ["userId", userIdMissing ? "Wybierz konto użytkownika." : null],
       ["firstName", firstNameMissing ? "Uzupełnij imię." : null],
       ["lastName", lastNameMissing ? "Uzupełnij nazwisko." : null],
+      ["contactEmail", contactEmailInvalid ? "Podaj poprawny e-mail kontaktowy." : null],
     ],
     [
       ...(userIdMissing ? ["Konto użytkownika"] : []),
       ...(firstNameMissing ? ["Imię"] : []),
       ...(lastNameMissing ? ["Nazwisko"] : []),
+      ...(contactEmailInvalid ? ["E-mail kontaktowy"] : []),
     ]
   );
 }
@@ -96,8 +101,35 @@ export function toUpdateBuyerRequest(formState: BuyerFormState): UpdateBuyerRequ
 }
 
 export function getBuyersApiErrorMessage(error: unknown, fallbackMessage: string) {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message ?? fallbackMessage;
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as unknown;
+
+    if (typeof data === "string" && data.trim()) {
+      return data;
+    }
+
+    if (
+      data &&
+      typeof data === "object" &&
+      "message" in data &&
+      typeof (data as { message?: unknown }).message === "string" &&
+      (data as { message: string }).message.trim()
+    ) {
+      return (data as { message: string }).message;
+    }
+
+    // ASP.NET ModelState errors (ValidationProblemDetails): { errors: { Field: ["msg", ...] } }
+    if (data && typeof data === "object" && "errors" in data) {
+      const errors = (data as { errors?: unknown }).errors;
+      if (errors && typeof errors === "object") {
+        const firstMessage = Object.values(errors as Record<string, unknown>)
+          .flatMap((value) => (Array.isArray(value) ? value : []))
+          .find((value) => typeof value === "string" && value.trim());
+        if (typeof firstMessage === "string") {
+          return firstMessage;
+        }
+      }
+    }
   }
 
   return fallbackMessage;

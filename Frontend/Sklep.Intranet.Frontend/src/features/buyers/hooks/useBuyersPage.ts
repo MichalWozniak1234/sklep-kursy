@@ -190,8 +190,10 @@ export function useBuyersPage() {
         validationResult.fieldErrors.lastName
       ) {
         setActiveTab("personal");
-        } else if (validationResult.fieldErrors.userId) {
+      } else if (validationResult.fieldErrors.userId) {
         setActiveTab("account");
+      } else if (validationResult.fieldErrors.contactEmail) {
+        setActiveTab("personal");
       }
       return;
     }
