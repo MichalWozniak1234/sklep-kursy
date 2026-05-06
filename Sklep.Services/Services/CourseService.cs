@@ -14,22 +14,22 @@ public class CourseService : ICourseService
         _courseRepository = courseRepository;
     }
 
-    public async Task<IList<CourseDto>> GetAllCourses()
+    public async Task<IList<CourseListItemDto>> GetAllCourses()
     {
         return await _courseRepository.GetAllAsync();
     }
 
-    public async Task<CourseDto?> GetCourse(int id)
+    public async Task<CourseFormDto?> GetCourse(int id)
     {
         return await _courseRepository.GetByIdAsync(id);
     }
 
-    public async Task<CourseDto> CreateCourse(CreateCourseRequest request)
+    public async Task<CourseFormDto> CreateCourse(CreateCourseRequest request)
     {
         return await _courseRepository.CreateAsync(request);
     }
 
-    public async Task<CourseDto?> UpdateCourse(UpdateCourseRequest request)
+    public async Task<CourseFormDto?> UpdateCourse(UpdateCourseRequest request)
     {
         return await _courseRepository.UpdateAsync(request);
     }

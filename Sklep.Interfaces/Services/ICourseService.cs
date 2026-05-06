@@ -5,10 +5,10 @@ namespace Sklep.Interfaces.Services
 {
     public interface ICourseService
     {
-        Task<IList<CourseDto>> GetAllCourses();
-        Task<CourseDto?> GetCourse(int id);
-        Task<CourseDto> CreateCourse(CreateCourseRequest request);
-        Task<CourseDto?> UpdateCourse(UpdateCourseRequest request);
+        Task<IList<CourseListItemDto>> GetAllCourses();
+        Task<CourseFormDto?> GetCourse(int id);
+        Task<CourseFormDto> CreateCourse(CreateCourseRequest request);
+        Task<CourseFormDto?> UpdateCourse(UpdateCourseRequest request);
         Task DeleteCourse(int id);
     }
 }

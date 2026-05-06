@@ -1,13 +1,14 @@
 import { apiClient } from "@/api/axios";
 import type {
   Course,
+  CourseListItem,
   CreateCourseRequest,
   UpdateCourseRequest,
 } from "@/features/courses/types/course";
 
 export const courseApi = {
-  async getAllCourses(): Promise<Course[]> {
-    const response = await apiClient.get<Course[]>("/courses");
+  async getAllCourses(): Promise<CourseListItem[]> {
+    const response = await apiClient.get<CourseListItem[]>("/courses");
     return response.data;
   },
 

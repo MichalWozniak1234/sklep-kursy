@@ -4,11 +4,12 @@ import {
   createCourseDeliveryStateFromSubjectDelivery,
   getCourseValidationResult,
   getCoursesApiErrorMessage,
+  toCourseListItem,
   toCourseFormState,
   toCreateCourseRequest,
   toUpdateCourseRequest,
 } from "@/features/courses/mappers/courseMappers";
-import type { Course } from "@/features/courses/types/course";
+import type { Course, CourseListItem } from "@/features/courses/types/course";
 import {
   emptyCourseFormState,
   initialCourseFiltersState,
@@ -31,7 +32,10 @@ import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 import { hasValidationErrors } from "@/utils/validation";
 
-const courseSortComparators: Record<CourseSortKey, (left: Course, right: Course) => number> = {
+const courseSortComparators: Record<
+  CourseSortKey,
+  (left: CourseListItem, right: CourseListItem) => number
+> = {
   id: (left, right) => left.id - right.id,
   code: (left, right) => left.code.localeCompare(right.code),
   subjectTitle: (left, right) =>
@@ -64,7 +68,8 @@ function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
 }
 
 export function useCoursesPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
@@ -88,12 +93,10 @@ export function useCoursesPage() {
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Course, CourseFormState, number>({
     emptyFormState: emptyCourseFormState,
     getId: (course) => course.id,
@@ -106,17 +109,14 @@ export function useCoursesPage() {
   );
 
   const filterCourse = useCallback(
-    (course: Course) => {
+    (course: CourseListItem) => {
       const haystack = [
         course.code,
         course.subjectCode,
         course.subjectTitle,
         course.semesterName,
         course.mainLecturerFullName,
-        course.defaultLocation,
-        course.defaultDeliveryMode,
         course.statusLabel,
-        course.deliveries.map((delivery) => delivery.courseDeliveryFormName).join(" "),
       ]
         .join(" ")
         .toLowerCase();
@@ -145,7 +145,7 @@ export function useCoursesPage() {
     sortKey,
     handleSortChange,
     setSort,
-  } = useSortableList<Course, CourseSortKey>({
+  } = useSortableList<CourseListItem, CourseSortKey>({
     compareMap: courseSortComparators,
     filterItem: filterCourse,
     initialSortDirection: "desc",
@@ -161,7 +161,6 @@ export function useCoursesPage() {
     try {
       const data = await courseApi.getAllCourses();
       setCourses(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading courses:", error);
@@ -170,7 +169,7 @@ export function useCoursesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadReferenceData = useCallback(async () => {
     const [
@@ -372,12 +371,18 @@ export function useCoursesPage() {
   );
 
   const handleCancel = useCallback(() => {
-    restoreFormState(courses);
-  }, [courses, restoreFormState]);
+    if (selectedCourse) {
+      selectEntity(selectedCourse);
+      return;
+    }
+
+    resetSelection();
+  }, [resetSelection, selectEntity, selectedCourse]);
 
   const handleCreate = useCallback(() => {
     setActiveTab("details");
     setValidationErrors({});
+    setSelectedCourse(null);
     resetSelection(true);
     setFormState((currentFormState) => ({
       ...currentFormState,
@@ -430,8 +435,10 @@ export function useCoursesPage() {
 
     setCourses((currentCourses) =>
       isNewCourse
-        ? [savedCourse, ...currentCourses.filter((course) => course.id !== savedCourse.id)]
-        : currentCourses.map((course) => (course.id === savedCourse.id ? savedCourse : course))
+        ? [toCourseListItem(savedCourse), ...currentCourses.filter((course) => course.id !== savedCourse.id)]
+        : currentCourses.map((course) =>
+            course.id === savedCourse.id ? toCourseListItem(savedCourse) : course
+          )
     );
 
     if (isNewCourse) {
@@ -439,6 +446,7 @@ export function useCoursesPage() {
       setTableResetToFirstPageKey((current) => current + 1);
     }
 
+    setSelectedCourse(savedCourse);
     selectEntity(savedCourse);
     const subject = subjects.find((item) => item.id === savedCourse.subjectId);
     if (subject) {
@@ -461,25 +469,33 @@ export function useCoursesPage() {
   ]);
 
   const handleSelectCourse = useCallback(
-    (course: Course) => {
+    async (course: CourseListItem) => {
       setActiveTab("details");
-      selectEntity(course);
-      const subject = subjects.find((item) => item.id === course.subjectId);
-      if (subject) {
-        setFormState((current) =>
-          current.id === course.id
-            ? {
-                ...current,
-                suggestedPrice: subject.suggestedPrice.toString(),
-              }
-            : current
-        );
+      setErrorMessage("");
+
+      try {
+        const courseDetails = await courseApi.getCourseById(course.id);
+        setSelectedCourse(courseDetails);
+        selectEntity(courseDetails);
+
+        const subject = subjects.find((item) => item.id === courseDetails.subjectId);
+        if (subject) {
+          setFormState((current) =>
+            current.id === courseDetails.id
+              ? {
+                  ...current,
+                  suggestedPrice: subject.suggestedPrice.toString(),
+                }
+              : current
+          );
+        }
+      } catch (error) {
+        console.error("Error while loading course details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow kursu z API.");
       }
     },
     [selectEntity, setFormState, subjects]
   );
-
-  const selectedCourse = courses.find((course) => course.id === selectedId) ?? null;
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -499,9 +515,11 @@ export function useCoursesPage() {
     });
 
     if (wasDeleted) {
+      setSelectedCourse(null);
+      resetSelection();
       await loadCourses();
     }
-  }, [executeCrudAction, formState.id, loadCourses]);
+  }, [executeCrudAction, formState.id, loadCourses, resetSelection]);
 
   return {
     activeFilter,

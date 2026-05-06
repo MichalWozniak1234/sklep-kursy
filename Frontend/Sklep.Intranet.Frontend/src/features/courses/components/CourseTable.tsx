@@ -1,6 +1,6 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseListItem } from "@/features/courses/types/course";
 import type {
   CourseSortDirection,
   CourseSortKey,
@@ -8,9 +8,9 @@ import type {
 import { formatMoney } from "@/utils/format";
 
 interface CourseTableProps {
-  courses: Course[];
+  courses: CourseListItem[];
   isLoading: boolean;
-  onSelectCourse: (course: Course) => void;
+  onSelectCourse: (course: CourseListItem) => void;
   onSortChange: (sortKey: CourseSortKey) => void;
   resetToFirstPageKey: number;
   selectedCourseId: number | null;
@@ -19,23 +19,23 @@ interface CourseTableProps {
 }
 
 const tableColumns = [
-  sortableColumn<Course, CourseSortKey>("id", "Id", (course) => course.id),
-  sortableColumn<Course, CourseSortKey>("code", "Kod", (course) => course.code),
-  sortableColumn<Course, CourseSortKey>("subjectTitle", "Przedmiot", (course) =>
+  sortableColumn<CourseListItem, CourseSortKey>("id", "Id", (course) => course.id),
+  sortableColumn<CourseListItem, CourseSortKey>("code", "Kod", (course) => course.code),
+  sortableColumn<CourseListItem, CourseSortKey>("subjectTitle", "Przedmiot", (course) =>
     `${course.subjectCode} - ${course.subjectTitle}`
   ),
-  sortableColumn<Course, CourseSortKey>("semesterName", "Semestr", (course) => course.semesterName),
-  sortableColumn<Course, CourseSortKey>("mainLecturerFullName", "Opiekun", (course) =>
+  sortableColumn<CourseListItem, CourseSortKey>("semesterName", "Semestr", (course) => course.semesterName),
+  sortableColumn<CourseListItem, CourseSortKey>("mainLecturerFullName", "Opiekun", (course) =>
     course.mainLecturerFullName || "-"
   ),
-  sortableColumn<Course, CourseSortKey>("statusLabel", "Status", (course) => course.statusLabel),
-  sortableColumn<Course, CourseSortKey>("isPromoted", "Promowany", (course) =>
+  sortableColumn<CourseListItem, CourseSortKey>("statusLabel", "Status", (course) => course.statusLabel),
+  sortableColumn<CourseListItem, CourseSortKey>("isPromoted", "Promowany", (course) =>
     course.isPromoted ? "Tak" : "Nie"
   ),
-  sortableColumn<Course, CourseSortKey>("price", "Cena", (course) =>
+  sortableColumn<CourseListItem, CourseSortKey>("price", "Cena", (course) =>
     formatMoney(course.price, "PLN")
   ),
-  sortableColumn<Course, CourseSortKey>("isActive", "Aktywny", (course) =>
+  sortableColumn<CourseListItem, CourseSortKey>("isActive", "Aktywny", (course) =>
     course.isActive ? "Tak" : "Nie"
   ),
 ];

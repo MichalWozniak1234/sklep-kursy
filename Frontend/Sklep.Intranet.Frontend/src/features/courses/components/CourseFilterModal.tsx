@@ -1,10 +1,10 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import { formatCourseOptionLabel, type Course } from "@/features/courses/types/course";
+import { formatCourseOptionLabel, type CourseListItem } from "@/features/courses/types/course";
 
 interface CourseFilterModalProps {
-  courses: Course[];
+  courses: CourseListItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectCourseId: (value: string) => void;

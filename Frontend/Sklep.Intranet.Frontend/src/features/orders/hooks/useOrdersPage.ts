@@ -3,7 +3,7 @@ import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import { courseApi } from "@/features/courses/api/courseApi";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseListItem } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationResult,
@@ -41,7 +41,7 @@ const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => 
 export function useOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
   const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);

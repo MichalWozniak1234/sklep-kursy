@@ -47,6 +47,19 @@ public class Program
                     ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                 sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
 
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services
+                .AddMiniProfiler(options =>
+                {
+                    options.RouteBasePath = "/mini-profiler-resources";
+                    options.EnableServerTimingHeader = true;
+                    options.ResultsAuthorize = _ => true;
+                    options.ResultsListAuthorize = _ => true;
+                })
+                .AddEntityFramework();
+        }
+
         builder.Services.AddIdentityCore<User>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -100,7 +113,8 @@ public class Program
                 policy
                     .WithOrigins("http://localhost:5173", "http://localhost:5174")
                     .AllowAnyHeader()
-                    .AllowAnyMethod();
+                    .AllowAnyMethod()
+                    .WithExposedHeaders("X-MiniProfiler-Ids", "Server-Timing");
             });
         });
 
@@ -205,6 +219,11 @@ public class Program
         if (!runningInContainer)
         {
             app.UseHttpsRedirection();
+        }
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseMiniProfiler();
         }
 
         app.UseCors("ReactFrontend");

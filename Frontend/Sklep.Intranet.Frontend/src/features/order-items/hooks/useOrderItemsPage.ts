@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { courseApi } from "@/features/courses/api/courseApi";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseListItem } from "@/features/courses/types/course";
 import { orderItemApi } from "@/features/order-items/api/orderItemApi";
 import { toOrderItemDetailsFormState } from "@/features/order-items/mappers/orderItemMappers";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
@@ -31,7 +31,7 @@ const orderItemSortComparators: Record<
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [searchText, setSearchText] = useState(initialOrderItemFiltersState.searchText);
   const [courseFilter, setCourseFilter] = useState(initialOrderItemFiltersState.courseFilter);
   const [isLoading, setIsLoading] = useState(false);

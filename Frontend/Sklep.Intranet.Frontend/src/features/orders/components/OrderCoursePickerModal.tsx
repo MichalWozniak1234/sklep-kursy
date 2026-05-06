@@ -4,12 +4,12 @@ import Input from "@/components/ui/Input";
 import {
   formatCourseOptionLabel,
   isCourseAvailableForOrder,
-  type Course,
+  type CourseListItem,
 } from "@/features/courses/types/course";
 
 interface OrderCoursePickerModalProps {
   blockedCourseIds: number[];
-  courses: Course[];
+  courses: CourseListItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectCourseId: (value: string) => void;

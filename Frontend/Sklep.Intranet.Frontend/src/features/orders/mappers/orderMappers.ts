@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseListItem } from "@/features/courses/types/course";
 import type {
   CreateOrderRequest,
   Order,
@@ -125,6 +125,6 @@ export function getOrdersApiErrorMessage(error: unknown, fallbackMessage: string
   return fallbackMessage;
 }
 
-export function findCourseById(courses: Course[], courseId: string) {
+export function findCourseById(courses: CourseListItem[], courseId: string) {
   return courses.find((course) => course.id === Number(courseId)) ?? null;
 }

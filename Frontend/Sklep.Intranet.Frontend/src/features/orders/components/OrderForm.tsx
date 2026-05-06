@@ -6,7 +6,7 @@ import Select from "@/components/ui/Select";
 import type { Buyer } from "@/features/buyers/types/buyer";
 import {
   formatCourseOptionLabel,
-  type Course,
+  type CourseListItem,
 } from "@/features/courses/types/course";
 import OrderBuyerPickerModal from "@/features/orders/components/OrderBuyerPickerModal";
 import OrderCoursePickerModal from "@/features/orders/components/OrderCoursePickerModal";
@@ -22,7 +22,7 @@ import { formatMoney } from "@/utils/format";
 interface OrderFormProps {
   alreadyPurchasedCourseIds: number[];
   buyers: Buyer[];
-  courses: Course[];
+  courses: CourseListItem[];
   formState: OrderFormState;
   isCreating: boolean;
   canEnableEditMode: boolean;

@@ -1,6 +1,7 @@
 import axios from "axios";
 import type {
   Course,
+  CourseListItem,
   CreateCourseDeliveryRequest,
   CreateCourseRequest,
   UpdateCourseRequest,
@@ -248,6 +249,34 @@ function parseCourseDeliveries(deliveries: CourseDeliveryFormState[]): CreateCou
       })),
     sortOrder: index + 1,
   }));
+}
+
+export function toCourseListItem(course: Course): CourseListItem {
+  return {
+    id: course.id,
+    subjectId: course.subjectId,
+    subjectCode: course.subjectCode,
+    subjectTitle: course.subjectTitle,
+    semesterId: course.semesterId,
+    code: course.code,
+    semesterName: course.semesterName,
+    mainLecturerId: course.mainLecturerId,
+    mainLecturerFullName: course.mainLecturerFullName,
+    isPromoted: course.isPromoted,
+    price: course.price,
+    capacity: course.capacity,
+    startDate: course.startDate,
+    endDate: course.endDate,
+    isActive: course.isActive,
+    status: course.status,
+    statusLabel: course.statusLabel,
+    meetingCount: course.meetingCount,
+    orderItemCount: course.orderItemCount,
+    enrollmentCount: course.enrollmentCount,
+    occupiedSeats: course.occupiedSeats,
+    availableSeats: course.availableSeats,
+    isSoldOut: course.isSoldOut,
+  };
 }
 
 function toDateInputValue(value: string | null) {
