@@ -5,9 +5,10 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface ICourseRepository
 {
-    Task<IList<CourseListItemDto>> GetAllAsync();
-    Task<CourseFormDto?> GetByIdAsync(int id);
-    Task<CourseFormDto> CreateAsync(CreateCourseRequest request);
-    Task<CourseFormDto?> UpdateAsync(UpdateCourseRequest request);
-    Task DeleteAsync(int id);
+    Task<IList<CourseListItemDto>> GetCourseListAsync();
+    Task<IList<CoursePickerDto>> GetCoursePickerItemsAsync();
+    Task<CourseFormDto?> GetCourseFormByIdAsync(int id);
+    Task<CourseFormDto> CreateCourseAsync(CreateCourseRequest request);
+    Task<CourseFormDto?> UpdateCourseAsync(UpdateCourseRequest request);
+    Task DeleteCourseAsync(int id);
 }

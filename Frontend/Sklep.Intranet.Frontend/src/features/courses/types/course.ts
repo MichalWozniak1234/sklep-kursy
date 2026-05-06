@@ -76,6 +76,23 @@ export interface CourseListItem {
   isSoldOut: boolean;
 }
 
+export interface CoursePickerItem {
+  id: number;
+  code: string;
+  subjectCode: string;
+  subjectTitle: string;
+  semesterName: string;
+  mainLecturerFullName: string;
+  price: number;
+  capacity: number;
+  occupiedSeats: number;
+  availableSeats: number;
+  isAvailableForOrder: boolean;
+  isActive: boolean;
+  status: number;
+  statusLabel: string;
+}
+
 export interface CreateCourseDeliveryRequest {
   id?: number;
   subjectDeliveryId: number;
@@ -114,13 +131,16 @@ export interface UpdateCourseRequest extends CreateCourseRequest {
   id: number;
 }
 
-const unavailableCourseStatuses = new Set([5, 7]);
-
-export function isCourseAvailableForOrder(course: CourseListItem) {
-  return course.isActive && !unavailableCourseStatuses.has(course.status) && !course.isSoldOut;
+export function isCourseAvailableForOrder(course: CoursePickerItem) {
+  return course.isAvailableForOrder;
 }
 
-export function formatCourseOptionLabel(course: CourseListItem) {
+export function formatCourseOptionLabel(
+  course: Pick<
+    CourseListItem | CoursePickerItem,
+    "code" | "subjectCode" | "subjectTitle" | "semesterName" | "mainLecturerFullName"
+  >
+) {
   const details = [course.code, course.semesterName, course.mainLecturerFullName].filter(Boolean);
   return `${course.subjectCode} - ${course.subjectTitle}${details.length > 0 ? ` | ${details.join(" | ")}` : ""}`;
 }

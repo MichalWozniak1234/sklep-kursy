@@ -17,16 +17,23 @@ public class CoursesController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetCourseList()
     {
-        var courses = await _courseService.Value.GetAllCourses();
+        var courses = await _courseService.Value.GetCourseListAsync();
+        return Ok(courses);
+    }
+
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetCoursePickerItems()
+    {
+        var courses = await _courseService.Value.GetCoursePickerItemsAsync();
         return Ok(courses);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetCourseFormById(int id)
     {
-        var course = await _courseService.Value.GetCourse(id);
+        var course = await _courseService.Value.GetCourseFormByIdAsync(id);
 
         if (course is null)
         {
@@ -38,12 +45,12 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateCourseRequest request)
+    public async Task<IActionResult> CreateCourse([FromBody] CreateCourseRequest request)
     {
         try
         {
-            var course = await _courseService.Value.CreateCourse(request);
-            return CreatedAtAction(nameof(GetById), new { id = course.Id }, course);
+            var course = await _courseService.Value.CreateCourseAsync(request);
+            return CreatedAtAction(nameof(GetCourseFormById), new { id = course.Id }, course);
         }
         catch (InvalidOperationException exception)
         {
@@ -53,7 +60,7 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateCourseRequest request)
+    public async Task<IActionResult> UpdateCourse(int id, [FromBody] UpdateCourseRequest request)
     {
         if (id != request.Id)
         {
@@ -62,7 +69,7 @@ public class CoursesController : IntranetBaseController
 
         try
         {
-            var course = await _courseService.Value.UpdateCourse(request);
+            var course = await _courseService.Value.UpdateCourseAsync(request);
 
             if (course is null)
             {
@@ -79,11 +86,11 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> DeleteCourse(int id)
     {
         try
         {
-            await _courseService.Value.DeleteCourse(id);
+            await _courseService.Value.DeleteCourseAsync(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

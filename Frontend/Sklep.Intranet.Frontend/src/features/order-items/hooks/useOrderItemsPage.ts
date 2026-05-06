@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { courseApi } from "@/features/courses/api/courseApi";
-import type { CourseListItem } from "@/features/courses/types/course";
+import type { CoursePickerItem } from "@/features/courses/types/course";
 import { orderItemApi } from "@/features/order-items/api/orderItemApi";
 import { toOrderItemDetailsFormState } from "@/features/order-items/mappers/orderItemMappers";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
@@ -31,7 +31,7 @@ const orderItemSortComparators: Record<
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [courses, setCourses] = useState<CoursePickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialOrderItemFiltersState.searchText);
   const [courseFilter, setCourseFilter] = useState(initialOrderItemFiltersState.courseFilter);
   const [isLoading, setIsLoading] = useState(false);
@@ -91,7 +91,7 @@ export function useOrderItemsPage() {
   const loadReferenceData = useCallback(async () => {
     const [ordersResult, coursesResult] = await Promise.allSettled([
       orderApi.getAllOrders(),
-      courseApi.getAllCourses(),
+      courseApi.getCoursePickerItems(),
     ]);
 
     if (ordersResult.status === "fulfilled") {

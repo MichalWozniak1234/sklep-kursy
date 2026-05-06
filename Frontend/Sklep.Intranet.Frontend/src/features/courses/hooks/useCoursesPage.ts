@@ -159,7 +159,7 @@ export function useCoursesPage() {
     setErrorMessage("");
 
     try {
-      const data = await courseApi.getAllCourses();
+      const data = await courseApi.getCourseList();
       setCourses(data);
       return data;
     } catch (error) {
@@ -474,7 +474,7 @@ export function useCoursesPage() {
       setErrorMessage("");
 
       try {
-        const courseDetails = await courseApi.getCourseById(course.id);
+        const courseDetails = await courseApi.getCourseFormById(course.id);
         setSelectedCourse(courseDetails);
         selectEntity(courseDetails);
 

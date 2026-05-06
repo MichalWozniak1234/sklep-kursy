@@ -1,11 +1,11 @@
 import Input from "@/components/ui/Input";
-import type { CourseListItem } from "@/features/courses/types/course";
+import type { CoursePickerItem } from "@/features/courses/types/course";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type { Order } from "@/features/orders/types/order";
 import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
-  selectedCourse: CourseListItem | null;
+  selectedCourse: CoursePickerItem | null;
   selectedOrder: Order | null;
   selectedOrderItem: OrderItem | null;
 }

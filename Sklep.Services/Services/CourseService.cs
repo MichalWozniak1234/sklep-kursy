@@ -14,28 +14,33 @@ public class CourseService : ICourseService
         _courseRepository = courseRepository;
     }
 
-    public async Task<IList<CourseListItemDto>> GetAllCourses()
+    public async Task<IList<CourseListItemDto>> GetCourseListAsync()
     {
-        return await _courseRepository.GetAllAsync();
+        return await _courseRepository.GetCourseListAsync();
     }
 
-    public async Task<CourseFormDto?> GetCourse(int id)
+    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsAsync()
     {
-        return await _courseRepository.GetByIdAsync(id);
+        return await _courseRepository.GetCoursePickerItemsAsync();
     }
 
-    public async Task<CourseFormDto> CreateCourse(CreateCourseRequest request)
+    public async Task<CourseFormDto?> GetCourseFormByIdAsync(int id)
     {
-        return await _courseRepository.CreateAsync(request);
+        return await _courseRepository.GetCourseFormByIdAsync(id);
     }
 
-    public async Task<CourseFormDto?> UpdateCourse(UpdateCourseRequest request)
+    public async Task<CourseFormDto> CreateCourseAsync(CreateCourseRequest request)
     {
-        return await _courseRepository.UpdateAsync(request);
+        return await _courseRepository.CreateCourseAsync(request);
     }
 
-    public async Task DeleteCourse(int id)
+    public async Task<CourseFormDto?> UpdateCourseAsync(UpdateCourseRequest request)
     {
-        await _courseRepository.DeleteAsync(id);
+        return await _courseRepository.UpdateCourseAsync(request);
+    }
+
+    public async Task DeleteCourseAsync(int id)
+    {
+        await _courseRepository.DeleteCourseAsync(id);
     }
 }
