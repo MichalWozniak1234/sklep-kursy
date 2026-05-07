@@ -2,19 +2,19 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Buyer } from "@/features/buyers/types/buyer";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
 import EnrollmentSubjectFilterModal from "@/features/enrollments/components/EnrollmentSubjectFilterModal";
 import { enrollmentStatusOptions } from "@/features/enrollments/types/enrollmentForm";
 
 interface EnrollmentFiltersProps {
   buyerId: string;
-  buyers: Buyer[];
+  buyers: BuyerPickerItem[];
   semester: string;
   semesters: string[];
   subjectId: string;
-  subjects: Subject[];
+  subjects: SubjectListItem[];
   onBuyerIdChange: (value: string) => void;
   onSemesterChange: (value: string) => void;
   onSubjectIdChange: (value: string) => void;

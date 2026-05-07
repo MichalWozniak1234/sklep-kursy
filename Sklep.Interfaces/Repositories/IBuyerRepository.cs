@@ -5,10 +5,11 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface IBuyerRepository
 {
-    Task<IList<BuyerDto>> GetAllAsync();
+    Task<IList<BuyerListItemDto>> GetBuyerListAsync();
+    Task<IList<BuyerPickerDto>> GetBuyerPickerItemsAsync();
     Task<IList<BuyerAccountPickerDto>> GetAvailableAccountsAsync();
-    Task<BuyerDto?> GetByIdAsync(int id);
-    Task<BuyerDto> CreateAsync(CreateBuyerRequest request);
-    Task<BuyerDto?> UpdateAsync(UpdateBuyerRequest request);
-    Task DeleteAsync(int id);
+    Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id);
+    Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request);
+    Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request);
+    Task DeleteBuyerAsync(int id);
 }

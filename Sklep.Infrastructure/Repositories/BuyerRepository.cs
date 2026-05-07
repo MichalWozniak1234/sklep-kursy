@@ -20,18 +20,85 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         _userManager = userManager;
     }
 
-    public async Task<IList<BuyerDto>> GetAllAsync()
+    public async Task<IList<BuyerListItemDto>> GetBuyerListAsync()
     {
         var buyers = await Context.BuyerProfiles
             .AsNoTracking()
             .Where(buyer => buyer.User != null && !buyer.User.IsDeleted)
-            .Include(buyer => buyer.User)
-            .Include(buyer => buyer.Orders.Where(order => !order.IsDeleted))
             .OrderBy(buyer => buyer.LastName)
             .ThenBy(buyer => buyer.FirstName)
+            .Select(buyer => new
+            {
+                buyer.Id,
+                buyer.UserId,
+                UserName = buyer.User == null ? string.Empty : buyer.User.UserName ?? string.Empty,
+                Email = buyer.User == null ? buyer.ContactEmail : buyer.User.Email ?? buyer.ContactEmail,
+                IsEmailConfirmed = buyer.User != null && buyer.User.EmailConfirmed,
+                IsActive = buyer.User != null && buyer.User.IsActive,
+                buyer.FirstName,
+                buyer.MiddleName,
+                buyer.LastName,
+                buyer.City,
+                OrderCount = buyer.Orders.Count(order => !order.IsDeleted),
+                TotalSpent = buyer.Orders
+                    .Where(order => !order.IsDeleted)
+                    .Sum(order => (decimal?)order.TotalAmount) ?? 0m
+            })
             .ToListAsync();
 
-        return buyers.Select(MapBuyerDto).ToList();
+        return buyers
+            .Select(buyer => new BuyerListItemDto
+            {
+                Id = buyer.Id,
+                UserId = buyer.UserId,
+                UserName = buyer.UserName,
+                Email = buyer.Email,
+                IsEmailConfirmed = buyer.IsEmailConfirmed,
+                IsActive = buyer.IsActive,
+                FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
+                City = buyer.City,
+                OrderCount = buyer.OrderCount,
+                TotalSpent = buyer.TotalSpent,
+                Status = CalculateStatus(buyer.OrderCount, buyer.TotalSpent)
+            })
+            .ToList();
+    }
+
+    public async Task<IList<BuyerPickerDto>> GetBuyerPickerItemsAsync()
+    {
+        var buyers = await Context.BuyerProfiles
+            .AsNoTracking()
+            .Where(buyer => buyer.User != null && !buyer.User.IsDeleted)
+            .OrderBy(buyer => buyer.LastName)
+            .ThenBy(buyer => buyer.FirstName)
+            .Select(buyer => new
+            {
+                buyer.Id,
+                Email = buyer.User == null ? buyer.ContactEmail : buyer.User.Email ?? buyer.ContactEmail,
+                IsActive = buyer.User != null && buyer.User.IsActive,
+                buyer.FirstName,
+                buyer.MiddleName,
+                buyer.LastName,
+                buyer.ContactEmail,
+                OrderCount = buyer.Orders.Count(order => !order.IsDeleted),
+                TotalSpent = buyer.Orders
+                    .Where(order => !order.IsDeleted)
+                    .Sum(order => (decimal?)order.TotalAmount) ?? 0m
+            })
+            .ToListAsync();
+
+        return buyers
+            .Select(buyer => new BuyerPickerDto
+            {
+                Id = buyer.Id,
+                FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
+                Email = buyer.Email,
+                ContactEmail = buyer.ContactEmail,
+                OrderCount = buyer.OrderCount,
+                Status = CalculateStatus(buyer.OrderCount, buyer.TotalSpent),
+                IsActive = buyer.IsActive
+            })
+            .ToList();
     }
 
     public async Task<IList<BuyerAccountPickerDto>> GetAvailableAccountsAsync()
@@ -56,19 +123,83 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             .ToListAsync();
     }
 
-    public async Task<BuyerDto?> GetByIdAsync(int id)
+    public async Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id)
     {
         var buyer = await Context.BuyerProfiles
             .AsNoTracking()
             .Where(item => item.Id == id && item.User != null && !item.User.IsDeleted)
-            .Include(item => item.User)
-            .Include(item => item.Orders.Where(order => !order.IsDeleted))
+            .Select(buyer => new
+            {
+                buyer.Id,
+                buyer.UserId,
+                UserName = buyer.User == null ? string.Empty : buyer.User.UserName ?? string.Empty,
+                Email = buyer.User == null ? buyer.ContactEmail : buyer.User.Email ?? buyer.ContactEmail,
+                IsEmailConfirmed = buyer.User != null && buyer.User.EmailConfirmed,
+                IsActive = buyer.User != null && buyer.User.IsActive,
+                buyer.FirstName,
+                buyer.MiddleName,
+                buyer.LastName,
+                buyer.Pesel,
+                buyer.Gender,
+                buyer.BirthDate,
+                buyer.ContactPhoneNumber,
+                buyer.ContactEmail,
+                buyer.IdentityDocumentType,
+                buyer.IdentityDocumentNumber,
+                buyer.Country,
+                buyer.City,
+                buyer.Street,
+                buyer.HouseNumber,
+                buyer.ApartmentNumber,
+                buyer.PostalCode,
+                buyer.PostOffice,
+                OrderCount = buyer.Orders.Count(order => !order.IsDeleted),
+                TotalSpent = buyer.Orders
+                    .Where(order => !order.IsDeleted)
+                    .Sum(order => (decimal?)order.TotalAmount) ?? 0m
+            })
             .FirstOrDefaultAsync();
 
-        return buyer is null ? null : MapBuyerDto(buyer);
+        if (buyer is null)
+        {
+            return null;
+        }
+
+        return new BuyerFormDto
+        {
+            Id = buyer.Id,
+            UserId = buyer.UserId,
+            UserName = buyer.UserName,
+            Email = buyer.Email,
+            IsEmailConfirmed = buyer.IsEmailConfirmed,
+            IsActive = buyer.IsActive,
+            FirstName = buyer.FirstName,
+            MiddleName = buyer.MiddleName,
+            LastName = buyer.LastName,
+            FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
+            Pesel = buyer.Pesel,
+            Gender = (int)buyer.Gender,
+            GenderLabel = GetGenderLabel(buyer.Gender),
+            BirthDate = buyer.BirthDate,
+            ContactPhoneNumber = buyer.ContactPhoneNumber,
+            ContactEmail = buyer.ContactEmail,
+            IdentityDocumentType = (int)buyer.IdentityDocumentType,
+            IdentityDocumentTypeLabel = GetIdentityDocumentTypeLabel(buyer.IdentityDocumentType),
+            IdentityDocumentNumber = buyer.IdentityDocumentNumber,
+            Country = buyer.Country,
+            City = buyer.City,
+            Street = buyer.Street,
+            HouseNumber = buyer.HouseNumber,
+            ApartmentNumber = buyer.ApartmentNumber,
+            PostalCode = buyer.PostalCode,
+            PostOffice = buyer.PostOffice,
+            OrderCount = buyer.OrderCount,
+            TotalSpent = buyer.TotalSpent,
+            Status = CalculateStatus(buyer.OrderCount, buyer.TotalSpent)
+        };
     }
 
-    public async Task<BuyerDto> CreateAsync(CreateBuyerRequest request)
+    public async Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
@@ -116,11 +247,11 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         Context.BuyerProfiles.Add(buyer);
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(buyer.Id)
+        return await GetBuyerFormByIdAsync(buyer.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kupujacego.");
     }
 
-    public async Task<BuyerDto?> UpdateAsync(UpdateBuyerRequest request)
+    public async Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request)
     {
         var buyer = await Context.BuyerProfiles
             .Include(item => item.User)
@@ -159,10 +290,10 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
 
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(buyer.Id);
+        return await GetBuyerFormByIdAsync(buyer.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteBuyerAsync(int id)
     {
         var buyer = await Context.BuyerProfiles
             .Include(item => item.User)
@@ -208,44 +339,44 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         throw new InvalidOperationException(message);
     }
 
-    private static BuyerDto MapBuyerDto(BuyerProfile buyer)
-    {
-        var orderCount = buyer.Orders.Count;
-        var totalSpent = buyer.Orders.Sum(order => order.TotalAmount);
-
-        return new BuyerDto
-        {
-            Id = buyer.Id,
-            UserId = buyer.UserId,
-            UserName = buyer.User?.UserName ?? string.Empty,
-            Email = buyer.User?.Email ?? buyer.ContactEmail,
-            IsEmailConfirmed = buyer.User?.EmailConfirmed ?? false,
-            IsActive = buyer.User?.IsActive ?? false,
-            FirstName = buyer.FirstName,
-            MiddleName = buyer.MiddleName,
-            LastName = buyer.LastName,
-            FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
-            Pesel = buyer.Pesel,
-            Gender = (int)buyer.Gender,
-            GenderLabel = GetGenderLabel(buyer.Gender),
-            BirthDate = buyer.BirthDate,
-            ContactPhoneNumber = buyer.ContactPhoneNumber,
-            ContactEmail = buyer.ContactEmail,
-            IdentityDocumentType = (int)buyer.IdentityDocumentType,
-            IdentityDocumentTypeLabel = GetIdentityDocumentTypeLabel(buyer.IdentityDocumentType),
-            IdentityDocumentNumber = buyer.IdentityDocumentNumber,
-            Country = buyer.Country,
-            City = buyer.City,
-            Street = buyer.Street,
-            HouseNumber = buyer.HouseNumber,
-            ApartmentNumber = buyer.ApartmentNumber,
-            PostalCode = buyer.PostalCode,
-            PostOffice = buyer.PostOffice,
-            OrderCount = orderCount,
-            TotalSpent = totalSpent,
-            Status = CalculateStatus(orderCount, totalSpent)
-        };
-    }
+    // private static BuyerDto MapBuyerDto(BuyerProfile buyer)
+    // {
+    //     var orderCount = buyer.Orders.Count;
+    //     var totalSpent = buyer.Orders.Sum(order => order.TotalAmount);
+    //
+    //     return new BuyerDto
+    //     {
+    //         Id = buyer.Id,
+    //         UserId = buyer.UserId,
+    //         UserName = buyer.User?.UserName ?? string.Empty,
+    //         Email = buyer.User?.Email ?? buyer.ContactEmail,
+    //         IsEmailConfirmed = buyer.User?.EmailConfirmed ?? false,
+    //         IsActive = buyer.User?.IsActive ?? false,
+    //         FirstName = buyer.FirstName,
+    //         MiddleName = buyer.MiddleName,
+    //         LastName = buyer.LastName,
+    //         FullName = BuildFullName(buyer.FirstName, buyer.MiddleName, buyer.LastName),
+    //         Pesel = buyer.Pesel,
+    //         Gender = (int)buyer.Gender,
+    //         GenderLabel = GetGenderLabel(buyer.Gender),
+    //         BirthDate = buyer.BirthDate,
+    //         ContactPhoneNumber = buyer.ContactPhoneNumber,
+    //         ContactEmail = buyer.ContactEmail,
+    //         IdentityDocumentType = (int)buyer.IdentityDocumentType,
+    //         IdentityDocumentTypeLabel = GetIdentityDocumentTypeLabel(buyer.IdentityDocumentType),
+    //         IdentityDocumentNumber = buyer.IdentityDocumentNumber,
+    //         Country = buyer.Country,
+    //         City = buyer.City,
+    //         Street = buyer.Street,
+    //         HouseNumber = buyer.HouseNumber,
+    //         ApartmentNumber = buyer.ApartmentNumber,
+    //         PostalCode = buyer.PostalCode,
+    //         PostOffice = buyer.PostOffice,
+    //         OrderCount = orderCount,
+    //         TotalSpent = totalSpent,
+    //         Status = CalculateStatus(orderCount, totalSpent)
+    //     };
+    // }
 
     private static string BuildFullName(string firstName, string middleName, string lastName)
     {

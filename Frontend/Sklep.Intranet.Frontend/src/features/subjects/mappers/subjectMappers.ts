@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
   Subject,
   SubjectDelivery,
+  SubjectListItem,
   CreateSubjectRequest,
   UpdateSubjectRequest,
 } from "@/features/subjects/types/subject";
@@ -56,6 +57,20 @@ export function toSubjectFormState(subject: Subject): SubjectFormState {
     totalDurationHours: formatDurationHours(subject.totalDurationMinutes),
     courseCount: subject.courseCount.toString(),
     activeCourseCount: subject.activeCourseCount.toString(),
+  };
+}
+
+export function toSubjectListItem(subject: Subject): SubjectListItem {
+  return {
+    id: subject.id,
+    code: subject.code,
+    title: subject.title,
+    categoryId: subject.categoryId,
+    categoryName: subject.categoryName,
+    totalDurationMinutes: subject.totalDurationMinutes,
+    suggestedPrice: subject.suggestedPrice,
+    courseCount: subject.courseCount,
+    activeCourseCount: subject.activeCourseCount,
   };
 }
 

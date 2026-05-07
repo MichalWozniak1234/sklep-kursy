@@ -3,11 +3,12 @@ import { buyerApi } from "@/features/buyers/api/buyerApi";
 import {
   getBuyersApiErrorMessage,
   getBuyerValidationResult,
+  toBuyerListItem,
   toBuyerFormState,
   toCreateBuyerRequest,
   toUpdateBuyerRequest,
 } from "@/features/buyers/mappers/buyerMappers";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { Buyer, BuyerListItem } from "@/features/buyers/types/buyer";
 import {
   emptyBuyerFormState,
   initialBuyerFiltersState,
@@ -21,7 +22,7 @@ import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 
-const buyerSortComparators: Record<BuyerSortKey, (left: Buyer, right: Buyer) => number> = {
+const buyerSortComparators: Record<BuyerSortKey, (left: BuyerListItem, right: BuyerListItem) => number> = {
   id: (left, right) => left.id - right.id,
   fullName: (left, right) => left.fullName.localeCompare(right.fullName),
   email: (left, right) => left.email.localeCompare(right.email),
@@ -32,7 +33,8 @@ const buyerSortComparators: Record<BuyerSortKey, (left: Buyer, right: Buyer) => 
 };
 
 export function useBuyersPage() {
-  const [buyers, setBuyers] = useState<Buyer[]>([]);
+  const [buyers, setBuyers] = useState<BuyerListItem[]>([]);
+  const [selectedBuyer, setSelectedBuyer] = useState<Buyer | null>(null);
   const [availableAccounts, setAvailableAccounts] = useState<
     import("@/features/buyers/api/buyerApi").BuyerAccountPickerItem[]
   >([]);
@@ -51,12 +53,10 @@ export function useBuyersPage() {
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Buyer, BuyerFormState, number>({
     emptyFormState: emptyBuyerFormState,
     getId: (buyer) => buyer.id,
@@ -69,7 +69,7 @@ export function useBuyersPage() {
   );
 
   const filterBuyer = useCallback(
-    (buyer: Buyer) => {
+    (buyer: BuyerListItem) => {
       const haystack = [
         buyer.fullName,
         buyer.userName,
@@ -95,7 +95,7 @@ export function useBuyersPage() {
     sortKey,
     handleSortChange,
     setSort,
-  } = useSortableList<Buyer, BuyerSortKey>({
+  } = useSortableList<BuyerListItem, BuyerSortKey>({
     compareMap: buyerSortComparators,
     filterItem: filterBuyer,
     initialSortDirection: "desc",
@@ -109,9 +109,8 @@ export function useBuyersPage() {
     setErrorMessage("");
 
     try {
-      const data = await buyerApi.getAllBuyers();
+      const data = await buyerApi.getBuyerList();
       setBuyers(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading buyers:", error);
@@ -120,7 +119,7 @@ export function useBuyersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadAvailableAccounts = useCallback(async () => {
     try {
@@ -159,10 +158,19 @@ export function useBuyersPage() {
   );
 
   const handleSelectBuyer = useCallback(
-    (buyer: Buyer) => {
+    async (buyer: BuyerListItem) => {
       setActiveTab("personal");
       setValidationErrors({});
-      selectEntity(buyer);
+      setErrorMessage("");
+
+      try {
+        const buyerDetails = await buyerApi.getBuyerFormById(buyer.id);
+        setSelectedBuyer(buyerDetails);
+        selectEntity(buyerDetails);
+      } catch (error) {
+        console.error("Error while loading buyer details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow kupujacego z API.");
+      }
     },
     [selectEntity]
   );
@@ -170,13 +178,19 @@ export function useBuyersPage() {
   const handleCreate = useCallback(() => {
     setActiveTab("personal");
     setValidationErrors({});
+    setSelectedBuyer(null);
     resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    restoreFormState(buyers);
-  }, [buyers, restoreFormState]);
+    if (selectedBuyer) {
+      selectEntity(selectedBuyer);
+      return;
+    }
+
+    resetSelection();
+  }, [resetSelection, selectEntity, selectedBuyer]);
 
   const handleSave = useCallback(async () => {
     const validationResult = getBuyerValidationResult(formState);
@@ -215,10 +229,13 @@ export function useBuyersPage() {
     }
 
     setValidationErrors({});
+    const savedBuyerListItem = toBuyerListItem(savedBuyer);
     setBuyers((currentBuyers) =>
       isNewBuyer
-        ? [savedBuyer, ...currentBuyers.filter((buyer) => buyer.id !== savedBuyer.id)]
-        : currentBuyers.map((buyer) => (buyer.id === savedBuyer.id ? savedBuyer : buyer))
+        ? [savedBuyerListItem, ...currentBuyers.filter((buyer) => buyer.id !== savedBuyer.id)]
+        : currentBuyers.map((buyer) =>
+            buyer.id === savedBuyer.id ? savedBuyerListItem : buyer
+          )
     );
 
     if (isNewBuyer) {
@@ -229,6 +246,7 @@ export function useBuyersPage() {
       );
     }
 
+    setSelectedBuyer(savedBuyer);
     selectEntity(savedBuyer);
   }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
@@ -251,11 +269,11 @@ export function useBuyersPage() {
     });
 
     if (wasDeleted) {
+      setSelectedBuyer(null);
+      resetSelection();
       await loadBuyers();
     }
-  }, [executeCrudAction, formState.id, loadBuyers]);
-
-  const selectedBuyer = buyers.find((buyer) => buyer.id === selectedId) ?? null;
+  }, [executeCrudAction, formState.id, loadBuyers, resetSelection]);
 
   return {
     activeTab,

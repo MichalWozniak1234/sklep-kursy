@@ -30,6 +30,30 @@ export interface Buyer {
   status: "Nowy" | "Aktywny" | "VIP";
 }
 
+export interface BuyerListItem {
+  id: number;
+  userId: string;
+  userName: string;
+  email: string;
+  isEmailConfirmed: boolean;
+  isActive: boolean;
+  fullName: string;
+  city: string;
+  orderCount: number;
+  totalSpent: number;
+  status: "Nowy" | "Aktywny" | "VIP";
+}
+
+export interface BuyerPickerItem {
+  id: number;
+  fullName: string;
+  email: string;
+  contactEmail: string;
+  orderCount: number;
+  status: "Nowy" | "Aktywny" | "VIP";
+  isActive: boolean;
+}
+
 export interface CreateBuyerRequest {
   userId: string;
   firstName: string;

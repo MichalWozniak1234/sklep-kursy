@@ -14,7 +14,7 @@ import type {
 } from "@/features/courses/types/courseForm";
 import type { Lecturer } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
 
 interface CourseFormProps {
   activeTab: CourseTab;
@@ -36,7 +36,7 @@ interface CourseFormProps {
   onUpdateField: (field: EditableCourseField, value: string) => void;
   selectedCourse: Course | null;
   semesters: Semester[];
-  subjects: Subject[];
+  subjects: SubjectCourseSetupItem[];
   validationErrors: Record<string, string>;
 }
 
@@ -242,6 +242,7 @@ export default function CourseForm({
             <Input
               id="courseSuggestedPrice"
               label="Cena sugerowana"
+              numeric
               readOnly
               value={formState.suggestedPrice || "0"}
             />
@@ -382,6 +383,7 @@ export default function CourseForm({
                     <Input
                       id={`courseDeliveryDuration-${index}`}
                       label="Liczba godzin"
+                      numeric
                       readOnly
                       value={delivery.durationHours || "0"}
                     />

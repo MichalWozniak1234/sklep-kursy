@@ -17,16 +17,16 @@ public class OrdersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetOrderList()
     {
-        var orders = await _orderService.GetAllOrders();
+        var orders = await _orderService.GetOrderListAsync();
         return Ok(orders);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetOrderFormById(int id)
     {
-        var order = await _orderService.GetOrder(id);
+        var order = await _orderService.GetOrderFormByIdAsync(id);
 
         if (order is null)
         {
@@ -36,13 +36,34 @@ public class OrdersController : IntranetBaseController
         return Ok(order);
     }
 
+    [HttpGet("course-picker-items")]
+    public async Task<IActionResult> GetCoursePickerItems(
+        [FromQuery] int buyerProfileId,
+        [FromQuery] int? excludedOrderId)
+    {
+        if (buyerProfileId <= 0)
+        {
+            return BadRequest();
+        }
+
+        try
+        {
+            var courses = await _orderService.GetCoursePickerItemsForOrder(buyerProfileId, excludedOrderId);
+            return Ok(courses);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateOrderRequest request)
     {
         try
         {
-            var order = await _orderService.CreateOrder(request);
-            return CreatedAtAction(nameof(GetById), new { id = order.Id }, order);
+            var order = await _orderService.CreateOrderAsync(request);
+            return CreatedAtAction(nameof(GetOrderFormById), new { id = order.Id }, order);
         }
         catch (InvalidOperationException exception)
         {
@@ -65,7 +86,7 @@ public class OrdersController : IntranetBaseController
 
         try
         {
-            var order = await _orderService.UpdateOrder(request);
+            var order = await _orderService.UpdateOrderAsync(request);
 
             if (order is null)
             {
@@ -90,7 +111,7 @@ public class OrdersController : IntranetBaseController
 
         try
         {
-            var order = await _orderService.UpdateOrderStatus(request);
+            var order = await _orderService.UpdateOrderStatusAsync(request);
 
             if (order is null)
             {
@@ -110,7 +131,7 @@ public class OrdersController : IntranetBaseController
     {
         try
         {
-            await _orderService.DeleteOrder(id);
+            await _orderService.DeleteOrderAsync(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

@@ -14,28 +14,33 @@ public class SubjectService : ISubjectService
         _subjectRepository = subjectRepository;
     }
 
-    public async Task<IList<SubjectDto>> GetAllSubjects()
+    public async Task<IList<SubjectListItemDto>> GetSubjectListAsync()
     {
-        return await _subjectRepository.GetAllAsync();
+        return await _subjectRepository.GetSubjectListAsync();
     }
 
-    public async Task<SubjectDto?> GetSubject(int id)
+    public async Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync()
     {
-        return await _subjectRepository.GetByIdAsync(id);
+        return await _subjectRepository.GetSubjectCourseSetupItemsAsync();
     }
 
-    public async Task<SubjectDto> CreateSubject(CreateSubjectRequest request)
+    public async Task<SubjectFormDto?> GetSubjectFormByIdAsync(int id)
     {
-        return await _subjectRepository.CreateAsync(request);
+        return await _subjectRepository.GetSubjectFormByIdAsync(id);
     }
 
-    public async Task<SubjectDto?> UpdateSubject(UpdateSubjectRequest request)
+    public async Task<SubjectFormDto> CreateSubjectAsync(CreateSubjectRequest request)
     {
-        return await _subjectRepository.UpdateAsync(request);
+        return await _subjectRepository.CreateSubjectAsync(request);
     }
 
-    public async Task DeleteSubject(int id)
+    public async Task<SubjectFormDto?> UpdateSubjectAsync(UpdateSubjectRequest request)
     {
-        await _subjectRepository.DeleteAsync(id);
+        return await _subjectRepository.UpdateSubjectAsync(request);
+    }
+
+    public async Task DeleteSubjectAsync(int id)
+    {
+        await _subjectRepository.DeleteSubjectAsync(id);
     }
 }

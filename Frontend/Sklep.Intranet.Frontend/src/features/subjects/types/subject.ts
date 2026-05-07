@@ -20,6 +20,26 @@ export interface Subject {
   activeCourseCount: number;
 }
 
+export interface SubjectListItem {
+  id: number;
+  code: string;
+  title: string;
+  categoryId: number;
+  categoryName: string;
+  totalDurationMinutes: number;
+  suggestedPrice: number;
+  courseCount: number;
+  activeCourseCount: number;
+}
+
+export interface SubjectCourseSetupItem {
+  id: number;
+  code: string;
+  title: string;
+  suggestedPrice: number;
+  deliveries: SubjectDelivery[];
+}
+
 export interface CreateSubjectDeliveryRequest {
   id?: number;
   courseDeliveryFormId: number;

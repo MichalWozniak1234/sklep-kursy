@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import type { Buyer } from "@/features/buyers/types/buyer";
-import { courseApi } from "@/features/courses/api/courseApi";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import type { CoursePickerItem } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationResult,
   getOrdersApiErrorMessage,
+  toOrderListItem,
   toCreateOrderRequest,
   toOrderFormState,
   toUpdateOrderRequest,
@@ -24,12 +24,15 @@ import {
   type OrderFormState,
   type OrderSortKey,
 } from "@/features/orders/types/orderForm";
-import type { Order } from "@/features/orders/types/order";
+import type { Order, OrderListItem } from "@/features/orders/types/order";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 
-const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => number> = {
+const orderSortComparators: Record<
+  OrderSortKey,
+  (left: OrderListItem, right: OrderListItem) => number
+> = {
   id: (left, right) => left.id - right.id,
   orderNumber: (left, right) => left.orderNumber.localeCompare(right.orderNumber),
   buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
@@ -39,8 +42,9 @@ const orderSortComparators: Record<OrderSortKey, (left: Order, right: Order) => 
 };
 
 export function useOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [buyers, setBuyers] = useState<Buyer[]>([]);
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
   const [courses, setCourses] = useState<CoursePickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
@@ -55,12 +59,10 @@ export function useOrdersPage() {
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Order, OrderFormState, number>({
     emptyFormState: emptyOrderFormState,
     getId: (order) => order.id,
@@ -79,7 +81,7 @@ export function useOrdersPage() {
   }, []);
 
   const filterOrder = useCallback(
-    (order: Order) => {
+    (order: OrderListItem) => {
       const haystack = [order.orderNumber, order.buyerFullName, order.buyerEmail, order.statusLabel]
         .join(" ")
         .toLowerCase();
@@ -98,7 +100,7 @@ export function useOrdersPage() {
     sortKey,
     handleSortChange,
     setSort,
-  } = useSortableList<Order, OrderSortKey>({
+  } = useSortableList<OrderListItem, OrderSortKey>({
     compareMap: orderSortComparators,
     filterItem: filterOrder,
     initialSortDirection: "desc",
@@ -112,9 +114,8 @@ export function useOrdersPage() {
     setErrorMessage("");
 
     try {
-      const data = await orderApi.getAllOrders();
+      const data = await orderApi.getOrderList();
       setOrders(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading orders:", error);
@@ -123,12 +124,11 @@ export function useOrdersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadReferenceData = useCallback(async () => {
-    const [buyersResult, coursesResult] = await Promise.allSettled([
-      buyerApi.getAllBuyers(),
-      courseApi.getCoursePickerItems(),
+    const [buyersResult] = await Promise.allSettled([
+      buyerApi.getBuyerPickerItems(),
     ]);
 
     if (buyersResult.status === "fulfilled") {
@@ -138,18 +138,41 @@ export function useOrdersPage() {
       setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
     }
 
-    if (coursesResult.status === "fulfilled") {
-      setCourses(coursesResult.value);
-    } else {
-      console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
-    }
   }, []);
 
   useEffect(() => {
     void loadOrders();
     void loadReferenceData();
   }, [loadOrders, loadReferenceData]);
+
+  useEffect(() => {
+    const buyerProfileId = Number(formState.buyerProfileId);
+
+    if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
+      setCourses([]);
+      return;
+    }
+
+    let shouldUseResult = true;
+
+    void orderApi
+      .getCoursePickerItemsForOrder(buyerProfileId, formState.id ?? undefined)
+      .then((data) => {
+        if (shouldUseResult) {
+          setCourses(data);
+        }
+      })
+      .catch((error) => {
+        if (shouldUseResult) {
+          console.error("Error while loading order course picker items:", error);
+          setErrorMessage("Nie udalo sie pobrac kursow dla wybranego kupujacego.");
+        }
+      });
+
+    return () => {
+      shouldUseResult = false;
+    };
+  }, [formState.buyerProfileId, formState.id]);
 
   const updateField = useCallback(
     <TField extends EditableOrderField>(field: TField, value: OrderFormState[TField]) => {
@@ -231,10 +254,19 @@ export function useOrdersPage() {
   );
 
   const handleSelectOrder = useCallback(
-    (order: Order) => {
+    async (order: OrderListItem) => {
       setValidationErrors({});
       setIsEditModeEnabled(false);
-      selectEntity(order);
+      setErrorMessage("");
+
+      try {
+        const orderDetails = await orderApi.getOrderFormById(order.id);
+        setSelectedOrder(orderDetails);
+        selectEntity(orderDetails);
+      } catch (error) {
+        console.error("Error while loading order details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow zamowienia z API.");
+      }
     },
     [selectEntity]
   );
@@ -242,6 +274,7 @@ export function useOrdersPage() {
   const handleCreate = useCallback(() => {
     setValidationErrors({});
     setIsEditModeEnabled(false);
+    setSelectedOrder(null);
     resetSelection(true);
     setFormState(createEmptyOrderFormState());
   }, [resetSelection, setFormState]);
@@ -249,12 +282,13 @@ export function useOrdersPage() {
   const handleCancel = useCallback(() => {
     setValidationErrors({});
     setIsEditModeEnabled(false);
-    const restoredOrder = restoreFormState(orders);
-
-    if (!restoredOrder) {
-      setFormState(createEmptyOrderFormState());
+    if (selectedOrder) {
+      selectEntity(selectedOrder);
+      return;
     }
-  }, [orders, restoreFormState, setFormState]);
+
+    setFormState(createEmptyOrderFormState());
+  }, [selectEntity, selectedOrder, setFormState]);
 
   const handleSave = useCallback(async () => {
     const validationResult = getOrderValidationResult(formState);
@@ -284,12 +318,15 @@ export function useOrdersPage() {
       setIsEditModeEnabled(false);
       setOrders((currentOrders) => {
         if (isCreatingNow) {
-          return [savedOrder, ...currentOrders];
+          return [toOrderListItem(savedOrder), ...currentOrders];
         }
 
-        return currentOrders.map((order) => (order.id === savedOrder.id ? savedOrder : order));
+        return currentOrders.map((order) =>
+          order.id === savedOrder.id ? toOrderListItem(savedOrder) : order
+        );
       });
 
+      setSelectedOrder(savedOrder);
       selectEntity(savedOrder);
 
       if (isCreatingNow) {
@@ -314,8 +351,11 @@ export function useOrdersPage() {
 
     if (wasSuccessful && updatedOrder) {
       setOrders((currentOrders) =>
-        currentOrders.map((order) => (order.id === updatedOrder.id ? updatedOrder : order))
+        currentOrders.map((order) =>
+          order.id === updatedOrder.id ? toOrderListItem(updatedOrder) : order
+        )
       );
+      setSelectedOrder(updatedOrder);
       selectEntity(updatedOrder);
     }
   }, [executeStatusActionWithResult, formState, selectEntity]);
@@ -339,39 +379,16 @@ export function useOrdersPage() {
     });
 
     if (wasDeleted) {
+      setSelectedOrder(null);
+      resetSelection();
       await loadOrders();
     }
-  }, [executeCrudAction, formState.id, loadOrders]);
-
-  const selectedOrder = useMemo(
-    () => orders.find((order) => order.id === selectedId) ?? null,
-    [orders, selectedId]
-  );
+  }, [executeCrudAction, formState.id, loadOrders, resetSelection]);
   const hasPayments = (selectedOrder?.paymentCount ?? 0) > 0;
   const hasLockedEnrollments = useMemo(
     () => selectedOrder?.items.some((item) => item.enrollmentCount > 0) ?? false,
     [selectedOrder]
   );
-  const alreadyPurchasedCourseIds = useMemo(() => {
-    const buyerProfileId = Number(formState.buyerProfileId);
-    if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        orders
-          .filter(
-            (order) =>
-              order.buyerProfileId === buyerProfileId &&
-              order.id !== formState.id &&
-              (order.status === 2 || order.status === 5)
-          )
-          .flatMap((order) => order.items.map((item) => item.courseId))
-      )
-    );
-  }, [formState.buyerProfileId, formState.id, orders]);
-
   const canEnableEditMode = isAdmin && formState.id !== null;
   const isReadOnly = formState.id !== null && !isCreating && !isEditModeEnabled;
 
@@ -384,7 +401,6 @@ export function useOrdersPage() {
   }, [canEnableEditMode]);
 
   return {
-    alreadyPurchasedCourseIds,
     buyers,
     buyerFilter,
     canEnableEditMode,

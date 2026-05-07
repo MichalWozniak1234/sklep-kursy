@@ -2,13 +2,13 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
 import { paymentStatusOptions } from "@/features/payments/types/paymentForm";
 
 interface PaymentFiltersProps {
   buyerId: string;
-  buyers: Buyer[];
+  buyers: BuyerPickerItem[];
   onBuyerIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;

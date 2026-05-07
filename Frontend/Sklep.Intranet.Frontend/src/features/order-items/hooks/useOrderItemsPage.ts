@@ -12,7 +12,7 @@ import {
   type OrderItemSortKey,
 } from "@/features/order-items/types/orderItemForm";
 import { orderApi } from "@/features/orders/api/orderApi";
-import type { Order } from "@/features/orders/types/order";
+import type { OrderListItem } from "@/features/orders/types/order";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 
@@ -30,7 +30,7 @@ const orderItemSortComparators: Record<
 
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [courses, setCourses] = useState<CoursePickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialOrderItemFiltersState.searchText);
   const [courseFilter, setCourseFilter] = useState(initialOrderItemFiltersState.courseFilter);
@@ -90,7 +90,7 @@ export function useOrderItemsPage() {
 
   const loadReferenceData = useCallback(async () => {
     const [ordersResult, coursesResult] = await Promise.allSettled([
-      orderApi.getAllOrders(),
+      orderApi.getOrderList(),
       courseApi.getCoursePickerItems(),
     ]);
 

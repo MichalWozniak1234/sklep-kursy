@@ -1,4 +1,10 @@
-import type { Buyer, CreateBuyerRequest, UpdateBuyerRequest } from "@/features/buyers/types/buyer";
+import type {
+  Buyer,
+  BuyerListItem,
+  BuyerPickerItem,
+  CreateBuyerRequest,
+  UpdateBuyerRequest,
+} from "@/features/buyers/types/buyer";
 import { apiClient } from "@/api/axios";
 
 export interface BuyerAccountPickerItem {
@@ -10,8 +16,13 @@ export interface BuyerAccountPickerItem {
 }
 
 export const buyerApi = {
-  async getAllBuyers(): Promise<Buyer[]> {
-    const response = await apiClient.get<Buyer[]>("/buyers");
+  async getBuyerList(): Promise<BuyerListItem[]> {
+    const response = await apiClient.get<BuyerListItem[]>("/buyers");
+    return response.data;
+  },
+
+  async getBuyerPickerItems(): Promise<BuyerPickerItem[]> {
+    const response = await apiClient.get<BuyerPickerItem[]>("/buyers/picker");
     return response.data;
   },
 
@@ -20,7 +31,7 @@ export const buyerApi = {
     return response.data;
   },
 
-  async getBuyerById(buyerId: number): Promise<Buyer> {
+  async getBuyerFormById(buyerId: number): Promise<Buyer> {
     const response = await apiClient.get<Buyer>(`/buyers/${buyerId}`);
     return response.data;
   },

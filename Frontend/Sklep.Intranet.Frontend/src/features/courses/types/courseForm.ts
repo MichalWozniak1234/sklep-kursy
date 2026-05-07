@@ -66,7 +66,6 @@ export type CourseSortKey =
   | "mainLecturerFullName"
   | "isPromoted"
   | "price"
-  | "startDate"
   | "isActive";
 
 export type CourseSortDirection = SortDirection;

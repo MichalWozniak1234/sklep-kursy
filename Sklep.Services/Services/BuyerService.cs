@@ -14,9 +14,14 @@ public class BuyerService : IBuyerService
         _buyerRepository = buyerRepository;
     }
 
-    public async Task<IList<BuyerDto>> GetAllBuyers()
+    public async Task<IList<BuyerListItemDto>> GetBuyerListAsync()
     {
-        return await _buyerRepository.GetAllAsync();
+        return await _buyerRepository.GetBuyerListAsync();
+    }
+
+    public async Task<IList<BuyerPickerDto>> GetBuyerPickerItemsAsync()
+    {
+        return await _buyerRepository.GetBuyerPickerItemsAsync();
     }
 
     public async Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts()
@@ -24,23 +29,23 @@ public class BuyerService : IBuyerService
         return await _buyerRepository.GetAvailableAccountsAsync();
     }
 
-    public async Task<BuyerDto?> GetBuyer(int id)
+    public async Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id)
     {
-        return await _buyerRepository.GetByIdAsync(id);
+        return await _buyerRepository.GetBuyerFormByIdAsync(id);
     }
 
-    public async Task<BuyerDto> CreateBuyer(CreateBuyerRequest request)
+    public async Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request)
     {
-        return await _buyerRepository.CreateAsync(request);
+        return await _buyerRepository.CreateBuyerAsync(request);
     }
 
-    public async Task<BuyerDto?> UpdateBuyer(UpdateBuyerRequest request)
+    public async Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request)
     {
-        return await _buyerRepository.UpdateAsync(request);
+        return await _buyerRepository.UpdateBuyerAsync(request);
     }
 
-    public async Task DeleteBuyer(int id)
+    public async Task DeleteBuyerAsync(int id)
     {
-        await _buyerRepository.DeleteAsync(id);
+        await _buyerRepository.DeleteBuyerAsync(id);
     }
 }

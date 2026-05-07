@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAdminFeedback } from "./AdminFeedbackContext";
 
 const DISMISS_DELAY_MS = 8000;
@@ -30,12 +31,20 @@ export default function FormStatusMessage() {
     return null;
   }
 
-  return (
-    <div
-      className={`form-status-message form-status-message-${currentType}`}
-      role={currentType === "error" ? "alert" : "status"}
-    >
-      {currentMessage}
-    </div>
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
+    <div className="form-status-toast-container" aria-live="polite">
+      <div
+        className={`form-status-message form-status-message-${currentType}`}
+        role={currentType === "error" ? "alert" : "status"}
+        onClick={() => setDismissedMessageKey(messageKey)}
+      >
+        {currentMessage}
+      </div>
+    </div>,
+    document.body,
   );
 }

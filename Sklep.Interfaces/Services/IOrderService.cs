@@ -1,3 +1,4 @@
+using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
 using Sklep.Models.Requests.Orders;
 
@@ -5,11 +6,12 @@ namespace Sklep.Interfaces.Services
 {
     public interface IOrderService
     {
-        Task<IList<OrderDto>> GetAllOrders();
-        Task<OrderDto?> GetOrder(int id);
-        Task<OrderDto> CreateOrder(CreateOrderRequest request);
-        Task<OrderDto?> UpdateOrder(UpdateOrderRequest request);
-        Task<OrderDto?> UpdateOrderStatus(UpdateOrderStatusRequest request);
-        Task DeleteOrder(int id);
+        Task<IList<OrderListItemDto>> GetOrderListAsync();
+        Task<OrderFormDto?> GetOrderFormByIdAsync(int id);
+        Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrder(int buyerProfileId, int? excludedOrderId = null);
+        Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request);
+        Task<OrderFormDto?> UpdateOrderAsync(UpdateOrderRequest request);
+        Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request);
+        Task DeleteOrderAsync(int id);
     }
 }

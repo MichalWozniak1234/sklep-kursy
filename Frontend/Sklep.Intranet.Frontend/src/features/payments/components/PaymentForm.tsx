@@ -1,10 +1,10 @@
 import Input from "@/components/ui/Input";
-import type { Order } from "@/features/orders/types/order";
+import type { OrderListItem } from "@/features/orders/types/order";
 import type { Payment } from "@/features/payments/types/payment";
 import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface PaymentFormProps {
-  selectedOrder: Order | null;
+  selectedOrder: OrderListItem | null;
   selectedPayment: Payment | null;
 }
 
@@ -43,6 +43,7 @@ export default function PaymentForm({
       <div className="form-grid-2">
         <Input
           label="Kwota"
+          numeric
           readOnly
           value={formatMoney(selectedPayment.amount, selectedPayment.currency)}
         />
@@ -73,7 +74,7 @@ export default function PaymentForm({
           </div>
           <div className="summary-card">
             <span>Liczba pozycji</span>
-            <strong>{selectedOrder.items.length}</strong>
+            <strong>{selectedOrder.itemCount}</strong>
           </div>
         </div>
       ) : null}

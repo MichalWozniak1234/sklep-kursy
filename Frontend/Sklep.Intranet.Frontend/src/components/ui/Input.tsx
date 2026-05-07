@@ -5,6 +5,7 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChan
   containerClassName?: string;
   error?: string;
   hideErrorMessage?: boolean;
+  numeric?: boolean;
   onValueChange?: (value: string) => void;
 }
 
@@ -14,11 +15,20 @@ export default function Input({
   containerClassName,
   error,
   hideErrorMessage = false,
+  numeric = false,
   onValueChange,
   className,
+  type,
   ...props
 }: InputProps) {
-  const inputClasses = [className, error ? "field-control-error" : ""].filter(Boolean).join(" ");
+  const isNumericInput = numeric || type === "number";
+  const inputClasses = [
+    className,
+    error ? "field-control-error" : "",
+    isNumericInput ? "input-numeric" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const input = (
     <input
@@ -26,6 +36,7 @@ export default function Input({
       aria-invalid={Boolean(error)}
       className={inputClasses}
       onChange={(event) => onValueChange?.(event.target.value)}
+      type={type}
       {...props}
     />
   );

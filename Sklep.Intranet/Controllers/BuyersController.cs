@@ -17,9 +17,16 @@ public class BuyersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetBuyerList()
     {
-        var buyers = await _buyerService.GetAllBuyers();
+        var buyers = await _buyerService.GetBuyerListAsync();
+        return Ok(buyers);
+    }
+
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetBuyerPickerItems()
+    {
+        var buyers = await _buyerService.GetBuyerPickerItemsAsync();
         return Ok(buyers);
     }
 
@@ -31,9 +38,9 @@ public class BuyersController : IntranetBaseController
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetBuyerFormById(int id)
     {
-        var buyer = await _buyerService.GetBuyer(id);
+        var buyer = await _buyerService.GetBuyerFormByIdAsync(id);
 
         if (buyer is null)
         {
@@ -48,8 +55,8 @@ public class BuyersController : IntranetBaseController
     {
         try
         {
-            var buyer = await _buyerService.CreateBuyer(request);
-            return CreatedAtAction(nameof(GetById), new { id = buyer.Id }, buyer);
+            var buyer = await _buyerService.CreateBuyerAsync(request);
+            return CreatedAtAction(nameof(GetBuyerFormById), new { id = buyer.Id }, buyer);
         }
         catch (InvalidOperationException exception)
         {
@@ -67,7 +74,7 @@ public class BuyersController : IntranetBaseController
 
         try
         {
-            var buyer = await _buyerService.UpdateBuyer(request);
+            var buyer = await _buyerService.UpdateBuyerAsync(request);
 
             if (buyer is null)
             {
@@ -87,7 +94,7 @@ public class BuyersController : IntranetBaseController
     {
         try
         {
-            await _buyerService.DeleteBuyer(id);
+            await _buyerService.DeleteBuyerAsync(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

@@ -14,7 +14,7 @@ export interface OrderItem {
 export interface Order {
   id: number;
   orderNumber: string;
-  userId: number;
+  userId: string;
   buyerProfileId: number;
   buyerFullName: string;
   buyerEmail: string;
@@ -28,6 +28,20 @@ export interface Order {
   paidAt: string | null;
   paymentCount: number;
   items: OrderItem[];
+}
+
+export interface OrderListItem {
+  id: number;
+  orderNumber: string;
+  buyerProfileId: number;
+  buyerFullName: string;
+  buyerEmail: string;
+  status: number;
+  statusLabel: string;
+  currency: string;
+  totalAmount: number;
+  orderedAt: string;
+  itemCount: number;
 }
 
 export interface OrderItemRequest {

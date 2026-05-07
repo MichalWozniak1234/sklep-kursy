@@ -58,22 +58,12 @@ export interface CourseListItem {
   semesterId: number;
   code: string;
   semesterName: string;
-  mainLecturerId: number | null;
   mainLecturerFullName: string;
   isPromoted: boolean;
   price: number;
-  capacity: number;
-  startDate: string;
-  endDate: string;
   isActive: boolean;
   status: number;
   statusLabel: string;
-  meetingCount: number;
-  orderItemCount: number;
-  enrollmentCount: number;
-  occupiedSeats: number;
-  availableSeats: number;
-  isSoldOut: boolean;
 }
 
 export interface CoursePickerItem {
@@ -84,11 +74,8 @@ export interface CoursePickerItem {
   semesterName: string;
   mainLecturerFullName: string;
   price: number;
-  capacity: number;
-  occupiedSeats: number;
   availableSeats: number;
   isAvailableForOrder: boolean;
-  isActive: boolean;
   status: number;
   statusLabel: string;
 }

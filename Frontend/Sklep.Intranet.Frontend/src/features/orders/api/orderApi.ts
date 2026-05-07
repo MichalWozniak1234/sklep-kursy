@@ -1,15 +1,34 @@
-import type { CreateOrderRequest, Order, UpdateOrderRequest } from "@/features/orders/types/order";
+import type { CoursePickerItem } from "@/features/courses/types/course";
+import type {
+  CreateOrderRequest,
+  Order,
+  OrderListItem,
+  UpdateOrderRequest,
+} from "@/features/orders/types/order";
 import type { UpdateOrderStatusRequest } from "@/features/orders/types/orderStatus";
 import { apiClient } from "@/api/axios";
 
 export const orderApi = {
-  async getAllOrders(): Promise<Order[]> {
-    const response = await apiClient.get<Order[]>("/orders");
+  async getOrderList(): Promise<OrderListItem[]> {
+    const response = await apiClient.get<OrderListItem[]>("/orders");
     return response.data;
   },
 
-  async getOrderById(orderId: number): Promise<Order> {
+  async getOrderFormById(orderId: number): Promise<Order> {
     const response = await apiClient.get<Order>(`/orders/${orderId}`);
+    return response.data;
+  },
+
+  async getCoursePickerItemsForOrder(
+    buyerProfileId: number,
+    excludedOrderId?: number
+  ): Promise<CoursePickerItem[]> {
+    const response = await apiClient.get<CoursePickerItem[]>("/orders/course-picker-items", {
+      params: {
+        buyerProfileId,
+        excludedOrderId,
+      },
+    });
     return response.data;
   },
 

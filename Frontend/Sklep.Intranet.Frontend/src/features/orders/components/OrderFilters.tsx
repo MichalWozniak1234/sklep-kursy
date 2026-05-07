@@ -2,13 +2,13 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
 import { orderStatusOptions } from "@/features/orders/types/orderForm";
 
 interface OrderFiltersProps {
   buyerId: string;
-  buyers: Buyer[];
+  buyers: BuyerPickerItem[];
   isCreateDisabled?: boolean;
   onBuyerIdChange: (value: string) => void;
   onCreate: () => void;

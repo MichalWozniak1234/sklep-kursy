@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 import { enrollmentApi } from "@/features/enrollments/api/enrollmentApi";
 import {
   getEnrollmentsApiErrorMessage,
@@ -37,8 +37,8 @@ const enrollmentSortComparators: Record<
 
 export function useEnrollmentsPage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [buyers, setBuyers] = useState<Buyer[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
+  const [subjects, setSubjects] = useState<SubjectListItem[]>([]);
   const [searchText, setSearchText] = useState(
     initialEnrollmentFiltersState.searchText
   );
@@ -128,8 +128,8 @@ export function useEnrollmentsPage() {
 
   const loadReferenceData = useCallback(async () => {
     const [buyersResult, subjectsResult] = await Promise.allSettled([
-      buyerApi.getAllBuyers(),
-      subjectApi.getAllSubjects(),
+      buyerApi.getBuyerPickerItems(),
+      subjectApi.getSubjectList(),
     ]);
 
     if (buyersResult.status === "fulfilled") {

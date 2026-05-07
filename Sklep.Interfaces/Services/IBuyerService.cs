@@ -5,11 +5,12 @@ namespace Sklep.Interfaces.Services
 {
     public interface IBuyerService
     {
-        Task<IList<BuyerDto>> GetAllBuyers();
+        Task<IList<BuyerListItemDto>> GetBuyerListAsync();
+        Task<IList<BuyerPickerDto>> GetBuyerPickerItemsAsync();
         Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts();
-        Task<BuyerDto?> GetBuyer(int id);
-        Task<BuyerDto> CreateBuyer(CreateBuyerRequest request);
-        Task<BuyerDto?> UpdateBuyer(UpdateBuyerRequest request);
-        Task DeleteBuyer(int id);
+        Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id);
+        Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request);
+        Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request);
+        Task DeleteBuyerAsync(int id);
     }
 }

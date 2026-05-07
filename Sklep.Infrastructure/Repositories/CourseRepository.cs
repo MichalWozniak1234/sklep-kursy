@@ -28,7 +28,6 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 course.SemesterId,
                 course.Code,
                 SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
-                course.MainLecturerId,
                 MainLecturerTitleName = course.MainLecturer == null
                     ? null
                     : course.MainLecturer.LecturerTitle == null
@@ -38,31 +37,13 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
                 course.IsPromoted,
                 course.Price,
-                course.Capacity,
-                course.StartDate,
-                course.EndDate,
                 course.IsActive,
-                course.Status,
-                MeetingCount = course.Meetings.Count(item => !item.IsDeleted),
-                OrderItemCount = course.OrderItems.Count(item => !item.IsDeleted),
-                EnrollmentCount = course.Enrollments.Count(item => !item.IsDeleted),
-                OccupiedSeats = course.OrderItems
-                    .Where(item =>
-                        !item.IsDeleted &&
-                        item.Order != null &&
-                        !item.Order.IsDeleted &&
-                        (item.Order.Status == OrderStatus.Paid ||
-                         item.Order.Status == OrderStatus.Completed))
-                    .Sum(item => (int?)item.Quantity) ?? 0
+                course.Status
             })
             .ToListAsync();
 
         return courses
-            .Select(course =>
-            {
-                var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
-
-                return new CourseListItemDto
+            .Select(course => new CourseListItemDto
                 {
                     Id = course.Id,
                     SubjectId = course.SubjectId,
@@ -71,27 +52,16 @@ public class CourseRepository : BaseRepository, ICourseRepository
                     SemesterId = course.SemesterId,
                     Code = course.Code,
                     SemesterName = course.SemesterName,
-                    MainLecturerId = course.MainLecturerId,
                     MainLecturerFullName = BuildLecturerFullName(
                         course.MainLecturerTitleName,
                         course.MainLecturerFirstName,
                         course.MainLecturerLastName),
                     IsPromoted = course.IsPromoted,
                     Price = course.Price,
-                    Capacity = course.Capacity,
-                    StartDate = course.StartDate,
-                    EndDate = course.EndDate,
                     IsActive = course.IsActive,
                     Status = (int)course.Status,
-                    StatusLabel = GetCourseStatusLabel(course.Status),
-                    MeetingCount = course.MeetingCount,
-                    OrderItemCount = course.OrderItemCount,
-                    EnrollmentCount = course.EnrollmentCount,
-                    OccupiedSeats = course.OccupiedSeats,
-                    AvailableSeats = availableSeats,
-                    IsSoldOut = availableSeats <= 0
-                };
-            })
+                    StatusLabel = GetCourseStatusLabel(course.Status)
+                })
             .ToList();
     }
 
@@ -152,11 +122,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
                         course.MainLecturerFirstName,
                         course.MainLecturerLastName),
                     Price = course.Price,
-                    Capacity = course.Capacity,
-                    OccupiedSeats = course.OccupiedSeats,
                     AvailableSeats = availableSeats,
                     IsAvailableForOrder = isAvailableForOrder,
-                    IsActive = course.IsActive,
                     Status = (int)course.Status,
                     StatusLabel = GetCourseStatusLabel(course.Status)
                 };

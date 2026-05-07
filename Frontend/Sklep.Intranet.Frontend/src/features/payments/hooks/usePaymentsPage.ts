@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import { orderApi } from "@/features/orders/api/orderApi";
-import type { Order } from "@/features/orders/types/order";
+import type { OrderListItem } from "@/features/orders/types/order";
 import { paymentApi } from "@/features/payments/api/paymentApi";
 import { toPaymentDetailsFormState } from "@/features/payments/mappers/paymentMappers";
 import type { Payment } from "@/features/payments/types/payment";
@@ -30,8 +30,8 @@ const paymentSortComparators: Record<
 
 export function usePaymentsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [buyers, setBuyers] = useState<Buyer[]>([]);
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
+  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialPaymentFiltersState.searchText);
   const [statusFilter, setStatusFilter] = useState(
     initialPaymentFiltersState.statusFilter
@@ -104,8 +104,8 @@ export function usePaymentsPage() {
 
   const loadReferenceData = useCallback(async () => {
     const [ordersResult, buyersResult] = await Promise.allSettled([
-      orderApi.getAllOrders(),
-      buyerApi.getAllBuyers(),
+      orderApi.getOrderList(),
+      buyerApi.getBuyerPickerItems(),
     ]);
 
     if (ordersResult.status === "fulfilled") {

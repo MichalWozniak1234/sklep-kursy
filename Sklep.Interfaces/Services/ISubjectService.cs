@@ -5,10 +5,11 @@ namespace Sklep.Interfaces.Services
 {
     public interface ISubjectService
     {
-        Task<IList<SubjectDto>> GetAllSubjects();
-        Task<SubjectDto?> GetSubject(int id);
-        Task<SubjectDto> CreateSubject(CreateSubjectRequest request);
-        Task<SubjectDto?> UpdateSubject(UpdateSubjectRequest request);
-        Task DeleteSubject(int id);
+        Task<IList<SubjectListItemDto>> GetSubjectListAsync();
+        Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync();
+        Task<SubjectFormDto?> GetSubjectFormByIdAsync(int id);
+        Task<SubjectFormDto> CreateSubjectAsync(CreateSubjectRequest request);
+        Task<SubjectFormDto?> UpdateSubjectAsync(UpdateSubjectRequest request);
+        Task DeleteSubjectAsync(int id);
     }
 }

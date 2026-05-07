@@ -5,7 +5,7 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import { courseStatusOptions } from "@/features/courses/types/courseForm";
 import type { Semester } from "@/features/semesters/types/semester";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 
 interface CourseFiltersProps {
   activeFilter: string;
@@ -22,7 +22,7 @@ interface CourseFiltersProps {
   selectedSemesterId: string;
   selectedStatus: string;
   semesters: Semester[];
-  subjects: Subject[];
+  subjects: SubjectListItem[];
 }
 
 export default function CourseFilters({

@@ -4,12 +4,12 @@ import type {
   SubjectSortDirection,
   SubjectSortKey,
 } from "@/features/subjects/types/subjectForm";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 
 interface SubjectTableProps {
-  subjects: Subject[];
+  subjects: SubjectListItem[];
   isLoading: boolean;
-  onSelectSubject: (subject: Subject) => void;
+  onSelectSubject: (subject: SubjectListItem) => void;
   onSortChange: (sortKey: SubjectSortKey) => void;
   resetToFirstPageKey: number;
   selectedSubjectId: number | null;
@@ -18,14 +18,14 @@ interface SubjectTableProps {
 }
 
 const tableColumns = [
-  sortableColumn<Subject, SubjectSortKey>("id", "Id", (subject) => subject.id),
-  sortableColumn<Subject, SubjectSortKey>("code", "Kod", (subject) => subject.code),
-  sortableColumn<Subject, SubjectSortKey>("title", "Nazwa", (subject) => subject.title),
-  sortableColumn<Subject, SubjectSortKey>("categoryName", "Kategoria", (subject) =>
+  sortableColumn<SubjectListItem, SubjectSortKey>("id", "Id", (subject) => subject.id),
+  sortableColumn<SubjectListItem, SubjectSortKey>("code", "Kod", (subject) => subject.code),
+  sortableColumn<SubjectListItem, SubjectSortKey>("title", "Nazwa", (subject) => subject.title),
+  sortableColumn<SubjectListItem, SubjectSortKey>("categoryName", "Kategoria", (subject) =>
     subject.categoryName || "-"
   ),
-  sortableColumn<Subject, SubjectSortKey>("courseCount", "Kursy", (subject) => subject.courseCount),
-  sortableColumn<Subject, SubjectSortKey>("activeCourseCount", "Aktywne kursy", (subject) =>
+  sortableColumn<SubjectListItem, SubjectSortKey>("courseCount", "Kursy", (subject) => subject.courseCount),
+  sortableColumn<SubjectListItem, SubjectSortKey>("activeCourseCount", "Aktywne kursy", (subject) =>
     subject.activeCourseCount
   ),
 ];

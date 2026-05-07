@@ -260,22 +260,12 @@ export function toCourseListItem(course: Course): CourseListItem {
     semesterId: course.semesterId,
     code: course.code,
     semesterName: course.semesterName,
-    mainLecturerId: course.mainLecturerId,
     mainLecturerFullName: course.mainLecturerFullName,
     isPromoted: course.isPromoted,
     price: course.price,
-    capacity: course.capacity,
-    startDate: course.startDate,
-    endDate: course.endDate,
     isActive: course.isActive,
     status: course.status,
     statusLabel: course.statusLabel,
-    meetingCount: course.meetingCount,
-    orderItemCount: course.orderItemCount,
-    enrollmentCount: course.enrollmentCount,
-    occupiedSeats: course.occupiedSeats,
-    availableSeats: course.availableSeats,
-    isSoldOut: course.isSoldOut,
   };
 }
 

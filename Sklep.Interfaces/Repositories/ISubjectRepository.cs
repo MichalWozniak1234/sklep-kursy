@@ -5,9 +5,10 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface ISubjectRepository
 {
-    Task<IList<SubjectDto>> GetAllAsync();
-    Task<SubjectDto?> GetByIdAsync(int id);
-    Task<SubjectDto> CreateAsync(CreateSubjectRequest request);
-    Task<SubjectDto?> UpdateAsync(UpdateSubjectRequest request);
-    Task DeleteAsync(int id);
+    Task<IList<SubjectListItemDto>> GetSubjectListAsync();
+    Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync();
+    Task<SubjectFormDto?> GetSubjectFormByIdAsync(int id);
+    Task<SubjectFormDto> CreateSubjectAsync(CreateSubjectRequest request);
+    Task<SubjectFormDto?> UpdateSubjectAsync(UpdateSubjectRequest request);
+    Task DeleteSubjectAsync(int id);
 }

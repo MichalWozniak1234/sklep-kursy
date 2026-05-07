@@ -1,10 +1,15 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import type { Subject } from "@/features/subjects/types/subject";
+import type {
+  SubjectCourseSetupItem,
+  SubjectListItem,
+} from "@/features/subjects/types/subject";
+
+type CourseSubjectFilterItem = SubjectListItem | SubjectCourseSetupItem;
 
 interface CourseSubjectFilterModalProps {
-  subjects: Subject[];
+  subjects: CourseSubjectFilterItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectSubjectId: (value: string) => void;
@@ -72,7 +77,9 @@ export default function CourseSubjectFilterModal({
                 {subject.code} - {subject.title}
               </span>
               <span className="course-filter-option-meta">
-                Aktywne kursy: {subject.activeCourseCount} / Wszystkie: {subject.courseCount}
+                {"activeCourseCount" in subject
+                  ? `Aktywne kursy: ${subject.activeCourseCount} / Wszystkie: ${subject.courseCount}`
+                  : "Wybierz przedmiot"}
               </span>
             </button>
           ))}

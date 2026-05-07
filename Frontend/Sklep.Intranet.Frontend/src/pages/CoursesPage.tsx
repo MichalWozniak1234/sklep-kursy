@@ -16,7 +16,7 @@ export default function CoursesPage() {
       filters={
         <CourseFilters
           activeFilter={coursePage.activeFilter}
-          subjects={coursePage.subjects}
+          subjects={coursePage.subjectFilterItems}
           isCreateDisabled={coursePage.isSaving}
           onActiveFilterChange={coursePage.setActiveFilter}
           onCreate={coursePage.handleCreate}

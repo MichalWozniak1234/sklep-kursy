@@ -53,11 +53,11 @@ export default function CourseFilterModal({
   };
 
   const getCourseMeta = (course: CourseFilterOption) => {
-    if ("enrollmentCount" in course && "orderItemCount" in course) {
-      return `Status: ${course.statusLabel} | Zapisy: ${course.enrollmentCount} | Pozycje: ${course.orderItemCount}`;
+    if ("availableSeats" in course) {
+      return `Status: ${course.statusLabel} | Wolne miejsca: ${course.availableSeats}`;
     }
 
-    return `Status: ${course.statusLabel} | Wolne miejsca: ${course.availableSeats}`;
+    return `Status: ${course.statusLabel}`;
   };
 
   return (

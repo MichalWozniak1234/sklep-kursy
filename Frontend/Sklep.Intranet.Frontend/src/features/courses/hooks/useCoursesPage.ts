@@ -24,7 +24,10 @@ import type { Lecturer } from "@/features/lecturers/types/lecturer";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
-import type { Subject } from "@/features/subjects/types/subject";
+import type {
+  SubjectCourseSetupItem,
+  SubjectListItem,
+} from "@/features/subjects/types/subject";
 import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
 import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useCrudActions } from "@/hooks/useCrudActions";
@@ -48,7 +51,6 @@ const courseSortComparators: Record<
     left.mainLecturerFullName.localeCompare(right.mainLecturerFullName),
   isPromoted: (left, right) => Number(left.isPromoted) - Number(right.isPromoted),
   price: (left, right) => left.price - right.price,
-  startDate: (left, right) => left.startDate.localeCompare(right.startDate),
   isActive: (left, right) => Number(left.isActive) - Number(right.isActive),
 };
 
@@ -70,7 +72,8 @@ function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
 export function useCoursesPage() {
   const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subjects, setSubjects] = useState<SubjectCourseSetupItem[]>([]);
+  const [subjectFilterItems, setSubjectFilterItems] = useState<SubjectListItem[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   const [defaultCourseCapacity, setDefaultCourseCapacity] = useState(emptyCourseFormState.capacity);
@@ -173,19 +176,25 @@ export function useCoursesPage() {
 
   const loadReferenceData = useCallback(async () => {
     const [
-      subjectsResult,
+      subjectListResult,
+      subjectCourseSetupResult,
       semestersResult,
       lecturersResult,
       defaultCourseCapacityResult,
     ] = await Promise.allSettled([
-      subjectApi.getAllSubjects(),
+      subjectApi.getSubjectList(),
+      subjectApi.getSubjectCourseSetupItems(),
       semesterApi.getAllSemesters(),
       lecturerApi.getAllLecturers(),
       systemParameterApi.getSystemParameterByKey(SystemParameterKeys.defaultCourseCapacity),
     ]);
 
-    if (subjectsResult.status === "fulfilled") {
-      setSubjects(subjectsResult.value);
+    if (subjectListResult.status === "fulfilled") {
+      setSubjectFilterItems(subjectListResult.value);
+    }
+
+    if (subjectCourseSetupResult.status === "fulfilled") {
+      setSubjects(subjectCourseSetupResult.value);
     }
 
     if (semestersResult.status === "fulfilled") {
@@ -204,7 +213,8 @@ export function useCoursesPage() {
     }
 
     if (
-      subjectsResult.status === "rejected" ||
+      subjectListResult.status === "rejected" ||
+      subjectCourseSetupResult.status === "rejected" ||
       semestersResult.status === "rejected" ||
       lecturersResult.status === "rejected"
     ) {
@@ -553,6 +563,7 @@ export function useCoursesPage() {
     setSelectedSubjectId,
     sortDirection,
     sortKey,
+    subjectFilterItems,
     tableResetToFirstPageKey,
     subjects,
     successMessage,
