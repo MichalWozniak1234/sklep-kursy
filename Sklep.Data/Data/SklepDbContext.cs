@@ -47,6 +47,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<SubjectDelivery> SubjectDeliveries => Set<SubjectDelivery>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
+    public DbSet<DeliveryMode> DeliveryModes => Set<DeliveryMode>();
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
@@ -182,6 +183,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         modelBuilder.Entity<CourseDeliveryForm>()
             .HasIndex(courseDeliveryForm => courseDeliveryForm.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<DeliveryMode>()
+            .HasIndex(deliveryMode => deliveryMode.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -479,6 +485,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Course>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);
+        ApplySoftDeleteQueryFilter<DeliveryMode>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);

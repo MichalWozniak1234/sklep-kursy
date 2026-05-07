@@ -14,14 +14,14 @@ public class EnrollmentService : IEnrollmentService
         _enrollmentRepository = enrollmentRepository;
     }
 
-    public async Task<IList<EnrollmentDto>> GetAllEnrollments()
+    public async Task<IList<EnrollmentListItemDto>> GetEnrollmentList()
     {
-        return await _enrollmentRepository.GetAllAsync();
+        return await _enrollmentRepository.GetEnrollmentListAsync();
     }
 
-    public async Task<EnrollmentDto?> GetEnrollment(int id)
+    public async Task<EnrollmentFormDto?> GetEnrollmentForm(int id)
     {
-        return await _enrollmentRepository.GetByIdAsync(id);
+        return await _enrollmentRepository.GetEnrollmentFormByIdAsync(id);
     }
 
     public async Task UpdateEnrollmentStatus(UpdateEnrollmentStatusRequest request)

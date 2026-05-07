@@ -43,9 +43,9 @@ export default function PaymentForm({
       <div className="form-grid-2">
         <Input
           label="Kwota"
-          numeric
           readOnly
-          value={formatMoney(selectedPayment.amount, selectedPayment.currency)}
+          suffix="PLN"
+          value={formatMoney(selectedPayment.amount)}
         />
         <Input
           label="Data płatności"

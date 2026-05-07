@@ -17,6 +17,24 @@ export interface User {
   buyerProfileFullName: string;
 }
 
+export interface UserListItem {
+  id: string;
+  userName: string;
+  email: string;
+  rolesLabel: string;
+  isEmailConfirmed: boolean;
+  emailConfirmationLabel: string;
+  isActive: boolean;
+  activeLabel: string;
+  isDeleted: boolean;
+  statusLabel: string;
+  lastLoginAt: string | null;
+  createDatetimeAt: string;
+  buyerProfileId: number | null;
+  hasBuyerProfile: boolean;
+  buyerProfileFullName: string;
+}
+
 export interface CreateUserRequest {
   userName: string;
   email: string;

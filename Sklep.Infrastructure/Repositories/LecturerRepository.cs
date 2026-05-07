@@ -11,13 +11,11 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
 {
     public LecturerRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<LecturerDto>> GetAllAsync()
+    public async Task<IList<LecturerListItemDto>> GetLecturerListAsync()
     {
         return await Context.Lecturers
             .AsNoTracking()
-            .OrderBy(lecturer => lecturer.LastName)
-            .ThenBy(lecturer => lecturer.FirstName)
-            .Select(lecturer => new LecturerDto
+            .Select(lecturer => new LecturerListItemDto
             {
                 Id = lecturer.Id,
                 LecturerTitleId = lecturer.LecturerTitleId,
@@ -28,7 +26,6 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
                 LastName = lecturer.LastName,
                 Email = lecturer.Email,
                 PhoneNumber = lecturer.PhoneNumber,
-                Biography = lecturer.Biography,
                 FullName = BuildLecturerFullName(
                     lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
                     lecturer.FirstName,
@@ -37,12 +34,32 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .ToListAsync();
     }
 
-    public async Task<LecturerDto?> GetByIdAsync(int id)
+    public async Task<IList<LecturerPickerDto>> GetLecturerPickerItemsAsync()
+    {
+        return await Context.Lecturers
+            .AsNoTracking()
+            .OrderBy(lecturer => lecturer.LastName)
+            .ThenBy(lecturer => lecturer.FirstName)
+            .Select(lecturer => new LecturerPickerDto
+            {
+                Id = lecturer.Id,
+                LecturerTitleName = lecturer.LecturerTitle != null
+                    ? lecturer.LecturerTitle.Name
+                    : string.Empty,
+                FullName = BuildLecturerFullName(
+                    lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
+                    lecturer.FirstName,
+                    lecturer.LastName)
+            })
+            .ToListAsync();
+    }
+
+    public async Task<LecturerFormDto?> GetLecturerFormByIdAsync(int id)
     {
         return await Context.Lecturers
             .AsNoTracking()
             .Where(lecturer => lecturer.Id == id)
-            .Select(lecturer => new LecturerDto
+            .Select(lecturer => new LecturerFormDto
             {
                 Id = lecturer.Id,
                 LecturerTitleId = lecturer.LecturerTitleId,
@@ -62,7 +79,7 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task<LecturerDto> CreateAsync(CreateLecturerRequest request)
+    public async Task<LecturerFormDto> CreateLecturerAsync(CreateLecturerRequest request)
     {
         await EnsureLecturerTitleExists(request.LecturerTitleId);
 
@@ -79,11 +96,11 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         Context.Lecturers.Add(lecturer);
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(lecturer.Id)
+        return await GetLecturerFormByIdAsync(lecturer.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego prowadzacego.");
     }
 
-    public async Task<LecturerDto?> UpdateAsync(UpdateLecturerRequest request)
+    public async Task<LecturerFormDto?> UpdateLecturerAsync(UpdateLecturerRequest request)
     {
         var lecturerFromDb = await Context.Lecturers
             .FirstOrDefaultAsync(lecturer => lecturer.Id == request.Id);
@@ -104,10 +121,10 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
 
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(lecturerFromDb.Id);
+        return await GetLecturerFormByIdAsync(lecturerFromDb.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteLecturerAsync(int id)
     {
         var lecturer = await Context.Lecturers
             .FirstOrDefaultAsync(item => item.Id == id);
@@ -172,6 +189,25 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             throw new InvalidOperationException("Wybrany tytul prowadzacego nie istnieje.");
         }
     }
+
+    // private static LecturerDto MapLecturerDto(Lecturer lecturer)
+    // {
+    //     return new LecturerDto
+    //     {
+    //         Id = lecturer.Id,
+    //         LecturerTitleId = lecturer.LecturerTitleId,
+    //         LecturerTitleName = lecturer.LecturerTitle?.Name ?? string.Empty,
+    //         FirstName = lecturer.FirstName,
+    //         LastName = lecturer.LastName,
+    //         Email = lecturer.Email,
+    //         PhoneNumber = lecturer.PhoneNumber,
+    //         Biography = lecturer.Biography,
+    //         FullName = BuildLecturerFullName(
+    //             lecturer.LecturerTitle?.Name,
+    //             lecturer.FirstName,
+    //             lecturer.LastName)
+    //     };
+    // }
 
     private static string BuildLecturerFullName(string? titleName, string? firstName, string? lastName)
     {

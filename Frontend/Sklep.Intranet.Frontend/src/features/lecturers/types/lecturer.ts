@@ -10,6 +10,23 @@ export interface Lecturer {
   fullName: string;
 }
 
+export interface LecturerListItem {
+  id: number;
+  lecturerTitleId: number | null;
+  lecturerTitleName: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  fullName: string;
+}
+
+export interface LecturerPickerItem {
+  id: number;
+  fullName: string;
+  lecturerTitleName: string;
+}
+
 export interface CreateLecturerRequest {
   lecturerTitleId: number | null;
   firstName: string;

@@ -62,8 +62,8 @@ export function useSubjectsPage() {
   const [courseDeliveryForms, setCourseDeliveryForms] = useState<CourseDeliveryForm[]>([]);
   const [activeTab, setActiveTab] = useState<SubjectTab>("details");
   const [searchText, setSearchText] = useState(initialSubjectFiltersState.searchText);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(
-    initialSubjectFiltersState.selectedCategoryId
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
+    initialSubjectFiltersState.selectedCategoryIds
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -134,10 +134,11 @@ export function useSubjectsPage() {
 
       const matchesText = haystack.includes(searchText.toLowerCase());
       const matchesCategory =
-        !selectedCategoryId || subject.categoryId === Number(selectedCategoryId);
+        selectedCategoryIds.length === 0 ||
+        selectedCategoryIds.includes(String(subject.categoryId));
       return matchesText && matchesCategory;
     },
-    [searchText, selectedCategoryId]
+    [searchText, selectedCategoryIds]
   );
 
   const {
@@ -417,12 +418,12 @@ export function useSubjectsPage() {
     onSelectSubject: handleSelectSubject,
     removeDelivery,
     searchText,
-    selectedCategoryId,
+    selectedCategoryIds,
     selectedSubject,
     selectedSubjectId: selectedId,
     setActiveTab,
     setSearchText,
-    setSelectedCategoryId,
+    setSelectedCategoryIds,
     sortDirection,
     sortKey,
     tableResetToFirstPageKey,

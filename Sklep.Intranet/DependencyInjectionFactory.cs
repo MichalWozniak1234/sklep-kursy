@@ -52,5 +52,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ILecturerService, LecturerService>();
         services.AddScoped<ILecturerTitleService, LecturerTitleService>();
         services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
+        services.AddScoped<IDeliveryModeRepository, DeliveryModeRepository>();
+        services.AddScoped<IDeliveryModeService, DeliveryModeService>();
     }
 }

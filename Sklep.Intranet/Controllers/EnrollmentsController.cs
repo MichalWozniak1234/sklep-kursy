@@ -17,16 +17,16 @@ public class EnrollmentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetEnrollmentList()
     {
-        var enrollments = await _enrollmentService.GetAllEnrollments();
+        var enrollments = await _enrollmentService.GetEnrollmentList();
         return Ok(enrollments);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetEnrollmentForm(int id)
     {
-        var enrollment = await _enrollmentService.GetEnrollment(id);
+        var enrollment = await _enrollmentService.GetEnrollmentForm(id);
         if (enrollment is null)
         {
             return NotFound();

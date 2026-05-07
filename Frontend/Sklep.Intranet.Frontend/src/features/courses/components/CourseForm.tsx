@@ -12,16 +12,18 @@ import type {
   CourseTab,
   EditableCourseField,
 } from "@/features/courses/types/courseForm";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
 import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
 
 interface CourseFormProps {
   activeTab: CourseTab;
+  deliveryModes: DeliveryMode[];
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
-  lecturers: Lecturer[];
+  lecturers: LecturerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -48,6 +50,7 @@ const tabs: { key: CourseTab; label: string }[] = [
 
 export default function CourseForm({
   activeTab,
+  deliveryModes,
   formState,
   isCreating,
   isSaving,
@@ -241,9 +244,10 @@ export default function CourseForm({
           <div className="form-grid-2">
             <Input
               id="courseSuggestedPrice"
+              info='Cena wyliczona automatycznie przez algorytm na podstawie przedmiotu i form realizacji. Finalna cena kursu to wartość w polu "Cena".'
               label="Cena sugerowana"
-              numeric
               readOnly
+              suffix="PLN"
               value={formState.suggestedPrice || "0"}
             />
             <Input
@@ -253,6 +257,7 @@ export default function CourseForm({
               min="0"
               onValueChange={(value) => onUpdateField("price", value)}
               step="0.01"
+              suffix="PLN"
               type="number"
               value={formState.price}
             />
@@ -265,12 +270,19 @@ export default function CourseForm({
               type="number"
               value={formState.capacity}
             />
-            <Input
+            <Select
               id="courseDefaultDeliveryMode"
               label="Domyslny tryb realizacji"
               onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
               value={formState.defaultDeliveryMode}
-            />
+            >
+              <option value="">Wybierz tryb</option>
+              {deliveryModes.map((mode) => (
+                <option key={mode.id} value={mode.name}>
+                  {mode.name}
+                </option>
+              ))}
+            </Select>
           </div>
 
           <div className="form-grid-2">

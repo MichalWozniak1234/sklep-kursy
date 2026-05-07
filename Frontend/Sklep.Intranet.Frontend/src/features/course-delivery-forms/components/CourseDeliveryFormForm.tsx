@@ -45,6 +45,7 @@ export default function CourseDeliveryFormForm({
         min="0"
         onValueChange={(value) => onUpdateField("hourlyRate", value)}
         step="0.01"
+        suffix="PLN"
         type="number"
         value={formState.hourlyRate}
       />

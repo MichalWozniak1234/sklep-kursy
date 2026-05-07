@@ -5,7 +5,7 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface IEnrollmentRepository
 {
-    Task<IList<EnrollmentDto>> GetAllAsync();
-    Task<EnrollmentDto?> GetByIdAsync(int id);
+    Task<IList<EnrollmentListItemDto>> GetEnrollmentListAsync();
+    Task<EnrollmentFormDto?> GetEnrollmentFormByIdAsync(int id);
     Task UpdateStatusAsync(UpdateEnrollmentStatusRequest request);
 }

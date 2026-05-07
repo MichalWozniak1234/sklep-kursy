@@ -18,6 +18,7 @@ import {
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
+import DeliveryModesPage from "./pages/DeliveryModesPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
@@ -35,6 +36,7 @@ type ModulePageKey =
   | "subjects"
   | "courses"
   | "course-delivery-forms"
+  | "delivery-modes"
   | "categories"
   | "lecturer-titles"
   | "lecturers"
@@ -62,6 +64,10 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   "course-delivery-forms": {
     label: "Formy realizacji",
     render: () => <CourseDeliveryFormsPage />,
+  },
+  "delivery-modes": {
+    label: "Tryby realizacji",
+    render: () => <DeliveryModesPage />,
   },
   categories: {
     label: "Kategorie",
@@ -113,6 +119,7 @@ const adminModulePageKeys: ModulePageKey[] = [
   "subjects",
   "courses",
   "course-delivery-forms",
+  "delivery-modes",
   "categories",
   "lecturer-titles",
   "lecturers",
@@ -168,6 +175,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
     (hash === "subjects" ||
       hash === "courses" ||
       hash === "course-delivery-forms" ||
+      hash === "delivery-modes" ||
       hash === "categories" ||
       hash === "lecturer-titles" ||
       hash === "lecturers" ||
@@ -356,6 +364,7 @@ export default function App() {
     addGroup("dictionaries", "Slowniki", [
       "categories",
       "course-delivery-forms",
+      "delivery-modes",
       "lecturer-titles",
       "semesters",
     ]);

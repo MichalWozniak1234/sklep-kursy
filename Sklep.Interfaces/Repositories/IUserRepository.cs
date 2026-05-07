@@ -5,13 +5,13 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface IUserRepository
 {
-    Task<IList<UserDto>> GetAllAsync(bool includeDeleted = false);
-    Task<UserDto?> GetByIdAsync(string id);
+    Task<IList<UserListItemDto>> GetUserListAsync(bool includeDeleted = false);
+    Task<UserFormDto?> GetUserFormByIdAsync(string id);
     Task<IList<string>> GetAvailableRolesAsync();
     Task<UserRolesDto?> GetRolesAsync(string id);
-    Task<UserDto> CreateAsync(CreateUserRequest request);
-    Task<UserDto?> UpdateAsync(UpdateUserRequest request);
-    Task<UserDto?> UpdateRolesAsync(UpdateUserRolesRequest request);
+    Task<UserFormDto> CreateUserAsync(CreateUserRequest request);
+    Task<UserFormDto?> UpdateUserAsync(UpdateUserRequest request);
+    Task<UserFormDto?> UpdateUserRolesAsync(UpdateUserRolesRequest request);
     Task SetPasswordAsync(SetUserPasswordRequest request);
     Task ActivateAsync(string id);
     Task DeactivateAsync(string id);

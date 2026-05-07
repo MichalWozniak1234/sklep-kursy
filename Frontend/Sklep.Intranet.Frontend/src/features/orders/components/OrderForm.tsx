@@ -254,8 +254,8 @@ export default function OrderForm({
         id="discountAmount"
         inputMode="decimal"
         label="Rabat"
-        numeric
         onValueChange={(value) => onUpdateField("discountAmount", value)}
+        suffix="PLN"
         value={formState.discountAmount}
         disabled={isReadOnly}
       />

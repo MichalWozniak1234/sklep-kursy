@@ -23,7 +23,7 @@ export interface SubjectFormState {
 
 export interface SubjectFiltersState {
   searchText: string;
-  selectedCategoryId: string;
+  selectedCategoryIds: string[];
 }
 
 export type SubjectSortKey =
@@ -57,7 +57,7 @@ export const emptySubjectFormState: SubjectFormState = {
 
 export const initialSubjectFiltersState: SubjectFiltersState = {
   searchText: "",
-  selectedCategoryId: "",
+  selectedCategoryIds: [],
 };
 
 export const numericSubjectSortKeys: readonly SubjectSortKey[] = [

@@ -4,6 +4,7 @@ import type {
   SetUserPasswordRequest,
   UpdateUserRequest,
   User,
+  UserListItem,
 } from "@/features/users/types/user";
 import type { UserFormState } from "@/features/users/types/userForm";
 import { createValidationResult } from "@/utils/validation";
@@ -19,6 +20,26 @@ export function toUserFormState(user: User): UserFormState {
     isEmailConfirmed: user.isEmailConfirmed,
     isActive: user.isActive,
     isDeleted: user.isDeleted,
+  };
+}
+
+export function toUserListItem(user: User): UserListItem {
+  return {
+    id: user.id,
+    userName: user.userName,
+    email: user.email,
+    rolesLabel: user.rolesLabel,
+    isEmailConfirmed: user.isEmailConfirmed,
+    emailConfirmationLabel: user.emailConfirmationLabel,
+    isActive: user.isActive,
+    activeLabel: user.activeLabel,
+    isDeleted: user.isDeleted,
+    statusLabel: user.statusLabel,
+    lastLoginAt: user.lastLoginAt,
+    createDatetimeAt: user.createDatetimeAt,
+    buyerProfileId: user.buyerProfileId,
+    hasBuyerProfile: user.hasBuyerProfile,
+    buyerProfileFullName: user.buyerProfileFullName,
   };
 }
 

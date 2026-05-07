@@ -30,6 +30,13 @@ public class CoursesController : IntranetBaseController
         return Ok(courses);
     }
 
+    [HttpGet("check-code")]
+    public async Task<IActionResult> CheckCodeUnique([FromQuery] string code, [FromQuery] int? excludeId)
+    {
+        var isUnique = await _courseService.Value.IsCodeUniqueAsync(code, excludeId);
+        return Ok(new { isUnique });
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetCourseFormById(int id)
     {

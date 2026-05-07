@@ -1,6 +1,6 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
 import type {
   LecturerSortDirection,
   LecturerSortKey,
@@ -8,8 +8,8 @@ import type {
 
 interface LecturerTableProps {
   isLoading: boolean;
-  lecturers: Lecturer[];
-  onSelectLecturer: (lecturer: Lecturer) => void;
+  lecturers: LecturerListItem[];
+  onSelectLecturer: (lecturer: LecturerListItem) => void;
   onSortChange: (sortKey: LecturerSortKey) => void;
   resetToFirstPageKey: number;
   selectedLecturerId: number | null;
@@ -18,19 +18,19 @@ interface LecturerTableProps {
 }
 
 const sortableColumns = [
-  sortableColumn<Lecturer, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
-  sortableColumn<Lecturer, LecturerSortKey>("lecturerTitleName", "Tytul", (lecturer) =>
+  sortableColumn<LecturerListItem, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
+  sortableColumn<LecturerListItem, LecturerSortKey>("lecturerTitleName", "Tytul", (lecturer) =>
     lecturer.lecturerTitleName || "-"
   ),
-  sortableColumn<Lecturer, LecturerSortKey>("firstName", "Imie", (lecturer) => lecturer.firstName),
-  sortableColumn<Lecturer, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>
+  sortableColumn<LecturerListItem, LecturerSortKey>("firstName", "Imie", (lecturer) => lecturer.firstName),
+  sortableColumn<LecturerListItem, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>
     lecturer.lastName
   ),
-  sortableColumn<Lecturer, LecturerSortKey>("email", "E-mail", (lecturer) => lecturer.email || "-"),
-  sortableColumn<Lecturer, LecturerSortKey>("phoneNumber", "Telefon", (lecturer) =>
+  sortableColumn<LecturerListItem, LecturerSortKey>("email", "E-mail", (lecturer) => lecturer.email || "-"),
+  sortableColumn<LecturerListItem, LecturerSortKey>("phoneNumber", "Telefon", (lecturer) =>
     lecturer.phoneNumber || "-"
   ),
-  sortableColumn<Lecturer, LecturerSortKey>("fullName", "Pelne imie i nazwisko", (lecturer) =>
+  sortableColumn<LecturerListItem, LecturerSortKey>("fullName", "Pelne imie i nazwisko", (lecturer) =>
     lecturer.fullName
   ),
 ];

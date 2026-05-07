@@ -16,16 +16,16 @@ public class PaymentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetPaymentList()
     {
-        var payments = await _paymentService.GetAllPayments();
+        var payments = await _paymentService.GetPaymentList();
         return Ok(payments);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetPaymentForm(int id)
     {
-        var payment = await _paymentService.GetPayment(id);
+        var payment = await _paymentService.GetPaymentForm(id);
         if (payment is null)
         {
             return NotFound();

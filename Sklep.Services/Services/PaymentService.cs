@@ -13,13 +13,13 @@ public class PaymentService : IPaymentService
         _paymentRepository = paymentRepository;
     }
 
-    public async Task<IList<PaymentDto>> GetAllPayments()
+    public async Task<IList<PaymentListItemDto>> GetPaymentList()
     {
-        return await _paymentRepository.GetAllAsync();
+        return await _paymentRepository.GetPaymentListAsync();
     }
 
-    public async Task<PaymentDto?> GetPayment(int id)
+    public async Task<PaymentFormDto?> GetPaymentForm(int id)
     {
-        return await _paymentRepository.GetByIdAsync(id);
+        return await _paymentRepository.GetPaymentFormByIdAsync(id);
     }
 }

@@ -34,8 +34,8 @@ export default function OrderItemForm({
         <Input label="Ilosc" numeric readOnly value={selectedOrderItem.quantity.toString()} />
         <Input
           label="Cena jednostkowa"
-          numeric
           readOnly
+          suffix="PLN"
           value={formatMoney(selectedOrderItem.unitPrice)}
         />
       </div>
@@ -43,8 +43,8 @@ export default function OrderItemForm({
       <div className="form-grid-2">
         <Input
           label="Wartosc pozycji"
-          numeric
           readOnly
+          suffix="PLN"
           value={formatMoney(selectedOrderItem.lineTotal)}
         />
         <Input
@@ -61,8 +61,8 @@ export default function OrderItemForm({
       {selectedCourse ? (
         <Input
           label="Aktualna cena kursu"
-          numeric
           readOnly
+          suffix="PLN"
           value={formatMoney(selectedCourse.price)}
         />
       ) : null}

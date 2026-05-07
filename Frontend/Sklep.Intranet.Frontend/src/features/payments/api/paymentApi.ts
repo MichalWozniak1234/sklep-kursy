@@ -1,13 +1,13 @@
-import type { Payment } from "@/features/payments/types/payment";
+import type { Payment, PaymentListItem } from "@/features/payments/types/payment";
 import { apiClient } from "@/api/axios";
 
 export const paymentApi = {
-  async getAllPayments(): Promise<Payment[]> {
-    const response = await apiClient.get<Payment[]>("/payments");
+  async getPaymentList(): Promise<PaymentListItem[]> {
+    const response = await apiClient.get<PaymentListItem[]>("/payments");
     return response.data;
   },
 
-  async getPaymentById(paymentId: number): Promise<Payment> {
+  async getPaymentFormById(paymentId: number): Promise<Payment> {
     const response = await apiClient.get<Payment>(`/payments/${paymentId}`);
     return response.data;
   },

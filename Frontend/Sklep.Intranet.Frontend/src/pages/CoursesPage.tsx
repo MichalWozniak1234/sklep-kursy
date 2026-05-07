@@ -47,6 +47,7 @@ export default function CoursesPage() {
       details={
         <CourseForm
           activeTab={coursePage.activeTab}
+          deliveryModes={coursePage.deliveryModes}
           subjects={coursePage.subjects}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}

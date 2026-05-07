@@ -43,4 +43,9 @@ public class CourseService : ICourseService
     {
         await _courseRepository.DeleteCourseAsync(id);
     }
+
+    public async Task<bool> IsCodeUniqueAsync(string code, int? excludeCourseId)
+    {
+        return await _courseRepository.IsCodeUniqueAsync(code, excludeCourseId);
+    }
 }

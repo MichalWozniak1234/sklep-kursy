@@ -9,7 +9,7 @@ import {
   toEnrollmentStatusFormState,
   toUpdateEnrollmentStatusRequest,
 } from "@/features/enrollments/mappers/enrollmentMappers";
-import type { Enrollment } from "@/features/enrollments/types/enrollment";
+import type { Enrollment, EnrollmentListItem } from "@/features/enrollments/types/enrollment";
 import {
   emptyEnrollmentStatusFormState,
   initialEnrollmentFiltersState,
@@ -24,7 +24,7 @@ import { useSortableList } from "@/hooks/useSortableList";
 
 const enrollmentSortComparators: Record<
   EnrollmentSortKey,
-  (left: Enrollment, right: Enrollment) => number
+  (left: EnrollmentListItem, right: EnrollmentListItem) => number
 > = {
   id: (left, right) => left.id - right.id,
   buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
@@ -32,11 +32,11 @@ const enrollmentSortComparators: Record<
   subjectTitle: (left, right) => left.subjectTitle.localeCompare(right.subjectTitle),
   semesterName: (left, right) => left.semesterName.localeCompare(right.semesterName),
   statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
-  progressPercentage: (left, right) => left.progressPercentage - right.progressPercentage,
 };
 
 export function useEnrollmentsPage() {
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [enrollments, setEnrollments] = useState<EnrollmentListItem[]>([]);
+  const [selectedEnrollment, setSelectedEnrollment] = useState<Enrollment | null>(null);
   const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
   const [subjects, setSubjects] = useState<SubjectListItem[]>([]);
   const [searchText, setSearchText] = useState(
@@ -62,7 +62,6 @@ export function useEnrollmentsPage() {
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Enrollment, EnrollmentStatusFormState, number>({
     emptyFormState: emptyEnrollmentStatusFormState,
     getId: (enrollment) => enrollment.id,
@@ -72,7 +71,7 @@ export function useEnrollmentsPage() {
   const { isSaving: isUpdatingStatus, executeCrudAction } = useCrudActions(setErrorMessage);
 
   const filterEnrollment = useCallback(
-    (enrollment: Enrollment) => {
+    (enrollment: EnrollmentListItem) => {
       const haystack = [
         enrollment.buyerFullName,
         enrollment.buyerEmail,
@@ -101,7 +100,7 @@ export function useEnrollmentsPage() {
     sortDirection,
     sortKey,
     handleSortChange,
-  } = useSortableList<Enrollment, EnrollmentSortKey>({
+  } = useSortableList<EnrollmentListItem, EnrollmentSortKey>({
     compareMap: enrollmentSortComparators,
     filterItem: filterEnrollment,
     initialSortDirection: "desc",
@@ -115,16 +114,15 @@ export function useEnrollmentsPage() {
     setErrorMessage("");
 
     try {
-      const data = await enrollmentApi.getAllEnrollments();
+      const data = await enrollmentApi.getEnrollmentList();
       setEnrollments(data);
-      syncSelection(data);
     } catch (error) {
       console.error("Error while loading enrollments:", error);
       setErrorMessage("Nie udało się pobrać zapisów z API.");
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadReferenceData = useCallback(async () => {
     const [buyersResult, subjectsResult] = await Promise.allSettled([
@@ -181,13 +179,28 @@ export function useEnrollmentsPage() {
 
     if (wasUpdated) {
       await loadEnrollments();
+      const enrollmentDetails = await enrollmentApi.getEnrollmentFormById(formState.id);
+      setSelectedEnrollment(enrollmentDetails);
+      selectEntity(enrollmentDetails);
     }
-  }, [executeCrudAction, formState, loadEnrollments]);
+  }, [executeCrudAction, formState, loadEnrollments, selectEntity]);
 
-  const selectedEnrollment = useMemo(
-    () => enrollments.find((item) => item.id === selectedId) ?? null,
-    [enrollments, selectedId]
+  const handleSelectEnrollment = useCallback(
+    async (enrollment: EnrollmentListItem) => {
+      setErrorMessage("");
+
+      try {
+        const enrollmentDetails = await enrollmentApi.getEnrollmentFormById(enrollment.id);
+        setSelectedEnrollment(enrollmentDetails);
+        selectEntity(enrollmentDetails);
+      } catch (error) {
+        console.error("Error while loading enrollment details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow zapisu z API.");
+      }
+    },
+    [selectEntity]
   );
+
   const semesters = useMemo(
     () =>
       Array.from(
@@ -215,7 +228,7 @@ export function useEnrollmentsPage() {
     isLoading,
     isUpdatingStatus,
     loadEnrollments,
-    onSelectEnrollment: selectEntity,
+    onSelectEnrollment: handleSelectEnrollment,
     searchText,
     selectedEnrollment,
     selectedEnrollmentId: selectedId,

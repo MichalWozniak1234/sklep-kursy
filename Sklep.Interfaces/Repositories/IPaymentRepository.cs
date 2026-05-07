@@ -4,6 +4,6 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface IPaymentRepository
 {
-    Task<IList<PaymentDto>> GetAllAsync();
-    Task<PaymentDto?> GetByIdAsync(int id);
+    Task<IList<PaymentListItemDto>> GetPaymentListAsync();
+    Task<PaymentFormDto?> GetPaymentFormByIdAsync(int id);
 }

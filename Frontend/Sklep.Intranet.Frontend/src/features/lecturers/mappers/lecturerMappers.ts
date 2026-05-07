@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
   CreateLecturerRequest,
   Lecturer,
+  LecturerListItem,
   UpdateLecturerRequest,
 } from "@/features/lecturers/types/lecturer";
 import type { LecturerFormState } from "@/features/lecturers/types/lecturerForm";
@@ -16,6 +17,19 @@ export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
     email: lecturer.email,
     phoneNumber: lecturer.phoneNumber,
     biography: lecturer.biography,
+  };
+}
+
+export function toLecturerListItem(lecturer: Lecturer): LecturerListItem {
+  return {
+    id: lecturer.id,
+    lecturerTitleId: lecturer.lecturerTitleId,
+    lecturerTitleName: lecturer.lecturerTitleName,
+    firstName: lecturer.firstName,
+    lastName: lecturer.lastName,
+    email: lecturer.email,
+    phoneNumber: lecturer.phoneNumber,
+    fullName: lecturer.fullName,
   };
 }
 

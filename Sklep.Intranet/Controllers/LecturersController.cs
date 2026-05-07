@@ -17,16 +17,23 @@ public class LecturersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetLecturerList()
     {
-        var lecturers = await _lecturerService.GetAllLecturers();
+        var lecturers = await _lecturerService.GetLecturerList();
+        return Ok(lecturers);
+    }
+
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetLecturerPickerItems()
+    {
+        var lecturers = await _lecturerService.GetLecturerPickerItems();
         return Ok(lecturers);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetLecturerForm(int id)
     {
-        var lecturer = await _lecturerService.GetLecturer(id);
+        var lecturer = await _lecturerService.GetLecturerForm(id);
 
         if (lecturer is null)
         {
@@ -43,7 +50,7 @@ public class LecturersController : IntranetBaseController
         try
         {
             var lecturer = await _lecturerService.CreateLecturer(request);
-            return CreatedAtAction(nameof(GetById), new { id = lecturer.Id }, lecturer);
+            return CreatedAtAction(nameof(GetLecturerForm), new { id = lecturer.Id }, lecturer);
         }
         catch (ArgumentException exception)
         {

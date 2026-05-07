@@ -1,15 +1,15 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Enrollment } from "@/features/enrollments/types/enrollment";
+import type { EnrollmentListItem } from "@/features/enrollments/types/enrollment";
 import type {
   EnrollmentSortDirection,
   EnrollmentSortKey,
 } from "@/features/enrollments/types/enrollmentForm";
 
 interface EnrollmentTableProps {
-  enrollments: Enrollment[];
+  enrollments: EnrollmentListItem[];
   isLoading: boolean;
-  onSelectEnrollment: (enrollment: Enrollment) => void;
+  onSelectEnrollment: (enrollment: EnrollmentListItem) => void;
   onSortChange: (sortKey: EnrollmentSortKey) => void;
   selectedEnrollmentId: number | null;
   sortDirection: EnrollmentSortDirection;
@@ -17,20 +17,20 @@ interface EnrollmentTableProps {
 }
 
 const sortableColumns = [
-  sortableColumn<Enrollment, EnrollmentSortKey>("id", "Id", (enrollment) => enrollment.id),
-  sortableColumn<Enrollment, EnrollmentSortKey>("buyerFullName", "Kupujący", (enrollment) =>
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("id", "Id", (enrollment) => enrollment.id),
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("buyerFullName", "Kupujacy", (enrollment) =>
     enrollment.buyerFullName
   ),
-  sortableColumn<Enrollment, EnrollmentSortKey>("subjectCode", "Kod kursu", (enrollment) =>
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("subjectCode", "Kod kursu", (enrollment) =>
     enrollment.subjectCode
   ),
-  sortableColumn<Enrollment, EnrollmentSortKey>("subjectTitle", "Kurs", (enrollment) =>
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("subjectTitle", "Kurs", (enrollment) =>
     enrollment.subjectTitle
   ),
-  sortableColumn<Enrollment, EnrollmentSortKey>("semesterName", "Semestr", (enrollment) =>
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("semesterName", "Semestr", (enrollment) =>
     enrollment.semesterName
   ),
-  sortableColumn<Enrollment, EnrollmentSortKey>("statusLabel", "Status", (enrollment) =>
+  sortableColumn<EnrollmentListItem, EnrollmentSortKey>("statusLabel", "Status", (enrollment) =>
     enrollment.statusLabel
   ),
 ];
@@ -58,4 +58,3 @@ export default function EnrollmentTable({
     />
   );
 }
-

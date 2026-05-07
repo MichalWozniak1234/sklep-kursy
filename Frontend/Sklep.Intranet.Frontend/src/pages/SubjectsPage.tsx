@@ -20,9 +20,9 @@ export default function SubjectsPage() {
           onCreate={subjectPage.handleCreate}
           onRefresh={() => void subjectPage.loadSubjects()}
           onSearchTextChange={subjectPage.setSearchText}
-          onSelectedCategoryIdChange={subjectPage.setSelectedCategoryId}
+          onSelectedCategoryIdsChange={subjectPage.setSelectedCategoryIds}
           searchText={subjectPage.searchText}
-          selectedCategoryId={subjectPage.selectedCategoryId}
+          selectedCategoryIds={subjectPage.selectedCategoryIds}
         />
       }
       list={

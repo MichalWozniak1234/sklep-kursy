@@ -5,7 +5,7 @@ import { orderApi } from "@/features/orders/api/orderApi";
 import type { OrderListItem } from "@/features/orders/types/order";
 import { paymentApi } from "@/features/payments/api/paymentApi";
 import { toPaymentDetailsFormState } from "@/features/payments/mappers/paymentMappers";
-import type { Payment } from "@/features/payments/types/payment";
+import type { Payment, PaymentListItem } from "@/features/payments/types/payment";
 import {
   emptyPaymentDetailsFormState,
   initialPaymentFiltersState,
@@ -18,7 +18,7 @@ import { useSortableList } from "@/hooks/useSortableList";
 
 const paymentSortComparators: Record<
   PaymentSortKey,
-  (left: Payment, right: Payment) => number
+  (left: PaymentListItem, right: PaymentListItem) => number
 > = {
   id: (left, right) => left.id - right.id,
   orderNumber: (left, right) => left.orderNumber.localeCompare(right.orderNumber),
@@ -29,7 +29,8 @@ const paymentSortComparators: Record<
 };
 
 export function usePaymentsPage() {
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const [payments, setPayments] = useState<PaymentListItem[]>([]);
+  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialPaymentFiltersState.searchText);
@@ -40,7 +41,7 @@ export function usePaymentsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const { selectEntity, selectedId, syncSelection } = useSelectedEntity<
+  const { selectEntity, selectedId } = useSelectedEntity<
     Payment,
     PaymentDetailsFormState,
     number
@@ -51,14 +52,12 @@ export function usePaymentsPage() {
   });
 
   const filterPayment = useCallback(
-    (payment: Payment) => {
+    (payment: PaymentListItem) => {
       const haystack = [
         payment.orderNumber,
         payment.buyerFullName,
         payment.buyerEmail,
         payment.provider,
-        payment.providerPaymentId,
-        payment.transactionReference,
         payment.statusLabel,
       ]
         .join(" ")
@@ -77,7 +76,7 @@ export function usePaymentsPage() {
     sortDirection,
     sortKey,
     handleSortChange,
-  } = useSortableList<Payment, PaymentSortKey>({
+  } = useSortableList<PaymentListItem, PaymentSortKey>({
     compareMap: paymentSortComparators,
     filterItem: filterPayment,
     initialSortDirection: "desc",
@@ -91,16 +90,15 @@ export function usePaymentsPage() {
     setErrorMessage("");
 
     try {
-      const data = await paymentApi.getAllPayments();
+      const data = await paymentApi.getPaymentList();
       setPayments(data);
-      syncSelection(data);
     } catch (error) {
       console.error("Error while loading payments:", error);
       setErrorMessage("Nie udało się pobrać płatności z API.");
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadReferenceData = useCallback(async () => {
     const [ordersResult, buyersResult] = await Promise.allSettled([
@@ -128,9 +126,20 @@ export function usePaymentsPage() {
     void loadReferenceData();
   }, [loadPayments, loadReferenceData]);
 
-  const selectedPayment = useMemo(
-    () => payments.find((payment) => payment.id === selectedId) ?? null,
-    [payments, selectedId]
+  const handleSelectPayment = useCallback(
+    async (payment: PaymentListItem) => {
+      setErrorMessage("");
+
+      try {
+        const paymentDetails = await paymentApi.getPaymentFormById(payment.id);
+        setSelectedPayment(paymentDetails);
+        selectEntity(paymentDetails);
+      } catch (error) {
+        console.error("Error while loading payment details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow platnosci z API.");
+      }
+    },
+    [selectEntity]
   );
 
   const selectedOrder = useMemo(
@@ -146,7 +155,7 @@ export function usePaymentsPage() {
     handleSortChange,
     isLoading,
     loadPayments,
-    onSelectPayment: selectEntity,
+    onSelectPayment: handleSelectPayment,
     orders,
     searchText,
     selectedOrder,

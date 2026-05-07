@@ -5,13 +5,15 @@ namespace Sklep.Interfaces.Services
 {
     public interface ILecturerService
     {
-        Task<IList<LecturerDto>> GetAllLecturers();
+        Task<IList<LecturerListItemDto>> GetLecturerList();
 
-        Task<LecturerDto?> GetLecturer(int id);
+        Task<IList<LecturerPickerDto>> GetLecturerPickerItems();
 
-        Task<LecturerDto> CreateLecturer(CreateLecturerRequest request);
+        Task<LecturerFormDto?> GetLecturerForm(int id);
 
-        Task<LecturerDto?> UpdateLecturer(UpdateLecturerRequest request);
+        Task<LecturerFormDto> CreateLecturer(CreateLecturerRequest request);
+
+        Task<LecturerFormDto?> UpdateLecturer(UpdateLecturerRequest request);
 
         Task DeleteLecturer(int id);
     }

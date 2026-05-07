@@ -1,24 +1,32 @@
 export interface Enrollment {
   id: number;
-  userId: number;
   buyerProfileId: number;
   buyerFullName: string;
   buyerEmail: string;
-  courseId: number;
-  courseCode: string;
-  subjectId: number;
   subjectCode: string;
   subjectTitle: string;
   semesterName: string;
-  orderItemId: number;
   orderNumber: string;
   status: number;
   statusLabel: string;
-  progressPercentage: number;
   activatedAt: string;
   completedAt: string | null;
   expiresAt: string | null;
   createDatetimeAt: string;
+}
+
+export interface EnrollmentListItem {
+  id: number;
+  buyerProfileId: number;
+  buyerFullName: string;
+  buyerEmail: string;
+  subjectId: number;
+  subjectCode: string;
+  subjectTitle: string;
+  semesterName: string;
+  orderNumber: string;
+  status: number;
+  statusLabel: string;
 }
 
 export interface UpdateEnrollmentStatusRequest {

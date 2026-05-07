@@ -1,11 +1,14 @@
 import type { InputHTMLAttributes } from "react";
+import InfoTooltip from "@/components/common/InfoTooltip";
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> {
   label?: string;
   containerClassName?: string;
   error?: string;
   hideErrorMessage?: boolean;
+  info?: string;
   numeric?: boolean;
+  suffix?: string;
   onValueChange?: (value: string) => void;
 }
 
@@ -15,22 +18,25 @@ export default function Input({
   containerClassName,
   error,
   hideErrorMessage = false,
+  info,
   numeric = false,
+  suffix,
   onValueChange,
   className,
   type,
   ...props
 }: InputProps) {
-  const isNumericInput = numeric || type === "number";
+  const isNumericInput = numeric || type === "number" || Boolean(suffix);
   const inputClasses = [
     className,
     error ? "field-control-error" : "",
     isNumericInput ? "input-numeric" : "",
+    suffix ? "input-with-suffix" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
-  const input = (
+  const baseInput = (
     <input
       id={id}
       aria-invalid={Boolean(error)}
@@ -41,17 +47,38 @@ export default function Input({
     />
   );
 
+  const input = suffix ? (
+    <span className="input-suffix-wrapper">
+      {baseInput}
+      <span className="input-suffix">{suffix}</span>
+    </span>
+  ) : (
+    baseInput
+  );
+
   if (!label) {
     return input;
   }
 
-  const classes = ["field", error ? "field-has-error" : "", containerClassName]
+  const classes = [
+    "field",
+    error ? "field-has-error" : "",
+    info ? "field-with-info" : "",
+    containerClassName,
+  ]
     .filter(Boolean)
     .join(" ");
 
   return (
     <div className={classes}>
-      <label htmlFor={id}>{label}</label>
+      {info ? (
+        <span className="field-label-row">
+          <label htmlFor={id}>{label}</label>
+          <InfoTooltip text={info} />
+        </span>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
       {input}
       {error && !hideErrorMessage ? <span className="field-error">{error}</span> : null}
     </div>

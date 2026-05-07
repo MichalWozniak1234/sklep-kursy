@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { courseApi } from "@/features/courses/api/courseApi";
 import {
   createCourseDeliveryStateFromSubjectDelivery,
+  getCourseDeliveryWarnings,
   getCourseValidationResult,
   getCoursesApiErrorMessage,
   toCourseListItem,
@@ -19,8 +20,10 @@ import {
   type CourseTab,
   type EditableCourseField,
 } from "@/features/courses/types/courseForm";
+import { deliveryModeApi } from "@/features/delivery-modes/api/deliveryModeApi";
+import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
 import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
@@ -75,7 +78,8 @@ export function useCoursesPage() {
   const [subjects, setSubjects] = useState<SubjectCourseSetupItem[]>([]);
   const [subjectFilterItems, setSubjectFilterItems] = useState<SubjectListItem[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
-  const [lecturers, setLecturers] = useState<Lecturer[]>([]);
+  const [lecturers, setLecturers] = useState<LecturerPickerItem[]>([]);
+  const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
   const [defaultCourseCapacity, setDefaultCourseCapacity] = useState(emptyCourseFormState.capacity);
   const [activeTab, setActiveTab] = useState<CourseTab>("details");
   const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
@@ -110,6 +114,8 @@ export function useCoursesPage() {
     setErrorMessage,
     setSuccessMessage
   );
+
+  const codeCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const filterCourse = useCallback(
     (course: CourseListItem) => {
@@ -180,12 +186,14 @@ export function useCoursesPage() {
       subjectCourseSetupResult,
       semestersResult,
       lecturersResult,
+      deliveryModesResult,
       defaultCourseCapacityResult,
     ] = await Promise.allSettled([
       subjectApi.getSubjectList(),
       subjectApi.getSubjectCourseSetupItems(),
       semesterApi.getAllSemesters(),
-      lecturerApi.getAllLecturers(),
+      lecturerApi.getLecturerPickerItems(),
+      deliveryModeApi.getAllDeliveryModes(),
       systemParameterApi.getSystemParameterByKey(SystemParameterKeys.defaultCourseCapacity),
     ]);
 
@@ -205,6 +213,10 @@ export function useCoursesPage() {
       setLecturers(lecturersResult.value);
     }
 
+    if (deliveryModesResult.status === "fulfilled") {
+      setDeliveryModes(deliveryModesResult.value);
+    }
+
     if (defaultCourseCapacityResult.status === "fulfilled") {
       const parsedDefaultCourseCapacity = Number(defaultCourseCapacityResult.value.value);
       if (Number.isInteger(parsedDefaultCourseCapacity) && parsedDefaultCourseCapacity > 0) {
@@ -216,7 +228,8 @@ export function useCoursesPage() {
       subjectListResult.status === "rejected" ||
       subjectCourseSetupResult.status === "rejected" ||
       semestersResult.status === "rejected" ||
-      lecturersResult.status === "rejected"
+      lecturersResult.status === "rejected" ||
+      deliveryModesResult.status === "rejected"
     ) {
       setErrorMessage("Nie udalo sie pobrac wszystkich danych pomocniczych.");
     }
@@ -230,17 +243,48 @@ export function useCoursesPage() {
   const updateFormField = useCallback(
     (field: EditableCourseField, value: string) => {
       setValidationErrors((current) => {
-        if (!(field in current) && !(field === "subjectId" && "deliveries" in current)) {
-          return current;
+        const next = { ...current };
+        let changed = false;
+
+        if (field in current) {
+          delete next[field as string];
+          changed = true;
+        }
+        if (field === "subjectId" && "deliveries" in current) {
+          delete next.deliveries;
+          changed = true;
         }
 
-        const next = { ...current };
-        delete next[field as string];
-        if (field === "subjectId") {
-          delete next.deliveries;
+        if (field === "code" && !value.trim()) {
+          next.code = "Uzupelnij kod kursu.";
+          changed = true;
         }
-        return next;
+
+        return changed ? next : current;
       });
+
+      if (field === "code") {
+        if (codeCheckTimerRef.current) {
+          clearTimeout(codeCheckTimerRef.current);
+        }
+
+        const trimmed = value.trim();
+        if (trimmed) {
+          codeCheckTimerRef.current = setTimeout(async () => {
+            try {
+              const isUnique = await courseApi.checkCodeUnique(trimmed, formState.id);
+              if (!isUnique) {
+                setValidationErrors((current) => ({
+                  ...current,
+                  code: "Kod kursu musi byc unikalny.",
+                }));
+              }
+            } catch {
+              // ignore network errors for live check
+            }
+          }, 400);
+        }
+      }
 
       setFormState((currentFormState) => {
         const updated: CourseFormState = {
@@ -308,7 +352,7 @@ export function useCoursesPage() {
       });
 
     },
-    [lecturers, semesters, setFormState, subjects]
+    [formState.id, lecturers, semesters, setFormState, subjects]
   );
 
   const updateDeliveryLecturerField = useCallback(
@@ -394,11 +438,27 @@ export function useCoursesPage() {
     setValidationErrors({});
     setSelectedCourse(null);
     resetSelection(true);
+
+    const now = Date.now();
+    const currentSemester = semesters.find(
+      (semester) =>
+        new Date(semester.startDate).getTime() <= now &&
+        new Date(semester.endDate).getTime() >= now
+    );
+
     setFormState((currentFormState) => ({
       ...currentFormState,
       capacity: defaultCourseCapacity,
+      semesterId: currentSemester ? String(currentSemester.id) : "",
+      semesterName: currentSemester ? currentSemester.name : "",
+      enrollmentStartAt: currentSemester
+        ? toDateTimeInputValue(currentSemester.enrollmentStartAt)
+        : "",
+      enrollmentEndAt: currentSemester
+        ? toDateTimeInputValue(currentSemester.enrollmentEndAt)
+        : "",
     }));
-  }, [defaultCourseCapacity, resetSelection, setFormState]);
+  }, [defaultCourseCapacity, resetSelection, semesters, setFormState]);
 
   const handleSave = useCallback(async () => {
     const validationResult = getCourseValidationResult(formState);
@@ -407,21 +467,16 @@ export function useCoursesPage() {
     if (hasValidationErrors(validationResult)) {
       setValidationErrors(validationResult.fieldErrors as Record<string, string>);
       setErrorMessage(validationResult.message);
-      setActiveTab(validationResult.fieldErrors.deliveries ? "organization" : "details");
+      setActiveTab("details");
       return;
     }
     setValidationErrors({});
 
-    const mainLecturerId = formState.mainLecturerId ? Number(formState.mainLecturerId) : null;
-    const mainLecturerMissingInDeliveries =
-      mainLecturerId !== null &&
-      !formState.deliveries.some((delivery) =>
-        delivery.lecturers.some((lecturer) => Number(lecturer.lecturerId) === mainLecturerId)
-      );
+    const warnings = getCourseDeliveryWarnings(formState);
 
-    if (mainLecturerMissingInDeliveries) {
+    if (warnings.length > 0) {
       const shouldContinue = window.confirm(
-        "Wybrany prowadzacy glowny nie jest przypisany do zadnej formy realizacji. Czy chcesz zapisac kurs mimo to?"
+        `${warnings.join("\n")}\n\nCzy chcesz zapisac kurs mimo to?`
       );
       if (!shouldContinue) {
         return;
@@ -545,6 +600,7 @@ export function useCoursesPage() {
     isCreating,
     isLoading,
     isSaving,
+    deliveryModes,
     lecturers,
     loadCourses,
     onSelectCourse: handleSelectCourse,

@@ -11,5 +11,6 @@ namespace Sklep.Interfaces.Services
         Task<CourseFormDto> CreateCourseAsync(CreateCourseRequest request);
         Task<CourseFormDto?> UpdateCourseAsync(UpdateCourseRequest request);
         Task DeleteCourseAsync(int id);
+        Task<bool> IsCodeUniqueAsync(string code, int? excludeCourseId);
     }
 }

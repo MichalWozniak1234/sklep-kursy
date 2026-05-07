@@ -436,6 +436,24 @@ public class CourseRepository : BaseRepository, ICourseRepository
         await Context.SaveChangesAsync();
     }
 
+    public async Task<bool> IsCodeUniqueAsync(string code, int? excludeCourseId)
+    {
+        var trimmedCode = code.Trim();
+
+        if (string.IsNullOrEmpty(trimmedCode))
+        {
+            return true;
+        }
+
+        var exists = await Context.Courses
+            .AnyAsync(item =>
+                item.Code == trimmedCode &&
+                !item.IsDeleted &&
+                (!excludeCourseId.HasValue || item.Id != excludeCourseId.Value));
+
+        return !exists;
+    }
+
     private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)
     {
         if (request.SubjectId <= 0)
@@ -480,11 +498,6 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Okno zapisow jest nieprawidlowe.");
         }
 
-        if (request.Deliveries.Count == 0)
-        {
-            throw new InvalidOperationException("Przypisz prowadzacych do wszystkich form realizacji przedmiotu.");
-        }
-
         if (request.Deliveries.Any(item => item.SubjectDeliveryId <= 0))
         {
             throw new InvalidOperationException("Jedna z form realizacji kursu jest nieprawidlowa.");
@@ -500,16 +513,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Wybrany semestr nie istnieje.");
         }
 
-        if (!request.MainLecturerId.HasValue || request.MainLecturerId.Value <= 0)
-        {
-            throw new InvalidOperationException("Prowadzacy glowny jest wymagany.");
-        }
-
         if (request.Deliveries.Any(item =>
-                item.Lecturers.Count == 0 ||
                 item.Lecturers.Any(lecturer => lecturer.LecturerId <= 0)))
         {
-            throw new InvalidOperationException("Kazda forma realizacji kursu musi miec przypisanego prowadzacego.");
+            throw new InvalidOperationException("Jeden z przypisanych prowadzacych jest nieprawidlowy.");
         }
 
         var lecturerIds = request.Deliveries
@@ -535,12 +542,15 @@ public class CourseRepository : BaseRepository, ICourseRepository
             }
         }
 
-        var mainLecturerExists = await Context.Lecturers
-            .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
-
-        if (!mainLecturerExists)
+        if (request.MainLecturerId.HasValue && request.MainLecturerId.Value > 0)
         {
-            throw new InvalidOperationException("Wybrany prowadzacy glowny nie istnieje.");
+            var mainLecturerExists = await Context.Lecturers
+                .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
+
+            if (!mainLecturerExists)
+            {
+                throw new InvalidOperationException("Wybrany prowadzacy glowny nie istnieje.");
+            }
         }
 
         var subjectDeliveries = await Context.SubjectDeliveries
@@ -548,12 +558,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .OrderBy(item => item.SortOrder)
             .ToListAsync();
 
-        if (subjectDeliveries.Count == 0)
+        if (request.Deliveries.Count > 0)
         {
-            throw new InvalidOperationException("Wybrany przedmiot nie ma zdefiniowanych form realizacji.");
+            ValidateRequestedDeliveries(request, existingCourse, subjectDeliveries);
         }
-
-        ValidateRequestedDeliveries(request, existingCourse, subjectDeliveries);
 
         var courseCode = request.Code.Trim();
         var codeExists = await Context.Courses

@@ -16,14 +16,12 @@ import { createValidationResult } from "@/utils/validation";
 type CourseField =
   | "subjectId"
   | "semesterId"
-  | "mainLecturerId"
   | "code"
   | "price"
   | "capacity"
   | "status"
   | "startDate"
-  | "endDate"
-  | "deliveries";
+  | "endDate";
 
 export function createCourseDeliveryStateFromSubjectDelivery(
   delivery: SubjectDelivery,
@@ -95,7 +93,6 @@ export function toCourseFormState(course: Course): CourseFormState {
 export function getCourseValidationResult(formState: CourseFormState) {
   const parsedSubjectId = Number(formState.subjectId);
   const parsedSemesterId = Number(formState.semesterId);
-  const parsedMainLecturerId = formState.mainLecturerId ? Number(formState.mainLecturerId) : null;
   const parsedStatus = Number(formState.status);
   const parsedPrice = Number(formState.price);
   const parsedCapacity = Number(formState.capacity);
@@ -107,23 +104,9 @@ export function getCourseValidationResult(formState: CourseFormState) {
   const parsedEnrollmentEndAt = formState.enrollmentEndAt
     ? new Date(formState.enrollmentEndAt)
     : null;
-  const deliveries = parseCourseDeliveries(formState.deliveries);
-  const selectedSubjectDeliveryIds = new Set<number>();
-  const hasDuplicateDeliveries = deliveries.some((delivery) => {
-    if (selectedSubjectDeliveryIds.has(delivery.subjectDeliveryId)) {
-      return true;
-    }
-
-    selectedSubjectDeliveryIds.add(delivery.subjectDeliveryId);
-    return false;
-  });
 
   const subjectInvalid = Number.isNaN(parsedSubjectId) || parsedSubjectId <= 0;
   const semesterInvalid = Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0;
-  const mainLecturerInvalid =
-    parsedMainLecturerId === null ||
-    Number.isNaN(parsedMainLecturerId) ||
-    parsedMainLecturerId <= 0;
   const codeMissing = !formState.code.trim();
   const statusInvalid = Number.isNaN(parsedStatus) || parsedStatus < 0;
   const priceInvalid = Number.isNaN(parsedPrice) || parsedPrice < 0;
@@ -140,46 +123,43 @@ export function getCourseValidationResult(formState: CourseFormState) {
       (!enrollmentStartInvalid &&
         parsedEnrollmentStartAt !== null &&
         parsedEnrollmentEndAt < parsedEnrollmentStartAt));
-  const deliveriesInvalid =
-    deliveries.length === 0 ||
-    deliveries.some(
-      (delivery) =>
-        Number.isNaN(delivery.subjectDeliveryId) ||
-        delivery.subjectDeliveryId <= 0 ||
-        delivery.lecturers.length === 0 ||
-        delivery.lecturers.some(
-          (lecturer) =>
-            Number.isNaN(lecturer.lecturerId) ||
-            lecturer.lecturerId <= 0
-        ) ||
-        new Set(delivery.lecturers.map((lecturer) => lecturer.lecturerId)).size !==
-          delivery.lecturers.length
-    ) ||
-    hasDuplicateDeliveries;
 
   return createValidationResult<CourseField>(
     [
       ["subjectId", subjectInvalid ? "Wybierz przedmiot." : null],
       ["semesterId", semesterInvalid ? "Wybierz semestr." : null],
-      ["mainLecturerId", mainLecturerInvalid ? "Wybierz prowadzacego glownego." : null],
       ["code", codeMissing ? "Uzupelnij kod kursu." : null],
       ["status", statusInvalid ? "Wybierz poprawny status kursu." : null],
       ["price", priceInvalid ? "Podaj poprawna cene." : null],
       ["capacity", capacityInvalid ? "Podaj poprawny limit miejsc." : null],
       ["startDate", startDateInvalid ? "Uzupelnij date rozpoczecia." : null],
       ["endDate", endDateInvalid ? "Uzupelnij poprawna date zakonczenia." : null],
-      [
-        "deliveries",
-        deliveriesInvalid
-          ? "Kazda forma realizacji musi miec przypisanego prowadzacego."
-          : null,
-      ],
     ],
     [
       ...(enrollmentStartInvalid ? ["Start zapisow"] : []),
       ...(enrollmentEndInvalid ? ["Koniec zapisow"] : []),
     ]
   );
+}
+
+export function getCourseDeliveryWarnings(formState: CourseFormState): string[] {
+  const warnings: string[] = [];
+
+  if (!formState.mainLecturerId) {
+    warnings.push("Opiekun kursu nie zostal przypisany.");
+  }
+
+  const hasDeliveriesWithoutLecturers = formState.deliveries.some(
+    (delivery) =>
+      delivery.lecturers.length === 0 ||
+      delivery.lecturers.every((lecturer) => !lecturer.lecturerId)
+  );
+
+  if (hasDeliveriesWithoutLecturers) {
+    warnings.push("Prowadzacy nie zostali uzupelnieni dla wszystkich form realizacji.");
+  }
+
+  return warnings;
 }
 
 export function getCourseValidationError(formState: CourseFormState) {

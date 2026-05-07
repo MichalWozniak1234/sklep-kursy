@@ -36,4 +36,13 @@ export const courseApi = {
   async deleteCourse(courseId: number): Promise<void> {
     await apiClient.delete(`/courses/${courseId}`);
   },
+
+  async checkCodeUnique(code: string, excludeId?: number | null): Promise<boolean> {
+    const params: Record<string, string> = { code };
+    if (excludeId) {
+      params.excludeId = excludeId.toString();
+    }
+    const response = await apiClient.get<{ isUnique: boolean }>("/courses/check-code", { params });
+    return response.data.isUnique;
+  },
 };
