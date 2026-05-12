@@ -18,6 +18,7 @@ import {
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
+import CourseGroupsPage from "./pages/CourseGroupsPage";
 import DeliveryModesPage from "./pages/DeliveryModesPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
@@ -28,6 +29,7 @@ import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import SemestersPage from "./pages/SemestersPage";
+import StudentGroupsPage from "./pages/StudentGroupsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
 import UsersPage from "./pages/UsersPage";
@@ -35,6 +37,8 @@ import UsersPage from "./pages/UsersPage";
 type ModulePageKey =
   | "subjects"
   | "courses"
+  | "student-groups"
+  | "course-groups"
   | "course-delivery-forms"
   | "delivery-modes"
   | "categories"
@@ -60,6 +64,14 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
+  },
+  "student-groups": {
+    label: "Grupy studentow",
+    render: () => <StudentGroupsPage />,
+  },
+  "course-groups": {
+    label: "Grupy kursow",
+    render: () => <CourseGroupsPage />,
   },
   "course-delivery-forms": {
     label: "Formy realizacji",
@@ -118,6 +130,8 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
 const adminModulePageKeys: ModulePageKey[] = [
   "subjects",
   "courses",
+  "student-groups",
+  "course-groups",
   "course-delivery-forms",
   "delivery-modes",
   "categories",
@@ -174,6 +188,8 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   if (
     (hash === "subjects" ||
       hash === "courses" ||
+      hash === "student-groups" ||
+      hash === "course-groups" ||
       hash === "course-delivery-forms" ||
       hash === "delivery-modes" ||
       hash === "categories" ||
@@ -357,7 +373,14 @@ export default function App() {
       });
     };
 
-    addGroup("program", "Program", ["subjects", "courses", "lecturers", "enrollments"]);
+    addGroup("program", "Program", [
+      "subjects",
+      "courses",
+      "student-groups",
+      "course-groups",
+      "lecturers",
+      "enrollments",
+    ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
     addGroup("settings", "Ustawienia", ["system-parameters"]);

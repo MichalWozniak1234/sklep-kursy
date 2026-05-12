@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
@@ -32,6 +33,32 @@ public class Program
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi();
+        builder.Services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new OpenApiInfo
+            {
+                Title = "Sklep.Intranet",
+                Version = "v1"
+            });
+
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "Wklej sam token JWT bez prefiksu Bearer."
+            });
+
+            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                {
+                    new OpenApiSecuritySchemeReference("Bearer", document, null),
+                    []
+                }
+            });
+        });
         builder.Services.Configure<RequestLocalizationOptions>(options =>
         {
             var supportedCultures = new[] { new CultureInfo("pl-PL") };
@@ -202,10 +229,11 @@ public class Program
         else
         {
             app.MapOpenApi();
+            app.UseSwagger();
 
             app.UseSwaggerUI(options =>
             {
-                options.SwaggerEndpoint("/openapi/v1.json", "Sklep.Intranet v1");
+                options.SwaggerEndpoint("/swagger/v1/swagger.json", "Sklep.Intranet v1");
             });
         }
     }

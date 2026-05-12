@@ -23,6 +23,7 @@ namespace Sklep.Data.Data.Sklep
                 context.Lecturers.Any() ||
                 context.Users.Any())
             {
+                InitializeScheduleGroupSeedData(context);
                 return;
             }
 
@@ -34,11 +35,14 @@ namespace Sklep.Data.Data.Sklep
             var subjects = BuildSubjects(categories, deliveryForms);
             var courses = BuildCourses(subjects, semesters, lecturers);
             var users = BuildUsers();
+            var studentGroups = BuildStudentGroups();
+            var studentGroupMembers = BuildStudentGroupMembers(studentGroups, users);
             var buyerProfiles = BuildBuyerProfiles(users);
             var addresses = BuildAddresses(users, buyerProfiles);
             var orders = BuildOrders(users, buyerProfiles, courses);
             var payments = BuildPayments(orders);
             var enrollments = BuildEnrollments(orders);
+            var courseGroups = BuildCourseGroups(courses, studentGroups, studentGroupMembers, enrollments);
             var courseMeetings = BuildCourseMeetings(courses);
 
             context.Categories.AddRange(categories);
@@ -49,14 +53,60 @@ namespace Sklep.Data.Data.Sklep
             context.Subjects.AddRange(subjects);
             context.Courses.AddRange(courses);
             context.Users.AddRange(users);
+            context.StudentGroups.AddRange(studentGroups);
+            context.StudentGroupMembers.AddRange(studentGroupMembers);
             context.BuyerProfiles.AddRange(buyerProfiles);
             context.Addresses.AddRange(addresses);
             context.Orders.AddRange(orders);
             context.Payments.AddRange(payments);
             context.Enrollments.AddRange(enrollments);
+            context.CourseGroups.AddRange(courseGroups);
             context.CourseMeetings.AddRange(courseMeetings);
 
             context.SaveChanges();
+        }
+
+        private static void InitializeScheduleGroupSeedData(SklepDbContext context)
+        {
+            if (!context.StudentGroups.Any())
+            {
+                var users = context.Users
+                    .OrderBy(user => user.UserName)
+                    .ToList();
+
+                if (users.Count > 0)
+                {
+                    var studentGroups = BuildStudentGroups();
+                    var studentGroupMembers = BuildStudentGroupMembers(studentGroups, users);
+
+                    context.StudentGroups.AddRange(studentGroups);
+                    context.StudentGroupMembers.AddRange(studentGroupMembers);
+                    context.SaveChanges();
+                }
+            }
+
+            if (!context.CourseGroups.Any())
+            {
+                var courses = context.Courses
+                    .OrderBy(course => course.Id)
+                    .ToList();
+                var studentGroups = context.StudentGroups
+                    .OrderBy(group => group.Id)
+                    .ToList();
+                var studentGroupMembers = context.StudentGroupMembers
+                    .OrderBy(member => member.Id)
+                    .ToList();
+                var enrollments = context.Enrollments
+                    .OrderBy(enrollment => enrollment.Id)
+                    .ToList();
+
+                if (courses.Count > 0 && studentGroups.Count > 0 && studentGroupMembers.Count > 0)
+                {
+                    var courseGroups = BuildCourseGroups(courses, studentGroups, studentGroupMembers, enrollments);
+                    context.CourseGroups.AddRange(courseGroups);
+                    context.SaveChanges();
+                }
+            }
         }
 
         private static List<Category> BuildCategories()
@@ -491,6 +541,91 @@ namespace Sklep.Data.Data.Sklep
                 .ToList();
         }
 
+        private static List<StudentGroup> BuildStudentGroups()
+        {
+            return new List<StudentGroup>
+            {
+                new()
+                {
+                    Code = "GRP-159-INF-STAC",
+                    Name = "Informatyka stacjonarnie GRP 159",
+                    IsActive = true,
+                    CurrentSemesterNumber = 1,
+                    Notes = "Grupa seed dla harmonogramu stacjonarnego.",
+                    CreateDatetimeAt = SeedTimestamp,
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Code = "GRP-160-INF-STAC",
+                    Name = "Informatyka stacjonarnie GRP 160",
+                    IsActive = true,
+                    CurrentSemesterNumber = 1,
+                    Notes = "Grupa seed dla harmonogramu stacjonarnego.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(1),
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Code = "GRP-201-INF-ONL",
+                    Name = "Informatyka online GRP 201",
+                    IsActive = true,
+                    CurrentSemesterNumber = 1,
+                    Notes = "Grupa seed dla harmonogramu online.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(2),
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Code = "GRP-202-INF-ONL",
+                    Name = "Informatyka online GRP 202",
+                    IsActive = true,
+                    CurrentSemesterNumber = 1,
+                    Notes = "Grupa seed dla harmonogramu online.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(3),
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Code = "GRP-301-DS-STAC",
+                    Name = "Data Science stacjonarnie GRP 301",
+                    IsActive = true,
+                    CurrentSemesterNumber = 3,
+                    Notes = "Grupa seed dla specjalizacji Data Science.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(4),
+                    IsDeleted = false
+                },
+                new()
+                {
+                    Code = "GRP-401-CYB-ONL",
+                    Name = "Cyberbezpieczenstwo online GRP 401",
+                    IsActive = true,
+                    CurrentSemesterNumber = 4,
+                    Notes = "Grupa seed dla specjalizacji Cyberbezpieczenstwo.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(5),
+                    IsDeleted = false
+                }
+            };
+        }
+
+        private static List<StudentGroupMember> BuildStudentGroupMembers(
+            IReadOnlyList<StudentGroup> studentGroups,
+            IReadOnlyList<User> users)
+        {
+            return users
+                .Select((user, index) => new StudentGroupMember
+                {
+                    StudentGroup = studentGroups[index % studentGroups.Count],
+                    User = user,
+                    IsActive = true,
+                    JoinedAt = SeedTimestamp.AddDays(-30 + index % 20),
+                    Notes = "Czlonek grupy seed.",
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(index),
+                    IsDeleted = false
+                })
+                .ToList();
+        }
+
         private static List<Address> BuildAddresses(
             IReadOnlyList<User> users,
             IReadOnlyList<BuyerProfile> buyerProfiles)
@@ -645,6 +780,72 @@ namespace Sklep.Data.Data.Sklep
                     }
 
                     return enrollment;
+                })
+                .ToList();
+        }
+
+        private static List<CourseGroup> BuildCourseGroups(
+            IReadOnlyList<Course> courses,
+            IReadOnlyList<StudentGroup> studentGroups,
+            IReadOnlyList<StudentGroupMember> studentGroupMembers,
+            IReadOnlyList<Enrollment> enrollments)
+        {
+            var activeCourses = courses
+                .Where(course => course.Status is not CourseStatus.Cancelled and not CourseStatus.Archived)
+                .Take(18)
+                .ToList();
+
+            return activeCourses
+                .Select((course, index) =>
+                {
+                    var primaryStudentGroup = studentGroups[index % studentGroups.Count];
+                    var secondaryStudentGroup = index % 4 == 0
+                        ? studentGroups[(index + 1) % studentGroups.Count]
+                        : null;
+                    var linkedStudentGroups = secondaryStudentGroup is null
+                        ? new[] { primaryStudentGroup }
+                        : new[] { primaryStudentGroup, secondaryStudentGroup };
+                    var users = studentGroupMembers
+                        .Where(member => linkedStudentGroups.Contains(member.StudentGroup!))
+                        .Select(member => member.User!)
+                        .Distinct()
+                        .Take(14)
+                        .ToList();
+
+                    var group = new CourseGroup
+                    {
+                        Course = course,
+                        Name = $"{course.Code} / {string.Join("+", linkedStudentGroups.Select(group => group.Code))}",
+                        IsActive = true,
+                        CreateDatetimeAt = SeedTimestamp.AddDays(index),
+                        IsDeleted = false
+                    };
+
+                    group.StudentGroups = linkedStudentGroups
+                        .Select((studentGroup, relationIndex) => new CourseGroupStudentGroup
+                        {
+                            CourseGroup = group,
+                            StudentGroup = studentGroup,
+                            CreateDatetimeAt = SeedTimestamp.AddDays(index).AddMinutes(relationIndex),
+                            IsDeleted = false
+                        })
+                        .ToList();
+
+                    group.Members = users
+                        .Select((user, memberIndex) => new CourseGroupMember
+                        {
+                            CourseGroup = group,
+                            User = user,
+                            Enrollment = enrollments.FirstOrDefault(enrollment =>
+                                enrollment.User == user && enrollment.Course == course),
+                            IsActive = true,
+                            ImportedFromStudentGroup = true,
+                            CreateDatetimeAt = SeedTimestamp.AddDays(index).AddMinutes(memberIndex + 5),
+                            IsDeleted = false
+                        })
+                        .ToList();
+
+                    return group;
                 })
                 .ToList();
         }

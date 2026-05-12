@@ -61,6 +61,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
+    public DbSet<StudentGroup> StudentGroups => Set<StudentGroup>();
+    public DbSet<StudentGroupMember> StudentGroupMembers => Set<StudentGroupMember>();
+    public DbSet<CourseGroup> CourseGroups => Set<CourseGroup>();
+    public DbSet<CourseGroupStudentGroup> CourseGroupStudentGroups => Set<CourseGroupStudentGroup>();
+    public DbSet<CourseGroupMember> CourseGroupMembers => Set<CourseGroupMember>();
     public DbSet<SystemParameter> SystemParameters => Set<SystemParameter>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
@@ -167,6 +172,18 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(parameter => parameter.Name)
             .HasMaxLength(256);
 
+        modelBuilder.Entity<StudentGroup>()
+            .Property(group => group.Code)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<StudentGroup>()
+            .Property(group => group.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<CourseGroup>()
+            .Property(group => group.Name)
+            .HasMaxLength(256);
+
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
@@ -205,6 +222,52 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasIndex(parameter => parameter.Key)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentGroup>()
+            .HasIndex(group => group.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseGroup>()
+            .HasIndex(group => new
+            {
+                group.CourseId,
+                group.Name
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentGroupMember>()
+            .HasIndex(member => new
+            {
+                member.StudentGroupId,
+                member.UserId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseGroupStudentGroup>()
+            .HasIndex(item => new
+            {
+                item.CourseGroupId,
+                item.StudentGroupId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasIndex(member => new
+            {
+                member.CourseGroupId,
+                member.UserId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasIndex(member => member.EnrollmentId)
+            .IsUnique()
+            .HasFilter("[EnrollmentId] IS NOT NULL AND [IsDeleted] = 0");
 
         modelBuilder.Entity<CourseDelivery>()
             .HasIndex(courseDelivery => new
@@ -412,6 +475,54 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(enrollment => enrollment.OrderItemId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<StudentGroupMember>()
+            .HasOne(member => member.StudentGroup)
+            .WithMany(group => group.Members)
+            .HasForeignKey(member => member.StudentGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudentGroupMember>()
+            .HasOne(member => member.User)
+            .WithMany(user => user.StudentGroupMembers)
+            .HasForeignKey(member => member.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroup>()
+            .HasOne(group => group.Course)
+            .WithMany(course => course.CourseGroups)
+            .HasForeignKey(group => group.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroupStudentGroup>()
+            .HasOne(item => item.CourseGroup)
+            .WithMany(group => group.StudentGroups)
+            .HasForeignKey(item => item.CourseGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroupStudentGroup>()
+            .HasOne(item => item.StudentGroup)
+            .WithMany(group => group.CourseGroups)
+            .HasForeignKey(item => item.StudentGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasOne(member => member.CourseGroup)
+            .WithMany(group => group.Members)
+            .HasForeignKey(member => member.CourseGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasOne(member => member.User)
+            .WithMany(user => user.CourseGroupMembers)
+            .HasForeignKey(member => member.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasOne(member => member.Enrollment)
+            .WithOne(enrollment => enrollment.CourseGroupMember)
+            .HasForeignKey<CourseGroupMember>(member => member.EnrollmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<AuditLog>()
             .Property(log => log.ActionType)
             .HasMaxLength(64);
@@ -496,6 +607,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Payment>(modelBuilder);
         ApplySoftDeleteQueryFilter<Semester>(modelBuilder);
         ApplySoftDeleteQueryFilter<SystemParameter>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudentGroup>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudentGroupMember>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseGroup>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseGroupStudentGroup>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseGroupMember>(modelBuilder);
         ApplySoftDeleteQueryFilter<Subject>(modelBuilder);
         ApplySoftDeleteQueryFilter<SubjectDelivery>(modelBuilder);
     }

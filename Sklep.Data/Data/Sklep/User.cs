@@ -11,6 +11,8 @@ public class User : IdentityUser<string>, IAuditableEntity
     public ICollection<Order> Orders { get; set; } = new List<Order>();
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     public ICollection<Address> Addresses { get; set; } = new List<Address>();
+    public ICollection<StudentGroupMember> StudentGroupMembers { get; set; } = new List<StudentGroupMember>();
+    public ICollection<CourseGroupMember> CourseGroupMembers { get; set; } = new List<CourseGroupMember>();
     public DateTime CreateDatetimeAt { get; set; } = DateTime.UtcNow;
     public string? CreatedByUserId { get; set; }
     public DateTime? EditDatetimeAt { get; set; }

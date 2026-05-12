@@ -22,6 +22,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
+        services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
         services.AddScoped<ILecturerRepository, LecturerRepository>();
@@ -31,6 +32,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<ISemesterRepository, SemesterRepository>();
         services.AddScoped<ISystemParameterRepository, SystemParameterRepository>();
+        services.AddScoped<IStudentGroupRepository, StudentGroupRepository>();
         services.AddScoped<ISubjectRepository, SubjectRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAuthService, AuthService>();
@@ -40,6 +42,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderItemService, OrderItemService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IEnrollmentService, EnrollmentService>();
+        services.AddScoped<ICourseGroupService, CourseGroupService>();
+        services.AddScoped<IStudentGroupService, StudentGroupService>();
         services.AddScoped<ISubjectService, SubjectService>();
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>

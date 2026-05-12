@@ -12,6 +12,7 @@ public class Enrollment : Rekord
     public Course? Course { get; set; }
     public int OrderItemId { get; set; }
     public OrderItem? OrderItem { get; set; }
+    public CourseGroupMember? CourseGroupMember { get; set; }
     public EnrollmentStatus Status { get; set; } = EnrollmentStatus.Active;
     public decimal ProgressPercentage { get; set; }
     public DateTime ActivatedAt { get; set; } = DateTime.UtcNow;

@@ -30,6 +30,7 @@ public class Course : Rekord
     public string DefaultDeliveryMode { get; set; } = string.Empty;
     public ICollection<CourseDelivery> Deliveries { get; set; } = new List<CourseDelivery>();
     public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
+    public ICollection<CourseGroup> CourseGroups { get; set; } = new List<CourseGroup>();
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
 }
