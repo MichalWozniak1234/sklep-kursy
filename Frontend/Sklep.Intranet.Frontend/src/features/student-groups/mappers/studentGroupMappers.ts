@@ -18,7 +18,8 @@ export function toStudentGroupFormState(group: StudentGroup | StudentGroupListIt
 }
 
 export function toCreateStudentGroupRequest(
-  formState: StudentGroupFormState
+  formState: StudentGroupFormState,
+  memberStudentProfileIds: number[] = []
 ): CreateStudentGroupRequest {
   return {
     code: formState.code.trim(),
@@ -28,11 +29,14 @@ export function toCreateStudentGroupRequest(
       ? Number(formState.currentSemesterNumber)
       : null,
     notes: formState.notes.trim(),
+    memberStudentProfileIds,
+    memberUserIds: [],
   };
 }
 
 export function toUpdateStudentGroupRequest(
-  formState: StudentGroupFormState
+  formState: StudentGroupFormState,
+  memberStudentProfileIds: number[] = []
 ): UpdateStudentGroupRequest {
   if (formState.id === null) {
     throw new Error("Missing student group id.");
@@ -40,7 +44,7 @@ export function toUpdateStudentGroupRequest(
 
   return {
     id: formState.id,
-    ...toCreateStudentGroupRequest(formState),
+    ...toCreateStudentGroupRequest(formState, memberStudentProfileIds),
   };
 }
 

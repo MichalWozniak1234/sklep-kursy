@@ -18,23 +18,45 @@ export function toCourseGroupFormState(group: CourseGroup | CourseGroupListItem)
   };
 }
 
-export function toCreateCourseGroupRequest(formState: CourseGroupFormState): CreateCourseGroupRequest {
+export function toCreateCourseGroupRequest(
+  formState: CourseGroupFormState,
+  memberStudentProfileIds: number[] = [],
+  memberUserIds: string[] = [],
+  excludedStudentGroupMemberStudentProfileIds: number[] = [],
+  excludedStudentGroupMemberUserIds: string[] = []
+): CreateCourseGroupRequest {
   return {
     courseId: Number(formState.courseId),
     name: formState.name.trim(),
     isActive: formState.isActive === "true",
     studentGroupIds: formState.studentGroupIds.map(Number),
+    memberStudentProfileIds,
+    memberUserIds,
+    excludedStudentGroupMemberStudentProfileIds,
+    excludedStudentGroupMemberUserIds,
   };
 }
 
-export function toUpdateCourseGroupRequest(formState: CourseGroupFormState): UpdateCourseGroupRequest {
+export function toUpdateCourseGroupRequest(
+  formState: CourseGroupFormState,
+  memberStudentProfileIds: number[] = [],
+  memberUserIds: string[] = [],
+  excludedStudentGroupMemberStudentProfileIds: number[] = [],
+  excludedStudentGroupMemberUserIds: string[] = []
+): UpdateCourseGroupRequest {
   if (formState.id === null) {
     throw new Error("Missing course group id.");
   }
 
   return {
     id: formState.id,
-    ...toCreateCourseGroupRequest(formState),
+    ...toCreateCourseGroupRequest(
+      formState,
+      memberStudentProfileIds,
+      memberUserIds,
+      excludedStudentGroupMemberStudentProfileIds,
+      excludedStudentGroupMemberUserIds
+    ),
   };
 }
 

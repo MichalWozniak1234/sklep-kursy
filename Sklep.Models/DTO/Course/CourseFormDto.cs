@@ -16,7 +16,8 @@ namespace Sklep.Models.DTO.Course
         public int Capacity { get; set; }
         public DateTime? EnrollmentStartAt { get; set; }
         public DateTime? EnrollmentEndAt { get; set; }
-        public string DefaultDeliveryMode { get; set; } = string.Empty;
+        public int? DefaultDeliveryModeId { get; set; }
+        public string DefaultDeliveryModeName { get; set; } = string.Empty;
         public string DefaultLocation { get; set; } = string.Empty;
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }

@@ -460,9 +460,8 @@ namespace Sklep.Data.Migrations
                     b.Property<string>("CreatedByUserId")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("DefaultDeliveryMode")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("DefaultDeliveryModeId")
+                        .HasColumnType("int");
 
                     b.Property<string>("DefaultLocation")
                         .IsRequired()
@@ -534,6 +533,8 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("DefaultDeliveryModeId");
 
                     b.HasIndex("MainLecturerId");
 
@@ -777,6 +778,12 @@ namespace Sklep.Data.Migrations
                     b.Property<int?>("EnrollmentId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("ExcludedFromEnrollmentSync")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ExcludedFromStudentGroupSync")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("ImportedFromStudentGroup")
                         .HasColumnType("bit");
 
@@ -785,6 +792,12 @@ namespace Sklep.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StudentProfileId")
+                        .HasColumnType("int");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -796,11 +809,17 @@ namespace Sklep.Data.Migrations
                         .IsUnique()
                         .HasFilter("[EnrollmentId] IS NOT NULL AND [IsDeleted] = 0");
 
+                    b.HasIndex("StudentProfileId");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("CourseGroupId", "StudentProfileId")
+                        .IsUnique()
+                        .HasFilter("[StudentProfileId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("CourseGroupId", "UserId")
                         .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasFilter("[UserId] IS NOT NULL AND [UserId] <> '' AND [StudentProfileId] IS NULL AND [IsDeleted] = 0");
 
                     b.ToTable("CourseGroupMembers");
                 });
@@ -881,9 +900,8 @@ namespace Sklep.Data.Migrations
                     b.Property<string>("DeletedByUserId")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("DeliveryMode")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("DeliveryModeId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("EditDatetimeAt")
                         .HasColumnType("datetime2");
@@ -929,6 +947,8 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("CourseDeliveryId");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("DeliveryModeId");
 
                     b.HasIndex("LecturerId");
 
@@ -1598,19 +1618,120 @@ namespace Sklep.Data.Migrations
                     b.Property<int>("StudentGroupId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("StudentProfileId")
+                        .HasColumnType("int");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StudentProfileId");
+
                     b.HasIndex("UserId");
 
-                    b.HasIndex("StudentGroupId", "UserId")
+                    b.HasIndex("StudentGroupId", "StudentProfileId")
+                        .IsUnique()
+                        .HasFilter("[StudentProfileId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("StudentGroupMembers");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.StudentProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ContactPhoneNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CurrentSemesterNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("MiddleName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Pesel")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("StudyMode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentNumber")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("StudentGroupMembers");
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("LastName", "FirstName");
+
+                    b.ToTable("StudentProfiles");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Subject", b =>
@@ -1945,6 +2066,11 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Course", b =>
                 {
+                    b.HasOne("Sklep.Data.Data.Sklep.DeliveryMode", "DefaultDeliveryMode")
+                        .WithMany("DefaultCourses")
+                        .HasForeignKey("DefaultDeliveryModeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "MainLecturer")
                         .WithMany()
                         .HasForeignKey("MainLecturerId")
@@ -1961,6 +2087,8 @@ namespace Sklep.Data.Migrations
                         .HasForeignKey("SubjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("DefaultDeliveryMode");
 
                     b.Navigation("MainLecturer");
 
@@ -2039,6 +2167,11 @@ namespace Sklep.Data.Migrations
                         .HasForeignKey("Sklep.Data.Data.Sklep.CourseGroupMember", "EnrollmentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Sklep.Data.Data.Sklep.StudentProfile", "StudentProfile")
+                        .WithMany("CourseGroupMembers")
+                        .HasForeignKey("StudentProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.User", "User")
                         .WithMany("CourseGroupMembers")
                         .HasForeignKey("UserId")
@@ -2048,6 +2181,8 @@ namespace Sklep.Data.Migrations
                     b.Navigation("CourseGroup");
 
                     b.Navigation("Enrollment");
+
+                    b.Navigation("StudentProfile");
 
                     b.Navigation("User");
                 });
@@ -2084,6 +2219,11 @@ namespace Sklep.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Sklep.Data.Data.Sklep.DeliveryMode", "DeliveryMode")
+                        .WithMany("Meetings")
+                        .HasForeignKey("DeliveryModeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "Lecturer")
                         .WithMany("CourseMeetings")
                         .HasForeignKey("LecturerId")
@@ -2098,6 +2238,8 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("CourseDelivery");
+
+                    b.Navigation("DeliveryMode");
 
                     b.Navigation("Lecturer");
 
@@ -2213,6 +2355,11 @@ namespace Sklep.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Sklep.Data.Data.Sklep.StudentProfile", "StudentProfile")
+                        .WithMany("StudentGroupMembers")
+                        .HasForeignKey("StudentProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.User", "User")
                         .WithMany("StudentGroupMembers")
                         .HasForeignKey("UserId")
@@ -2220,6 +2367,19 @@ namespace Sklep.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("StudentGroup");
+
+                    b.Navigation("StudentProfile");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.StudentProfile", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.User", "User")
+                        .WithOne("StudentProfile")
+                        .HasForeignKey("Sklep.Data.Data.Sklep.StudentProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
@@ -2303,6 +2463,13 @@ namespace Sklep.Data.Migrations
                     b.Navigation("RescheduledMeetings");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.DeliveryMode", b =>
+                {
+                    b.Navigation("DefaultCourses");
+
+                    b.Navigation("Meetings");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
                 {
                     b.Navigation("CourseGroupMember");
@@ -2344,6 +2511,13 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Members");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.StudentProfile", b =>
+                {
+                    b.Navigation("CourseGroupMembers");
+
+                    b.Navigation("StudentGroupMembers");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Subject", b =>
                 {
                     b.Navigation("Courses");
@@ -2369,6 +2543,8 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Orders");
 
                     b.Navigation("StudentGroupMembers");
+
+                    b.Navigation("StudentProfile");
                 });
 #pragma warning restore 612, 618
         }

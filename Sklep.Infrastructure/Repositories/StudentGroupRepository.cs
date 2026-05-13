@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.StudentGroups;
@@ -60,24 +61,26 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         return await Context.StudentGroupMembers
             .AsNoTracking()
             .Where(member => member.StudentGroupId == studentGroupId)
-            .OrderBy(member => member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
-                ? member.User.BuyerProfile.LastName
+            .OrderBy(member => member.StudentProfile != null
+                ? member.StudentProfile.LastName
                 : member.User!.UserName)
-            .ThenBy(member => member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
-                ? member.User.BuyerProfile.FirstName
+            .ThenBy(member => member.StudentProfile != null
+                ? member.StudentProfile.FirstName
                 : member.User!.Email)
             .Select(member => new StudentGroupMemberListItemDto
             {
                 Id = member.Id,
                 StudentGroupId = member.StudentGroupId,
                 StudentGroupCode = member.StudentGroup!.Code,
+                StudentProfileId = member.StudentProfileId,
+                StudentNumber = member.StudentProfile == null ? string.Empty : member.StudentProfile.StudentNumber,
                 UserId = member.UserId,
                 StudentFullName =
-                    member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
-                        ? member.User.BuyerProfile.FirstName + " " +
-                          (member.User.BuyerProfile.MiddleName == string.Empty ? string.Empty : member.User.BuyerProfile.MiddleName + " ") +
-                          member.User.BuyerProfile.LastName
-                        : member.User.UserName ?? string.Empty,
+                    member.StudentProfile != null
+                        ? member.StudentProfile.FirstName + " " +
+                          (member.StudentProfile.MiddleName == string.Empty ? string.Empty : member.StudentProfile.MiddleName + " ") +
+                          member.StudentProfile.LastName
+                        : member.User!.UserName ?? string.Empty,
                 StudentEmail = member.User!.Email ?? string.Empty,
                 IsActive = member.IsActive,
                 JoinedAt = member.JoinedAt,
@@ -89,25 +92,22 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
 
     public async Task<IList<StudentGroupMemberPickerDto>> GetStudentGroupMemberPickerItemsAsync(int studentGroupId)
     {
-        return await Context.Users
+        return await Context.StudentProfiles
             .AsNoTracking()
-            .OrderBy(user => user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
-                ? user.BuyerProfile.LastName
-                : user.UserName)
-            .ThenBy(user => user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
-                ? user.BuyerProfile.FirstName
-                : user.Email)
-            .Select(user => new StudentGroupMemberPickerDto
+            .Where(student => student.User != null && student.User.IsActive)
+            .OrderBy(student => student.LastName)
+            .ThenBy(student => student.FirstName)
+            .Select(student => new StudentGroupMemberPickerDto
             {
-                UserId = user.Id,
+                StudentProfileId = student.Id,
+                UserId = student.UserId,
+                StudentNumber = student.StudentNumber,
                 StudentFullName =
-                    user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
-                        ? user.BuyerProfile.FirstName + " " +
-                          (user.BuyerProfile.MiddleName == string.Empty ? string.Empty : user.BuyerProfile.MiddleName + " ") +
-                          user.BuyerProfile.LastName
-                        : user.UserName ?? string.Empty,
-                StudentEmail = user.Email ?? string.Empty,
-                IsAlreadyInGroup = user.StudentGroupMembers.Any(member =>
+                    student.FirstName + " " +
+                    (student.MiddleName == string.Empty ? string.Empty : student.MiddleName + " ") +
+                    student.LastName,
+                StudentEmail = student.User!.Email ?? student.ContactEmail,
+                IsAlreadyInGroup = student.StudentGroupMembers.Any(member =>
                     member.StudentGroupId == studentGroupId && !member.IsDeleted && member.IsActive)
             })
             .ToListAsync();
@@ -133,6 +133,8 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         };
 
         Context.StudentGroups.Add(group);
+        await Context.SaveChangesAsync();
+        await SyncStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
         await Context.SaveChangesAsync();
 
         return await GetStudentGroupFormByIdAsync(group.Id)
@@ -163,13 +165,14 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         group.CurrentSemesterNumber = request.CurrentSemesterNumber;
         group.Notes = request.Notes.Trim();
 
+        await SyncStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
         await Context.SaveChangesAsync();
         return await GetStudentGroupFormByIdAsync(group.Id);
     }
 
     public async Task<StudentGroupMemberListItemDto?> AddStudentGroupMemberAsync(int studentGroupId, AddStudentGroupMemberRequest request)
     {
-        var userId = NormalizeRequired(request.UserId, "Uzytkownik jest wymagany.");
+        var student = await GetStudentForMember(request.StudentProfileId, request.UserId);
 
         var groupExists = await Context.StudentGroups.AnyAsync(group => group.Id == studentGroupId);
         if (!groupExists)
@@ -177,30 +180,26 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             return null;
         }
 
-        var userExists = await Context.Users.AnyAsync(user => user.Id == userId);
-        if (!userExists)
-        {
-            throw new InvalidOperationException("Wybrany uzytkownik nie istnieje.");
-        }
-
         var memberExists = await Context.StudentGroupMembers
-            .AnyAsync(member => member.StudentGroupId == studentGroupId && member.UserId == userId);
+            .AnyAsync(member => member.StudentGroupId == studentGroupId &&
+                                member.StudentProfileId == student.StudentProfileId);
         if (memberExists)
         {
-            throw new InvalidOperationException("Uzytkownik jest juz przypisany do tej grupy studentow.");
+            throw new InvalidOperationException("Student jest juz przypisany do tej grupy studentow.");
         }
 
         var member = new StudentGroupMember
         {
             StudentGroupId = studentGroupId,
-            UserId = userId,
+            StudentProfileId = student.StudentProfileId,
+            UserId = student.UserId,
             IsActive = true,
             JoinedAt = request.JoinedAt ?? DateTime.UtcNow,
             Notes = request.Notes.Trim()
         };
 
         Context.StudentGroupMembers.Add(member);
-        await AddUserToLinkedCourseGroups(studentGroupId, userId);
+        await AddStudentToLinkedCourseGroups(studentGroupId, student.StudentProfileId, student.UserId);
         await Context.SaveChangesAsync();
 
         return (await GetStudentGroupMembersAsync(studentGroupId))
@@ -271,7 +270,7 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         return normalized;
     }
 
-    private async Task AddUserToLinkedCourseGroups(int studentGroupId, string userId)
+    private async Task AddStudentToLinkedCourseGroups(int studentGroupId, int studentProfileId, string userId)
     {
         var linkedCourseGroups = await Context.CourseGroupStudentGroups
             .AsNoTracking()
@@ -293,7 +292,7 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             .ToList();
 
         var existingCourseGroupIds = await Context.CourseGroupMembers
-            .Where(member => member.UserId == userId && courseGroupIds.Contains(member.CourseGroupId))
+            .Where(member => member.StudentProfileId == studentProfileId && courseGroupIds.Contains(member.CourseGroupId))
             .Select(member => member.CourseGroupId)
             .ToListAsync();
 
@@ -322,11 +321,140 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             Context.CourseGroupMembers.Add(new CourseGroupMember
             {
                 CourseGroupId = link.CourseGroupId,
+                StudentProfileId = studentProfileId,
                 UserId = userId,
                 EnrollmentId = enrollments.GetValueOrDefault(link.CourseId),
                 IsActive = true,
-                ImportedFromStudentGroup = true
+                ImportedFromStudentGroup = true,
+                ExcludedFromStudentGroupSync = false,
+                ExcludedFromEnrollmentSync = false,
+                Source = CourseGroupMemberSource.StudentGroup
             });
         }
+    }
+
+    private async Task SyncStudentGroupMembers(
+        int studentGroupId,
+        IEnumerable<int> memberStudentProfileIds,
+        IEnumerable<string> memberUserIds)
+    {
+        var requestedStudentProfileIds = memberStudentProfileIds
+            .Where(studentProfileId => studentProfileId > 0)
+            .Distinct()
+            .ToList();
+
+        var requestedUserIds = memberUserIds
+            .Where(userId => !string.IsNullOrWhiteSpace(userId))
+            .Select(userId => userId.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (requestedUserIds.Count > 0)
+        {
+            var profileIdsFromUsers = await Context.StudentProfiles
+                .Where(student => requestedUserIds.Contains(student.UserId))
+                .Select(student => student.Id)
+                .ToListAsync();
+
+            var missingUserIds = requestedUserIds
+                .Except(await Context.StudentProfiles
+                    .Where(student => requestedUserIds.Contains(student.UserId))
+                    .Select(student => student.UserId)
+                    .ToListAsync(), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (missingUserIds.Count > 0)
+            {
+                throw new InvalidOperationException($"Nie istnieja profile studentow dla uzytkownikow: {string.Join(", ", missingUserIds)}.");
+            }
+
+            requestedStudentProfileIds.AddRange(profileIdsFromUsers);
+        }
+
+        requestedStudentProfileIds = requestedStudentProfileIds.Distinct().ToList();
+        var students = await Context.StudentProfiles
+            .Where(student => requestedStudentProfileIds.Contains(student.Id))
+            .Select(student => new
+            {
+                StudentProfileId = student.Id,
+                student.UserId
+            })
+            .ToListAsync();
+
+        var missingStudentProfileIds = requestedStudentProfileIds
+            .Except(students.Select(student => student.StudentProfileId))
+            .ToList();
+        if (missingStudentProfileIds.Count > 0)
+        {
+            throw new InvalidOperationException($"Nie istnieja profile studentow: {string.Join(", ", missingStudentProfileIds)}.");
+        }
+
+        var requestedSet = requestedStudentProfileIds.ToHashSet();
+        var currentMembers = await Context.StudentGroupMembers
+            .Where(member => member.StudentGroupId == studentGroupId)
+            .ToListAsync();
+
+        foreach (var member in currentMembers.Where(member =>
+                     !member.StudentProfileId.HasValue || !requestedSet.Contains(member.StudentProfileId.Value)))
+        {
+            member.IsActive = false;
+            member.LeftAt ??= DateTime.UtcNow;
+            member.IsDeleted = true;
+        }
+
+        var currentStudentProfileIdSet = currentMembers
+            .Where(member => !member.IsDeleted)
+            .Select(member => member.StudentProfileId)
+            .Where(studentProfileId => studentProfileId.HasValue)
+            .Select(studentProfileId => studentProfileId!.Value)
+            .ToHashSet();
+
+        foreach (var student in students.Where(student => !currentStudentProfileIdSet.Contains(student.StudentProfileId)))
+        {
+            Context.StudentGroupMembers.Add(new StudentGroupMember
+            {
+                StudentGroupId = studentGroupId,
+                StudentProfileId = student.StudentProfileId,
+                UserId = student.UserId,
+                IsActive = true,
+                JoinedAt = DateTime.UtcNow,
+                Notes = string.Empty
+            });
+
+            await AddStudentToLinkedCourseGroups(studentGroupId, student.StudentProfileId, student.UserId);
+        }
+    }
+
+    private async Task<(int StudentProfileId, string UserId)> GetStudentForMember(int? studentProfileId, string userId)
+    {
+        var query = Context.StudentProfiles.AsNoTracking();
+
+        if (studentProfileId.HasValue && studentProfileId.Value > 0)
+        {
+            var student = await query
+                .Where(item => item.Id == studentProfileId.Value)
+                .Select(item => new { item.Id, item.UserId })
+                .FirstOrDefaultAsync();
+
+            if (student is null)
+            {
+                throw new InvalidOperationException("Wybrany student nie istnieje.");
+            }
+
+            return (student.Id, student.UserId);
+        }
+
+        var normalizedUserId = NormalizeRequired(userId, "Student jest wymagany.");
+        var studentByUser = await query
+            .Where(item => item.UserId == normalizedUserId)
+            .Select(item => new { item.Id, item.UserId })
+            .FirstOrDefaultAsync();
+
+        if (studentByUser is null)
+        {
+            throw new InvalidOperationException("Wybrany uzytkownik nie ma profilu studenta.");
+        }
+
+        return (studentByUser.Id, studentByUser.UserId);
     }
 }

@@ -7,4 +7,6 @@ public class CreateStudentGroupRequest
     public bool IsActive { get; set; } = true;
     public int? CurrentSemesterNumber { get; set; }
     public string Notes { get; set; } = string.Empty;
+    public IList<int> MemberStudentProfileIds { get; set; } = new List<int>();
+    public IList<string> MemberUserIds { get; set; } = new List<string>();
 }

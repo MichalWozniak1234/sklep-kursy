@@ -30,7 +30,7 @@ export const emptyStudentGroupFormState: StudentGroupFormState = {
   code: "",
   name: "",
   isActive: "true",
-  currentSemesterNumber: "",
+  currentSemesterNumber: "1",
   notes: "",
 };
 

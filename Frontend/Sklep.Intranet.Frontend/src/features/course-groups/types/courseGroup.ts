@@ -10,13 +10,18 @@ export interface CourseGroupMemberListItem {
   id: number;
   courseGroupId: number;
   courseGroupName: string;
+  studentProfileId: number | null;
+  studentNumber: string;
   userId: string;
   studentFullName: string;
   studentEmail: string;
   enrollmentId: number | null;
   hasEnrollment: boolean;
   isActive: boolean;
+  source: number;
   importedFromStudentGroup: boolean;
+  excludedFromStudentGroupSync: boolean;
+  sourceLabel: string;
 }
 
 export interface CourseGroupListItem {
@@ -43,12 +48,15 @@ export interface CourseGroup {
 }
 
 export interface CourseGroupMemberPickerItem {
+  studentProfileId: number | null;
   userId: string;
+  studentNumber: string;
   studentFullName: string;
   studentEmail: string;
   enrollmentId: number | null;
   hasEnrollmentForCourse: boolean;
   isAlreadyInCourseGroup: boolean;
+  source: string;
 }
 
 export interface CreateCourseGroupRequest {
@@ -56,6 +64,10 @@ export interface CreateCourseGroupRequest {
   name: string;
   isActive: boolean;
   studentGroupIds: number[];
+  memberStudentProfileIds: number[];
+  memberUserIds: string[];
+  excludedStudentGroupMemberStudentProfileIds: number[];
+  excludedStudentGroupMemberUserIds: string[];
 }
 
 export interface UpdateCourseGroupRequest extends CreateCourseGroupRequest {
@@ -63,6 +75,7 @@ export interface UpdateCourseGroupRequest extends CreateCourseGroupRequest {
 }
 
 export interface AddCourseGroupMemberRequest {
+  studentProfileId: number | null;
   userId: string;
   enrollmentId: number | null;
   importedFromStudentGroup: boolean;

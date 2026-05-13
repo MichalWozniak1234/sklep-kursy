@@ -6,4 +6,6 @@ public class DeliveryMode : Rekord
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public ICollection<Course> DefaultCourses { get; set; } = new List<Course>();
+    public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
 }

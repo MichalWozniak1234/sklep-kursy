@@ -8,8 +8,8 @@ import {
   toUpdateStudentGroupRequest,
 } from "@/features/student-groups/mappers/studentGroupMappers";
 import type {
-  StudentGroup,
   StudentGroupListItem,
+  StudentGroupMemberListItem,
   StudentGroupMemberPickerItem,
 } from "@/features/student-groups/types/studentGroup";
 import {
@@ -39,9 +39,9 @@ const comparators: Record<
 
 export function useStudentGroupsPage() {
   const [groups, setGroups] = useState<StudentGroupListItem[]>([]);
-  const [selectedGroupDetails, setSelectedGroupDetails] = useState<StudentGroup | null>(null);
+  const [editedMembers, setEditedMembers] = useState<StudentGroupMemberListItem[]>([]);
   const [memberPickerItems, setMemberPickerItems] = useState<StudentGroupMemberPickerItem[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedStudentProfileId, setSelectedStudentProfileId] = useState<number | null>(null);
   const [searchText, setSearchText] = useState(initialStudentGroupFiltersState.searchText);
   const [activeFilter, setActiveFilter] = useState(initialStudentGroupFiltersState.activeFilter);
   const [isLoading, setIsLoading] = useState(false);
@@ -58,7 +58,6 @@ export function useStudentGroupsPage() {
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<StudentGroupListItem, StudentGroupFormState, number>({
     emptyFormState: emptyStudentGroupFormState,
     getId: (group) => group.id,
@@ -102,7 +101,6 @@ export function useStudentGroupsPage() {
     try {
       const data = await studentGroupApi.getStudentGroupList();
       setGroups(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading student groups:", error);
@@ -111,14 +109,14 @@ export function useStudentGroupsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadGroupDetails = useCallback(async (groupId: number) => {
     const details = await studentGroupApi.getStudentGroupFormById(groupId);
     const picker = await studentGroupApi.getMemberPickerItems(groupId);
-    setSelectedGroupDetails(details);
+    setEditedMembers(details.members);
     setMemberPickerItems(picker);
-    setSelectedUserId("");
+    setSelectedStudentProfileId(null);
     setFormState(toStudentGroupFormState(details));
     return details;
   }, [setFormState]);
@@ -143,16 +141,23 @@ export function useStudentGroupsPage() {
 
   const handleCreate = useCallback(() => {
     setValidationErrors({});
-    setSelectedGroupDetails(null);
-    setMemberPickerItems([]);
-    setSelectedUserId("");
+    setEditedMembers([]);
+    setSelectedStudentProfileId(null);
     resetSelection(true);
+    void studentGroupApi.getMemberPickerItems(0).then(setMemberPickerItems).catch((error) => {
+      console.error("Error while loading student group member picker:", error);
+      setErrorMessage("Nie udalo sie pobrac listy uzytkownikow.");
+    });
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    restoreFormState(groups);
-  }, [groups, restoreFormState]);
+    const restored = restoreFormState(groups);
+
+    if (restored) {
+      void loadGroupDetails(restored.id);
+    }
+  }, [groups, loadGroupDetails, restoreFormState]);
 
   const handleSelectGroup = useCallback(
     async (group: StudentGroupListItem) => {
@@ -180,8 +185,24 @@ export function useStudentGroupsPage() {
 
     const saveResult = await executeCrudActionWithResult({
       action: isCreatingNow
-        ? async () => studentGroupApi.createStudentGroup(toCreateStudentGroupRequest(formState))
-        : async () => studentGroupApi.updateStudentGroup(toUpdateStudentGroupRequest(formState)),
+        ? async () =>
+            studentGroupApi.createStudentGroup(
+              toCreateStudentGroupRequest(
+                formState,
+                editedMembers
+                  .map((member) => member.studentProfileId)
+                  .filter((studentProfileId): studentProfileId is number => studentProfileId !== null)
+              )
+            )
+        : async () =>
+            studentGroupApi.updateStudentGroup(
+              toUpdateStudentGroupRequest(
+                formState,
+                editedMembers
+                  .map((member) => member.studentProfileId)
+                  .filter((studentProfileId): studentProfileId is number => studentProfileId !== null)
+              )
+            ),
       errorMessage: "Nie udalo sie zapisac grupy studentow.",
       getErrorMessage: (error) =>
         getStudentGroupsApiErrorMessage(error, "Nie udalo sie zapisac grupy studentow."),
@@ -195,7 +216,6 @@ export function useStudentGroupsPage() {
 
     const saved = saveResult.data;
     setValidationErrors({});
-    setSelectedGroupDetails(saved);
     setGroups((current) => {
       const item: StudentGroupListItem = {
         id: saved.id,
@@ -226,7 +246,7 @@ export function useStudentGroupsPage() {
       setSort("id", "desc");
       setTableResetToFirstPageKey((current) => current + 1);
     }
-  }, [executeCrudActionWithResult, formState, loadGroupDetails, selectEntity, setSort]);
+  }, [editedMembers, executeCrudActionWithResult, formState, loadGroupDetails, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -247,62 +267,49 @@ export function useStudentGroupsPage() {
     });
 
     if (wasDeleted) {
-      setSelectedGroupDetails(null);
+      setEditedMembers([]);
       resetSelection();
       await loadGroups();
     }
   }, [executeCrudAction, formState.id, loadGroups, resetSelection]);
 
   const handleAddMember = useCallback(
-    async (userId: string) => {
-      if (formState.id === null || !userId) {
+    (studentProfileId: number) => {
+      if (!studentProfileId || editedMembers.some((member) => member.studentProfileId === studentProfileId)) {
         return;
       }
 
-      const wasAdded = await executeCrudAction({
-        action: async () => {
-          await studentGroupApi.addMember(formState.id!, {
-            userId,
-            joinedAt: null,
-            notes: "",
-          });
-        },
-        errorMessage: "Nie udalo sie dodac czlonka grupy.",
-        getErrorMessage: (error) =>
-          getStudentGroupsApiErrorMessage(error, "Nie udalo sie dodac czlonka grupy."),
-        logLabel: "adding student group member",
-        successMessage: "dodano czlonka grupy",
-      });
-
-      if (wasAdded) {
-        await loadGroupDetails(formState.id);
-        await loadGroups();
+      const pickerItem = memberPickerItems.find((item) => item.studentProfileId === studentProfileId);
+      if (!pickerItem) {
+        return;
       }
+
+      setEditedMembers((current) => [
+        ...current,
+        {
+          id: -Date.now(),
+          studentGroupId: formState.id ?? 0,
+          studentGroupCode: formState.code,
+          studentProfileId: pickerItem.studentProfileId,
+          studentNumber: pickerItem.studentNumber,
+          userId: pickerItem.userId,
+          studentFullName: pickerItem.studentFullName,
+          studentEmail: pickerItem.studentEmail,
+          isActive: true,
+          joinedAt: new Date().toISOString(),
+          leftAt: null,
+          notes: "",
+        },
+      ]);
     },
-    [executeCrudAction, formState.id, loadGroupDetails, loadGroups]
+    [editedMembers, formState.code, formState.id, memberPickerItems]
   );
 
   const handleDeleteMember = useCallback(
-    async (memberId: number) => {
-      if (formState.id === null) {
-        return;
-      }
-
-      const wasDeleted = await executeCrudAction({
-        action: async () => studentGroupApi.deleteMember(formState.id!, memberId),
-        errorMessage: "Nie udalo sie usunac czlonka grupy.",
-        getErrorMessage: (error) =>
-          getStudentGroupsApiErrorMessage(error, "Nie udalo sie usunac czlonka grupy."),
-        logLabel: "deleting student group member",
-        successMessage: "usunieto czlonka grupy",
-      });
-
-      if (wasDeleted) {
-        await loadGroupDetails(formState.id);
-        await loadGroups();
-      }
+    (memberId: number) => {
+      setEditedMembers((current) => current.filter((member) => member.id !== memberId));
     },
-    [executeCrudAction, formState.id, loadGroupDetails, loadGroups]
+    []
   );
 
   return {
@@ -322,14 +329,14 @@ export function useStudentGroupsPage() {
     isSaving,
     loadGroups,
     memberPickerItems,
-    members: selectedGroupDetails?.members ?? [],
+    members: editedMembers,
     onSelectGroup: handleSelectGroup,
     searchText,
     selectedGroupId: selectedId,
-    selectedUserId,
+    selectedStudentProfileId,
     setActiveFilter,
     setSearchText,
-    setSelectedUserId,
+    setSelectedStudentProfileId,
     sortDirection,
     sortKey,
     successMessage,

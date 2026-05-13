@@ -8,7 +8,7 @@ public interface ICourseGroupService
     Task<IList<CourseGroupListItemDto>> GetCourseGroupList(int? courseId = null);
     Task<CourseGroupFormDto?> GetCourseGroupForm(int id);
     Task<IList<CourseGroupMemberListItemDto>> GetCourseGroupMembers(int courseGroupId);
-    Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(int courseGroupId);
+    Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(int courseGroupId, int? courseId = null);
     Task<CourseGroupFormDto> CreateCourseGroup(CreateCourseGroupRequest request);
     Task<CourseGroupFormDto?> UpdateCourseGroup(UpdateCourseGroupRequest request);
     Task<CourseGroupMemberListItemDto?> AddCourseGroupMember(int courseGroupId, AddCourseGroupMemberRequest request);

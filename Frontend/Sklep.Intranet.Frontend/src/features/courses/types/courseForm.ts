@@ -39,7 +39,8 @@ export interface CourseFormState {
   isSubsidized: string;
   totalDurationHours: string;
   defaultLocation: string;
-  defaultDeliveryMode: string;
+  defaultDeliveryModeId: string;
+  defaultDeliveryModeName: string;
   deliveries: CourseDeliveryFormState[];
   subjectDisplayName: string;
   semesterName: string;
@@ -112,7 +113,8 @@ export const emptyCourseFormState: CourseFormState = {
   isSubsidized: "false",
   totalDurationHours: "0",
   defaultLocation: "",
-  defaultDeliveryMode: "",
+  defaultDeliveryModeId: "",
+  defaultDeliveryModeName: "",
   deliveries: [],
   subjectDisplayName: "",
   semesterName: "",

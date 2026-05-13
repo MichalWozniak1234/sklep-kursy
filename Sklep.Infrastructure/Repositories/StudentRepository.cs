@@ -1,0 +1,461 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Sklep.Data.Data;
+using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Enums;
+using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Interfaces.Repositories;
+using Sklep.Models.DTO.Students;
+using Sklep.Models.Requests.Students;
+
+namespace Sklep.Infrastructure.Repositories;
+
+public class StudentRepository : BaseRepository, IStudentRepository
+{
+    private readonly UserManager<User> _userManager;
+
+    public StudentRepository(SklepDbContext context, UserManager<User> userManager)
+        : base(context)
+    {
+        _userManager = userManager;
+    }
+
+    public async Task<IList<StudentListItemDto>> GetStudentListAsync()
+    {
+        var students = await Context.StudentProfiles
+            .AsNoTracking()
+            .OrderBy(student => student.LastName)
+            .ThenBy(student => student.FirstName)
+            .Select(student => new StudentProjection
+            {
+                Id = student.Id,
+                UserId = student.UserId,
+                UserName = student.User == null ? string.Empty : student.User.UserName ?? string.Empty,
+                Email = student.User == null ? student.ContactEmail : student.User.Email ?? student.ContactEmail,
+                IsUserActive = student.User != null && student.User.IsActive,
+                IsEmailConfirmed = student.User != null && student.User.EmailConfirmed,
+                StudentNumber = student.StudentNumber,
+                FirstName = student.FirstName,
+                MiddleName = student.MiddleName,
+                LastName = student.LastName,
+                StudyMode = student.StudyMode,
+                Status = student.Status,
+                CurrentSemesterNumber = student.CurrentSemesterNumber
+            })
+            .ToListAsync();
+
+        return students.Select(MapStudentListItemDto).ToList();
+    }
+
+    public async Task<IList<StudentPickerDto>> GetStudentPickerItemsAsync()
+    {
+        var students = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(student => student.Status == StudentStatus.Active && student.User != null && student.User.IsActive)
+            .OrderBy(student => student.LastName)
+            .ThenBy(student => student.FirstName)
+            .Select(student => new StudentProjection
+            {
+                Id = student.Id,
+                UserId = student.UserId,
+                Email = student.User == null ? student.ContactEmail : student.User.Email ?? student.ContactEmail,
+                StudentNumber = student.StudentNumber,
+                FirstName = student.FirstName,
+                MiddleName = student.MiddleName,
+                LastName = student.LastName,
+                StudyMode = student.StudyMode,
+                CurrentSemesterNumber = student.CurrentSemesterNumber
+            })
+            .ToListAsync();
+
+        return students.Select(student => new StudentPickerDto
+        {
+            Id = student.Id,
+            UserId = student.UserId,
+            StudentNumber = student.StudentNumber,
+            FullName = BuildFullName(student.FirstName, student.MiddleName, student.LastName),
+            Email = student.Email,
+            StudyMode = (int)student.StudyMode,
+            StudyModeLabel = GetStudyModeLabel(student.StudyMode),
+            CurrentSemesterNumber = student.CurrentSemesterNumber
+        }).ToList();
+    }
+
+    public async Task<StudentFormDto?> GetStudentFormByIdAsync(int id)
+    {
+        var student = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(item => item.Id == id)
+            .Select(item => new StudentProjection
+            {
+                Id = item.Id,
+                UserId = item.UserId,
+                UserName = item.User == null ? string.Empty : item.User.UserName ?? string.Empty,
+                Email = item.User == null ? item.ContactEmail : item.User.Email ?? item.ContactEmail,
+                IsUserActive = item.User != null && item.User.IsActive,
+                IsEmailConfirmed = item.User != null && item.User.EmailConfirmed,
+                StudentNumber = item.StudentNumber,
+                FirstName = item.FirstName,
+                MiddleName = item.MiddleName,
+                LastName = item.LastName,
+                Pesel = item.Pesel,
+                BirthDate = item.BirthDate,
+                ContactPhoneNumber = item.ContactPhoneNumber,
+                ContactEmail = item.ContactEmail,
+                StudyMode = item.StudyMode,
+                Status = item.Status,
+                CurrentSemesterNumber = item.CurrentSemesterNumber,
+                Notes = item.Notes
+            })
+            .FirstOrDefaultAsync();
+
+        return student is null ? null : MapStudentFormDto(student);
+    }
+
+    public async Task<StudentFormDto> CreateStudentAsync(CreateStudentRequest request)
+    {
+        var studentNumber = NormalizeRequired(request.StudentNumber, "Numer albumu jest wymagany.");
+        var firstName = NormalizeRequired(request.FirstName, "Imie jest wymagane.");
+        var lastName = NormalizeRequired(request.LastName, "Nazwisko jest wymagane.");
+        var studyMode = GetValidatedStudyMode(request.StudyMode);
+        var status = GetValidatedStatus(request.Status);
+
+        await EnsureStudentNumberIsUnique(studentNumber);
+
+        var user = string.IsNullOrWhiteSpace(request.UserId)
+            ? await CreateUserForStudent(request)
+            : await GetExistingUserForStudent(request.UserId);
+
+        var hasStudentProfile = await Context.StudentProfiles
+            .IgnoreQueryFilters()
+            .AnyAsync(profile => profile.UserId == user.Id && !profile.IsDeleted);
+        if (hasStudentProfile)
+        {
+            throw new InvalidOperationException("Wybrane konto ma juz profil studenta.");
+        }
+
+        await EnsureUserCanBeStudent(user);
+        await EnsureStudentRole(user);
+
+        var student = new StudentProfile
+        {
+            UserId = user.Id,
+            StudentNumber = studentNumber,
+            FirstName = firstName,
+            MiddleName = request.MiddleName.Trim(),
+            LastName = lastName,
+            Pesel = request.Pesel.Trim(),
+            BirthDate = request.BirthDate,
+            ContactPhoneNumber = request.ContactPhoneNumber.Trim(),
+            ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
+                ? user.Email ?? string.Empty
+                : request.ContactEmail.Trim(),
+            StudyMode = studyMode,
+            Status = status,
+            CurrentSemesterNumber = Math.Max(request.CurrentSemesterNumber, 1),
+            Notes = request.Notes.Trim()
+        };
+
+        Context.StudentProfiles.Add(student);
+        await Context.SaveChangesAsync();
+
+        return await GetStudentFormByIdAsync(student.Id)
+            ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego studenta.");
+    }
+
+    public async Task<StudentFormDto?> UpdateStudentAsync(UpdateStudentRequest request)
+    {
+        var student = await Context.StudentProfiles
+            .Include(item => item.User)
+            .FirstOrDefaultAsync(item => item.Id == request.Id);
+        if (student is null)
+        {
+            return null;
+        }
+
+        var studentNumber = NormalizeRequired(request.StudentNumber, "Numer albumu jest wymagany.");
+        var firstName = NormalizeRequired(request.FirstName, "Imie jest wymagane.");
+        var lastName = NormalizeRequired(request.LastName, "Nazwisko jest wymagane.");
+        var studyMode = GetValidatedStudyMode(request.StudyMode);
+        var status = GetValidatedStatus(request.Status);
+
+        await EnsureStudentNumberIsUnique(studentNumber, request.Id);
+
+        if (student.User is null)
+        {
+            throw new InvalidOperationException("Student nie ma powiazanego konta uzytkownika.");
+        }
+
+        await EnsureUserCanBeStudent(student.User);
+
+        student.User.UserName = NormalizeRequired(request.UserName, "Login jest wymagany.");
+        student.User.Email = NormalizeRequired(request.Email, "E-mail jest wymagany.");
+        student.User.EmailConfirmed = request.IsEmailConfirmed;
+        student.User.IsActive = request.IsUserActive;
+        ThrowIfFailed(await _userManager.UpdateAsync(student.User));
+        await EnsureStudentRole(student.User);
+
+        student.StudentNumber = studentNumber;
+        student.FirstName = firstName;
+        student.MiddleName = request.MiddleName.Trim();
+        student.LastName = lastName;
+        student.Pesel = request.Pesel.Trim();
+        student.BirthDate = request.BirthDate;
+        student.ContactPhoneNumber = request.ContactPhoneNumber.Trim();
+        student.ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
+            ? student.User.Email ?? string.Empty
+            : request.ContactEmail.Trim();
+        student.StudyMode = studyMode;
+        student.Status = status;
+        student.CurrentSemesterNumber = Math.Max(request.CurrentSemesterNumber, 1);
+        student.Notes = request.Notes.Trim();
+
+        await Context.SaveChangesAsync();
+        return await GetStudentFormByIdAsync(student.Id);
+    }
+
+    public async Task<bool> DeleteStudentAsync(int id)
+    {
+        var student = await Context.StudentProfiles
+            .Include(item => item.StudentGroupMembers)
+            .Include(item => item.CourseGroupMembers)
+            .FirstOrDefaultAsync(item => item.Id == id);
+        if (student is null)
+        {
+            return false;
+        }
+
+        student.IsDeleted = true;
+        student.Status = StudentStatus.Inactive;
+
+        foreach (var member in student.StudentGroupMembers.Where(member => !member.IsDeleted))
+        {
+            member.IsActive = false;
+            member.LeftAt ??= DateTime.UtcNow;
+            member.IsDeleted = true;
+        }
+
+        foreach (var member in student.CourseGroupMembers.Where(member => !member.IsDeleted))
+        {
+            member.IsActive = false;
+            member.IsDeleted = true;
+        }
+
+        await Context.SaveChangesAsync();
+        return true;
+    }
+
+    private async Task<User> CreateUserForStudent(CreateStudentRequest request)
+    {
+        var userName = NormalizeRequired(request.UserName, "Login jest wymagany.");
+        var email = NormalizeRequired(request.Email, "E-mail jest wymagany.");
+        if (string.IsNullOrWhiteSpace(request.Password))
+        {
+            throw new ArgumentException("Haslo jest wymagane przy tworzeniu nowego konta studenta.");
+        }
+
+        var user = new User
+        {
+            Id = Guid.NewGuid().ToString(),
+            UserName = userName,
+            Email = email,
+            EmailConfirmed = request.IsEmailConfirmed,
+            IsActive = request.IsUserActive
+        };
+
+        ThrowIfFailed(await _userManager.CreateAsync(user, request.Password));
+        return user;
+    }
+
+    private async Task<User> GetExistingUserForStudent(string userId)
+    {
+        var user = await Context.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(item => item.Id == userId.Trim());
+        if (user is null || user.IsDeleted)
+        {
+            throw new InvalidOperationException("Wybrane konto uzytkownika nie istnieje.");
+        }
+
+        return user;
+    }
+
+    private async Task EnsureUserCanBeStudent(User user)
+    {
+        var roles = await _userManager.GetRolesAsync(user);
+        var forbiddenRoles = roles
+            .Where(role => role == RoleNames.Admin ||
+                           role == RoleNames.Employee ||
+                           role == RoleNames.Customer)
+            .ToList();
+
+        if (forbiddenRoles.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Konto z rola {string.Join(", ", forbiddenRoles)} nie moze byc profilem studenta.");
+        }
+    }
+
+    private async Task EnsureStudentRole(User user)
+    {
+        if (!await _userManager.IsInRoleAsync(user, RoleNames.Student))
+        {
+            ThrowIfFailed(await _userManager.AddToRoleAsync(user, RoleNames.Student));
+        }
+    }
+
+    private async Task EnsureStudentNumberIsUnique(string studentNumber, int? excludedStudentId = null)
+    {
+        var exists = await Context.StudentProfiles
+            .AnyAsync(student => student.StudentNumber == studentNumber &&
+                                 (!excludedStudentId.HasValue || student.Id != excludedStudentId.Value));
+        if (exists)
+        {
+            throw new InvalidOperationException("Student z takim numerem albumu juz istnieje.");
+        }
+    }
+
+    private static string NormalizeRequired(string value, string message)
+    {
+        var normalized = value.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new ArgumentException(message);
+        }
+
+        return normalized;
+    }
+
+    private static StudyMode GetValidatedStudyMode(int value)
+    {
+        if (!Enum.IsDefined(typeof(StudyMode), value))
+        {
+            throw new ArgumentException("Wybrany tryb studiow jest nieprawidlowy.");
+        }
+
+        return (StudyMode)value;
+    }
+
+    private static StudentStatus GetValidatedStatus(int value)
+    {
+        if (!Enum.IsDefined(typeof(StudentStatus), value))
+        {
+            throw new ArgumentException("Wybrany status studenta jest nieprawidlowy.");
+        }
+
+        return (StudentStatus)value;
+    }
+
+    private static void ThrowIfFailed(IdentityResult result)
+    {
+        if (result.Succeeded)
+        {
+            return;
+        }
+
+        var message = string.Join(" ", result.Errors.Select(error => error.Description));
+        throw new InvalidOperationException(message);
+    }
+
+    private static StudentListItemDto MapStudentListItemDto(StudentProjection student)
+    {
+        return new StudentListItemDto
+        {
+            Id = student.Id,
+            UserId = student.UserId,
+            StudentNumber = student.StudentNumber,
+            FullName = BuildFullName(student.FirstName, student.MiddleName, student.LastName),
+            Email = student.Email,
+            StudyMode = (int)student.StudyMode,
+            StudyModeLabel = GetStudyModeLabel(student.StudyMode),
+            Status = (int)student.Status,
+            StatusLabel = GetStatusLabel(student.Status),
+            CurrentSemesterNumber = student.CurrentSemesterNumber,
+            IsUserActive = student.IsUserActive,
+            IsEmailConfirmed = student.IsEmailConfirmed
+        };
+    }
+
+    private static StudentFormDto MapStudentFormDto(StudentProjection student)
+    {
+        return new StudentFormDto
+        {
+            Id = student.Id,
+            UserId = student.UserId,
+            UserName = student.UserName,
+            Email = student.Email,
+            IsUserActive = student.IsUserActive,
+            IsEmailConfirmed = student.IsEmailConfirmed,
+            StudentNumber = student.StudentNumber,
+            FirstName = student.FirstName,
+            MiddleName = student.MiddleName,
+            LastName = student.LastName,
+            FullName = BuildFullName(student.FirstName, student.MiddleName, student.LastName),
+            Pesel = student.Pesel,
+            BirthDate = student.BirthDate,
+            ContactPhoneNumber = student.ContactPhoneNumber,
+            ContactEmail = student.ContactEmail,
+            StudyMode = (int)student.StudyMode,
+            StudyModeLabel = GetStudyModeLabel(student.StudyMode),
+            Status = (int)student.Status,
+            StatusLabel = GetStatusLabel(student.Status),
+            CurrentSemesterNumber = student.CurrentSemesterNumber,
+            Notes = student.Notes
+        };
+    }
+
+    private static string BuildFullName(string firstName, string middleName, string lastName)
+    {
+        return string.Join(
+            " ",
+            new[] { firstName, middleName, lastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim()));
+    }
+
+    private static string GetStudyModeLabel(StudyMode studyMode)
+    {
+        return studyMode switch
+        {
+            StudyMode.Stationary => "Stacjonarnie",
+            StudyMode.Online => "Online",
+            _ => "Nieznany"
+        };
+    }
+
+    private static string GetStatusLabel(StudentStatus status)
+    {
+        return status switch
+        {
+            StudentStatus.Active => "Aktywny",
+            StudentStatus.Inactive => "Nieaktywny",
+            StudentStatus.Suspended => "Zawieszony",
+            StudentStatus.Graduated => "Absolwent",
+            StudentStatus.Resigned => "Rezygnacja",
+            _ => "Nieznany"
+        };
+    }
+
+    private sealed class StudentProjection
+    {
+        public int Id { get; set; }
+        public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool IsUserActive { get; set; }
+        public bool IsEmailConfirmed { get; set; }
+        public string StudentNumber { get; set; } = string.Empty;
+        public string FirstName { get; set; } = string.Empty;
+        public string MiddleName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Pesel { get; set; } = string.Empty;
+        public DateOnly? BirthDate { get; set; }
+        public string ContactPhoneNumber { get; set; } = string.Empty;
+        public string ContactEmail { get; set; } = string.Empty;
+        public StudyMode StudyMode { get; set; }
+        public StudentStatus Status { get; set; }
+        public int CurrentSemesterNumber { get; set; }
+        public string Notes { get; set; } = string.Empty;
+    }
+}

@@ -348,11 +348,16 @@ export function useCoursesPage() {
           }
         }
 
+        if (field === "defaultDeliveryModeId") {
+          const match = deliveryModes.find((mode) => String(mode.id) === value);
+          updated.defaultDeliveryModeName = match?.name ?? "";
+        }
+
         return updated;
       });
 
     },
-    [formState.id, lecturers, semesters, setFormState, subjects]
+    [deliveryModes, formState.id, lecturers, semesters, setFormState, subjects]
   );
 
   const updateDeliveryLecturerField = useCallback(

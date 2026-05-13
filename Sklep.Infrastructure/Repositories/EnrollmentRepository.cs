@@ -4,6 +4,7 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.Requests.Enrollments;
 
@@ -11,7 +12,14 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 {
-    public EnrollmentRepository(SklepDbContext context) : base(context) { }
+    private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
+
+    public EnrollmentRepository(
+        SklepDbContext context,
+        ICourseGroupAssignmentService courseGroupAssignmentService) : base(context)
+    {
+        _courseGroupAssignmentService = courseGroupAssignmentService;
+    }
 
     public async Task<IList<EnrollmentListItemDto>> GetEnrollmentListAsync()
     {
@@ -130,6 +138,11 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         }
 
         await Context.SaveChangesAsync();
+
+        if (status is EnrollmentStatus.Active or EnrollmentStatus.Completed)
+        {
+            await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollment.Id);
+        }
     }
 
     private static EnrollmentListItemDto MapEnrollmentListItemDto(EnrollmentProjection enrollment)

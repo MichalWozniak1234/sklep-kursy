@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
 using Sklep.Models.Requests.Orders;
@@ -13,7 +14,14 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class OrderRepository : BaseRepository, IOrderRepository
 {
-    public OrderRepository(SklepDbContext context) : base(context) { }
+    private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
+
+    public OrderRepository(
+        SklepDbContext context,
+        ICourseGroupAssignmentService courseGroupAssignmentService) : base(context)
+    {
+        _courseGroupAssignmentService = courseGroupAssignmentService;
+    }
 
     public async Task<IList<OrderListItemDto>> GetOrderListAsync()
     {
@@ -312,6 +320,9 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         Context.Orders.Add(order);
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id)
@@ -380,6 +391,9 @@ public class OrderRepository : BaseRepository, IOrderRepository
         }
 
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id);
@@ -413,6 +427,9 @@ public class OrderRepository : BaseRepository, IOrderRepository
         order.PaidAt = request.PaidAt;
 
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id);
@@ -486,6 +503,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         var courses = await Context.Courses
             .Include(course => course.Subject)
             .Include(course => course.Semester)
+            .Include(course => course.DefaultDeliveryMode)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.Lecturers.Where(item => !item.IsDeleted))
                     .ThenInclude(deliveryLecturer => deliveryLecturer.Lecturer)
@@ -527,13 +545,89 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 CourseTitleSnapshot = course.Subject.Title,
                 SemesterNameSnapshot = course.Semester.Name,
                 LecturerSnapshot = BuildLecturerSnapshot(course),
-                DeliveryModeSnapshot = course.DefaultDeliveryMode,
+                DeliveryModeSnapshot = course.DefaultDeliveryMode?.Name ?? string.Empty,
                 StartDateSnapshot = course.StartDate,
                 EndDateSnapshot = course.EndDate
             });
         }
 
         return items;
+    }
+
+    private async Task<List<int>> EnsureEnrollmentsForOrderItemsAsync(Order order)
+    {
+        if (!IsSeatOccupyingStatus(order.Status))
+        {
+            return new List<int>();
+        }
+
+        var activeItems = order.OrderItems
+            .Where(item => !item.IsDeleted)
+            .ToList();
+
+        if (activeItems.Count == 0)
+        {
+            return new List<int>();
+        }
+
+        var orderItemIds = activeItems.Select(item => item.Id).ToList();
+        var existingEnrollments = await Context.Enrollments
+            .IgnoreQueryFilters()
+            .Where(enrollment => orderItemIds.Contains(enrollment.OrderItemId))
+            .ToListAsync();
+
+        var existingByOrderItemId = existingEnrollments
+            .GroupBy(enrollment => enrollment.OrderItemId)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        var touchedEnrollments = new List<Enrollment>();
+
+        foreach (var item in activeItems)
+        {
+            if (existingByOrderItemId.TryGetValue(item.Id, out var existingEnrollment))
+            {
+                existingEnrollment.UserId = order.UserId;
+                existingEnrollment.CourseId = item.CourseId;
+                existingEnrollment.OrderItemId = item.Id;
+                existingEnrollment.IsDeleted = false;
+
+                if (existingEnrollment.Status is not EnrollmentStatus.Completed)
+                {
+                    existingEnrollment.Status = EnrollmentStatus.Active;
+                    existingEnrollment.ActivatedAt = order.PaidAt ?? DateTime.UtcNow;
+                }
+
+                touchedEnrollments.Add(existingEnrollment);
+                continue;
+            }
+
+            var enrollment = new Enrollment
+            {
+                UserId = order.UserId,
+                CourseId = item.CourseId,
+                OrderItemId = item.Id,
+                Status = EnrollmentStatus.Active,
+                ActivatedAt = order.PaidAt ?? DateTime.UtcNow
+            };
+
+            Context.Enrollments.Add(enrollment);
+            touchedEnrollments.Add(enrollment);
+        }
+
+        await Context.SaveChangesAsync();
+
+        return touchedEnrollments
+            .Select(enrollment => enrollment.Id)
+            .Distinct()
+            .ToList();
+    }
+
+    private async Task AssignCourseGroupMembersAsync(IEnumerable<int> enrollmentIds)
+    {
+        foreach (var enrollmentId in enrollmentIds.Where(id => id > 0).Distinct())
+        {
+            await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
+        }
     }
 
     private async Task EnsureBuyerDoesNotOwnCoursesAsync(

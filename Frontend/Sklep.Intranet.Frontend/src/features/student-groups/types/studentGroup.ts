@@ -12,6 +12,8 @@ export interface StudentGroupMemberListItem {
   id: number;
   studentGroupId: number;
   studentGroupCode: string;
+  studentProfileId: number | null;
+  studentNumber: string;
   userId: string;
   studentFullName: string;
   studentEmail: string;
@@ -32,7 +34,9 @@ export interface StudentGroup {
 }
 
 export interface StudentGroupMemberPickerItem {
+  studentProfileId: number;
   userId: string;
+  studentNumber: string;
   studentFullName: string;
   studentEmail: string;
   isAlreadyInGroup: boolean;
@@ -44,6 +48,8 @@ export interface CreateStudentGroupRequest {
   isActive: boolean;
   currentSemesterNumber: number | null;
   notes: string;
+  memberStudentProfileIds: number[];
+  memberUserIds: string[];
 }
 
 export interface UpdateStudentGroupRequest extends CreateStudentGroupRequest {
@@ -51,6 +57,7 @@ export interface UpdateStudentGroupRequest extends CreateStudentGroupRequest {
 }
 
 export interface AddStudentGroupMemberRequest {
+  studentProfileId: number | null;
   userId: string;
   joinedAt: string | null;
   notes: string;

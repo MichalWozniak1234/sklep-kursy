@@ -43,9 +43,9 @@ public class CourseGroupsController : IntranetBaseController
     }
 
     [HttpGet("{id:int}/member-picker")]
-    public async Task<IActionResult> GetMemberPicker(int id)
+    public async Task<IActionResult> GetMemberPicker(int id, [FromQuery] int? courseId)
     {
-        var members = await _courseGroupService.GetCourseGroupMemberPickerItems(id);
+        var members = await _courseGroupService.GetCourseGroupMemberPickerItems(id, courseId);
         return Ok(members);
     }
 
@@ -56,7 +56,7 @@ public class CourseGroupsController : IntranetBaseController
         try
         {
             var group = await _courseGroupService.CreateCourseGroup(request);
-            return Ok(group);
+            return CreatedAtAction(nameof(GetForm), new { id = group.Id }, group);
         }
         catch (ArgumentException exception)
         {

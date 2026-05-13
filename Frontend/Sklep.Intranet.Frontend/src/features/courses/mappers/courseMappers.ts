@@ -20,6 +20,7 @@ type CourseField =
   | "price"
   | "capacity"
   | "status"
+  | "defaultDeliveryModeId"
   | "startDate"
   | "endDate";
 
@@ -63,7 +64,8 @@ export function toCourseFormState(course: Course): CourseFormState {
     isSubsidized: course.isSubsidized ? "true" : "false",
     totalDurationHours: formatDurationHours(course.totalDurationMinutes),
     defaultLocation: course.defaultLocation,
-    defaultDeliveryMode: course.defaultDeliveryMode,
+    defaultDeliveryModeId: course.defaultDeliveryModeId?.toString() ?? "",
+    defaultDeliveryModeName: course.defaultDeliveryModeName,
     deliveries: course.deliveries.map((delivery) => ({
       id: delivery.id,
       subjectDeliveryId: delivery.subjectDeliveryId.toString(),
@@ -94,6 +96,7 @@ export function getCourseValidationResult(formState: CourseFormState) {
   const parsedSubjectId = Number(formState.subjectId);
   const parsedSemesterId = Number(formState.semesterId);
   const parsedStatus = Number(formState.status);
+  const parsedDefaultDeliveryModeId = Number(formState.defaultDeliveryModeId);
   const parsedPrice = Number(formState.price);
   const parsedCapacity = Number(formState.capacity);
   const parsedStartDate = new Date(formState.startDate);
@@ -109,6 +112,8 @@ export function getCourseValidationResult(formState: CourseFormState) {
   const semesterInvalid = Number.isNaN(parsedSemesterId) || parsedSemesterId <= 0;
   const codeMissing = !formState.code.trim();
   const statusInvalid = Number.isNaN(parsedStatus) || parsedStatus < 0;
+  const defaultDeliveryModeInvalid =
+    Number.isNaN(parsedDefaultDeliveryModeId) || parsedDefaultDeliveryModeId <= 0;
   const priceInvalid = Number.isNaN(parsedPrice) || parsedPrice < 0;
   const capacityInvalid = Number.isNaN(parsedCapacity) || parsedCapacity <= 0;
   const startDateInvalid = Number.isNaN(parsedStartDate.getTime());
@@ -130,6 +135,10 @@ export function getCourseValidationResult(formState: CourseFormState) {
       ["semesterId", semesterInvalid ? "Wybierz semestr." : null],
       ["code", codeMissing ? "Uzupelnij kod kursu." : null],
       ["status", statusInvalid ? "Wybierz poprawny status kursu." : null],
+      [
+        "defaultDeliveryModeId",
+        defaultDeliveryModeInvalid ? "Wybierz domyslny tryb realizacji." : null,
+      ],
       ["price", priceInvalid ? "Podaj poprawna cene." : null],
       ["capacity", capacityInvalid ? "Podaj poprawny limit miejsc." : null],
       ["startDate", startDateInvalid ? "Uzupelnij date rozpoczecia." : null],
@@ -212,7 +221,9 @@ function parseCourseFormState(formState: CourseFormState): CreateCourseRequest {
     isTranscriptAvailable: formState.isTranscriptAvailable === "true",
     isSubsidized: formState.isSubsidized === "true",
     defaultLocation: formState.defaultLocation.trim(),
-    defaultDeliveryMode: formState.defaultDeliveryMode.trim(),
+    defaultDeliveryModeId: formState.defaultDeliveryModeId
+      ? Number(formState.defaultDeliveryModeId)
+      : null,
     deliveries: parseCourseDeliveries(formState.deliveries),
   };
 }

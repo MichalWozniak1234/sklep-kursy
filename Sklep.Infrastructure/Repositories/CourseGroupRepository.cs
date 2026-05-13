@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Enums;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.CourseGroups;
 using Sklep.Models.Requests.CourseGroups;
 
@@ -10,7 +13,14 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
 {
-    public CourseGroupRepository(SklepDbContext context) : base(context) { }
+    private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
+
+    public CourseGroupRepository(
+        SklepDbContext context,
+        ICourseGroupAssignmentService courseGroupAssignmentService) : base(context)
+    {
+        _courseGroupAssignmentService = courseGroupAssignmentService;
+    }
 
     public async Task<IList<CourseGroupListItemDto>> GetCourseGroupListAsync(int? courseId = null)
     {
@@ -65,20 +75,30 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         return await Context.CourseGroupMembers
             .AsNoTracking()
             .Where(member => member.CourseGroupId == courseGroupId)
-            .OrderBy(member => member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
-                ? member.User.BuyerProfile.LastName
-                : member.User!.UserName)
-            .ThenBy(member => member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
-                ? member.User.BuyerProfile.FirstName
-                : member.User!.Email)
+            .OrderBy(member => member.StudentProfile != null
+                ? member.StudentProfile.LastName
+                : member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
+                    ? member.User.BuyerProfile.LastName
+                    : member.User!.UserName)
+            .ThenBy(member => member.StudentProfile != null
+                ? member.StudentProfile.FirstName
+                : member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
+                    ? member.User.BuyerProfile.FirstName
+                    : member.User!.Email)
             .Select(member => new CourseGroupMemberListItemDto
             {
                 Id = member.Id,
                 CourseGroupId = member.CourseGroupId,
                 CourseGroupName = member.CourseGroup!.Name,
+                StudentProfileId = member.StudentProfileId,
+                StudentNumber = member.StudentProfile == null ? string.Empty : member.StudentProfile.StudentNumber,
                 UserId = member.UserId,
                 StudentFullName =
-                    member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
+                    member.StudentProfile != null
+                        ? member.StudentProfile.FirstName + " " +
+                          (member.StudentProfile.MiddleName == string.Empty ? string.Empty : member.StudentProfile.MiddleName + " ") +
+                          member.StudentProfile.LastName
+                        : member.User!.BuyerProfile != null && !member.User.BuyerProfile.IsDeleted
                         ? member.User.BuyerProfile.FirstName + " " +
                           (member.User.BuyerProfile.MiddleName == string.Empty ? string.Empty : member.User.BuyerProfile.MiddleName + " ") +
                           member.User.BuyerProfile.LastName
@@ -87,25 +107,73 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                 EnrollmentId = member.EnrollmentId,
                 HasEnrollment = member.EnrollmentId != null,
                 IsActive = member.IsActive,
-                ImportedFromStudentGroup = member.ImportedFromStudentGroup
+                Source = (int)member.Source,
+                ImportedFromStudentGroup = member.ImportedFromStudentGroup,
+                ExcludedFromStudentGroupSync = member.ExcludedFromStudentGroupSync,
+                SourceLabel = member.Source == CourseGroupMemberSource.StudentGroup
+                    ? "Grupa studentow"
+                    : member.Source == CourseGroupMemberSource.Enrollment
+                        ? "Zapis"
+                        : "Recznie"
             })
             .ToListAsync();
     }
 
-    public async Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItemsAsync(int courseGroupId)
+    public async Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItemsAsync(int courseGroupId, int? courseId = null)
     {
-        var courseId = await Context.CourseGroups
+        var targetCourseId = courseId ?? await Context.CourseGroups
             .Where(group => group.Id == courseGroupId)
             .Select(group => (int?)group.CourseId)
             .FirstOrDefaultAsync();
 
-        if (courseId is null)
+        if (targetCourseId is null)
         {
             return new List<CourseGroupMemberPickerDto>();
         }
 
-        return await Context.Users
+        var students = await Context.StudentProfiles
             .AsNoTracking()
+            .Where(student => student.User != null && student.User.IsActive)
+            .OrderBy(student => student.LastName)
+            .ThenBy(student => student.FirstName)
+            .Select(student => new CourseGroupMemberPickerDto
+            {
+                StudentProfileId = student.Id,
+                UserId = student.UserId,
+                StudentNumber = student.StudentNumber,
+                StudentFullName =
+                    student.FirstName + " " +
+                    (student.MiddleName == string.Empty ? string.Empty : student.MiddleName + " ") +
+                    student.LastName,
+                StudentEmail = student.User!.Email ?? student.ContactEmail,
+                EnrollmentId = student.User!.Enrollments
+                    .Where(enrollment => enrollment.CourseId == targetCourseId.Value)
+                    .OrderByDescending(enrollment => enrollment.ActivatedAt)
+                    .Select(enrollment => (int?)enrollment.Id)
+                    .FirstOrDefault(),
+                HasEnrollmentForCourse = student.User!.Enrollments.Any(enrollment => enrollment.CourseId == targetCourseId.Value),
+                IsAlreadyInCourseGroup = courseGroupId > 0 && student.CourseGroupMembers.Any(member =>
+                    member.CourseGroupId == courseGroupId && !member.IsDeleted && member.IsActive),
+                Source = "Student"
+            })
+            .ToListAsync();
+
+        var studentUserIds = students
+            .Select(student => student.UserId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var customerRoleId = await Context.Roles
+            .Where(role => role.NormalizedName == RoleNames.Customer.ToUpperInvariant())
+            .Select(role => role.Id)
+            .FirstOrDefaultAsync();
+
+        var customers = string.IsNullOrWhiteSpace(customerRoleId)
+            ? new List<CourseGroupMemberPickerDto>()
+            : await Context.Users
+            .AsNoTracking()
+            .Where(user => !studentUserIds.Contains(user.Id) &&
+                           Context.UserRoles.Any(userRole =>
+                               userRole.UserId == user.Id && userRole.RoleId == customerRoleId))
             .OrderBy(user => user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
                 ? user.BuyerProfile.LastName
                 : user.UserName)
@@ -114,7 +182,9 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                 : user.Email)
             .Select(user => new CourseGroupMemberPickerDto
             {
+                StudentProfileId = null,
                 UserId = user.Id,
+                StudentNumber = string.Empty,
                 StudentFullName =
                     user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
                         ? user.BuyerProfile.FirstName + " " +
@@ -123,15 +193,23 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                         : user.UserName ?? string.Empty,
                 StudentEmail = user.Email ?? string.Empty,
                 EnrollmentId = user.Enrollments
-                    .Where(enrollment => enrollment.CourseId == courseId.Value)
+                    .Where(enrollment => enrollment.CourseId == targetCourseId.Value)
                     .OrderByDescending(enrollment => enrollment.ActivatedAt)
                     .Select(enrollment => (int?)enrollment.Id)
                     .FirstOrDefault(),
-                HasEnrollmentForCourse = user.Enrollments.Any(enrollment => enrollment.CourseId == courseId.Value),
-                IsAlreadyInCourseGroup = user.CourseGroupMembers.Any(member =>
-                    member.CourseGroupId == courseGroupId && !member.IsDeleted && member.IsActive)
+                HasEnrollmentForCourse = true,
+                IsAlreadyInCourseGroup = courseGroupId > 0 && user.CourseGroupMembers.Any(member =>
+                    member.CourseGroupId == courseGroupId && !member.IsDeleted && member.IsActive),
+                Source = "Customer"
             })
             .ToListAsync();
+
+        foreach (var customer in customers)
+        {
+            customer.HasEnrollmentForCourse = customer.EnrollmentId != null;
+        }
+
+        return students.Concat(customers).ToList();
     }
 
     public async Task<CourseGroupFormDto> CreateCourseGroupAsync(CreateCourseGroupRequest request)
@@ -170,7 +248,18 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         Context.CourseGroups.Add(group);
         await Context.SaveChangesAsync();
 
+        await SyncExcludedStudentGroupMembers(
+            group.Id,
+            group.CourseId,
+            request.ExcludedStudentGroupMemberStudentProfileIds,
+            request.ExcludedStudentGroupMemberUserIds);
         await SyncMembersFromStudentGroups(group.Id);
+        await _courseGroupAssignmentService.AssignEnrollmentsForCourseAsync(group.CourseId);
+        await SyncRequestedCourseGroupMembers(
+            group.Id,
+            group.CourseId,
+            request.MemberStudentProfileIds,
+            request.MemberUserIds);
 
         return await GetCourseGroupFormByIdAsync(group.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonej grupy kursu.");
@@ -209,15 +298,24 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         await SyncStudentGroups(request.Id, request.StudentGroupIds);
         await Context.SaveChangesAsync();
 
+        await SyncExcludedStudentGroupMembers(
+            group.Id,
+            group.CourseId,
+            request.ExcludedStudentGroupMemberStudentProfileIds,
+            request.ExcludedStudentGroupMemberUserIds);
         await SyncMembersFromStudentGroups(group.Id);
+        await _courseGroupAssignmentService.AssignEnrollmentsForCourseAsync(group.CourseId);
+        await SyncRequestedCourseGroupMembers(
+            group.Id,
+            group.CourseId,
+            request.MemberStudentProfileIds,
+            request.MemberUserIds);
 
         return await GetCourseGroupFormByIdAsync(group.Id);
     }
 
     public async Task<CourseGroupMemberListItemDto?> AddCourseGroupMemberAsync(int courseGroupId, AddCourseGroupMemberRequest request)
     {
-        var userId = NormalizeRequired(request.UserId, "Uzytkownik jest wymagany.");
-
         var courseGroup = await Context.CourseGroups
             .AsNoTracking()
             .Where(group => group.Id == courseGroupId)
@@ -233,21 +331,30 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             return null;
         }
 
-        await ValidateCourseGroupMemberRequest(courseGroup.CourseId, userId, request.EnrollmentId);
+        var target = await GetCourseGroupMemberTarget(courseGroup.CourseId, request.StudentProfileId, request.UserId, request.EnrollmentId);
 
-        var memberExists = await Context.CourseGroupMembers
-            .AnyAsync(member => member.CourseGroupId == courseGroupId && member.UserId == userId);
+        var memberExists = target.StudentProfileId.HasValue
+            ? await Context.CourseGroupMembers.AnyAsync(member =>
+                member.CourseGroupId == courseGroupId && member.StudentProfileId == target.StudentProfileId.Value)
+            : await Context.CourseGroupMembers.AnyAsync(member =>
+                member.CourseGroupId == courseGroupId && member.StudentProfileId == null && member.UserId == target.UserId);
         if (memberExists)
         {
-            throw new InvalidOperationException("Uzytkownik jest juz przypisany do tej grupy kursu.");
+            throw new InvalidOperationException("Osoba jest juz przypisana do tej grupy kursu.");
         }
 
         var member = new CourseGroupMember
         {
             CourseGroupId = courseGroupId,
-            UserId = userId,
-            EnrollmentId = request.EnrollmentId,
+            StudentProfileId = target.StudentProfileId,
+            UserId = target.UserId,
+            EnrollmentId = target.EnrollmentId,
             ImportedFromStudentGroup = request.ImportedFromStudentGroup,
+            ExcludedFromStudentGroupSync = false,
+            ExcludedFromEnrollmentSync = false,
+            Source = request.ImportedFromStudentGroup
+                ? CourseGroupMemberSource.StudentGroup
+                : CourseGroupMemberSource.Manual,
             IsActive = true
         };
 
@@ -282,33 +389,43 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             throw new InvalidOperationException("Wybrana grupa studentow nie istnieje.");
         }
 
-        var activeStudentUserIds = await Context.StudentGroupMembers
+        var activeStudents = await Context.StudentGroupMembers
             .AsNoTracking()
-            .Where(member => member.StudentGroupId == request.StudentGroupId && member.IsActive)
-            .Select(member => member.UserId)
+            .Where(member => member.StudentGroupId == request.StudentGroupId &&
+                             member.IsActive &&
+                             member.StudentProfileId != null)
+            .Select(member => new
+            {
+                StudentProfileId = member.StudentProfileId!.Value,
+                member.UserId
+            })
             .ToListAsync();
 
-        if (activeStudentUserIds.Count == 0)
+        if (activeStudents.Count == 0)
         {
             return await GetCourseGroupMembersAsync(courseGroupId);
         }
 
-        var existingUserIds = await Context.CourseGroupMembers
+        var existingStudentProfileIds = await Context.CourseGroupMembers
+            .IgnoreQueryFilters()
             .Where(member => member.CourseGroupId == courseGroupId)
-            .Select(member => member.UserId)
+            .Where(member => member.StudentProfileId != null)
+            .Select(member => member.StudentProfileId!.Value)
             .ToListAsync();
 
-        var existingUserIdSet = existingUserIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var usersToAdd = activeStudentUserIds
-            .Where(userId => !existingUserIdSet.Contains(userId))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var existingStudentProfileIdSet = existingStudentProfileIds.ToHashSet();
+        var studentsToAdd = activeStudents
+            .Where(student => !existingStudentProfileIdSet.Contains(student.StudentProfileId))
+            .GroupBy(student => student.StudentProfileId)
+            .Select(group => group.First())
             .ToList();
 
-        if (usersToAdd.Count == 0)
+        if (studentsToAdd.Count == 0)
         {
             return await GetCourseGroupMembersAsync(courseGroupId);
         }
 
+        var usersToAdd = studentsToAdd.Select(student => student.UserId).ToList();
         var enrollmentsByUserId = await Context.Enrollments
             .AsNoTracking()
             .Where(enrollment => enrollment.CourseId == courseGroup.CourseId && usersToAdd.Contains(enrollment.UserId))
@@ -323,13 +440,17 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             })
             .ToDictionaryAsync(item => item.UserId, item => item.EnrollmentId);
 
-        Context.CourseGroupMembers.AddRange(usersToAdd.Select(userId => new CourseGroupMember
+        Context.CourseGroupMembers.AddRange(studentsToAdd.Select(student => new CourseGroupMember
         {
             CourseGroupId = courseGroupId,
-            UserId = userId,
-            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(userId),
+            StudentProfileId = student.StudentProfileId,
+            UserId = student.UserId,
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId),
             IsActive = true,
-            ImportedFromStudentGroup = true
+            ImportedFromStudentGroup = true,
+            ExcludedFromStudentGroupSync = false,
+            ExcludedFromEnrollmentSync = false,
+            Source = CourseGroupMemberSource.StudentGroup
         }));
 
         var relationExists = await Context.CourseGroupStudentGroups
@@ -358,6 +479,16 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
 
         member.IsActive = false;
         member.IsDeleted = true;
+        if (member.ImportedFromStudentGroup || member.Source == CourseGroupMemberSource.StudentGroup)
+        {
+            member.ExcludedFromStudentGroupSync = true;
+        }
+
+        if (member.EnrollmentId.HasValue || member.Source == CourseGroupMemberSource.Enrollment)
+        {
+            member.ExcludedFromEnrollmentSync = true;
+        }
+
         await Context.SaveChangesAsync();
 
         return true;
@@ -462,39 +593,66 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             .Select(link => link.StudentGroupId)
             .ToListAsync();
 
-        var userIds = studentGroupIds.Count == 0
-            ? new List<string>()
+        var students = studentGroupIds.Count == 0
+            ? new List<StudentGroupSyncItem>()
             : await Context.StudentGroupMembers
             .AsNoTracking()
-            .Where(member => studentGroupIds.Contains(member.StudentGroupId) && member.IsActive)
-            .Select(member => member.UserId)
+            .Where(member => studentGroupIds.Contains(member.StudentGroupId) &&
+                             member.IsActive &&
+                             member.StudentProfileId != null)
+            .Select(member => new StudentGroupSyncItem
+            {
+                StudentProfileId = member.StudentProfileId!.Value,
+                UserId = member.UserId
+            })
             .Distinct()
             .ToListAsync();
 
-        await DeactivateImportedMembersMissingFromStudentGroups(courseGroupId, userIds);
+        await DeactivateImportedMembersMissingFromStudentGroups(
+            courseGroupId,
+            students.Select(student => student.StudentProfileId).ToList());
 
-        if (userIds.Count == 0)
+        if (students.Count == 0)
         {
             await Context.SaveChangesAsync();
             return;
         }
 
-        var existingUserIds = await Context.CourseGroupMembers
+        var existingMembers = await Context.CourseGroupMembers
+            .IgnoreQueryFilters()
             .Where(member => member.CourseGroupId == courseGroupId)
-            .Select(member => member.UserId)
+            .Where(member => member.StudentProfileId != null)
             .ToListAsync();
 
-        var existingSet = existingUserIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var usersToAdd = userIds
-            .Where(userId => !existingSet.Contains(userId))
+        var existingByStudentProfileId = existingMembers
+            .Where(member => member.StudentProfileId.HasValue)
+            .GroupBy(member => member.StudentProfileId!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+        var existingSet = existingByStudentProfileId.Keys.ToHashSet();
+        var studentsToAdd = students
+            .GroupBy(student => student.StudentProfileId)
+            .Select(group => group.First())
+            .Where(student => !existingSet.Contains(student.StudentProfileId))
+            .ToList();
+        var studentsToRestore = students
+            .GroupBy(student => student.StudentProfileId)
+            .Select(group => group.First())
+            .Where(student => existingByStudentProfileId.TryGetValue(student.StudentProfileId, out var member) &&
+                              (member.IsDeleted || !member.IsActive) &&
+                              !member.ExcludedFromStudentGroupSync)
             .ToList();
 
-        if (usersToAdd.Count == 0)
+        if (studentsToAdd.Count == 0 && studentsToRestore.Count == 0)
         {
             await Context.SaveChangesAsync();
             return;
         }
 
+        var usersToAdd = studentsToAdd
+            .Concat(studentsToRestore)
+            .Select(student => student.UserId)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var enrollmentsByUserId = await Context.Enrollments
             .AsNoTracking()
             .Where(enrollment => enrollment.CourseId == courseGroup.CourseId && usersToAdd.Contains(enrollment.UserId))
@@ -509,30 +667,405 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             })
             .ToDictionaryAsync(item => item.UserId, item => item.EnrollmentId);
 
-        Context.CourseGroupMembers.AddRange(usersToAdd.Select(userId => new CourseGroupMember
+        foreach (var student in studentsToRestore)
+        {
+            var member = existingByStudentProfileId[student.StudentProfileId];
+            member.UserId = student.UserId;
+            member.EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId);
+            member.IsActive = true;
+            member.IsDeleted = false;
+            member.ImportedFromStudentGroup = true;
+            member.ExcludedFromStudentGroupSync = false;
+            member.ExcludedFromEnrollmentSync = false;
+            member.Source = CourseGroupMemberSource.StudentGroup;
+        }
+
+        Context.CourseGroupMembers.AddRange(studentsToAdd.Select(student => new CourseGroupMember
         {
             CourseGroupId = courseGroupId,
-            UserId = userId,
-            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(userId),
+            StudentProfileId = student.StudentProfileId,
+            UserId = student.UserId,
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId),
             IsActive = true,
-            ImportedFromStudentGroup = true
+            ImportedFromStudentGroup = true,
+            ExcludedFromStudentGroupSync = false,
+            ExcludedFromEnrollmentSync = false,
+            Source = CourseGroupMemberSource.StudentGroup
         }));
 
         await Context.SaveChangesAsync();
     }
 
-    private async Task DeactivateImportedMembersMissingFromStudentGroups(int courseGroupId, IList<string> activeStudentGroupUserIds)
+    private async Task SyncMembersFromCustomerEnrollments(int courseGroupId)
     {
-        var activeUserIdSet = activeStudentGroupUserIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var courseGroup = await Context.CourseGroups
+            .AsNoTracking()
+            .Where(group => group.Id == courseGroupId)
+            .Select(group => new
+            {
+                group.Id,
+                group.CourseId
+            })
+            .FirstOrDefaultAsync();
+
+        if (courseGroup is null)
+        {
+            return;
+        }
+
+        var customerRoleId = await Context.Roles
+            .Where(role => role.NormalizedName == RoleNames.Customer.ToUpperInvariant())
+            .Select(role => role.Id)
+            .FirstOrDefaultAsync();
+
+        if (string.IsNullOrWhiteSpace(customerRoleId))
+        {
+            return;
+        }
+
+        var customerEnrollments = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment => enrollment.CourseId == courseGroup.CourseId &&
+                                 Context.UserRoles.Any(userRole =>
+                                     userRole.UserId == enrollment.UserId &&
+                                     userRole.RoleId == customerRoleId) &&
+                                 !Context.StudentProfiles.Any(student =>
+                                     student.UserId == enrollment.UserId))
+            .Select(enrollment => new
+            {
+                enrollment.Id,
+                enrollment.UserId
+            })
+            .ToListAsync();
+
+        if (customerEnrollments.Count == 0)
+        {
+            return;
+        }
+
+        var enrollmentIds = customerEnrollments
+            .Select(enrollment => enrollment.Id)
+            .ToList();
+        var existingMembersByEnrollmentId = await Context.CourseGroupMembers
+            .IgnoreQueryFilters()
+            .Where(member => member.EnrollmentId.HasValue &&
+                             enrollmentIds.Contains(member.EnrollmentId.Value))
+            .ToDictionaryAsync(member => member.EnrollmentId!.Value);
+
+        foreach (var enrollment in customerEnrollments)
+        {
+            if (existingMembersByEnrollmentId.TryGetValue(enrollment.Id, out var existingMember))
+            {
+                if (existingMember.CourseGroupId != courseGroupId)
+                {
+                    continue;
+                }
+
+                existingMember.StudentProfileId = null;
+                existingMember.UserId = enrollment.UserId;
+                existingMember.IsActive = true;
+                existingMember.IsDeleted = false;
+                existingMember.ImportedFromStudentGroup = false;
+                existingMember.ExcludedFromStudentGroupSync = false;
+                existingMember.ExcludedFromEnrollmentSync = false;
+                existingMember.Source = CourseGroupMemberSource.Enrollment;
+                continue;
+            }
+
+            Context.CourseGroupMembers.Add(new CourseGroupMember
+            {
+                CourseGroupId = courseGroupId,
+                StudentProfileId = null,
+                UserId = enrollment.UserId,
+                EnrollmentId = enrollment.Id,
+                IsActive = true,
+                ImportedFromStudentGroup = false,
+                ExcludedFromStudentGroupSync = false,
+                ExcludedFromEnrollmentSync = false,
+                Source = CourseGroupMemberSource.Enrollment
+            });
+        }
+
+        await Context.SaveChangesAsync();
+    }
+
+    private async Task DeactivateImportedMembersMissingFromStudentGroups(
+        int courseGroupId,
+        IList<int> activeStudentGroupStudentProfileIds)
+    {
+        var activeStudentProfileIdSet = activeStudentGroupStudentProfileIds.ToHashSet();
         var membersToDeactivate = await Context.CourseGroupMembers
             .Where(member => member.CourseGroupId == courseGroupId && member.ImportedFromStudentGroup)
             .ToListAsync();
 
-        foreach (var member in membersToDeactivate.Where(member => !activeUserIdSet.Contains(member.UserId)))
+        foreach (var member in membersToDeactivate.Where(member =>
+                     member.ExcludedFromStudentGroupSync ||
+                     !member.StudentProfileId.HasValue ||
+                     !activeStudentProfileIdSet.Contains(member.StudentProfileId.Value)))
         {
             member.IsActive = false;
             member.IsDeleted = true;
         }
+    }
+
+    private async Task SyncExcludedStudentGroupMembers(
+        int courseGroupId,
+        int courseId,
+        IEnumerable<int> excludedStudentProfileIds,
+        IEnumerable<string> excludedUserIds)
+    {
+        var excludedStudentProfileIdSet = excludedStudentProfileIds
+            .Where(studentProfileId => studentProfileId > 0)
+            .Distinct()
+            .ToHashSet();
+
+        var excludedUserSet = excludedUserIds
+            .Where(userId => !string.IsNullOrWhiteSpace(userId))
+            .Select(userId => userId.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (excludedUserSet.Count > 0)
+        {
+            var profileIdsFromUsers = await Context.StudentProfiles
+                .Where(student => excludedUserSet.Contains(student.UserId))
+                .Select(student => student.Id)
+                .ToListAsync();
+
+            foreach (var profileId in profileIdsFromUsers)
+            {
+                excludedStudentProfileIdSet.Add(profileId);
+            }
+        }
+
+        if (excludedStudentProfileIdSet.Count == 0)
+        {
+            return;
+        }
+
+        var existingMembers = await Context.CourseGroupMembers
+            .IgnoreQueryFilters()
+            .Where(member => member.CourseGroupId == courseGroupId &&
+                             member.StudentProfileId != null &&
+                             excludedStudentProfileIdSet.Contains(member.StudentProfileId.Value))
+            .ToListAsync();
+
+        foreach (var member in existingMembers)
+        {
+            member.IsActive = false;
+            member.IsDeleted = true;
+            member.ImportedFromStudentGroup = true;
+            member.ExcludedFromStudentGroupSync = true;
+            member.Source = CourseGroupMemberSource.StudentGroup;
+        }
+
+        var existingSet = existingMembers
+            .Where(member => member.StudentProfileId.HasValue)
+            .Select(member => member.StudentProfileId!.Value)
+            .ToHashSet();
+        var studentProfileIdsToCreate = excludedStudentProfileIdSet
+            .Where(studentProfileId => !existingSet.Contains(studentProfileId))
+            .ToList();
+
+        if (studentProfileIdsToCreate.Count == 0)
+        {
+            return;
+        }
+
+        var studentsToCreate = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(student => studentProfileIdsToCreate.Contains(student.Id))
+            .Select(student => new
+            {
+                StudentProfileId = student.Id,
+                student.UserId
+            })
+            .ToListAsync();
+
+        var usersToCreate = studentsToCreate.Select(student => student.UserId).ToList();
+        var enrollmentsByUserId = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment => enrollment.CourseId == courseId && usersToCreate.Contains(enrollment.UserId))
+            .GroupBy(enrollment => enrollment.UserId)
+            .Select(group => new
+            {
+                UserId = group.Key,
+                EnrollmentId = group
+                    .OrderByDescending(enrollment => enrollment.ActivatedAt)
+                    .Select(enrollment => (int?)enrollment.Id)
+                    .FirstOrDefault()
+            })
+            .ToDictionaryAsync(item => item.UserId, item => item.EnrollmentId);
+
+        Context.CourseGroupMembers.AddRange(studentsToCreate.Select(student => new CourseGroupMember
+        {
+            CourseGroupId = courseGroupId,
+            StudentProfileId = student.StudentProfileId,
+            UserId = student.UserId,
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId),
+            IsActive = false,
+            IsDeleted = true,
+            ImportedFromStudentGroup = true,
+            ExcludedFromStudentGroupSync = true,
+            ExcludedFromEnrollmentSync = false,
+            Source = CourseGroupMemberSource.StudentGroup
+        }));
+
+        await Context.SaveChangesAsync();
+    }
+
+    private async Task SyncRequestedCourseGroupMembers(
+        int courseGroupId,
+        int courseId,
+        IEnumerable<int> memberStudentProfileIds,
+        IEnumerable<string> memberUserIds)
+    {
+        var requestedStudentProfileIds = memberStudentProfileIds
+            .Where(studentProfileId => studentProfileId > 0)
+            .Distinct()
+            .ToList();
+
+        var requestedUserIds = memberUserIds
+            .Where(userId => !string.IsNullOrWhiteSpace(userId))
+            .Select(userId => userId.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (requestedUserIds.Count > 0)
+        {
+            var existingUserIds = await Context.Users
+                .Where(user => requestedUserIds.Contains(user.Id))
+                .Select(user => user.Id)
+                .ToListAsync();
+
+            var missingUserIds = requestedUserIds
+                .Except(existingUserIds, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (missingUserIds.Count > 0)
+            {
+                throw new InvalidOperationException($"Nie istnieja uzytkownicy: {string.Join(", ", missingUserIds)}.");
+            }
+        }
+
+        if (requestedStudentProfileIds.Count > 0)
+        {
+            var existingStudentProfileIds = await Context.StudentProfiles
+                .Where(student => requestedStudentProfileIds.Contains(student.Id))
+                .Select(student => student.Id)
+                .ToListAsync();
+
+            var missingStudentProfileIds = requestedStudentProfileIds
+                .Except(existingStudentProfileIds)
+                .ToList();
+
+            if (missingStudentProfileIds.Count > 0)
+            {
+                throw new InvalidOperationException($"Nie istnieja profile studentow: {string.Join(", ", missingStudentProfileIds)}.");
+            }
+        }
+
+        var requestedStudentProfileIdSet = requestedStudentProfileIds.ToHashSet();
+        var requestedUserIdSet = requestedUserIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var currentMembers = await Context.CourseGroupMembers
+            .Where(member => member.CourseGroupId == courseGroupId)
+            .ToListAsync();
+
+        foreach (var member in currentMembers.Where(member =>
+                     !member.ImportedFromStudentGroup &&
+                     (member.StudentProfileId.HasValue
+                         ? !requestedStudentProfileIdSet.Contains(member.StudentProfileId.Value)
+                         : !requestedUserIdSet.Contains(member.UserId))))
+        {
+            if (member.EnrollmentId.HasValue || member.Source == CourseGroupMemberSource.Enrollment)
+            {
+                member.ExcludedFromEnrollmentSync = true;
+            }
+
+            member.IsActive = false;
+            member.IsDeleted = true;
+        }
+
+        var currentStudentProfileIdSet = currentMembers
+            .Where(member => !member.IsDeleted)
+            .Where(member => member.StudentProfileId.HasValue)
+            .Select(member => member.StudentProfileId!.Value)
+            .ToHashSet();
+
+        var currentUserIdSet = currentMembers
+            .Where(member => !member.IsDeleted && !member.StudentProfileId.HasValue)
+            .Select(member => member.UserId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var studentProfileIdsToAdd = requestedStudentProfileIds
+            .Where(studentProfileId => !currentStudentProfileIdSet.Contains(studentProfileId))
+            .ToList();
+
+        var userIdsToAdd = requestedUserIds
+            .Where(userId => !currentUserIdSet.Contains(userId))
+            .ToList();
+
+        if (studentProfileIdsToAdd.Count == 0 && userIdsToAdd.Count == 0)
+        {
+            await Context.SaveChangesAsync();
+            return;
+        }
+
+        var studentsToAdd = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(student => studentProfileIdsToAdd.Contains(student.Id))
+            .Select(student => new
+            {
+                StudentProfileId = student.Id,
+                student.UserId
+            })
+            .ToListAsync();
+
+        var usersToAdd = studentsToAdd.Select(student => student.UserId)
+            .Concat(userIdsToAdd)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var enrollmentsByUserId = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment => enrollment.CourseId == courseId && usersToAdd.Contains(enrollment.UserId))
+            .GroupBy(enrollment => enrollment.UserId)
+            .Select(group => new
+            {
+                UserId = group.Key,
+                EnrollmentId = group
+                    .OrderByDescending(enrollment => enrollment.ActivatedAt)
+                    .Select(enrollment => (int?)enrollment.Id)
+                    .FirstOrDefault()
+            })
+            .ToDictionaryAsync(item => item.UserId, item => item.EnrollmentId);
+
+        Context.CourseGroupMembers.AddRange(studentsToAdd.Select(student => new CourseGroupMember
+        {
+            CourseGroupId = courseGroupId,
+            StudentProfileId = student.StudentProfileId,
+            UserId = student.UserId,
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId),
+            IsActive = true,
+            ImportedFromStudentGroup = false,
+            ExcludedFromStudentGroupSync = false,
+            ExcludedFromEnrollmentSync = false,
+            Source = CourseGroupMemberSource.Manual
+        }));
+
+        Context.CourseGroupMembers.AddRange(userIdsToAdd.Select(userId => new CourseGroupMember
+        {
+            CourseGroupId = courseGroupId,
+            UserId = userId,
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(userId),
+            IsActive = true,
+            ImportedFromStudentGroup = false,
+            ExcludedFromStudentGroupSync = false,
+            ExcludedFromEnrollmentSync = false,
+            Source = CourseGroupMemberSource.Manual
+        }));
+
+        await Context.SaveChangesAsync();
     }
 
     private async Task EnsureStudentGroupsExist(IEnumerable<int> studentGroupIds)
@@ -553,6 +1086,38 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         {
             throw new InvalidOperationException($"Nie istnieja grupy studentow: {string.Join(", ", missingIds)}.");
         }
+    }
+
+    private async Task<(int? StudentProfileId, string UserId, int? EnrollmentId)> GetCourseGroupMemberTarget(
+        int courseId,
+        int? studentProfileId,
+        string userId,
+        int? enrollmentId)
+    {
+        if (studentProfileId.HasValue && studentProfileId.Value > 0)
+        {
+            var student = await Context.StudentProfiles
+                .AsNoTracking()
+                .Where(item => item.Id == studentProfileId.Value)
+                .Select(item => new
+                {
+                    item.Id,
+                    item.UserId
+                })
+                .FirstOrDefaultAsync();
+
+            if (student is null)
+            {
+                throw new InvalidOperationException("Wybrany student nie istnieje.");
+            }
+
+            await ValidateCourseGroupMemberRequest(courseId, student.UserId, enrollmentId);
+            return (student.Id, student.UserId, enrollmentId);
+        }
+
+        var normalizedUserId = NormalizeRequired(userId, "Uzytkownik jest wymagany.");
+        await ValidateCourseGroupMemberRequest(courseId, normalizedUserId, enrollmentId);
+        return (null, normalizedUserId, enrollmentId);
     }
 
     private async Task ValidateCourseGroupMemberRequest(int courseId, string userId, int? enrollmentId)
@@ -610,5 +1175,11 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         }
 
         return normalized;
+    }
+
+    private sealed class StudentGroupSyncItem
+    {
+        public int StudentProfileId { get; set; }
+        public string UserId { get; set; } = string.Empty;
     }
 }

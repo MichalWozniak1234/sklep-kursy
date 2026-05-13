@@ -9,22 +9,10 @@ public static class IdentitySeedData
         await EnsureRoleAsync(roleManager, RoleNames.Admin);
         await EnsureRoleAsync(roleManager, RoleNames.Employee);
         await EnsureRoleAsync(roleManager, RoleNames.Customer);
+        await EnsureRoleAsync(roleManager, RoleNames.Student);
 
         await EnsureUserAsync(userManager, RoleNames.Admin, "admin", "admin@sklep.local", "Admin1234");
         await EnsureUserAsync(userManager, RoleNames.Employee, "employee", "employee@sklep.local", "Employee1234");
-
-        var customerUsers = userManager.Users
-            .Where(user => user.UserName != null && user.UserName.StartsWith("student"))
-            .ToList();
-
-        foreach (var customerUser in customerUsers)
-        {
-            await EnsureSecurityStampAsync(userManager, customerUser);
-            if (!await userManager.IsInRoleAsync(customerUser, RoleNames.Customer))
-            {
-                await userManager.AddToRoleAsync(customerUser, RoleNames.Customer);
-            }
-        }
     }
 
     private static async Task EnsureRoleAsync(RoleManager<Role> roleManager, string roleName)

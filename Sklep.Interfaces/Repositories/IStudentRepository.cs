@@ -1,0 +1,14 @@
+using Sklep.Models.DTO.Students;
+using Sklep.Models.Requests.Students;
+
+namespace Sklep.Interfaces.Repositories;
+
+public interface IStudentRepository
+{
+    Task<IList<StudentListItemDto>> GetStudentListAsync();
+    Task<IList<StudentPickerDto>> GetStudentPickerItemsAsync();
+    Task<StudentFormDto?> GetStudentFormByIdAsync(int id);
+    Task<StudentFormDto> CreateStudentAsync(CreateStudentRequest request);
+    Task<StudentFormDto?> UpdateStudentAsync(UpdateStudentRequest request);
+    Task<bool> DeleteStudentAsync(int id);
+}

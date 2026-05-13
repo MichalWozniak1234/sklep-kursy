@@ -29,9 +29,9 @@ public class CourseGroupService : ICourseGroupService
         return await _courseGroupRepository.GetCourseGroupMembersAsync(courseGroupId);
     }
 
-    public async Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(int courseGroupId)
+    public async Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(int courseGroupId, int? courseId = null)
     {
-        return await _courseGroupRepository.GetCourseGroupMemberPickerItemsAsync(courseGroupId);
+        return await _courseGroupRepository.GetCourseGroupMemberPickerItemsAsync(courseGroupId, courseId);
     }
 
     public async Task<CourseGroupFormDto> CreateCourseGroup(CreateCourseGroupRequest request)

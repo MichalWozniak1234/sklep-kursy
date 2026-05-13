@@ -41,7 +41,7 @@ public class CategoriesController : IntranetBaseController
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
         var category = await _categoryService.Value.CreateCategory(request);
-        return Ok(category);
+        return CreatedAtAction(nameof(GetById), new { id = category.Id }, category);
     }
 
     [Authorize(Roles = RoleNames.Admin)]

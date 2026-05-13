@@ -56,7 +56,7 @@ public class StudentGroupsController : IntranetBaseController
         try
         {
             var group = await _studentGroupService.CreateStudentGroup(request);
-            return Ok(group);
+            return CreatedAtAction(nameof(GetForm), new { id = group.Id }, group);
         }
         catch (ArgumentException exception)
         {

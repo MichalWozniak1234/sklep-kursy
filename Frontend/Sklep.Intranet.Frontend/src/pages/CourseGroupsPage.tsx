@@ -47,14 +47,14 @@ export default function CourseGroupsPage() {
           isSaving={page.isSaving}
           memberPickerItems={page.memberPickerItems}
           members={page.members}
-          onAddMember={(userId) => void page.handleAddMember(userId)}
+          onAddMember={(memberKey) => void page.handleAddMember(memberKey)}
           onCancel={page.handleCancel}
           onDelete={() => void page.handleDelete()}
           onDeleteMember={(memberId) => void page.handleDeleteMember(memberId)}
           onSave={() => void page.handleSave()}
           onUpdateField={page.updateField}
-          selectedUserId={page.selectedUserId}
-          setSelectedUserId={page.setSelectedUserId}
+          selectedMemberKey={page.selectedMemberKey}
+          setSelectedMemberKey={page.setSelectedMemberKey}
           studentGroups={page.studentGroups}
           validationErrors={page.validationErrors}
         />

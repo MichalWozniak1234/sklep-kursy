@@ -271,14 +271,15 @@ export default function CourseForm({
               value={formState.capacity}
             />
             <Select
-              id="courseDefaultDeliveryMode"
+              error={validationErrors.defaultDeliveryModeId}
+              id="courseDefaultDeliveryModeId"
               label="Domyslny tryb realizacji"
-              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
-              value={formState.defaultDeliveryMode}
+              onValueChange={(value) => onUpdateField("defaultDeliveryModeId", value)}
+              value={formState.defaultDeliveryModeId}
             >
               <option value="">Wybierz tryb</option>
               {deliveryModes.map((mode) => (
-                <option key={mode.id} value={mode.name}>
+                <option key={mode.id} value={mode.id}>
                   {mode.name}
                 </option>
               ))}

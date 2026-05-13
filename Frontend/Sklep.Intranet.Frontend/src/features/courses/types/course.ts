@@ -30,7 +30,8 @@ export interface Course {
   capacity: number;
   enrollmentStartAt: string | null;
   enrollmentEndAt: string | null;
-  defaultDeliveryMode: string;
+  defaultDeliveryModeId: number | null;
+  defaultDeliveryModeName: string;
   defaultLocation: string;
   startDate: string;
   endDate: string;
@@ -110,7 +111,7 @@ export interface CreateCourseRequest {
   isTranscriptAvailable: boolean;
   isSubsidized: boolean;
   defaultLocation: string;
-  defaultDeliveryMode: string;
+  defaultDeliveryModeId: number | null;
   deliveries: CreateCourseDeliveryRequest[];
 }
 

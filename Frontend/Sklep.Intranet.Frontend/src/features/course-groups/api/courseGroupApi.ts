@@ -23,9 +23,13 @@ export const courseGroupApi = {
     return response.data;
   },
 
-  async getMemberPickerItems(courseGroupId: number): Promise<CourseGroupMemberPickerItem[]> {
+  async getMemberPickerItems(
+    courseGroupId: number,
+    courseId?: string
+  ): Promise<CourseGroupMemberPickerItem[]> {
     const response = await apiClient.get<CourseGroupMemberPickerItem[]>(
-      `/coursegroups/${courseGroupId}/member-picker`
+      `/coursegroups/${courseGroupId}/member-picker`,
+      { params: courseId ? { courseId } : undefined }
     );
     return response.data;
   },

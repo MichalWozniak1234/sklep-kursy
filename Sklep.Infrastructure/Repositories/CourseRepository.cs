@@ -158,7 +158,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 course.Capacity,
                 course.EnrollmentStartAt,
                 course.EnrollmentEndAt,
-                course.DefaultDeliveryMode,
+                course.DefaultDeliveryModeId,
+                DefaultDeliveryModeName = course.DefaultDeliveryMode == null
+                    ? string.Empty
+                    : course.DefaultDeliveryMode.Name,
                 course.DefaultLocation,
                 course.StartDate,
                 course.EndDate,
@@ -278,7 +281,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             Capacity = course.Capacity,
             EnrollmentStartAt = course.EnrollmentStartAt,
             EnrollmentEndAt = course.EnrollmentEndAt,
-            DefaultDeliveryMode = course.DefaultDeliveryMode,
+            DefaultDeliveryModeId = course.DefaultDeliveryModeId,
+            DefaultDeliveryModeName = course.DefaultDeliveryModeName,
             DefaultLocation = course.DefaultLocation,
             StartDate = course.StartDate,
             EndDate = course.EndDate,
@@ -322,7 +326,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
             IsTranscriptAvailable = request.IsTranscriptAvailable,
             IsSubsidized = request.IsSubsidized,
             DefaultLocation = request.DefaultLocation.Trim(),
-            DefaultDeliveryMode = request.DefaultDeliveryMode.Trim()
+            DefaultDeliveryModeId = request.DefaultDeliveryModeId
         };
 
         CreateDeliveriesFromSubject(course, request.Deliveries, subjectDeliveries);
@@ -370,7 +374,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
         course.IsTranscriptAvailable = request.IsTranscriptAvailable;
         course.IsSubsidized = request.IsSubsidized;
         course.DefaultLocation = request.DefaultLocation.Trim();
-        course.DefaultDeliveryMode = request.DefaultDeliveryMode.Trim();
+        course.DefaultDeliveryModeId = request.DefaultDeliveryModeId;
 
         if (subjectChanged)
         {
@@ -503,6 +507,11 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Jedna z form realizacji kursu jest nieprawidlowa.");
         }
 
+        if (!request.DefaultDeliveryModeId.HasValue || request.DefaultDeliveryModeId.Value <= 0)
+        {
+            throw new InvalidOperationException("Domyslny tryb realizacji jest wymagany.");
+        }
+
         if (!await Context.Subjects.AnyAsync(item => item.Id == request.SubjectId && !item.IsDeleted))
         {
             throw new InvalidOperationException("Wybrany przedmiot nie istnieje.");
@@ -511,6 +520,12 @@ public class CourseRepository : BaseRepository, ICourseRepository
         if (!await Context.Semesters.AnyAsync(item => item.Id == request.SemesterId && !item.IsDeleted))
         {
             throw new InvalidOperationException("Wybrany semestr nie istnieje.");
+        }
+
+        if (!await Context.DeliveryModes.AnyAsync(item =>
+                item.Id == request.DefaultDeliveryModeId.Value && !item.IsDeleted))
+        {
+            throw new InvalidOperationException("Wybrany domyslny tryb realizacji nie istnieje.");
         }
 
         if (request.Deliveries.Any(item =>

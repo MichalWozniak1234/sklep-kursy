@@ -30,6 +30,7 @@ import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
+import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
 import UsersPage from "./pages/UsersPage";
@@ -37,6 +38,7 @@ import UsersPage from "./pages/UsersPage";
 type ModulePageKey =
   | "subjects"
   | "courses"
+  | "students"
   | "student-groups"
   | "course-groups"
   | "course-delivery-forms"
@@ -64,6 +66,10 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
+  },
+  students: {
+    label: "Studenci",
+    render: () => <StudentsPage />,
   },
   "student-groups": {
     label: "Grupy studentow",
@@ -130,6 +136,7 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
 const adminModulePageKeys: ModulePageKey[] = [
   "subjects",
   "courses",
+  "students",
   "student-groups",
   "course-groups",
   "course-delivery-forms",
@@ -188,6 +195,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   if (
     (hash === "subjects" ||
       hash === "courses" ||
+      hash === "students" ||
       hash === "student-groups" ||
       hash === "course-groups" ||
       hash === "course-delivery-forms" ||
@@ -376,6 +384,7 @@ export default function App() {
     addGroup("program", "Program", [
       "subjects",
       "courses",
+      "students",
       "student-groups",
       "course-groups",
       "lecturers",

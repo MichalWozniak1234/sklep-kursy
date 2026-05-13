@@ -7,6 +7,8 @@ public class StudentGroupMember : Rekord
     public int Id { get; set; }
     public int StudentGroupId { get; set; }
     public StudentGroup? StudentGroup { get; set; }
+    public int? StudentProfileId { get; set; }
+    public StudentProfile? StudentProfile { get; set; }
     public string UserId { get; set; } = string.Empty;
     public User? User { get; set; }
     public bool IsActive { get; set; } = true;

@@ -2231,10 +2231,22 @@ textarea {
   margin-bottom: var(--space-1);
 }
 
+.editor-section-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.editor-section-heading-row > div {
+  min-width: 0;
+}
+
 .editor-section-heading h3 {
   margin: var(--space-0);
   font-family: var(--font-family-heading);
   font-size: var(--font-size-md);
+  line-height: 34px;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -2355,6 +2367,32 @@ textarea {
   background: linear-gradient(180deg, #edf4fb 0%, #dde9f7 100%);
 }
 
+.admin-table tbody tr.member-row-added td,
+.admin-table tbody tr.member-row-added:hover td {
+  background: #e8f8ee;
+  color: #14532d;
+  animation: member-row-added-fade 3s ease-out forwards;
+}
+
+.admin-table tbody tr.member-row-added td:first-child {
+  box-shadow: inset 4px 0 0 #22c55e;
+  font-weight: 700;
+}
+
+@keyframes member-row-added-fade {
+  0% {
+    background: #d8f6e1;
+  }
+
+  70% {
+    background: #e8f8ee;
+  }
+
+  100% {
+    background: white;
+  }
+}
+
 .entity-table-wrapper {
   display: flex;
   flex-direction: column;
@@ -2364,6 +2402,32 @@ textarea {
   min-width: 0;
   max-width: 100%;
   width: 100%;
+}
+
+.member-heading-search-input {
+  flex: 0 0 210px;
+  width: 210px;
+  min-width: 160px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: #fbfcff;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.35;
+  box-shadow: inset 0 -1px 0 rgba(45, 85, 141, 0.08);
+}
+
+.member-heading-search-input::placeholder {
+  color: var(--color-text-light);
+}
+
+.member-heading-search-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(45, 85, 141, 0.12);
 }
 
 .entity-table-wrapper::-webkit-scrollbar {
@@ -3056,6 +3120,16 @@ textarea {
   .editor-tab {
     min-height: 40px;
     padding: 8px 14px;
+  }
+
+  .editor-section-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .member-heading-search-input {
+    flex-basis: auto;
+    width: 100%;
   }
 
   .filters-actions-row {

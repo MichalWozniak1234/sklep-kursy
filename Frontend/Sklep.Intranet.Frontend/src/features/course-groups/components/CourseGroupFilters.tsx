@@ -1,6 +1,8 @@
+import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
 import type { CourseListItem } from "@/features/courses/types/course";
 
 interface CourseGroupFiltersProps {
@@ -28,52 +30,72 @@ export default function CourseGroupFilters({
   searchText,
   selectedCourseId,
 }: CourseGroupFiltersProps) {
-  return (
-    <div className="filters-stack">
-      <div className="filters-grid">
-        <Input
-          containerClassName="field-wide"
-          id="courseGroupSearch"
-          label="Wyszukiwanie"
-          onValueChange={onSearchTextChange}
-          placeholder="Kurs lub nazwa grupy"
-          value={searchText}
-        />
-        <Select
-          id="courseGroupCourseFilter"
-          label="Kurs"
-          onValueChange={onSelectedCourseIdChange}
-          value={selectedCourseId}
-        >
-          <option value="">Wszystkie kursy</option>
-          {courses.map((course) => (
-            <option key={course.id} value={course.id}>
-              {course.code} | {course.subjectCode} - {course.subjectTitle}
-            </option>
-          ))}
-        </Select>
-        <Select
-          id="courseGroupActiveFilter"
-          label="Status"
-          onValueChange={onActiveFilterChange}
-          value={activeFilter}
-        >
-          <option value="">Wszystkie</option>
-          <option value="true">Aktywne</option>
-          <option value="false">Nieaktywne</option>
-        </Select>
-      </div>
+  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const selectedCourseLabel = useMemo(() => {
+    if (!selectedCourseId) {
+      return "Wszystkie kursy";
+    }
 
-      <div className="actions-row filters-actions-row">
-        <Button onClick={onCreate} disabled={isCreateDisabled}>
-          Dodaj
-        </Button>
-        <div className="filters-actions-group">
-          <Button onClick={onRefresh} disabled={isCreateDisabled}>
-            Odswiez
+    const selectedCourse = courses.find((course) => String(course.id) === selectedCourseId);
+    return selectedCourse
+      ? `${selectedCourse.code} | ${selectedCourse.subjectCode} - ${selectedCourse.subjectTitle}`
+      : "Wszystkie kursy";
+  }, [courses, selectedCourseId]);
+
+  return (
+    <>
+      <div className="filters-stack">
+        <div className="filters-grid">
+          <Input
+            containerClassName="field-wide"
+            id="courseGroupSearch"
+            label="Wyszukiwanie"
+            onValueChange={onSearchTextChange}
+            placeholder="Kurs lub nazwa grupy"
+            value={searchText}
+          />
+          <div className="field">
+            <label htmlFor="courseGroupCourseFilterTrigger">Kurs</label>
+            <button
+              className="field-trigger-button"
+              id="courseGroupCourseFilterTrigger"
+              onClick={() => setIsCourseModalOpen(true)}
+              type="button"
+            >
+              {selectedCourseLabel}
+            </button>
+          </div>
+          <Select
+            id="courseGroupActiveFilter"
+            label="Status"
+            onValueChange={onActiveFilterChange}
+            value={activeFilter}
+          >
+            <option value="">Wszystkie</option>
+            <option value="true">Aktywne</option>
+            <option value="false">Nieaktywne</option>
+          </Select>
+        </div>
+
+        <div className="actions-row filters-actions-row">
+          <Button onClick={onCreate} disabled={isCreateDisabled}>
+            Dodaj
           </Button>
+          <div className="filters-actions-group">
+            <Button onClick={onRefresh} disabled={isCreateDisabled}>
+              Odswiez
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <CourseFilterModal
+        courses={courses}
+        isOpen={isCourseModalOpen}
+        onClose={() => setIsCourseModalOpen(false)}
+        onSelectCourseId={onSelectedCourseIdChange}
+        selectedCourseId={selectedCourseId}
+      />
+    </>
   );
 }
