@@ -3,6 +3,7 @@ export interface SubjectDelivery {
   courseDeliveryFormId: number;
   courseDeliveryFormName: string;
   durationMinutes: number;
+  requiresComputerRoom: boolean;
   sortOrder: number;
 }
 
@@ -44,6 +45,7 @@ export interface CreateSubjectDeliveryRequest {
   id?: number;
   courseDeliveryFormId: number;
   durationMinutes: number;
+  requiresComputerRoom: boolean;
   sortOrder: number;
 }
 

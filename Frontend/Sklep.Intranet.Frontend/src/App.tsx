@@ -28,6 +28,8 @@ import LecturerTitlesPage from "./pages/LecturerTitlesPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import RoomsPage from "./pages/RoomsPage";
+import ScheduleHolidaysPage from "./pages/ScheduleHolidaysPage";
 import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
 import StudentsPage from "./pages/StudentsPage";
@@ -52,6 +54,8 @@ type ModulePageKey =
   | "order-items"
   | "payments"
   | "enrollments"
+  | "rooms"
+  | "schedule-holidays"
   | "semesters"
   | "system-parameters";
 
@@ -127,6 +131,14 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     label: "Semestry",
     render: () => <SemestersPage />,
   },
+  rooms: {
+    label: "Sale",
+    render: () => <RoomsPage />,
+  },
+  "schedule-holidays": {
+    label: "Dni wolne",
+    render: () => <ScheduleHolidaysPage />,
+  },
   "system-parameters": {
     label: "Parametry systemu",
     render: () => <SystemParametersPage />,
@@ -145,6 +157,8 @@ const adminModulePageKeys: ModulePageKey[] = [
   "lecturer-titles",
   "lecturers",
   "users",
+  "rooms",
+  "schedule-holidays",
   "semesters",
   "system-parameters",
 ];
@@ -209,6 +223,8 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "order-items" ||
       hash === "payments" ||
       hash === "enrollments" ||
+      hash === "rooms" ||
+      hash === "schedule-holidays" ||
       hash === "semesters" ||
       hash === "system-parameters") &&
     accessibleModules.has(hash)
@@ -398,6 +414,8 @@ export default function App() {
       "course-delivery-forms",
       "delivery-modes",
       "lecturer-titles",
+      "rooms",
+      "schedule-holidays",
       "semesters",
     ]);
 

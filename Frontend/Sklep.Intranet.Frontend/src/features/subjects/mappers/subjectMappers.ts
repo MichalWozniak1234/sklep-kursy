@@ -27,6 +27,7 @@ export function createEmptySubjectDeliveryFormState(sortOrder: number): SubjectD
     id: null,
     courseDeliveryFormId: "",
     durationHours: "",
+    requiresComputerRoom: false,
     sortOrder,
     courseDeliveryFormName: "",
   };
@@ -40,6 +41,7 @@ export function createSubjectDeliveryFormState(
     id: delivery.id,
     courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
     durationHours: formatDurationHours(delivery.durationMinutes),
+    requiresComputerRoom: delivery.requiresComputerRoom,
     sortOrder,
     courseDeliveryFormName: delivery.courseDeliveryFormName,
   };
@@ -161,6 +163,7 @@ function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateS
     id: delivery.id ?? undefined,
     courseDeliveryFormId: Number(delivery.courseDeliveryFormId),
     durationMinutes: Math.round(Number(delivery.durationHours.replace(",", ".")) * 60),
+    requiresComputerRoom: delivery.requiresComputerRoom,
     sortOrder: index + 1,
   }));
 }

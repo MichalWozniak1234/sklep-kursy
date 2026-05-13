@@ -52,6 +52,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                             ? delivery.CourseDeliveryForm.Name
                             : string.Empty,
                         DurationMinutes = delivery.DurationMinutes,
+                        RequiresComputerRoom = delivery.RequiresComputerRoom,
                         SortOrder = delivery.SortOrder
                     })
                     .ToList()
@@ -82,6 +83,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                             ? delivery.CourseDeliveryForm.Name
                             : string.Empty,
                         DurationMinutes = delivery.DurationMinutes,
+                        RequiresComputerRoom = delivery.RequiresComputerRoom,
                         SortOrder = delivery.SortOrder
                     })
                     .ToList(),
@@ -286,6 +288,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                 delivery.Id,
                 delivery.CourseDeliveryFormId,
                 delivery.DurationMinutes,
+                delivery.RequiresComputerRoom,
                 SortOrder = index + 1
             })
             .ToList();
@@ -299,6 +302,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             {
                 existingDelivery.CourseDeliveryFormId = delivery.CourseDeliveryFormId;
                 existingDelivery.DurationMinutes = delivery.DurationMinutes;
+                existingDelivery.RequiresComputerRoom = delivery.RequiresComputerRoom;
                 existingDelivery.SortOrder = delivery.SortOrder;
                 existingDelivery.IsDeleted = false;
                 retainedDeliveryIds.Add(existingDelivery.Id);
@@ -309,6 +313,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             {
                 CourseDeliveryFormId = delivery.CourseDeliveryFormId,
                 DurationMinutes = delivery.DurationMinutes,
+                RequiresComputerRoom = delivery.RequiresComputerRoom,
                 SortOrder = delivery.SortOrder
             });
         }

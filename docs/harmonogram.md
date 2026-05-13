@@ -560,29 +560,39 @@ Osobny dokument dla tego modułu można przygotować później jako `DziennikIOc
 
 ## Etapy wdrożenia
 
-### Etap 1 - fundament danych
+### Etap 1 - fundament danych ✅
 
-- Migracja `DeliveryMode` ze stringów na FK.
-- Dodanie `Room`.
-- Seed sal `C001`-`C030`, `Clouda`, `Konferencja`.
-- Dodanie `SubjectDelivery.RequiresComputerRoom`.
-- Zmiana `CourseMeeting` na `RoomId`, `CourseDeliveryId` wymagane, `DeliveryModeId`, `ChangeReason`.
-- Rozszerzenie statusów spotkania.
-- Dodanie `ScheduleHoliday`.
+- ✅ Migracja `DeliveryMode` ze stringów na FK.
+- ✅ Dodanie `Room` z relacją do `CourseMeeting`.
+- ✅ Seed sal `C001`-`C030`, `Clouda`, `Konferencja` (z `IsComputerRoom`, `AllowsConcurrentMeetings`).
+- ✅ Dodanie `SubjectDelivery.RequiresComputerRoom` (backend + frontend w `SubjectForm`).
+- ✅ Zmiana `CourseMeeting`: `RoomId` (wymagane), `CourseDeliveryId` (wymagane), `DeliveryModeId` (wymagane), `ChangeReason`.
+- ✅ Usunięcie `CourseMeetingType`, `Location`, tekstowego `DeliveryMode`.
+- ✅ Rozszerzenie statusów spotkania (`Scheduled`, `Cancelled`, `Completed`, `Rescheduled`).
+- ✅ Dodanie `ScheduleHoliday`.
+- ✅ Migracja `20260513074212_AddScheduleFoundationRooms`.
 
-### Etap 2 - grupy
+### Etap 2 - grupy ✅
 
-- Dodanie `StudentGroup`.
-- Dodanie `CourseGroup`.
-- Dodanie `CourseGroupStudentGroup`.
-- Dodanie `CourseGroupMember` z `ImportedFromStudentGroup`.
-- API i minimalne UI do zarządzania grupami.
+- ✅ Dodanie `StudentGroup`, `StudentGroupMember`.
+- ✅ Dodanie `CourseGroup`.
+- ✅ Dodanie `CourseGroupStudentGroup`.
+- ✅ Dodanie `CourseGroupMember` z `ImportedFromStudentGroup`, `ExcludedFromStudentGroupSync`, `ExcludedFromEnrollmentSync`, `Source`.
+- ✅ `StudentGroupsController` + pełne UI (formularz, tabela, filtry, picker członków).
+- ✅ `CourseGroupsController` + pełne UI (formularz, tabela, filtry, picker członków, picker grup studenckich).
+- ✅ Seed data dla grup studenckich, członków grup, grup kursowych.
 
-### Etap 3 - słowniki
+### Etap 3 - słowniki ⬅️ NASTĘPNY
 
-- UI dla sal.
-- UI dla dni wolnych.
-- Aktualizacja nawigacji słowników.
+- Dodanie `RoomRepository` / `IRoomRepository`.
+- Dodanie `RoomsController` (CRUD: `GET /api/rooms`, `GET /api/rooms/{id}`, `POST /api/rooms`, `PUT /api/rooms/{id}`, `DELETE /api/rooms/{id}`).
+- Dodanie `RoomDto`, `RoomRequest` w `Sklep.Models`.
+- Frontend `features/rooms`: `RoomsPage`, `RoomForm`, `RoomTable`, `RoomFilters`, `roomApi.ts`, hook, typy, mappery.
+- Dodanie `ScheduleHolidayRepository` / `IScheduleHolidayRepository`.
+- Dodanie `ScheduleHolidaysController` (CRUD: `GET /api/schedule-holidays`, `GET /api/schedule-holidays/{id}`, `POST /api/schedule-holidays`, `PUT /api/schedule-holidays/{id}`, `DELETE /api/schedule-holidays/{id}`).
+- Dodanie `ScheduleHolidayDto`, `ScheduleHolidayRequest` w `Sklep.Models`.
+- Frontend `features/schedule-holidays`: `ScheduleHolidaysPage`, `ScheduleHolidayForm`, `ScheduleHolidayTable`, `ScheduleHolidayFilters`, `scheduleHolidayApi.ts`, hook, typy, mappery.
+- Aktualizacja nawigacji - dodanie pozycji `Sale` i `Dni wolne` do odpowiedniej grupy w menu.
 
 ### Etap 4 - API harmonogramu
 

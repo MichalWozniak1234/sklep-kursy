@@ -1,4 +1,5 @@
 ﻿import Button from "@/components/ui/Button";
+import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import FormStatusMessage from "@/components/common/FormStatusMessage";
 import RichTextField from "@/components/ui/RichTextField";
@@ -29,8 +30,8 @@ interface SubjectFormProps {
   onTabChange: (tab: SubjectTab) => void;
   onUpdateDeliveryField: (
     index: number,
-    field: "courseDeliveryFormId" | "durationHours",
-    value: string
+    field: "courseDeliveryFormId" | "durationHours" | "requiresComputerRoom",
+    value: string | boolean
   ) => void;
   onUpdateField: (field: EditableSubjectField, value: string) => void;
   selectedSubject: Subject | null;
@@ -249,6 +250,15 @@ export default function SubjectForm({
                     />
                   </div>
 
+                  <Checkbox
+                    checked={delivery.requiresComputerRoom}
+                    id={`subjectDeliveryRequiresComputerRoom-${index}`}
+                    label="Wymaga sali komputerowej"
+                    onCheckedChange={(checked) =>
+                      onUpdateDeliveryField(index, "requiresComputerRoom", checked)
+                    }
+                  />
+
                   <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
                     Usun pozycje
                   </Button>
@@ -303,6 +313,7 @@ export default function SubjectForm({
                     "Forma realizacji"}
                 </span>
                 <strong>{delivery.durationHours || "0"} godz.</strong>
+                {delivery.requiresComputerRoom ? <small>Wymaga sali komputerowej</small> : null}
               </div>
             ))}
           </div>

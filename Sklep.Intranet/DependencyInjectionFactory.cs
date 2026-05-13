@@ -61,5 +61,9 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
         services.AddScoped<IDeliveryModeRepository, DeliveryModeRepository>();
         services.AddScoped<IDeliveryModeService, DeliveryModeService>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<IScheduleHolidayRepository, ScheduleHolidayRepository>();
+        services.AddScoped<IScheduleHolidayService, ScheduleHolidayService>();
     }
 }

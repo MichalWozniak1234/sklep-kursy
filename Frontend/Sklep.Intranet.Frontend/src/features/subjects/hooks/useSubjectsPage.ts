@@ -256,14 +256,18 @@ export function useSubjectsPage() {
   );
 
   const updateDeliveryField = useCallback(
-    (index: number, field: "courseDeliveryFormId" | "durationHours", value: string) => {
+    (
+      index: number,
+      field: "courseDeliveryFormId" | "durationHours" | "requiresComputerRoom",
+      value: string | boolean
+    ) => {
       setFormState((current) => {
         const deliveries = current.deliveries.map((delivery, currentIndex) =>
           currentIndex === index
             ? {
                 ...delivery,
                 [field]: value,
-                ...(field === "courseDeliveryFormId"
+                ...(field === "courseDeliveryFormId" && typeof value === "string"
                   ? {
                       courseDeliveryFormName:
                         courseDeliveryForms.find((form) => String(form.id) === value)?.name ?? "",

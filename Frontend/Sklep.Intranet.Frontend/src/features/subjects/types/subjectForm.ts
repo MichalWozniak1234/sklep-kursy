@@ -4,6 +4,7 @@ export interface SubjectDeliveryFormState {
   id: number | null;
   courseDeliveryFormId: string;
   durationHours: string;
+  requiresComputerRoom: boolean;
   sortOrder: number;
   courseDeliveryFormName: string;
 }

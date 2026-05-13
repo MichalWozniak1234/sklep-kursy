@@ -48,6 +48,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
     public DbSet<DeliveryMode> DeliveryModes => Set<DeliveryMode>();
+    public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<ScheduleHoliday> ScheduleHolidays => Set<ScheduleHoliday>();
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
@@ -201,6 +203,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(group => group.Name)
             .HasMaxLength(256);
 
+        modelBuilder.Entity<Room>()
+            .Property(room => room.Name)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<ScheduleHoliday>()
+            .Property(holiday => holiday.Name)
+            .HasMaxLength(256);
+
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
@@ -228,6 +238,16 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         modelBuilder.Entity<DeliveryMode>()
             .HasIndex(deliveryMode => deliveryMode.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Room>()
+            .HasIndex(room => room.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<ScheduleHoliday>()
+            .HasIndex(holiday => holiday.Date)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -459,6 +479,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.Room)
+            .WithMany(room => room.Meetings)
+            .HasForeignKey(meeting => meeting.RoomId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeeting>()
             .HasOne(meeting => meeting.Lecturer)
             .WithMany(lecturer => lecturer.CourseMeetings)
             .HasForeignKey(meeting => meeting.LecturerId)
@@ -670,6 +696,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);
         ApplySoftDeleteQueryFilter<DeliveryMode>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Room>(modelBuilder);
+        ApplySoftDeleteQueryFilter<ScheduleHoliday>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);

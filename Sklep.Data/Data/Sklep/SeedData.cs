@@ -37,6 +37,7 @@ namespace Sklep.Data.Data.Sklep
             var categories = BuildCategories();
             var deliveryForms = BuildCourseDeliveryForms();
             var deliveryModes = BuildDeliveryModes();
+            var rooms = BuildRooms();
             var lecturerTitles = BuildLecturerTitles();
             var semesters = BuildSemesters();
             var lecturers = BuildLecturers(lecturerTitles);
@@ -60,7 +61,7 @@ namespace Sklep.Data.Data.Sklep
             var payments = BuildPayments(orders);
             var enrollments = BuildEnrollments(orders);
             var courseGroups = BuildCourseGroups(courses, studentGroups, studentGroupMembers, enrollments);
-            var courseMeetings = BuildCourseMeetings(courses);
+            var courseMeetings = BuildCourseMeetings(courses, rooms);
 
             var studentRole = EnsureStudentRole(context);
             var customerRole = EnsureCustomerRole(context);
@@ -70,6 +71,7 @@ namespace Sklep.Data.Data.Sklep
             context.Categories.AddRange(categories);
             context.CourseDeliveryForms.AddRange(deliveryForms);
             context.DeliveryModes.AddRange(deliveryModes);
+            context.Rooms.AddRange(rooms);
             context.LecturerTitles.AddRange(lecturerTitles);
             context.Semesters.AddRange(semesters);
             context.Lecturers.AddRange(lecturers);
@@ -97,6 +99,7 @@ namespace Sklep.Data.Data.Sklep
         private static void InitializeScheduleGroupSeedData(SklepDbContext context)
         {
             EnsureDeliveryModeSeedData(context);
+            EnsureRoomSeedData(context);
             EnsureStudentSeedData(context);
             EnsureCustomerSeedData(context);
 
@@ -1070,6 +1073,86 @@ namespace Sklep.Data.Data.Sklep
             context.SaveChanges();
         }
 
+        private static List<Room> BuildRooms()
+        {
+            var physicalRooms = Enumerable.Range(1, 30)
+                .Select(index =>
+                {
+                    var roomName = $"C{index:D3}";
+
+                    return new Room
+                    {
+                        Name = roomName,
+                        Capacity = index % 6 switch
+                        {
+                            0 => 60,
+                            1 => 24,
+                            2 => 30,
+                            3 => 36,
+                            4 => 42,
+                            _ => 48
+                        },
+                        IsOnline = false,
+                        IsComputerRoom = roomName is "C005" or "C007" or "C017" or "C025",
+                        AllowsConcurrentMeetings = false,
+                        IsActive = true,
+                        SortOrder = index,
+                        CreateDatetimeAt = SeedTimestamp.AddMinutes(index),
+                        IsDeleted = false
+                    };
+                });
+
+            var onlineRooms = new[]
+            {
+                new Room
+                {
+                    Name = "Clouda",
+                    Capacity = 1000,
+                    IsOnline = true,
+                    IsComputerRoom = false,
+                    AllowsConcurrentMeetings = true,
+                    IsActive = true,
+                    SortOrder = 31,
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(31),
+                    IsDeleted = false
+                },
+                new Room
+                {
+                    Name = "Konferencja",
+                    Capacity = 1000,
+                    IsOnline = true,
+                    IsComputerRoom = false,
+                    AllowsConcurrentMeetings = true,
+                    IsActive = true,
+                    SortOrder = 32,
+                    CreateDatetimeAt = SeedTimestamp.AddMinutes(32),
+                    IsDeleted = false
+                }
+            };
+
+            return physicalRooms.Concat(onlineRooms).ToList();
+        }
+
+        private static void EnsureRoomSeedData(SklepDbContext context)
+        {
+            var existingNames = context.Rooms
+                .IgnoreQueryFilters()
+                .Select(item => item.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var missingRooms = BuildRooms()
+                .Where(item => !existingNames.Contains(item.Name))
+                .ToList();
+
+            if (missingRooms.Count == 0)
+            {
+                return;
+            }
+
+            context.Rooms.AddRange(missingRooms);
+            context.SaveChanges();
+        }
+
         private static List<Semester> BuildSemesters()
         {
             var semesters = new List<Semester>();
@@ -1292,6 +1375,7 @@ namespace Sklep.Data.Data.Sklep
                     Subject = subject,
                     CourseDeliveryForm = form,
                     DurationMinutes = 600 + ((subjectIndex + sortOrder) % 7) * 90,
+                    RequiresComputerRoom = form.Name is "Laboratorium" || (form.Name is "Warsztat" && subjectIndex % 2 == 0),
                     SortOrder = sortOrder + 1,
                     CreateDatetimeAt = SeedTimestamp.AddHours(subjectIndex).AddMinutes(sortOrder),
                     IsDeleted = false
@@ -1879,7 +1963,9 @@ namespace Sklep.Data.Data.Sklep
                 .ToList();
         }
 
-        private static List<CourseMeeting> BuildCourseMeetings(IReadOnlyList<Course> courses)
+        private static List<CourseMeeting> BuildCourseMeetings(
+            IReadOnlyList<Course> courses,
+            IReadOnlyList<Room> rooms)
         {
             var activeCourses = courses
                 .Where(course => course.Deliveries.Any() && course.Status is not CourseStatus.Cancelled)
@@ -1891,19 +1977,20 @@ namespace Sklep.Data.Data.Sklep
                 {
                     var delivery = course.Deliveries.OrderBy(item => item.SortOrder).First();
                     var startAt = course.StartDate.AddDays(index % 14).AddHours(8 + index % 6);
+                    var room = GetSeedRoom(course, delivery, rooms, index);
 
                     return new CourseMeeting
                     {
                         Course = course,
                         CourseDelivery = delivery,
+                        Room = room,
                         Lecturer = GetPrimaryDeliveryLecturer(delivery)!,
-                        MeetingType = MapMeetingType(delivery.CourseDeliveryForm?.Name),
                         StartAt = startAt,
                         EndAt = startAt.AddMinutes(90),
-                        Location = course.DefaultLocation,
                         DeliveryMode = course.DefaultDeliveryMode,
                         Status = index % 6 == 0 ? CourseMeetingStatus.Completed : CourseMeetingStatus.Scheduled,
                         CancellationReason = string.Empty,
+                        ChangeReason = string.Empty,
                         Topic = $"Zajecia {index + 1} dla {course.Code}",
                         Notes = $"Automatycznie wygenerowane spotkanie dla kursu {course.Code}.",
                         CreateDatetimeAt = course.CreateDatetimeAt.AddHours(6),
@@ -1911,6 +1998,38 @@ namespace Sklep.Data.Data.Sklep
                     };
                 })
                 .ToList();
+        }
+
+        private static Room GetSeedRoom(
+            Course course,
+            CourseDelivery delivery,
+            IReadOnlyList<Room> rooms,
+            int index)
+        {
+            if (string.Equals(course.DefaultDeliveryMode?.Name, "Online", StringComparison.OrdinalIgnoreCase))
+            {
+                var onlineRoomName = string.Equals(delivery.CourseDeliveryForm?.Name, "Wyklad", StringComparison.OrdinalIgnoreCase)
+                    ? "Clouda"
+                    : "Konferencja";
+
+                return rooms.First(room => string.Equals(room.Name, onlineRoomName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var candidateRooms = rooms
+                .Where(room => room is { IsOnline: false, IsActive: true })
+                .Where(room => delivery.SubjectDelivery?.RequiresComputerRoom != true || room.IsComputerRoom)
+                .OrderBy(room => room.SortOrder)
+                .ToList();
+
+            if (candidateRooms.Count == 0)
+            {
+                candidateRooms = rooms
+                    .Where(room => room is { IsOnline: false, IsActive: true })
+                    .OrderBy(room => room.SortOrder)
+                    .ToList();
+            }
+
+            return candidateRooms[index % candidateRooms.Count];
         }
 
         private static CourseStatus GetCourseStatus(int index)
@@ -1943,14 +2062,5 @@ namespace Sklep.Data.Data.Sklep
                 string.Equals(item.Name, deliveryModeName, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static CourseMeetingType MapMeetingType(string? deliveryFormName)
-        {
-            return deliveryFormName switch
-            {
-                "Cwiczenia" => CourseMeetingType.Exercise,
-                "Projekt" => CourseMeetingType.Project,
-                _ => CourseMeetingType.Lecture
-            };
-        }
     }
 }

@@ -10,6 +10,7 @@ public class SubjectDelivery : Rekord
     public int CourseDeliveryFormId { get; set; }
     public CourseDeliveryForm? CourseDeliveryForm { get; set; }
     public int DurationMinutes { get; set; }
+    public bool RequiresComputerRoom { get; set; }
     public int SortOrder { get; set; }
     public ICollection<CourseDelivery> CourseDeliveries { get; set; } = new List<CourseDelivery>();
 }
