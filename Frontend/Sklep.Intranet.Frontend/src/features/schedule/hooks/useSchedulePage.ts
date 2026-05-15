@@ -1,0 +1,1641 @@
+import { isAxiosError } from "axios";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { courseGroupApi } from "@/features/course-groups/api/courseGroupApi";
+import type { CourseGroupListItem } from "@/features/course-groups/types/courseGroup";
+import { courseApi } from "@/features/courses/api/courseApi";
+import type { CourseDelivery } from "@/features/courses/types/course";
+import { scheduleApi } from "@/features/schedule/api/scheduleApi";
+import {
+  isCoursesScheduleMode,
+  isMainScheduleMode,
+  type ScheduleCourseListItemDto,
+  type ScheduleDraftRow,
+  type ScheduleGeneratedMeetingDto,
+  type ScheduleGeneratePreviewResponseDto,
+  type ScheduleMeetingDto,
+  type ScheduleMode,
+  type ScheduleValidationResultDto,
+  type ScheduleWeekResponseDto,
+} from "@/features/schedule/types/schedule";
+import {
+  buildScheduleSaveRequest,
+  isRowModified,
+  meetingDtoToDraftRow,
+  scheduleDraftRowToSaveItem,
+  STATUS_CANCELLED,
+  STATUS_RESCHEDULED,
+  STATUS_SCHEDULED,
+  validateBeforeSave,
+  validateDraftCompleteness,
+} from "@/features/schedule/utils/scheduleSaveMapper";
+import { addDaysUtc, startOfLocalWeekMonday } from "@/features/schedule/utils/weekStart";
+import { deliveryModeApi } from "@/features/delivery-modes/api/deliveryModeApi";
+import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
+import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
+import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import { roomApi } from "@/features/rooms/api/roomApi";
+import type { Room } from "@/features/rooms/types/room";
+import { semesterApi } from "@/features/semesters/api/semesterApi";
+import type { Semester } from "@/features/semesters/types/semester";
+import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
+import { getDefaultSemesterId } from "@/features/schedule/utils/scheduleSemesterDefaults";
+import { useSortableList } from "@/hooks/useSortableList";
+
+export type ScheduleCourseSortKey = "id" | "code" | "subjectTitle" | "deliveryModeName";
+
+const scheduleSemesterStorageKey = "schedule.selectedSemesterId";
+const DISCARD_CHANGES_PROMPT = "Odrzucic niezapisane zmiany?";
+
+const scheduleCourseSortComparators: Record<
+  ScheduleCourseSortKey,
+  (left: ScheduleCourseListItemDto, right: ScheduleCourseListItemDto) => number
+> = {
+  id: (left, right) => left.id - right.id,
+  code: (left, right) => left.code.localeCompare(right.code),
+  subjectTitle: (left, right) => left.subjectTitle.localeCompare(right.subjectTitle),
+  deliveryModeName: (left, right) => left.deliveryModeName.localeCompare(right.deliveryModeName),
+};
+
+function readStoredScheduleSemesterId(): string {
+  try {
+    return window.localStorage.getItem(scheduleSemesterStorageKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function storeScheduleSemesterId(value: string) {
+  try {
+    if (value) {
+      window.localStorage.setItem(scheduleSemesterStorageKey, value);
+    } else {
+      window.localStorage.removeItem(scheduleSemesterStorageKey);
+    }
+  } catch {
+    // Brak dostepu do localStorage nie powinien blokowac pracy harmonogramu.
+  }
+}
+
+function cloneBaseline(meetings: ScheduleMeetingDto[]): Map<number, ScheduleMeetingDto> {
+  return new Map(meetings.map((m) => [m.id, { ...m }]));
+}
+
+function meetingDtoToClientDraftRow(m: ScheduleMeetingDto, index: number): ScheduleDraftRow {
+  return meetingDtoToDraftRow(m, `meeting-${m.id}-${index}`);
+}
+
+function generatedMeetingToDraftRow(
+  meeting: ScheduleGeneratedMeetingDto,
+  key: string
+): ScheduleDraftRow {
+  return {
+    key,
+    serverId: null,
+    courseId: meeting.courseId,
+    courseCode: meeting.courseCode,
+    courseTitle: meeting.courseTitle,
+    courseDeliveryId: meeting.courseDeliveryId,
+    courseDeliveryFormName: meeting.courseDeliveryFormName,
+    roomId: meeting.roomId,
+    roomName: meeting.roomName,
+    lecturerId: meeting.lecturerId,
+    lecturerFullName: meeting.lecturerFullName,
+    deliveryModeId: meeting.deliveryModeId,
+    deliveryModeName: meeting.deliveryModeName,
+    startAt: meeting.startAt,
+    endAt: meeting.endAt,
+    status: STATUS_SCHEDULED,
+    cancellationReason: "",
+    changeReason: "",
+    rescheduledFromMeetingId: null,
+    topic: "",
+    notes: "",
+  };
+}
+
+function blankMeetingToDraftRow(
+  key: string,
+  course: ScheduleCourseListItemDto,
+  start: Date,
+  rooms: Room[],
+  lecturers: LecturerListItem[],
+  deliveryModes: DeliveryMode[]
+): ScheduleDraftRow {
+  const end = new Date(start.getTime() + 135 * 60 * 1000);
+  const defaultRoom = rooms[0]?.id ?? 0;
+  const defaultLecturer = lecturers[0]?.id ?? 0;
+  const defaultDm = deliveryModes[0]?.id ?? 0;
+
+  return {
+    key,
+    serverId: null,
+    courseId: course.id,
+    courseCode: course.code,
+    courseTitle: course.subjectTitle,
+    courseDeliveryId: 0,
+    courseDeliveryFormName: "",
+    roomId: defaultRoom,
+    roomName: rooms.find((r) => r.id === defaultRoom)?.name ?? "",
+    lecturerId: defaultLecturer,
+    lecturerFullName: lecturers.find((l) => l.id === defaultLecturer)?.fullName ?? "",
+    deliveryModeId: defaultDm,
+    deliveryModeName: deliveryModes.find((d) => d.id === defaultDm)?.name ?? "",
+    startAt: toLocalDateTimeString(start),
+    endAt: toLocalDateTimeString(end),
+    status: STATUS_SCHEDULED,
+    cancellationReason: "",
+    changeReason: "",
+    rescheduledFromMeetingId: null,
+    topic: "",
+    notes: "",
+  };
+}
+
+function getCurrentCoursePlanRows(
+  rows: ScheduleDraftRow[],
+  courseId: number,
+  excludedRowKey?: string
+) {
+  return rows
+    .filter((row) => row.courseId === courseId)
+    .filter((row) => row.key !== excludedRowKey)
+    .filter((row) => row.status !== STATUS_CANCELLED && row.status !== STATUS_RESCHEDULED)
+    .filter(
+      (row) =>
+        row.courseDeliveryId > 0 &&
+        row.roomId > 0 &&
+        row.lecturerId > 0 &&
+        row.deliveryModeId > 0
+    )
+    .map(scheduleDraftRowToSaveItem);
+}
+
+function validationFromGenerateResult(result: ScheduleGeneratePreviewResponseDto) {
+  return {
+    canSave: result.blockingConflicts.length === 0,
+    blockingConflicts: result.blockingConflicts,
+    warnings: result.warnings,
+  };
+}
+
+export function useSchedulePage() {
+  const [mode, setModeState] = useState<ScheduleMode>("grid");
+  const [semesterId, setSemesterIdState] = useState(() => readStoredScheduleSemesterId());
+  const [weekStart, setWeekStart] = useState(() => startOfLocalWeekMonday());
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
+
+  const [semesters, setSemesters] = useState<Semester[]>([]);
+  const [courseList, setCourseList] = useState<ScheduleCourseListItemDto[]>([]);
+  const [courseGroups, setCourseGroups] = useState<CourseGroupListItem[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [lecturers, setLecturers] = useState<LecturerListItem[]>([]);
+  const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
+
+  const [weekData, setWeekData] = useState<ScheduleWeekResponseDto | null>(null);
+  const [courseMeetings, setCourseMeetings] = useState<ScheduleMeetingDto[] | null>(null);
+  const [courseDeliveryOptions, setCourseDeliveryOptions] = useState<CourseDelivery[]>([]);
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [isCourseListLoading, setIsCourseListLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [filterCourseIds, setFilterCourseIds] = useState<string[]>([]);
+  const [filterCourseGroupIds, setFilterCourseGroupIds] = useState<string[]>([]);
+  const [filterLecturerIds, setFilterLecturerIds] = useState<string[]>([]);
+  const [filterRoomIds, setFilterRoomIds] = useState<string[]>([]);
+  const [filterStatuses, setFilterStatuses] = useState<string[]>([]);
+  const [filterDeliveryModeId, setFilterDeliveryModeId] = useState("");
+  const [courseSearchText, setCourseSearchText] = useState("");
+  const [courseMeetingFormFilter, setCourseMeetingFormFilter] = useState("");
+
+  const [editMode, setEditMode] = useState(false);
+  const [baselineById, setBaselineById] = useState<Map<number, ScheduleMeetingDto>>(() => new Map());
+  const [draftRows, setDraftRows] = useState<ScheduleDraftRow[]>([]);
+  const [deletedIds, setDeletedIds] = useState<number[]>([]);
+  const [allowRoomCapacityOverride, setAllowRoomCapacityOverride] = useState(false);
+
+  const [validation, setValidation] = useState<ScheduleValidationResultDto | null>(null);
+
+  const tempKeyRef = useRef(1);
+
+  const semesterIdNum = Number(semesterId);
+  const hasSemester = Number.isFinite(semesterIdNum) && semesterIdNum > 0;
+
+  const setSemesterIdRaw = useCallback((value: string | ((previous: string) => string)) => {
+    setSemesterIdState((previous) => {
+      const next = typeof value === "function" ? value(previous) : value;
+      storeScheduleSemesterId(next);
+      return next;
+    });
+  }, []);
+
+  const clearMessages = useCallback(() => {
+    setErrorMessage("");
+    setSuccessMessage("");
+  }, []);
+
+  // Reset stanu lokalnej edycji - bez pytania uzytkownika.
+  // Uzywane tam, gdzie wczesniej padlo juz pytanie o porzucenie zmian
+  // (zmiana trybu, zmiana semestru, po udanym zapisie).
+  const discardEdit = useCallback(() => {
+    setEditMode(false);
+    setDraftRows([]);
+    setBaselineById(new Map());
+    setDeletedIds([]);
+    setAllowRoomCapacityOverride(false);
+    setValidation(null);
+  }, []);
+
+  // hasPendingChanges sprawdza, czy aktywna edycja ma cokolwiek niezapisanego.
+  // Porownuje wiersze z baseline, zeby samo wejscie w tryb edycji
+  // (bez modyfikacji) nie wywolywalo dialogu "odrzucic zmiany".
+  const hasPendingChanges = useMemo(() => {
+    if (!editMode) {
+      return false;
+    }
+    if (deletedIds.length > 0) {
+      return true;
+    }
+    return draftRows.some((row) => {
+      if (row.serverId === null) {
+        return true;
+      }
+      const baseline = baselineById.get(row.serverId);
+      if (!baseline) {
+        return true;
+      }
+      return isRowModified(baseline, row);
+    });
+  }, [baselineById, deletedIds, draftRows, editMode]);
+
+  const confirmDiscardChangesIfNeeded = useCallback((): boolean => {
+    if (!hasPendingChanges) {
+      return true;
+    }
+    return window.confirm(DISCARD_CHANGES_PROMPT);
+  }, [hasPendingChanges]);
+
+  const setMode = useCallback(
+    (next: ScheduleMode): boolean => {
+      if (next === mode) {
+        return true;
+      }
+
+      const stayInMainGroup = isMainScheduleMode(mode) && isMainScheduleMode(next);
+      if (!stayInMainGroup) {
+        if (!confirmDiscardChangesIfNeeded()) {
+          return false;
+        }
+        discardEdit();
+      }
+
+      setModeState(next);
+      clearMessages();
+      return true;
+    },
+    [clearMessages, confirmDiscardChangesIfNeeded, discardEdit, mode]
+  );
+
+  const setSemesterId = useCallback(
+    (value: string | ((previous: string) => string)): boolean => {
+      const next =
+        typeof value === "function" ? value(semesterId) : value;
+      if (next === semesterId) {
+        return true;
+      }
+      if (!confirmDiscardChangesIfNeeded()) {
+        return false;
+      }
+      discardEdit();
+      setSelectedCourseId(null);
+      setFilterCourseIds([]);
+      setFilterCourseGroupIds([]);
+      setFilterLecturerIds([]);
+      setFilterRoomIds([]);
+      setFilterStatuses([]);
+      setFilterDeliveryModeId("");
+      setCourseSearchText("");
+      setCourseMeetingFormFilter("");
+      setSemesterIdRaw(next);
+      return true;
+    },
+    [confirmDiscardChangesIfNeeded, discardEdit, semesterId, setSemesterIdRaw]
+  );
+
+  const loadReferenceData = useCallback(async () => {
+    const [semRes, roomRes, lecRes, dmRes] = await Promise.allSettled([
+      semesterApi.getAllSemesters(),
+      roomApi.getAllRooms(),
+      lecturerApi.getLecturerList(),
+      deliveryModeApi.getAllDeliveryModes(),
+    ]);
+
+    if (semRes.status === "fulfilled") {
+      setSemesters(semRes.value);
+    }
+    if (roomRes.status === "fulfilled") {
+      setRooms(roomRes.value.filter((r) => r.isActive));
+    }
+    if (lecRes.status === "fulfilled") {
+      setLecturers(lecRes.value);
+    }
+    if (dmRes.status === "fulfilled") {
+      setDeliveryModes(dmRes.value);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReferenceData();
+  }, [loadReferenceData]);
+
+  useEffect(() => {
+    if (semesters.length === 0) {
+      return;
+    }
+    setSemesterIdRaw((prev) => {
+      if (prev !== "" && semesters.some((semester) => String(semester.id) === prev)) {
+        return prev;
+      }
+
+      return getDefaultSemesterId(semesters);
+    });
+  }, [semesters, setSemesterIdRaw]);
+
+  const loadCourseList = useCallback(async () => {
+    if (!hasSemester) {
+      return;
+    }
+
+    setIsCourseListLoading(true);
+    clearMessages();
+    try {
+      const list = await scheduleApi.getCoursesForSemester(semesterIdNum);
+      const groups = await courseGroupApi.getCourseGroupList();
+      const semesterCourseIds = new Set(list.map((course) => course.id));
+      setCourseList(list);
+      setCourseGroups(
+        groups
+          .filter((group) => group.isActive)
+          .filter((group) => semesterCourseIds.has(group.courseId))
+      );
+    } catch {
+      setErrorMessage("Nie udalo sie pobrac listy kursow.");
+      setCourseGroups([]);
+    } finally {
+      setIsCourseListLoading(false);
+    }
+  }, [clearMessages, hasSemester, semesterIdNum]);
+
+  const buildWeekQueryFilters = useCallback(() => {
+    const courseIds = filterCourseIds.map(Number).filter(Number.isFinite);
+    const courseGroupIds = filterCourseGroupIds.map(Number).filter(Number.isFinite);
+    const lecturerIds = filterLecturerIds.map(Number).filter(Number.isFinite);
+    const roomIds = filterRoomIds.map(Number).filter(Number.isFinite);
+    const statuses = filterStatuses.map(Number).filter(Number.isFinite);
+    return { courseIds, courseGroupIds, lecturerIds, roomIds, statuses };
+  }, [
+    filterCourseGroupIds,
+    filterCourseIds,
+    filterLecturerIds,
+    filterRoomIds,
+    filterStatuses,
+  ]);
+
+  const loadWeek = useCallback(async () => {
+    if (!hasSemester) {
+      return;
+    }
+
+    setIsLoading(true);
+    clearMessages();
+    try {
+      const f = buildWeekQueryFilters();
+      const data = await scheduleApi.getWeekMeetings({
+        semesterId: semesterIdNum,
+        weekStartUtc: weekStart,
+        ...f,
+      });
+      setWeekData(data);
+    } catch {
+      setErrorMessage("Nie udalo sie pobrac harmonogramu tygodnia.");
+      setWeekData(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [
+    buildWeekQueryFilters,
+    clearMessages,
+    hasSemester,
+    semesterIdNum,
+    weekStart,
+  ]);
+
+  const loadCourseMeetings = useCallback(async () => {
+    if (!selectedCourseId) {
+      return;
+    }
+
+    setIsLoading(true);
+    clearMessages();
+    try {
+      const list = await scheduleApi.getMeetingsForCourse(selectedCourseId);
+      setCourseMeetings(list);
+    } catch {
+      setErrorMessage("Nie udalo sie pobrac spotkan kursu.");
+      setCourseMeetings(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [clearMessages, selectedCourseId]);
+
+  // Reaktywne ladowanie listy kursow semestru - zawsze potrzebne
+  // (filtr kursow w trybie Siatka/Lista oraz lista wyboru w trybie Kursy).
+  useEffect(() => {
+    if (!hasSemester) {
+      setCourseList([]);
+      setCourseGroups([]);
+      return;
+    }
+    void loadCourseList();
+  }, [hasSemester, loadCourseList]);
+
+  // Reaktywne ladowanie tygodnia - tylko w trybie Siatka/Lista, poza trybem edycji.
+  useEffect(() => {
+    if (!isMainScheduleMode(mode) || !hasSemester || editMode) {
+      return;
+    }
+
+    void loadWeek();
+  }, [
+    editMode,
+    hasSemester,
+    loadWeek,
+    mode,
+  ]);
+
+  // Po wyjsciu z trybu Siatka/Lista czyscimy dane tygodnia,
+  // zeby przy powrocie zaladowac swieze dane.
+  useEffect(() => {
+    if (!isMainScheduleMode(mode)) {
+      setWeekData(null);
+    }
+  }, [mode]);
+
+  // Reset wybranego kursu po wyjsciu z trybu Kursy.
+  useEffect(() => {
+    if (!isCoursesScheduleMode(mode)) {
+      setSelectedCourseId(null);
+      setCourseMeetings(null);
+    }
+  }, [mode]);
+
+  // Form realizacji wybranego kursu (do filtra w trybie Kursy
+  // oraz do liczenia brakujacych godzin).
+  useEffect(() => {
+    if (!isCoursesScheduleMode(mode) || !selectedCourseId) {
+      setCourseDeliveryOptions([]);
+      setCourseMeetingFormFilter("");
+      return;
+    }
+
+    let cancelled = false;
+    void courseApi
+      .getCourseFormById(selectedCourseId)
+      .then((course) => {
+        if (!cancelled) {
+          setCourseDeliveryOptions(course.deliveries);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCourseDeliveryOptions([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, selectedCourseId]);
+
+  // Jezeli wybrany filtr formy realizacji nie pasuje do nowej listy form, czyscimy go.
+  useEffect(() => {
+    if (
+      courseMeetingFormFilter &&
+      !courseDeliveryOptions.some((delivery) => String(delivery.id) === courseMeetingFormFilter)
+    ) {
+      setCourseMeetingFormFilter("");
+    }
+  }, [courseDeliveryOptions, courseMeetingFormFilter]);
+
+  const selectCourseForDetail = useCallback(
+    async (courseId: number) => {
+      if (!confirmDiscardChangesIfNeeded()) {
+        return;
+      }
+
+      discardEdit();
+      setSelectedCourseId(courseId);
+      clearMessages();
+      setIsLoading(true);
+      try {
+        const list = await scheduleApi.getMeetingsForCourse(courseId);
+        setCourseMeetings(list);
+      } catch {
+        setErrorMessage("Nie udalo sie pobrac spotkan kursu.");
+        setCourseMeetings(null);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [clearMessages, confirmDiscardChangesIfNeeded, discardEdit]
+  );
+
+  const startEdit = useCallback(() => {
+    const source = isMainScheduleMode(mode)
+      ? weekData?.meetings ?? []
+      : isCoursesScheduleMode(mode)
+      ? courseMeetings ?? []
+      : [];
+    setBaselineById(cloneBaseline(source));
+    setDraftRows(source.map(meetingDtoToClientDraftRow));
+    setDeletedIds([]);
+    setAllowRoomCapacityOverride(false);
+    setEditMode(true);
+    setValidation(null);
+    clearMessages();
+  }, [clearMessages, courseMeetings, mode, weekData?.meetings]);
+
+  const cancelEdit = useCallback(() => {
+    if (!confirmDiscardChangesIfNeeded()) {
+      return;
+    }
+    discardEdit();
+    clearMessages();
+  }, [clearMessages, confirmDiscardChangesIfNeeded, discardEdit]);
+
+  const rowsWithMainFilters = useCallback(
+    (rows: ScheduleDraftRow[]) => {
+      const courseIdSet = new Set(filterCourseIds.map(Number).filter(Number.isFinite));
+      const courseGroupIdSet = new Set(filterCourseGroupIds.map(Number).filter(Number.isFinite));
+      const courseIdsFromGroups = new Set(
+        courseGroups
+          .filter((group) => courseGroupIdSet.has(group.id))
+          .map((group) => group.courseId)
+      );
+      const lecturerIdSet = new Set(filterLecturerIds.map(Number).filter(Number.isFinite));
+      const roomIdSet = new Set(filterRoomIds.map(Number).filter(Number.isFinite));
+      const statusSet = new Set(filterStatuses.map(Number).filter(Number.isFinite));
+      const deliveryModeId = filterDeliveryModeId ? Number(filterDeliveryModeId) : null;
+
+      return rows.filter((row) => {
+        if (courseIdSet.size > 0 && !courseIdSet.has(row.courseId)) {
+          return false;
+        }
+
+        if (courseIdsFromGroups.size > 0 && !courseIdsFromGroups.has(row.courseId)) {
+          return false;
+        }
+
+        if (lecturerIdSet.size > 0 && !lecturerIdSet.has(row.lecturerId)) {
+          return false;
+        }
+
+        if (roomIdSet.size > 0 && !roomIdSet.has(row.roomId)) {
+          return false;
+        }
+
+        if (statusSet.size > 0 && !statusSet.has(row.status)) {
+          return false;
+        }
+
+        if (deliveryModeId !== null && row.deliveryModeId !== deliveryModeId) {
+          return false;
+        }
+
+        return true;
+      });
+    },
+    [
+      courseGroups,
+      filterCourseGroupIds,
+      filterCourseIds,
+      filterDeliveryModeId,
+      filterLecturerIds,
+      filterRoomIds,
+      filterStatuses,
+    ]
+  );
+
+  const rowsWithDeliveryFilter = useCallback(
+    (rows: ScheduleDraftRow[]) => {
+      if (!filterDeliveryModeId) {
+        return rows;
+      }
+
+      const id = Number(filterDeliveryModeId);
+      return rows.filter((r) => r.deliveryModeId === id);
+    },
+    [filterDeliveryModeId]
+  );
+
+  const mainRowsForDisplay = useMemo(() => {
+    if (editMode) {
+      return rowsWithMainFilters(draftRows);
+    }
+
+    const mapped = (weekData?.meetings ?? []).map(meetingDtoToClientDraftRow);
+    return rowsWithMainFilters(mapped);
+  }, [editMode, draftRows, weekData?.meetings, rowsWithMainFilters]);
+
+  const courseRowsForDisplay = useMemo(() => {
+    if (editMode) {
+      return rowsWithDeliveryFilter(draftRows);
+    }
+
+    const mapped = (courseMeetings ?? []).map(meetingDtoToClientDraftRow);
+    return rowsWithDeliveryFilter(mapped);
+  }, [editMode, draftRows, courseMeetings, rowsWithDeliveryFilter]);
+
+  const filteredCourseMeetingRows = useMemo(() => {
+    if (!courseMeetingFormFilter) {
+      return courseRowsForDisplay;
+    }
+
+    return courseRowsForDisplay.filter(
+      (row) => row.courseDeliveryId === Number(courseMeetingFormFilter)
+    );
+  }, [courseMeetingFormFilter, courseRowsForDisplay]);
+
+  const missingDeliveryHours = useMemo(() => {
+    return courseDeliveryOptions.map((delivery) => {
+      const plannedMinutes = courseRowsForDisplay
+        .filter((row) => row.courseDeliveryId === delivery.id)
+        .reduce((sum, row) => {
+          const start = new Date(row.startAt).getTime();
+          const end = new Date(row.endAt).getTime();
+          const minutes = Number.isFinite(start) && Number.isFinite(end)
+            ? Math.max(0, Math.round((end - start) / 60000))
+            : 0;
+          return sum + minutes;
+        }, 0);
+
+      return {
+        id: delivery.id,
+        name: delivery.courseDeliveryFormName,
+        missingHours: Math.max(0, Math.round((delivery.durationMinutes - plannedMinutes) / 60)),
+      };
+    });
+  }, [courseDeliveryOptions, courseRowsForDisplay]);
+
+  const filterScheduleCourse = useCallback(
+    (c: ScheduleCourseListItemDto) => {
+      const q = courseSearchText.trim().toLocaleLowerCase("pl-PL");
+      const code = (c.code ?? "").toLocaleLowerCase("pl-PL");
+      const title = (c.subjectTitle ?? "").toLocaleLowerCase("pl-PL");
+      const deliveryMode = (c.deliveryModeName ?? "").toLocaleLowerCase("pl-PL");
+      const matchesText = !q || code.includes(q) || title.includes(q) || deliveryMode.includes(q);
+      const matchesDeliveryMode =
+        !filterDeliveryModeId || c.deliveryModeId === Number(filterDeliveryModeId);
+      return matchesText && matchesDeliveryMode;
+    },
+    [courseSearchText, filterDeliveryModeId]
+  );
+
+  const {
+    items: filteredCourseList,
+    sortDirection: courseListSortDirection,
+    sortKey: courseListSortKey,
+    handleSortChange: handleCourseListSortChange,
+  } = useSortableList<ScheduleCourseListItemDto, ScheduleCourseSortKey>({
+    compareMap: scheduleCourseSortComparators,
+    filterItem: filterScheduleCourse,
+    initialSortDirection: "desc",
+    initialSortKey: "code",
+    items: courseList,
+    numericKeys: ["id"],
+  });
+
+  const applyRowMetaFromLists = useCallback(
+    (row: ScheduleDraftRow, patch: Partial<ScheduleDraftRow>): ScheduleDraftRow => {
+      let next = { ...row, ...patch };
+      if (patch.roomId !== undefined) {
+        next = {
+          ...next,
+          roomName: rooms.find((r) => r.id === patch.roomId)?.name ?? next.roomName,
+        };
+      }
+      if (patch.lecturerId !== undefined) {
+        next = {
+          ...next,
+          lecturerFullName: lecturers.find((l) => l.id === patch.lecturerId)?.fullName ?? "",
+        };
+      }
+      if (patch.deliveryModeId !== undefined) {
+        next = {
+          ...next,
+          deliveryModeName: deliveryModes.find((d) => d.id === patch.deliveryModeId)?.name ?? "",
+        };
+      }
+      return next;
+    },
+    [deliveryModes, lecturers, rooms]
+  );
+
+  // ============================================================
+  // Akcje lokalne na draftRows.
+  // Zasada Etapu 2: zadna z tych akcji nie zapisuje do bazy.
+  // Mutuja wylacznie stan komponentu (draftRows / deletedIds / validation).
+  // Wyjatek: akcje korzystajace z generatora (addNewRow, applyDeliveryToRow,
+  // suggestDeliveryForDraftRow, generateCoursePreview) wolaja read-only endpoint
+  // /schedule/courses/{id}/generate-preview, ktory zwraca propozycje
+  // i nie zapisuje danych do bazy.
+  // ============================================================
+
+  const updateRow = useCallback(
+    (key: string, patch: Partial<ScheduleDraftRow>) => {
+      setDraftRows((rows) => {
+        let updated = false;
+
+        return rows.map((r) => {
+          if (updated) {
+            return r;
+          }
+
+          if (r.key !== key) {
+            return r;
+          }
+
+          updated = true;
+          const merged = { ...r, ...patch };
+          return applyRowMetaFromLists(merged, patch);
+        });
+      });
+      setValidation(null);
+      clearMessages();
+    },
+    [applyRowMetaFromLists, clearMessages]
+  );
+
+  const moveRow = useCallback(
+    (key: string, startAt: string, endAt: string) => {
+      updateRow(key, { startAt, endAt });
+      setSuccessMessage("Przesunieto spotkanie. Kliknij Sprawdz konflikty przed zapisem.");
+    },
+    [updateRow]
+  );
+
+  const removeRow = useCallback((key: string) => {
+    setDraftRows((rows) => {
+      const row = rows.find((r) => r.key === key);
+      if (row?.serverId != null) {
+        setDeletedIds((ids) => [...ids, row.serverId!]);
+      }
+
+      return rows.filter((r) => r.key !== key);
+    });
+  }, []);
+
+  const rescheduleRowWithSuccessor = useCallback(
+    async (key: string): Promise<string | null> => {
+      const row = draftRows.find((r) => r.key === key);
+      if (!row?.serverId) {
+        return null;
+      }
+
+      const existingSuccessor = draftRows.find(
+        (candidate) =>
+          candidate.serverId === null &&
+          candidate.rescheduledFromMeetingId === row.serverId
+      );
+
+      if (existingSuccessor) {
+        setDraftRows((rows) =>
+          rows.map((current) =>
+            current.key === key
+              ? { ...current, status: STATUS_RESCHEDULED, cancellationReason: "" }
+              : current
+          )
+        );
+        setValidation(null);
+        clearMessages();
+        return existingSuccessor.key;
+      }
+
+      let startAt = "";
+      let endAt = "";
+      let roomId = row.roomId;
+      let roomName = row.roomName;
+      let lecturerId = row.lecturerId;
+      let lecturerFullName = row.lecturerFullName;
+      let deliveryModeId = row.deliveryModeId;
+      let deliveryModeName = row.deliveryModeName;
+
+      try {
+        const suggestion = await scheduleApi.suggestReschedule(row.serverId, semesterIdNum);
+        if (suggestion) {
+          startAt = suggestion.startAt;
+          endAt = suggestion.endAt;
+          roomId = suggestion.roomId;
+          roomName = rooms.find((r) => r.id === suggestion.roomId)?.name ?? row.roomName;
+          lecturerId = suggestion.lecturerId;
+          lecturerFullName =
+            lecturers.find((l) => l.id === suggestion.lecturerId)?.fullName ?? row.lecturerFullName;
+          deliveryModeId = suggestion.deliveryModeId;
+          deliveryModeName =
+            deliveryModes.find((d) => d.id === suggestion.deliveryModeId)?.name ?? row.deliveryModeName;
+        }
+      } catch {
+        startAt = "";
+        endAt = "";
+      }
+
+      if (!startAt || !endAt) {
+        const successorStart = new Date(row.startAt);
+        const successorEnd = new Date(row.endAt);
+        successorStart.setDate(successorStart.getDate() + 14);
+        successorEnd.setDate(successorEnd.getDate() + 14);
+        startAt = toLocalDateTimeString(successorStart);
+        endAt = toLocalDateTimeString(successorEnd);
+        setErrorMessage(
+          "Nie znaleziono bezkolizyjnej sugestii przed okresem egzaminow. Ustaw termin nastepcy recznie."
+        );
+      } else {
+        clearMessages();
+      }
+
+      const successorKey = `rescheduled-${row.serverId}-${tempKeyRef.current++}`;
+      const successor: ScheduleDraftRow = {
+        ...row,
+        key: successorKey,
+        serverId: null,
+        startAt,
+        endAt,
+        roomId,
+        roomName,
+        lecturerId,
+        lecturerFullName,
+        deliveryModeId,
+        deliveryModeName,
+        status: STATUS_SCHEDULED,
+        cancellationReason: "",
+        changeReason: "",
+        rescheduledFromMeetingId: row.serverId,
+      };
+
+      setDraftRows((rows) => {
+        const nextRows: ScheduleDraftRow[] = [];
+        for (const current of rows) {
+          if (current.key === key) {
+            nextRows.push({
+              ...current,
+              status: STATUS_RESCHEDULED,
+              cancellationReason: "",
+            });
+            nextRows.push(successor);
+          } else {
+            nextRows.push(current);
+          }
+        }
+        return nextRows;
+      });
+      setValidation(null);
+      return successorKey;
+    },
+    [clearMessages, deliveryModes, draftRows, lecturers, rooms, semesterIdNum]
+  );
+
+  const addNewRow = useCallback(async (): Promise<string | null> => {
+    if (!hasSemester) {
+      return null;
+    }
+
+    const course =
+      isCoursesScheduleMode(mode) && selectedCourseId
+        ? courseList.find((c) => c.id === selectedCourseId)
+        : courseList[0];
+
+    if (!course) {
+      setErrorMessage("Brak kursu w semestrze. Dodaj kurs lub wybierz inny semestr.");
+      return null;
+    }
+
+    if (isCoursesScheduleMode(mode) && selectedCourseId) {
+      setIsLoading(true);
+      clearMessages();
+      try {
+        const currentMeetings = getCurrentCoursePlanRows(draftRows, selectedCourseId);
+        let result = await scheduleApi.generateCoursePreview(
+          selectedCourseId,
+          semesterIdNum,
+          false,
+          currentMeetings
+        );
+        const capacityConflict = result.blockingConflicts.find(
+          (conflict) => conflict.kind === "GeneratorRoomCapacity"
+        );
+
+        if (capacityConflict) {
+          setIsLoading(false);
+          const shouldContinue = window.confirm(capacityConflict.message);
+          if (!shouldContinue) {
+            setValidation({
+              canSave: false,
+              blockingConflicts: result.blockingConflicts,
+              warnings: result.warnings,
+            });
+            setErrorMessage("Dodawanie spotkania anulowane.");
+            return null;
+          }
+
+          setIsLoading(true);
+          result = await scheduleApi.generateCoursePreview(
+            selectedCourseId,
+            semesterIdNum,
+            true,
+            currentMeetings
+          );
+          setAllowRoomCapacityOverride(true);
+        }
+
+        setValidation({
+          canSave: result.blockingConflicts.length === 0,
+          blockingConflicts: result.blockingConflicts,
+          warnings: result.warnings,
+        });
+
+        const proposal = result.meetings[0];
+        if (!proposal) {
+          setErrorMessage(
+            result.blockingConflicts.length > 0
+              ? "Generator nie znalazl propozycji spotkania. Sprawdz konflikty ponizej."
+              : "Generator nie wykryl brakujacego spotkania dla tego kursu."
+          );
+          return null;
+        }
+
+        const proposedKey = `generated-single-${tempKeyRef.current++}`;
+        setDraftRows((rows) => [...rows, generatedMeetingToDraftRow(proposal, proposedKey)]);
+        setSuccessMessage("Dodano kolejna propozycje generatora. Mozesz zmienic forme realizacji w szczegolach spotkania.");
+        return proposedKey;
+      } catch {
+        setErrorMessage("Nie udalo sie pobrac propozycji generatora.");
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    const key = `new-${tempKeyRef.current++}`;
+    const start = new Date(weekStart);
+    start.setHours(8, 0, 0, 0);
+    const end = new Date(start.getTime() + 135 * 60 * 1000);
+    const defaultRoom = rooms[0]?.id ?? 0;
+    const defaultLecturer = lecturers[0]?.id ?? 0;
+    const defaultDm = deliveryModes[0]?.id ?? 0;
+
+    const row: ScheduleDraftRow = {
+      key,
+      serverId: null,
+      courseId: course.id,
+      courseCode: course.code,
+      courseTitle: course.subjectTitle,
+      courseDeliveryId: 0,
+      courseDeliveryFormName: "",
+      roomId: defaultRoom,
+      roomName: rooms.find((r) => r.id === defaultRoom)?.name ?? "",
+      lecturerId: defaultLecturer,
+      lecturerFullName: lecturers.find((l) => l.id === defaultLecturer)?.fullName ?? "",
+      deliveryModeId: defaultDm,
+      deliveryModeName: deliveryModes.find((d) => d.id === defaultDm)?.name ?? "",
+      startAt: toLocalDateTimeString(start),
+      endAt: toLocalDateTimeString(end),
+      status: 0,
+      cancellationReason: "",
+      changeReason: "",
+      rescheduledFromMeetingId: null,
+      topic: "",
+      notes: "",
+    };
+
+    setDraftRows((rows) => [...rows, row]);
+    setValidation(null);
+    clearMessages();
+    return key;
+  }, [
+    clearMessages,
+    courseList,
+    deliveryModes,
+    draftRows,
+    hasSemester,
+    lecturers,
+    mode,
+    rooms,
+    selectedCourseId,
+    semesterIdNum,
+    weekStart,
+  ]);
+
+  const createNewRowDraft = useCallback(async (): Promise<ScheduleDraftRow | null> => {
+    if (!hasSemester) {
+      return null;
+    }
+
+    const course =
+      isCoursesScheduleMode(mode) && selectedCourseId
+        ? courseList.find((c) => c.id === selectedCourseId)
+        : courseList[0];
+
+    if (!course) {
+      setErrorMessage("Brak kursu w semestrze. Dodaj kurs lub wybierz inny semestr.");
+      return null;
+    }
+
+    if (isCoursesScheduleMode(mode) && selectedCourseId) {
+      setIsLoading(true);
+      clearMessages();
+      try {
+        const currentMeetings = getCurrentCoursePlanRows(draftRows, selectedCourseId);
+        let result = await scheduleApi.generateCoursePreview(
+          selectedCourseId,
+          semesterIdNum,
+          false,
+          currentMeetings
+        );
+        const capacityConflict = result.blockingConflicts.find(
+          (conflict) => conflict.kind === "GeneratorRoomCapacity"
+        );
+
+        if (capacityConflict) {
+          setIsLoading(false);
+          const shouldContinue = window.confirm(capacityConflict.message);
+          if (!shouldContinue) {
+            setValidation(validationFromGenerateResult(result));
+            setErrorMessage("Dodawanie spotkania anulowane.");
+            return null;
+          }
+
+          setIsLoading(true);
+          result = await scheduleApi.generateCoursePreview(
+            selectedCourseId,
+            semesterIdNum,
+            true,
+            currentMeetings
+          );
+          setAllowRoomCapacityOverride(true);
+        }
+
+        setValidation(validationFromGenerateResult(result));
+
+        const proposal = result.meetings[0];
+        if (!proposal) {
+          setErrorMessage(
+            result.blockingConflicts.length > 0
+              ? "Generator nie znalazl propozycji spotkania. Sprawdz konflikty ponizej."
+              : "Generator nie wykryl brakujacego spotkania dla tego kursu."
+          );
+          return null;
+        }
+
+        return generatedMeetingToDraftRow(proposal, `generated-single-${tempKeyRef.current++}`);
+      } catch {
+        setErrorMessage("Nie udalo sie pobrac propozycji generatora.");
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    const start = new Date(weekStart);
+    start.setHours(8, 0, 0, 0);
+    return blankMeetingToDraftRow(
+      `new-${tempKeyRef.current++}`,
+      course,
+      start,
+      rooms,
+      lecturers,
+      deliveryModes
+    );
+  }, [
+    clearMessages,
+    courseList,
+    deliveryModes,
+    draftRows,
+    hasSemester,
+    lecturers,
+    mode,
+    rooms,
+    selectedCourseId,
+    semesterIdNum,
+    weekStart,
+  ]);
+
+  const commitNewRow = useCallback((row: ScheduleDraftRow) => {
+    setDraftRows((rows) => [...rows, row]);
+    setValidation(null);
+    clearMessages();
+  }, [clearMessages]);
+
+  const generateCoursePreview = useCallback(async () => {
+    if (!selectedCourseId || !hasSemester) {
+      setErrorMessage("Wybierz kurs i semestr.");
+      return;
+    }
+
+    if (!editMode || !isCoursesScheduleMode(mode)) {
+      setErrorMessage("Generator jest dostepny w trybie edycji harmonogramu kursu.");
+      return;
+    }
+
+    setIsLoading(true);
+    clearMessages();
+    try {
+      const currentMeetings = getCurrentCoursePlanRows(draftRows, selectedCourseId);
+      let result = await scheduleApi.generateCoursePreview(
+        selectedCourseId,
+        semesterIdNum,
+        false,
+        currentMeetings
+      );
+      const capacityConflict = result.blockingConflicts.find(
+        (conflict) => conflict.kind === "GeneratorRoomCapacity"
+      );
+
+      if (capacityConflict) {
+        setIsLoading(false);
+        const shouldContinue = window.confirm(capacityConflict.message);
+        if (!shouldContinue) {
+          setValidation({
+            canSave: false,
+            blockingConflicts: result.blockingConflicts,
+            warnings: result.warnings,
+          });
+          setErrorMessage("Generator anulowany.");
+          return;
+        }
+
+        setIsLoading(true);
+        result = await scheduleApi.generateCoursePreview(
+          selectedCourseId,
+          semesterIdNum,
+          true,
+          currentMeetings
+        );
+        setAllowRoomCapacityOverride(true);
+      }
+
+      setValidation({
+        canSave: result.blockingConflicts.length === 0,
+        blockingConflicts: result.blockingConflicts,
+        warnings: result.warnings,
+      });
+
+      if (result.meetings.length > 0) {
+        setDraftRows((rows) => [
+          ...rows,
+          ...result.meetings.map((meeting) =>
+            generatedMeetingToDraftRow(meeting, `generated-${tempKeyRef.current++}`)
+          ),
+        ]);
+        setSuccessMessage(`Dodano ${result.meetings.length} spotkan do podgladu. Zapisz, aby utrwalic zmiany.`);
+      } else if (result.blockingConflicts.length > 0) {
+        setErrorMessage("Generator nie znalazl kompletu spotkan. Sprawdz konflikty ponizej.");
+      } else {
+        setSuccessMessage("Generator nie wykryl brakujacych spotkan dla tego kursu.");
+      }
+    } catch {
+      setErrorMessage("Nie udalo sie wygenerowac podgladu spotkan.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [clearMessages, draftRows, editMode, hasSemester, mode, selectedCourseId, semesterIdNum]);
+
+  const buildRequest = useCallback(() => {
+    if (!hasSemester) {
+      return null;
+    }
+
+    return buildScheduleSaveRequest(
+      semesterIdNum,
+      baselineById,
+      draftRows,
+      deletedIds,
+      allowRoomCapacityOverride
+    );
+  }, [
+    allowRoomCapacityOverride,
+    baselineById,
+    deletedIds,
+    draftRows,
+    hasSemester,
+    semesterIdNum,
+  ]);
+
+  // ============================================================
+  // Tylko handlePreview i handleSave rozmawiaja z API w sposob
+  // bezposrednio zwiazany z zapisem. handlePreview wola read-only
+  // /schedule/conflicts/preview. handleSave wola /schedule/save -
+  // jedyne miejsce, ktore zapisuje zmiany draftRows do bazy.
+  // ============================================================
+
+  const handlePreview = useCallback(async () => {
+    const req = buildRequest();
+    if (!req) {
+      return;
+    }
+
+    const complete = validateDraftCompleteness(draftRows);
+    if (complete) {
+      setErrorMessage(complete);
+      return;
+    }
+
+    const msg = validateBeforeSave(baselineById, draftRows);
+    if (msg) {
+      setErrorMessage(msg);
+      return;
+    }
+
+    setIsLoading(true);
+    clearMessages();
+    try {
+      const result = await scheduleApi.previewConflicts(req);
+      setValidation(result);
+      if (result.canSave) {
+        setSuccessMessage("Walidacja: brak blokujacych konfliktow (ostrzezenia ponizej).");
+      } else {
+        setErrorMessage("Wykryto blokujace konflikty. Popraw plan lub sprawdz szczegoly.");
+      }
+    } catch {
+      setErrorMessage("Nie udalo sie wykonac podgladu walidacji.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [baselineById, buildRequest, clearMessages, draftRows]);
+
+  const handleSave = useCallback(async () => {
+    const req = buildRequest();
+    if (!req) {
+      return;
+    }
+
+    const complete = validateDraftCompleteness(draftRows);
+    if (complete) {
+      setErrorMessage(complete);
+      return;
+    }
+
+    const msg = validateBeforeSave(baselineById, draftRows);
+    if (msg) {
+      setErrorMessage(msg);
+      return;
+    }
+
+    setIsLoading(true);
+    clearMessages();
+    setValidation(null);
+    try {
+      const result = await scheduleApi.save(req);
+      discardEdit();
+      if (isMainScheduleMode(mode)) {
+        await loadWeek();
+      } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
+        await loadCourseMeetings();
+      }
+      setValidation(result);
+      setSuccessMessage(
+        result.warnings.length > 0
+          ? "Zapisano harmonogram. Backend zwrocil ostrzezenia ponizej."
+          : "Zapisano harmonogram."
+      );
+    } catch (e) {
+      if (isAxiosError(e) && e.response?.status === 409 && e.response.data) {
+        setValidation(e.response.data as ScheduleValidationResultDto);
+        setErrorMessage("Zapis odrzucony z powodu konfliktow.");
+      } else {
+        setErrorMessage("Nie udalo sie zapisac harmonogramu.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [
+    baselineById,
+    buildRequest,
+    clearMessages,
+    discardEdit,
+    draftRows,
+    loadCourseMeetings,
+    loadWeek,
+    mode,
+    selectedCourseId,
+  ]);
+
+  const goPrevWeek = useCallback(() => {
+    setWeekStart((d) => addDaysUtc(d, -7));
+  }, []);
+
+  const goNextWeek = useCallback(() => {
+    setWeekStart((d) => addDaysUtc(d, 7));
+  }, []);
+
+  const goThisWeek = useCallback(() => {
+    setWeekStart(startOfLocalWeekMonday());
+  }, []);
+
+  const applyCourseSelectionToRow = useCallback(
+    (rowKey: string, courseId: number, courseCode: string, courseTitle: string) => {
+      setDraftRows((rows) =>
+        rows.map((r) =>
+          r.key === rowKey
+            ? {
+                ...r,
+                courseId,
+                courseCode,
+                courseTitle,
+                courseDeliveryId: 0,
+                courseDeliveryFormName: "",
+              }
+            : r
+        )
+      );
+    },
+    []
+  );
+
+  const applyDeliveryToRow = useCallback(
+    async (
+      rowKey: string,
+      courseDeliveryId: number,
+      courseDeliveryFormName: string,
+      fallbackLecturerId?: number
+    ) => {
+      const row = draftRows.find((r) => r.key === rowKey);
+      const fallbackPatch: Partial<ScheduleDraftRow> = {
+        courseDeliveryId,
+        courseDeliveryFormName,
+        ...(fallbackLecturerId ? { lecturerId: fallbackLecturerId } : {}),
+      };
+
+      if (!row || !hasSemester || !isCoursesScheduleMode(mode)) {
+        setDraftRows((rows) =>
+          rows.map((r) => (r.key === rowKey ? { ...r, ...fallbackPatch } : r))
+        );
+        return;
+      }
+
+      setIsLoading(true);
+      clearMessages();
+      try {
+        const currentMeetings = getCurrentCoursePlanRows(draftRows, row.courseId, rowKey);
+        let result = await scheduleApi.generateCoursePreview(
+          row.courseId,
+          semesterIdNum,
+          false,
+          currentMeetings,
+          courseDeliveryId
+        );
+        const capacityConflict = result.blockingConflicts.find(
+          (conflict) => conflict.kind === "GeneratorRoomCapacity"
+        );
+
+        if (capacityConflict) {
+          setIsLoading(false);
+          const shouldContinue = window.confirm(capacityConflict.message);
+          if (!shouldContinue) {
+            setDraftRows((rows) =>
+              rows.map((r) => (r.key === rowKey ? { ...r, ...fallbackPatch } : r))
+            );
+            setValidation({
+              canSave: false,
+              blockingConflicts: result.blockingConflicts,
+              warnings: result.warnings,
+            });
+            return;
+          }
+
+          setIsLoading(true);
+          result = await scheduleApi.generateCoursePreview(
+            row.courseId,
+            semesterIdNum,
+            true,
+            currentMeetings,
+            courseDeliveryId
+          );
+          setAllowRoomCapacityOverride(true);
+        }
+
+        setValidation({
+          canSave: result.blockingConflicts.length === 0,
+          blockingConflicts: result.blockingConflicts,
+          warnings: result.warnings,
+        });
+
+        const proposal = result.meetings.find(
+          (meeting) => meeting.courseDeliveryId === courseDeliveryId
+        ) ?? result.meetings[0];
+
+        setDraftRows((rows) =>
+          rows.map((r) => {
+            if (r.key !== rowKey) {
+              return r;
+            }
+
+            if (!proposal) {
+              return { ...r, ...fallbackPatch };
+            }
+
+            return {
+              ...r,
+              courseDeliveryId: proposal.courseDeliveryId,
+              courseDeliveryFormName: proposal.courseDeliveryFormName,
+              roomId: proposal.roomId,
+              roomName: proposal.roomName,
+              lecturerId: proposal.lecturerId,
+              lecturerFullName: proposal.lecturerFullName,
+              deliveryModeId: proposal.deliveryModeId,
+              deliveryModeName: proposal.deliveryModeName,
+              startAt: proposal.startAt,
+              endAt: proposal.endAt,
+            };
+          })
+        );
+
+        if (!proposal && result.blockingConflicts.length > 0) {
+          setErrorMessage("Generator nie znalazl terminu dla wybranej formy. Sprawdz konflikty ponizej.");
+        }
+      } catch {
+        setDraftRows((rows) =>
+          rows.map((r) => (r.key === rowKey ? { ...r, ...fallbackPatch } : r))
+        );
+        setErrorMessage("Nie udalo sie przeliczyc terminu dla wybranej formy.");
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [clearMessages, draftRows, hasSemester, mode, semesterIdNum]
+  );
+
+  const suggestDeliveryForDraftRow = useCallback(
+    async (
+      row: ScheduleDraftRow,
+      courseDeliveryId: number,
+      courseDeliveryFormName: string,
+      fallbackLecturerId?: number
+    ): Promise<ScheduleDraftRow> => {
+      const fallbackRow: ScheduleDraftRow = {
+        ...row,
+        courseDeliveryId,
+        courseDeliveryFormName,
+        ...(fallbackLecturerId ? { lecturerId: fallbackLecturerId } : {}),
+      };
+
+      if (!hasSemester || !isCoursesScheduleMode(mode)) {
+        return fallbackRow;
+      }
+
+      setIsLoading(true);
+      clearMessages();
+      try {
+        const currentMeetings = getCurrentCoursePlanRows(draftRows, row.courseId, row.key);
+        let result = await scheduleApi.generateCoursePreview(
+          row.courseId,
+          semesterIdNum,
+          false,
+          currentMeetings,
+          courseDeliveryId
+        );
+        const capacityConflict = result.blockingConflicts.find(
+          (conflict) => conflict.kind === "GeneratorRoomCapacity"
+        );
+
+        if (capacityConflict) {
+          setIsLoading(false);
+          const shouldContinue = window.confirm(capacityConflict.message);
+          if (!shouldContinue) {
+            setValidation(validationFromGenerateResult(result));
+            return fallbackRow;
+          }
+
+          setIsLoading(true);
+          result = await scheduleApi.generateCoursePreview(
+            row.courseId,
+            semesterIdNum,
+            true,
+            currentMeetings,
+            courseDeliveryId
+          );
+          setAllowRoomCapacityOverride(true);
+        }
+
+        setValidation(validationFromGenerateResult(result));
+        const proposal = result.meetings.find(
+          (meeting) => meeting.courseDeliveryId === courseDeliveryId
+        ) ?? result.meetings[0];
+
+        if (!proposal) {
+          if (result.blockingConflicts.length > 0) {
+            setErrorMessage("Generator nie znalazl terminu dla wybranej formy. Sprawdz konflikty ponizej.");
+          }
+          return fallbackRow;
+        }
+
+        return {
+          ...row,
+          courseDeliveryId: proposal.courseDeliveryId,
+          courseDeliveryFormName: proposal.courseDeliveryFormName,
+          roomId: proposal.roomId,
+          roomName: proposal.roomName,
+          lecturerId: proposal.lecturerId,
+          lecturerFullName: proposal.lecturerFullName,
+          deliveryModeId: proposal.deliveryModeId,
+          deliveryModeName: proposal.deliveryModeName,
+          startAt: proposal.startAt,
+          endAt: proposal.endAt,
+        };
+      } catch {
+        setErrorMessage("Nie udalo sie przeliczyc terminu dla wybranej formy.");
+        return fallbackRow;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [clearMessages, draftRows, hasSemester, mode, semesterIdNum]
+  );
+
+  return {
+    mode,
+    setMode,
+    semesterId,
+    setSemesterId,
+    weekStart,
+    setWeekStart,
+    selectedCourseId,
+    semesters,
+    courseList,
+    courseGroups,
+    rooms,
+    lecturers,
+    deliveryModes,
+    weekData,
+    courseMeetings,
+    courseDeliveryOptions,
+    isLoading,
+    isCourseListLoading,
+    errorMessage,
+    successMessage,
+    filterCourseIds,
+    setFilterCourseIds,
+    filterCourseGroupIds,
+    setFilterCourseGroupIds,
+    filterLecturerIds,
+    setFilterLecturerIds,
+    filterRoomIds,
+    setFilterRoomIds,
+    filterStatuses,
+    setFilterStatuses,
+    filterDeliveryModeId,
+    setFilterDeliveryModeId,
+    courseSearchText,
+    setCourseSearchText,
+    courseMeetingFormFilter,
+    setCourseMeetingFormFilter,
+    filteredCourseList,
+    courseListSortDirection,
+    courseListSortKey,
+    handleCourseListSortChange,
+    editMode,
+    hasPendingChanges,
+    validation,
+    draftRows,
+    mainRowsForDisplay,
+    courseRowsForDisplay,
+    filteredCourseMeetingRows,
+    missingDeliveryHours,
+    hasSemester,
+    selectCourseForDetail,
+    loadWeek,
+    loadCourseList,
+    loadCourseMeetings,
+    loadReferenceData,
+    startEdit,
+    cancelEdit,
+    updateRow,
+    moveRow,
+    removeRow,
+    rescheduleRowWithSuccessor,
+    addNewRow,
+    createNewRowDraft,
+    commitNewRow,
+    generateCoursePreview,
+    handlePreview,
+    handleSave,
+    goPrevWeek,
+    goNextWeek,
+    goThisWeek,
+    clearMessages,
+    applyRowMetaFromLists,
+    applyCourseSelectionToRow,
+    applyDeliveryToRow,
+    suggestDeliveryForDraftRow,
+  };
+}

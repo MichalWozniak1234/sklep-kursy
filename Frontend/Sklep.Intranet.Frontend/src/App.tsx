@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell, {
   type NavigationGroup,
@@ -30,6 +30,7 @@ import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import RoomsPage from "./pages/RoomsPage";
 import ScheduleHolidaysPage from "./pages/ScheduleHolidaysPage";
+import SchedulePage from "./pages/SchedulePage";
 import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
 import StudentsPage from "./pages/StudentsPage";
@@ -56,13 +57,14 @@ type ModulePageKey =
   | "enrollments"
   | "rooms"
   | "schedule-holidays"
+  | "schedule"
   | "semesters"
   | "system-parameters";
 
 type AppPageKey = "home" | ModulePageKey;
 type AuthStatus = "bootstrapping" | "anonymous" | "authenticated" | "forbidden";
 
-const modulePages: Record<ModulePageKey, { label: string; render: () => ReactElement }> = {
+const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => ReactElement }> = {
   subjects: {
     label: "Przedmioty",
     render: () => <SubjectsPage />,
@@ -139,6 +141,15 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     label: "Dni wolne",
     render: () => <ScheduleHolidaysPage />,
   },
+  schedule: {
+    label: (
+      <span className="app-nav-item-label-with-icon">
+        <span>Harmonogram</span>
+        <i className="bi bi-calendar3 schedule-bi" aria-hidden />
+      </span>
+    ),
+    render: () => <SchedulePage />,
+  },
   "system-parameters": {
     label: "Parametry systemu",
     render: () => <SystemParametersPage />,
@@ -158,6 +169,7 @@ const adminModulePageKeys: ModulePageKey[] = [
   "lecturers",
   "users",
   "rooms",
+  "schedule",
   "schedule-holidays",
   "semesters",
   "system-parameters",
@@ -225,6 +237,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "enrollments" ||
       hash === "rooms" ||
       hash === "schedule-holidays" ||
+      hash === "schedule" ||
       hash === "semesters" ||
       hash === "system-parameters") &&
     accessibleModules.has(hash)
@@ -405,6 +418,7 @@ export default function App() {
       "course-groups",
       "lecturers",
       "enrollments",
+      "schedule",
     ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
@@ -486,7 +500,7 @@ export default function App() {
     );
 
   return (
-    <AppShell
+      <AppShell
       activeKey={activePage}
       breadcrumbs={breadcrumbs}
       currentUserName={currentUser.userName}

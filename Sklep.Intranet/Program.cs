@@ -9,6 +9,7 @@ using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Intranet.Hosting;
 
 namespace Sklep.Intranet;
 
@@ -146,6 +147,8 @@ public class Program
         });
 
         DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+
+        builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();
 
         return builder.Build();
     }

@@ -1,0 +1,1165 @@
+using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Schedule;
+using Sklep.Models.Requests.Schedule;
+using Sklep.Services.Schedule;
+
+namespace Sklep.Services.Services;
+
+public class ScheduleService : IScheduleService
+{
+    private const int StatusScheduled = 0;
+    private const int StatusCancelled = 1;
+    private const int StatusCompleted = 2;
+    private const int StatusRescheduled = 3;
+    private const int GeneratorMaxSlotChecksPerBlock = 1200;
+
+    private enum DeliveryFormKind
+    {
+        Lecture = 0,
+        Project = 1,
+        Repetitory = 2,
+        Exercise = 3,
+        Workshop = 4,
+        Laboratory = 5,
+        Other = 6
+    }
+
+    private sealed record GenerationBlock(
+        ScheduleCourseDeliveryGenerationDto Delivery,
+        IReadOnlyList<ScheduleRoomCandidateDto> RoomCandidates,
+        int DurationMinutes,
+        int BlockIndex,
+        int TotalBlocksInDelivery,
+        DeliveryFormKind Kind);
+
+    private readonly IScheduleRepository _repository;
+
+    public ScheduleService(IScheduleRepository repository)
+    {
+        _repository = repository;
+    }
+
+    public async Task<ScheduleWeekResponseDto?> GetWeekMeetingsAsync(
+        int semesterId,
+        DateTime weekStartUtc,
+        int[]? courseIds,
+        int[]? courseGroupIds,
+        int[]? lecturerIds,
+        int[]? roomIds,
+        int[]? statuses)
+    {
+        if (!await _repository.SemesterExistsAsync(semesterId))
+        {
+            return null;
+        }
+
+        var meetings = await _repository.GetMeetingsForWeekAsync(
+            semesterId,
+            weekStartUtc,
+            courseIds,
+            courseGroupIds,
+            lecturerIds,
+            roomIds,
+            statuses);
+
+        return new ScheduleWeekResponseDto
+        {
+            WeekStartUtc = weekStartUtc,
+            WeekEndUtc = weekStartUtc.AddDays(7),
+            Meetings = meetings
+        };
+    }
+
+    public async Task<IList<ScheduleCourseListItemDto>?> GetCoursesAsync(int semesterId)
+    {
+        if (!await _repository.SemesterExistsAsync(semesterId))
+        {
+            return null;
+        }
+
+        return await _repository.GetCoursesBySemesterAsync(semesterId);
+    }
+
+    public async Task<IList<ScheduleMeetingDto>?> GetCourseMeetingsAsync(int courseId)
+    {
+        var semesterId = await _repository.GetSemesterIdForCourseAsync(courseId);
+        if (semesterId is null)
+        {
+            return null;
+        }
+
+        return await _repository.GetMeetingsForCourseAsync(courseId);
+    }
+
+    public async Task<ScheduleRescheduleSuggestionDto?> SuggestRescheduleAsync(
+        int meetingId,
+        ScheduleRescheduleSuggestionRequest request)
+    {
+        if (!await _repository.SemesterExistsAsync(request.SemesterId))
+        {
+            return null;
+        }
+
+        var source = await _repository.GetMeetingAsync(meetingId);
+        if (source is null || !await _repository.CourseBelongsToSemesterAsync(source.CourseId, request.SemesterId))
+        {
+            return null;
+        }
+
+        if (source.Status is 1 or 3)
+        {
+            return null;
+        }
+
+        var semesterBounds = await _repository.GetSemesterUtcBoundsAsync(request.SemesterId);
+        if (semesterBounds is null)
+        {
+            return null;
+        }
+
+        var (_, semesterEnd) = semesterBounds.Value;
+        var examPeriodStart = semesterEnd.Date.AddDays(-14);
+        var duration = source.EndAt - source.StartAt;
+        if (duration <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var searchStart = source.StartAt.AddDays(14);
+        if (searchStart.Date >= examPeriodStart)
+        {
+            return null;
+        }
+
+        var rooms = await _repository.GetActiveRoomCandidatesAsync();
+        var orderedRoomIds = rooms
+            .OrderBy(r => r.Id == source.RoomId ? 0 : 1)
+            .ThenBy(r => r.SortOrder)
+            .ThenBy(r => r.Name)
+            .Select(r => r.Id)
+            .Distinct()
+            .ToList();
+
+        if (orderedRoomIds.Count == 0)
+        {
+            return null;
+        }
+
+        var preferredStartTimes = BuildPreferredStartTimes(searchStart);
+
+        for (var day = searchStart.Date; day < examPeriodStart; day = day.AddDays(1))
+        {
+            foreach (var time in preferredStartTimes)
+            {
+                var start = day.Add(time);
+                if (start < searchStart)
+                {
+                    continue;
+                }
+
+                var end = start.Add(duration);
+                if (end.Date != start.Date || end > examPeriodStart)
+                {
+                    continue;
+                }
+
+                foreach (var roomId in orderedRoomIds)
+                {
+                    var candidate = new ScheduleMeetingSaveItemDto
+                    {
+                        Id = null,
+                        CourseId = source.CourseId,
+                        CourseDeliveryId = source.CourseDeliveryId,
+                        RoomId = roomId,
+                        LecturerId = source.LecturerId,
+                        DeliveryModeId = source.DeliveryModeId,
+                        StartAt = start,
+                        EndAt = end,
+                        Status = StatusScheduled,
+                        CancellationReason = string.Empty,
+                        ChangeReason = string.Empty,
+                        RescheduledFromMeetingId = source.Id
+                    };
+
+                    var validation = await ValidateRequestAsync(new ScheduleSaveRequest
+                    {
+                        SemesterId = request.SemesterId,
+                        Meetings =
+                        {
+                            new ScheduleMeetingSaveItemDto
+                            {
+                                Id = source.Id,
+                                CourseId = source.CourseId,
+                                CourseDeliveryId = source.CourseDeliveryId,
+                                RoomId = source.RoomId,
+                                LecturerId = source.LecturerId,
+                                DeliveryModeId = source.DeliveryModeId,
+                                StartAt = source.StartAt,
+                                EndAt = source.EndAt,
+                                Status = StatusRescheduled,
+                                CancellationReason = string.Empty,
+                                ChangeReason = source.ChangeReason,
+                                RescheduledFromMeetingId = source.RescheduledFromMeetingId
+                            },
+                            candidate
+                        }
+                    });
+
+                    if (!validation.CanSave)
+                    {
+                        continue;
+                    }
+
+                    return new ScheduleRescheduleSuggestionDto
+                    {
+                        SourceMeetingId = source.Id,
+                        CourseId = source.CourseId,
+                        CourseDeliveryId = source.CourseDeliveryId,
+                        RoomId = roomId,
+                        LecturerId = source.LecturerId,
+                        DeliveryModeId = source.DeliveryModeId,
+                        StartAt = start,
+                        EndAt = end,
+                        Message = roomId == source.RoomId
+                            ? "Znaleziono najblizszy wolny termin z ta sama sala."
+                            : "Znaleziono najblizszy wolny termin z inna sala."
+                    };
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public Task<ScheduleValidationResultDto> PreviewConflictsAsync(ScheduleSaveRequest request) =>
+        ValidateRequestAsync(request);
+
+    public async Task<ScheduleGeneratePreviewResponseDto?> GenerateCoursePreviewAsync(
+        int courseId,
+        ScheduleGenerateCoursePreviewRequest request)
+    {
+        if (!await _repository.SemesterExistsAsync(request.SemesterId))
+        {
+            return null;
+        }
+
+        var course = await _repository.GetCourseGenerationContextAsync(courseId, request.SemesterId);
+        if (course is null)
+        {
+            return null;
+        }
+
+        var response = new ScheduleGeneratePreviewResponseDto();
+        var semesterBounds = await _repository.GetSemesterUtcBoundsAsync(request.SemesterId);
+        if (semesterBounds is null)
+        {
+            AddGeneratorConflict(response, "GeneratorRange", "Brak zakresu dat semestru.");
+            return response;
+        }
+
+        if (course.DefaultDeliveryModeId is null)
+        {
+            AddGeneratorConflict(response, "GeneratorDeliveryMode", "Kurs nie ma ustawionego domyslnego trybu realizacji.");
+            return response;
+        }
+
+        var (semesterStart, semesterEnd) = semesterBounds.Value;
+        var examPeriodStart = semesterEnd.Date.AddDays(-14);
+        var generationStart = new[] { semesterStart.Date, course.CourseStartDate.Date, DateTime.Today }.Max();
+        var generationEnd = new[] { course.CourseEndDate.Date.AddDays(1), examPeriodStart }.Min();
+        if (generationStart >= generationEnd)
+        {
+            AddGeneratorConflict(
+                response,
+                "GeneratorRange",
+                $"Brak dostępnego zakresu przed ostatnimi dwoma tygodniami semestru. Zakres kursu: {course.CourseStartDate:dd-MM-yyyy} - {course.CourseEndDate:dd-MM-yyyy}, zakres semestru: {semesterStart:dd-MM-yyyy} - {semesterEnd:dd-MM-yyyy}, ostatnie dwa tygodnie zaczynają się {examPeriodStart:dd-MM-yyyy}.");
+            return response;
+        }
+
+        var holidays = await _repository.GetActiveHolidayDatesAsync(
+            DateOnly.FromDateTime(generationStart),
+            DateOnly.FromDateTime(generationEnd.AddDays(-1)));
+        var rooms = await _repository.GetActiveRoomCandidatesAsync();
+        var existingMeetings = await _repository.GetMeetingsForCourseAsync(courseId);
+        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+        if (request.UseCurrentMeetings)
+        {
+            snapshot = snapshot.Where(m => m.CourseId != courseId).ToList();
+            existingMeetings = new List<ScheduleMeetingDto>();
+        }
+
+        var validationCourseIds = snapshot.Select(m => m.CourseId).Append(courseId).Distinct().ToList();
+        var validationRoomIds = snapshot.Select(m => m.RoomId).Concat(rooms.Select(r => r.Id)).Distinct().ToList();
+        var defaultModes = await _repository.GetCourseDefaultDeliveryModeNamesAsync(validationCourseIds);
+        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(validationCourseIds);
+        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(validationCourseIds);
+        var roomMeta = await _repository.GetRoomMetaByIdsAsync(validationRoomIds);
+        var requiredCapacity = maxMembers.TryGetValue(courseId, out var count) ? count : 0;
+        var currentCourseItems = request.CurrentMeetings
+            .Where(m => m.CourseId == courseId)
+            .Where(m => m.Status is StatusScheduled or StatusCompleted)
+            .ToList();
+        var currentPlanItems = request.UseCurrentMeetings
+            ? currentCourseItems
+            : new List<ScheduleMeetingSaveItemDto>();
+        var generatedItems = new List<ScheduleMeetingSaveItemDto>();
+        var blocksToGenerate = new List<GenerationBlock>();
+
+        foreach (var delivery in course.Deliveries)
+        {
+            if (request.PreferredCourseDeliveryId.HasValue
+                && delivery.CourseDeliveryId != request.PreferredCourseDeliveryId.Value)
+            {
+                continue;
+            }
+
+            var plannedBlockCount = request.UseCurrentMeetings
+                ? currentCourseItems.Count(m => m.CourseDeliveryId == delivery.CourseDeliveryId)
+                : existingMeetings.Count(m =>
+                    m.CourseDeliveryId == delivery.CourseDeliveryId
+                    && m.Status is StatusScheduled or StatusCompleted);
+            var plannedMinutes = request.UseCurrentMeetings
+                ? currentCourseItems
+                    .Where(m => m.CourseDeliveryId == delivery.CourseDeliveryId)
+                    .Sum(m => Math.Max(0, (int)Math.Round((m.EndAt - m.StartAt).TotalMinutes)))
+                : existingMeetings
+                    .Where(m => m.CourseDeliveryId == delivery.CourseDeliveryId)
+                    .Where(m => m.Status is StatusScheduled or StatusCompleted)
+                    .Sum(m => Math.Max(0, (int)Math.Round((m.EndAt - m.StartAt).TotalMinutes)));
+            var missingMinutes = Math.Max(0, delivery.DurationMinutes - plannedMinutes);
+            if (missingMinutes == 0)
+            {
+                continue;
+            }
+
+            if (delivery.Lecturers.Count == 0)
+            {
+                AddGeneratorConflict(
+                    response,
+                    "GeneratorLecturer",
+                    $"Forma {delivery.FormName} nie ma przypisanego prowadzacego.");
+                continue;
+            }
+
+            var roomCandidates = ChooseRoomCandidates(
+                rooms,
+                delivery,
+                course.DefaultDeliveryModeName,
+                requiredCapacity,
+                request.AllowSmallerRooms);
+            if (roomCandidates.Count == 0)
+            {
+                var smallerRoomCandidates = ChooseRoomCandidates(
+                    rooms,
+                    delivery,
+                    course.DefaultDeliveryModeName,
+                    requiredCapacity,
+                    true);
+
+                if (!request.AllowSmallerRooms && requiredCapacity > 0 && smallerRoomCandidates.Count > 0)
+                {
+                    AddGeneratorConflict(
+                        response,
+                        "GeneratorRoomCapacity",
+                        "Brak sali o wystarczajacej liczbie miejsc. Czy chcesz kontynuowac i przypisac kolejna najwieksza dostepna sale dla danego kursu?");
+                    continue;
+                }
+
+                AddGeneratorConflict(
+                    response,
+                    "GeneratorRoom",
+                    $"Nie znaleziono aktywnej sali dla formy {delivery.FormName}.");
+                continue;
+            }
+
+            var allMissingBlocks = SplitMissingMinutes(missingMinutes);
+            var totalBlocksInDelivery = plannedBlockCount + allMissingBlocks.Count;
+            var blocks = allMissingBlocks;
+            if (request.PreferredCourseDeliveryId.HasValue && blocks.Count > 1)
+            {
+                blocks = blocks.Take(1).ToList();
+            }
+
+            for (var i = 0; i < blocks.Count; i++)
+            {
+                blocksToGenerate.Add(new GenerationBlock(
+                    delivery,
+                    roomCandidates,
+                    blocks[i],
+                    plannedBlockCount + i,
+                    totalBlocksInDelivery,
+                    GetDeliveryFormKind(delivery.FormName)));
+            }
+        }
+
+        var lectureBlockIndexes = blocksToGenerate
+            .Where(b => b.Kind == DeliveryFormKind.Lecture)
+            .Select(b => b.BlockIndex)
+            .ToHashSet();
+        var generatedLectureEndByIndex = BuildExistingLectureEndByIndex(
+            course.Deliveries,
+            request.UseCurrentMeetings,
+            currentCourseItems,
+            existingMeetings);
+
+        foreach (var block in OrderGenerationBlocks(blocksToGenerate))
+        {
+            DateTime? notBefore = null;
+            if (IsSecondWeekForm(block.Kind) && lectureBlockIndexes.Contains(block.BlockIndex))
+            {
+                if (!generatedLectureEndByIndex.TryGetValue(block.BlockIndex, out var lectureEnd))
+                {
+                    AddGeneratorConflict(
+                        response,
+                        "GeneratorSequence",
+                        $"Nie mozna wygenerowac bloku {block.BlockIndex + 1} formy {block.Delivery.FormName}, bo najpierw musi byc wygenerowany wyklad {block.BlockIndex + 1}.");
+                    continue;
+                }
+
+                notBefore = lectureEnd;
+            }
+
+            var lecturer = block.Delivery.Lecturers[block.BlockIndex % block.Delivery.Lecturers.Count];
+            var acceptedItems = currentPlanItems.Concat(generatedItems).ToList();
+            var candidate = await FindGeneratedSlotAsync(
+                request.SemesterId,
+                course,
+                block.Delivery,
+                lecturer,
+                block.RoomCandidates,
+                acceptedItems,
+                block.DurationMinutes,
+                block.BlockIndex,
+                block.TotalBlocksInDelivery,
+                block.Kind,
+                notBefore,
+                generationStart,
+                generationEnd,
+                request.AllowSmallerRooms,
+                holidays,
+                snapshot,
+                existingMeetings,
+                activeUsers,
+                maxMembers,
+                defaultModes,
+                roomMeta);
+
+            if (candidate is null)
+            {
+                AddGeneratorConflict(
+                    response,
+                    "GeneratorNoSlot",
+                    $"Nie znaleziono wolnego terminu dla formy {block.Delivery.FormName} ({block.DurationMinutes} min).");
+                continue;
+            }
+
+            generatedItems.Add(candidate.Value.Item);
+            response.Meetings.Add(candidate.Value.Meeting);
+            if (block.Kind == DeliveryFormKind.Lecture)
+            {
+                generatedLectureEndByIndex[block.BlockIndex] = candidate.Value.Item.EndAt;
+            }
+        }
+
+        if (generatedItems.Count > 0)
+        {
+            var finalValidation = ScheduleOverlapValidator.Validate(
+                new ScheduleSaveRequest
+                {
+                    SemesterId = request.SemesterId,
+                    AllowRoomCapacityOverride = request.AllowSmallerRooms,
+                    Meetings = currentPlanItems.Concat(generatedItems).ToList()
+                },
+                snapshot,
+                activeUsers,
+                maxMembers,
+                holidays,
+                defaultModes,
+                roomMeta);
+            foreach (var warning in finalValidation.Warnings)
+            {
+                warning.Message = EnrichGeneratedWarningMessage(warning.Message, course);
+                response.Warnings.Add(warning);
+            }
+
+            foreach (var conflict in finalValidation.BlockingConflicts)
+            {
+                response.BlockingConflicts.Add(conflict);
+            }
+        }
+
+        return response;
+    }
+
+    public async Task<ScheduleValidationResultDto> SaveAsync(ScheduleSaveRequest request)
+    {
+        var validation = await ValidateRequestAsync(request);
+        if (!validation.CanSave)
+        {
+            return validation;
+        }
+
+        await _repository.SaveScheduleBatchAsync(request);
+        return validation;
+    }
+
+    private async Task<ScheduleValidationResultDto> ValidateRequestAsync(ScheduleSaveRequest request)
+    {
+        var result = new ScheduleValidationResultDto { CanSave = true };
+
+        if (!await _repository.SemesterExistsAsync(request.SemesterId))
+        {
+            result.BlockingConflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "Semester",
+                Message = "Nie znaleziono wybranego semestru."
+            });
+            result.CanSave = false;
+            return result;
+        }
+
+        var semesterBounds = await _repository.GetSemesterUtcBoundsAsync(request.SemesterId);
+        if (semesterBounds is null)
+        {
+            result.BlockingConflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "Semester",
+                Message = "Brak zakresu dat semestru."
+            });
+            result.CanSave = false;
+            return result;
+        }
+
+        var (semStart, semEnd) = semesterBounds.Value;
+        var holidayFrom = DateOnly.FromDateTime(semStart);
+        var holidayTo = DateOnly.FromDateTime(semEnd);
+        var holidays = await _repository.GetActiveHolidayDatesAsync(holidayFrom, holidayTo);
+
+        var deleteMap = await _repository.GetMeetingIdToCourseIdAsync(request.DeletedMeetingIds.Distinct().ToList());
+        foreach (var deleteId in request.DeletedMeetingIds.Distinct())
+        {
+            if (!deleteMap.TryGetValue(deleteId, out var courseId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "UnknownDelete",
+                    Message = "Nie można usunąć spotkania: nie znaleziono go w semestrze.",
+                    MeetingIdA = deleteId
+                });
+                continue;
+            }
+
+            if (!await _repository.CourseBelongsToSemesterAsync(courseId, request.SemesterId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "DeleteSemesterMismatch",
+                    Message = "Spotkanie nie należy do wybranego semestru.",
+                    MeetingIdA = deleteId
+                });
+            }
+        }
+
+        foreach (var item in request.Meetings)
+        {
+            if (!await _repository.CourseBelongsToSemesterAsync(item.CourseId, request.SemesterId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "CourseSemester",
+                    Message = "Kurs nie należy do wybranego semestru.",
+                    MeetingIdA = item.Id
+                });
+                continue;
+            }
+
+            if (!await _repository.CourseDeliveryBelongsToCourseAsync(item.CourseDeliveryId, item.CourseId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "CourseDelivery",
+                    Message = "Forma realizacji nie należy do wybranego kursu.",
+                    MeetingIdA = item.Id
+                });
+            }
+
+            if (!await _repository.ActiveRoomExistsAsync(item.RoomId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "Room",
+                    Message = "Nie znaleziono aktywnej sali.",
+                    MeetingIdA = item.Id
+                });
+            }
+
+            if (!await _repository.LecturerExistsAsync(item.LecturerId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "Lecturer",
+                    Message = "Nie znaleziono prowadzącego.",
+                    MeetingIdA = item.Id
+                });
+            }
+            else if (!await _repository.LecturerBelongsToCourseDeliveryAsync(item.LecturerId, item.CourseDeliveryId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "CourseDeliveryLecturer",
+                    Message = "Prowadzacy nie jest przypisany do wybranej formy realizacji.",
+                    MeetingIdA = item.Id
+                });
+            }
+
+            if (!await _repository.DeliveryModeExistsAsync(item.DeliveryModeId))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "DeliveryMode",
+                    Message = "Nie znaleziono trybu realizacji.",
+                    MeetingIdA = item.Id
+                });
+            }
+
+            if (item.Status == 2)
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "InvalidRequestedStatus",
+                    Message = "Niedozwolony status w żądaniu zapisu.",
+                    MeetingIdA = item.Id
+                });
+            }
+        }
+
+        if (result.BlockingConflicts.Count > 0)
+        {
+            result.CanSave = false;
+            return result;
+        }
+
+        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+
+        var courseIds = new HashSet<int>(snapshot.Select(m => m.CourseId));
+        foreach (var item in request.Meetings)
+        {
+            courseIds.Add(item.CourseId);
+        }
+
+        var roomIds = new HashSet<int>(snapshot.Select(m => m.RoomId));
+        foreach (var item in request.Meetings)
+        {
+            roomIds.Add(item.RoomId);
+        }
+
+        var roomMeta = await _repository.GetRoomMetaByIdsAsync(roomIds.ToList());
+        var defaultModes = await _repository.GetCourseDefaultDeliveryModeNamesAsync(courseIds.ToList());
+        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(courseIds.ToList());
+        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(courseIds.ToList());
+
+        var overlapResult = ScheduleOverlapValidator.Validate(
+            request,
+            snapshot,
+            activeUsers,
+            maxMembers,
+            holidays,
+            defaultModes,
+            roomMeta);
+
+        result.BlockingConflicts = overlapResult.BlockingConflicts;
+        result.Warnings = overlapResult.Warnings;
+        result.CanSave = overlapResult.CanSave;
+        return result;
+    }
+
+    private async Task<(ScheduleMeetingSaveItemDto Item, ScheduleGeneratedMeetingDto Meeting)?> FindGeneratedSlotAsync(
+        int semesterId,
+        ScheduleCourseGenerationContextDto course,
+        ScheduleCourseDeliveryGenerationDto delivery,
+        ScheduleCourseDeliveryLecturerGenerationDto lecturer,
+        IReadOnlyList<ScheduleRoomCandidateDto> rooms,
+        IReadOnlyList<ScheduleMeetingSaveItemDto> acceptedItems,
+        int durationMinutes,
+        int blockIndex,
+        int totalBlocksInDelivery,
+        DeliveryFormKind formKind,
+        DateTime? notBefore,
+        DateTime generationStart,
+        DateTime generationEnd,
+        bool allowSmallerRooms,
+        IReadOnlySet<DateOnly> holidays,
+        IList<ScheduleOverlapMeetingDto> snapshot,
+        IList<ScheduleMeetingDto> existingCourseMeetings,
+        IReadOnlyDictionary<int, HashSet<string>> activeUsers,
+        IReadOnlyDictionary<int, int> maxMembers,
+        IReadOnlyDictionary<int, string> defaultModes,
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMeta)
+    {
+        var preferredDays = BuildPreferredDays(
+            course.DefaultDeliveryModeName,
+            formKind,
+            blockIndex,
+            totalBlocksInDelivery,
+            generationStart,
+            generationEnd);
+        var startTimes = BuildGenerationStartTimes();
+        var checkedSlots = 0;
+
+        foreach (var day in preferredDays)
+        {
+            if (holidays.Contains(DateOnly.FromDateTime(day)))
+            {
+                continue;
+            }
+
+            foreach (var time in startTimes)
+            {
+                var start = day.Add(time);
+                var end = start.AddMinutes(durationMinutes);
+                if (start < generationStart || (notBefore.HasValue && start <= notBefore.Value) || end.Date != start.Date || end > generationEnd)
+                {
+                    continue;
+                }
+
+                if (IsOnlineMode(course.DefaultDeliveryModeName) && !IsAllowedOnlineStart(start))
+                {
+                    continue;
+                }
+
+                if (HasSameCourseFormOnDate(course.CourseId, delivery.CourseDeliveryId, day, existingCourseMeetings, acceptedItems))
+                {
+                    continue;
+                }
+
+                foreach (var room in rooms)
+                {
+                    checkedSlots++;
+                    if (checkedSlots > GeneratorMaxSlotChecksPerBlock)
+                    {
+                        return null;
+                    }
+
+                    var item = new ScheduleMeetingSaveItemDto
+                    {
+                        Id = null,
+                        CourseId = course.CourseId,
+                        CourseDeliveryId = delivery.CourseDeliveryId,
+                        RoomId = room.Id,
+                        LecturerId = lecturer.LecturerId,
+                        DeliveryModeId = course.DefaultDeliveryModeId!.Value,
+                        StartAt = start,
+                        EndAt = end,
+                        Status = StatusScheduled,
+                        CancellationReason = string.Empty,
+                        ChangeReason = string.Empty,
+                        RescheduledFromMeetingId = null
+                    };
+
+                    var validation = ScheduleOverlapValidator.Validate(
+                        new ScheduleSaveRequest
+                        {
+                            SemesterId = semesterId,
+                            AllowRoomCapacityOverride = allowSmallerRooms,
+                            Meetings = acceptedItems.Append(item).ToList()
+                        },
+                        snapshot,
+                        activeUsers,
+                        maxMembers,
+                        holidays,
+                        defaultModes,
+                        roomMeta);
+
+                    if (!validation.CanSave)
+                    {
+                        continue;
+                    }
+
+                    return (item, new ScheduleGeneratedMeetingDto
+                    {
+                        CourseId = course.CourseId,
+                        CourseCode = course.CourseCode,
+                        CourseTitle = course.CourseTitle,
+                        CourseDeliveryId = delivery.CourseDeliveryId,
+                        CourseDeliveryFormName = delivery.FormName,
+                        RoomId = room.Id,
+                        RoomName = room.Name,
+                        LecturerId = lecturer.LecturerId,
+                        LecturerFullName = lecturer.LecturerFullName,
+                        DeliveryModeId = course.DefaultDeliveryModeId.Value,
+                        DeliveryModeName = course.DefaultDeliveryModeName,
+                        StartAt = start,
+                        EndAt = end
+                    });
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static List<ScheduleRoomCandidateDto> ChooseRoomCandidates(
+        IEnumerable<ScheduleRoomCandidateDto> rooms,
+        ScheduleCourseDeliveryGenerationDto delivery,
+        string defaultDeliveryModeName,
+        int requiredCapacity,
+        bool allowSmallerRooms)
+    {
+        if (IsOnlineMode(defaultDeliveryModeName))
+        {
+            var requiredName = IsLectureForm(delivery.FormName) ? "clouda" : "konferencja";
+            return rooms
+                .Where(r => r.IsOnline)
+                .Where(r => r.Name.Contains(requiredName, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(r => r.SortOrder)
+                .ThenBy(r => r.Name)
+                .ToList();
+        }
+
+        var candidates = rooms
+            .Where(r => !r.IsOnline)
+            .Where(r => !delivery.RequiresComputerRoom || r.IsComputerRoom)
+            .ToList();
+
+        if (allowSmallerRooms)
+        {
+            return candidates
+                .OrderByDescending(r => r.Capacity)
+                .ThenBy(r => r.SortOrder)
+                .ThenBy(r => r.Name)
+                .ToList();
+        }
+
+        return candidates
+            .Where(r => requiredCapacity == 0 || r.Capacity >= requiredCapacity)
+            .OrderBy(r => r.SortOrder)
+            .ThenBy(r => r.Name)
+            .ToList();
+    }
+
+    private static IReadOnlyList<GenerationBlock> OrderGenerationBlocks(IEnumerable<GenerationBlock> blocks)
+    {
+        return blocks
+            .OrderBy(b => b.BlockIndex)
+            .ThenBy(b => GetRoundOrder(b.Kind))
+            .ThenBy(b => b.Delivery.CourseDeliveryId)
+            .ToList();
+    }
+
+    private static Dictionary<int, DateTime> BuildExistingLectureEndByIndex(
+        IEnumerable<ScheduleCourseDeliveryGenerationDto> deliveries,
+        bool useCurrentMeetings,
+        IReadOnlyList<ScheduleMeetingSaveItemDto> currentCourseItems,
+        IList<ScheduleMeetingDto> existingMeetings)
+    {
+        var lectureDeliveryIds = deliveries
+            .Where(d => GetDeliveryFormKind(d.FormName) == DeliveryFormKind.Lecture)
+            .Select(d => d.CourseDeliveryId)
+            .ToHashSet();
+        if (lectureDeliveryIds.Count == 0)
+        {
+            return new Dictionary<int, DateTime>();
+        }
+
+        var lectureEnds = useCurrentMeetings
+            ? currentCourseItems
+                .Where(m => lectureDeliveryIds.Contains(m.CourseDeliveryId))
+                .OrderBy(m => m.StartAt)
+                .Select(m => m.EndAt)
+                .ToList()
+            : existingMeetings
+                .Where(m => m.Status is StatusScheduled or StatusCompleted)
+                .Where(m => lectureDeliveryIds.Contains(m.CourseDeliveryId))
+                .OrderBy(m => m.StartAt)
+                .Select(m => m.EndAt)
+                .ToList();
+
+        return lectureEnds
+            .Select((endAt, index) => new { endAt, index })
+            .ToDictionary(x => x.index, x => x.endAt);
+    }
+
+    private static int GetRoundOrder(DeliveryFormKind kind)
+    {
+        return kind switch
+        {
+            DeliveryFormKind.Lecture => 0,
+            DeliveryFormKind.Project => 1,
+            DeliveryFormKind.Repetitory => 2,
+            DeliveryFormKind.Exercise => 3,
+            DeliveryFormKind.Workshop => 4,
+            DeliveryFormKind.Laboratory => 5,
+            _ => 6
+        };
+    }
+
+    private static IReadOnlyList<DateTime> BuildPreferredDays(
+        string defaultDeliveryModeName,
+        DeliveryFormKind formKind,
+        int blockIndex,
+        int totalBlocksInDelivery,
+        DateTime generationStart,
+        DateTime generationEnd)
+    {
+        var weekdays = new[]
+        {
+            DayOfWeek.Monday,
+            DayOfWeek.Tuesday,
+            DayOfWeek.Wednesday,
+            DayOfWeek.Thursday,
+            DayOfWeek.Friday
+        };
+        var weekend = new[] { DayOfWeek.Saturday, DayOfWeek.Sunday };
+        var preferredDayKinds = IsOnlineMode(defaultDeliveryModeName)
+            ? weekend.Concat(new[] { DayOfWeek.Friday }).ToList()
+            : weekdays.Concat(weekend).ToList();
+
+        var preferredWeekParity = IsSecondWeekForm(formKind) ? 1 : 0;
+        var dates = new List<DateTime>();
+
+        for (var day = generationStart.Date; day < generationEnd; day = day.AddDays(1))
+        {
+            dates.Add(day);
+        }
+
+        var preferredWeeks = dates
+            .Select(d => Math.Max(0, (int)((d.Date - generationStart.Date).TotalDays / 7)))
+            .Where(weekIndex => weekIndex % 2 == preferredWeekParity)
+            .Distinct()
+            .OrderBy(weekIndex => weekIndex)
+            .ToList();
+        if (preferredWeeks.Count == 0)
+        {
+            preferredWeeks = dates
+                .Select(d => Math.Max(0, (int)((d.Date - generationStart.Date).TotalDays / 7)))
+                .Distinct()
+                .OrderBy(weekIndex => weekIndex)
+                .ToList();
+        }
+
+        var safeBlockCount = Math.Max(1, totalBlocksInDelivery);
+        var targetWeekListIndex = safeBlockCount == 1 || preferredWeeks.Count <= 1
+            ? 0
+            : (int)Math.Round(blockIndex * (preferredWeeks.Count - 1) / (double)(safeBlockCount - 1));
+        var targetWeekIndex = preferredWeeks[Math.Clamp(targetWeekListIndex, 0, preferredWeeks.Count - 1)];
+        var anchor = generationStart.Date.AddDays(targetWeekIndex * 7);
+
+        if (IsOnlineMode(defaultDeliveryModeName))
+        {
+            return dates
+                .OrderBy(d => GetOnlineDayGroup(d.DayOfWeek))
+                .ThenBy(d => Math.Abs((d.Date - anchor).TotalDays))
+                .ThenBy(d => GetWeekParityRank(d, generationStart.Date, preferredWeekParity))
+                .ThenBy(d => GetPreferredDayRank(preferredDayKinds, d.DayOfWeek))
+                .ThenBy(d => d)
+                .ToList();
+        }
+
+        return dates
+            .OrderBy(d => Math.Abs((d.Date - anchor).TotalDays))
+            .ThenBy(d => GetWeekParityRank(d, generationStart.Date, preferredWeekParity))
+            .ThenBy(d => GetPreferredDayRank(preferredDayKinds, d.DayOfWeek))
+            .ThenBy(d => d)
+            .ToList();
+    }
+
+    private static int GetOnlineDayGroup(DayOfWeek dayOfWeek) =>
+        dayOfWeek switch
+        {
+            DayOfWeek.Saturday or DayOfWeek.Sunday => 0,
+            DayOfWeek.Friday => 1,
+            _ => 2
+        };
+
+    private static int GetPreferredDayRank(IReadOnlyList<DayOfWeek> preferredDayKinds, DayOfWeek dayOfWeek)
+    {
+        for (var index = 0; index < preferredDayKinds.Count; index++)
+        {
+            if (preferredDayKinds[index] == dayOfWeek)
+            {
+                return index;
+            }
+        }
+
+        return int.MaxValue;
+    }
+
+    private static int GetWeekParityRank(DateTime day, DateTime generationStart, int preferredWeekParity)
+    {
+        var weekIndex = Math.Max(0, (int)((day.Date - generationStart.Date).TotalDays / 7));
+        return weekIndex % 2 == preferredWeekParity ? 0 : 1;
+    }
+
+    private static bool HasSameCourseFormOnDate(
+        int courseId,
+        int courseDeliveryId,
+        DateTime day,
+        IList<ScheduleMeetingDto> existingCourseMeetings,
+        IReadOnlyList<ScheduleMeetingSaveItemDto> acceptedItems)
+    {
+        return existingCourseMeetings
+                   .Where(m => m.Status is StatusScheduled or StatusCompleted)
+                   .Any(m => m.CourseId == courseId
+                             && m.CourseDeliveryId == courseDeliveryId
+                             && m.StartAt.Date == day.Date)
+               || acceptedItems.Any(m => m.Status is StatusScheduled or StatusCompleted
+                                         && m.CourseId == courseId
+                                         && m.CourseDeliveryId == courseDeliveryId
+                                         && m.StartAt.Date == day.Date);
+    }
+
+    private static IReadOnlyList<TimeSpan> BuildGenerationStartTimes()
+    {
+        return new[]
+        {
+            new TimeSpan(8, 0, 0),
+            new TimeSpan(10, 30, 0),
+            new TimeSpan(13, 30, 0),
+            new TimeSpan(16, 0, 0),
+            new TimeSpan(18, 30, 0)
+        };
+    }
+
+    private static bool IsAllowedOnlineStart(DateTime localStart)
+    {
+        return localStart.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+               || (localStart.DayOfWeek == DayOfWeek.Friday && localStart.TimeOfDay >= new TimeSpan(16, 0, 0));
+    }
+
+    private static List<int> SplitMissingMinutes(int missingMinutes)
+    {
+        var result = new List<int>();
+        while (missingMinutes > 0)
+        {
+            if (missingMinutes <= 135)
+            {
+                if (missingMinutes < 90 && result.Count > 0)
+                {
+                    result[^1] += missingMinutes;
+                }
+                else
+                {
+                    result.Add(missingMinutes);
+                }
+
+                break;
+            }
+
+            var remainder = missingMinutes - 135;
+            if (remainder is > 0 and < 90)
+            {
+                result.Add(135 + remainder);
+                break;
+            }
+
+            result.Add(135);
+            missingMinutes -= 135;
+        }
+
+        return result;
+    }
+
+    private static bool IsOnlineMode(string modeName)
+    {
+        return modeName.Contains("online", StringComparison.OrdinalIgnoreCase)
+               || modeName.Contains("zdal", StringComparison.OrdinalIgnoreCase)
+               || modeName.Contains("cloud", StringComparison.OrdinalIgnoreCase)
+               || modeName.Contains("konferenc", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string EnrichGeneratedWarningMessage(
+        string message,
+        ScheduleCourseGenerationContextDto course)
+    {
+        var courseLabel = string.IsNullOrWhiteSpace(course.CourseTitle)
+            ? course.CourseCode
+            : $"{course.CourseCode} - {course.CourseTitle}";
+
+        return message
+            .Replace("kursie bez nazwy", $"kursie {courseLabel}")
+            .Replace(" (forma nieokreślona)", string.Empty);
+    }
+
+    private static DeliveryFormKind GetDeliveryFormKind(string formName)
+    {
+        var normalized = formName.ToLowerInvariant();
+        if (normalized.Contains("wyk"))
+        {
+            return DeliveryFormKind.Lecture;
+        }
+
+        if (normalized.Contains("projekt"))
+        {
+            return DeliveryFormKind.Project;
+        }
+
+        if (normalized.Contains("repetyt"))
+        {
+            return DeliveryFormKind.Repetitory;
+        }
+
+        if (normalized.Contains("cwic") || normalized.Contains("ćwic"))
+        {
+            return DeliveryFormKind.Exercise;
+        }
+
+        if (normalized.Contains("warsztat"))
+        {
+            return DeliveryFormKind.Workshop;
+        }
+
+        if (normalized.Contains("lab"))
+        {
+            return DeliveryFormKind.Laboratory;
+        }
+
+        return DeliveryFormKind.Other;
+    }
+
+    private static bool IsSecondWeekForm(DeliveryFormKind kind)
+    {
+        return kind is DeliveryFormKind.Exercise or DeliveryFormKind.Workshop or DeliveryFormKind.Laboratory;
+    }
+
+    private static bool IsLectureForm(string formName)
+    {
+        return formName.Contains("wyk", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AddGeneratorConflict(
+        ScheduleGeneratePreviewResponseDto response,
+        string kind,
+        string message)
+    {
+        response.BlockingConflicts.Add(new ScheduleConflictItemDto
+        {
+            Kind = kind,
+            Message = message
+        });
+    }
+
+    private static IReadOnlyList<TimeSpan> BuildPreferredStartTimes(DateTime sourceStart)
+    {
+        var sourceTime = sourceStart.TimeOfDay;
+        var values = new List<TimeSpan> { sourceTime };
+        var standardBlocks = new[]
+        {
+            new TimeSpan(8, 0, 0),
+            new TimeSpan(10, 30, 0),
+            new TimeSpan(13, 30, 0),
+            new TimeSpan(16, 0, 0),
+            new TimeSpan(18, 30, 0)
+        };
+
+        foreach (var block in standardBlocks)
+        {
+            if (!values.Contains(block))
+            {
+                values.Add(block);
+            }
+        }
+
+        return values;
+    }
+}

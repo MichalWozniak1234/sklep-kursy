@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 interface NavigationItem {
   key: string;
-  label: string;
+  label: ReactNode;
   href: string;
 }
 

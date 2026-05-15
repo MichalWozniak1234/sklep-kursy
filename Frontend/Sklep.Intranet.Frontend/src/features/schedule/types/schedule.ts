@@ -1,0 +1,155 @@
+export interface ScheduleMeetingDto {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  courseDeliveryId: number;
+  courseDeliveryFormName: string;
+  roomId: number;
+  roomName: string;
+  lecturerId: number;
+  lecturerFullName: string;
+  deliveryModeId: number;
+  deliveryModeName: string;
+  startAt: string;
+  endAt: string;
+  status: number;
+  cancellationReason: string;
+  changeReason: string;
+  rescheduledFromMeetingId: number | null;
+  topic: string;
+  notes: string;
+}
+
+export interface ScheduleRescheduleSuggestionDto {
+  sourceMeetingId: number;
+  courseId: number;
+  courseDeliveryId: number;
+  roomId: number;
+  lecturerId: number;
+  deliveryModeId: number;
+  startAt: string;
+  endAt: string;
+  message: string;
+}
+
+export interface ScheduleGeneratedMeetingDto {
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  courseDeliveryId: number;
+  courseDeliveryFormName: string;
+  roomId: number;
+  roomName: string;
+  lecturerId: number;
+  lecturerFullName: string;
+  deliveryModeId: number;
+  deliveryModeName: string;
+  startAt: string;
+  endAt: string;
+}
+
+export interface ScheduleGeneratePreviewResponseDto {
+  meetings: ScheduleGeneratedMeetingDto[];
+  warnings: ScheduleWarningItemDto[];
+  blockingConflicts: ScheduleConflictItemDto[];
+}
+
+export interface ScheduleGenerateCoursePreviewRequest {
+  semesterId: number;
+  allowSmallerRooms: boolean;
+  useCurrentMeetings: boolean;
+  preferredCourseDeliveryId?: number | null;
+  currentMeetings: ScheduleMeetingSaveItemDto[];
+}
+
+export interface ScheduleWeekResponseDto {
+  weekStartUtc: string;
+  weekEndUtc: string;
+  meetings: ScheduleMeetingDto[];
+}
+
+export interface ScheduleCourseListItemDto {
+  id: number;
+  code: string;
+  subjectTitle: string;
+  semesterId: number;
+  semesterName: string;
+  deliveryModeId: number | null;
+  deliveryModeName: string;
+}
+
+export interface ScheduleMeetingSaveItemDto {
+  id?: number | null;
+  courseId: number;
+  courseDeliveryId: number;
+  roomId: number;
+  lecturerId: number;
+  deliveryModeId: number;
+  startAt: string;
+  endAt: string;
+  status: number;
+  cancellationReason: string;
+  changeReason: string;
+  rescheduledFromMeetingId?: number | null;
+}
+
+export interface ScheduleSaveRequest {
+  semesterId: number;
+  allowRoomCapacityOverride: boolean;
+  deletedMeetingIds: number[];
+  meetings: ScheduleMeetingSaveItemDto[];
+}
+
+export interface ScheduleConflictItemDto {
+  kind: string;
+  message: string;
+  meetingIdA?: number | null;
+  meetingIdB?: number | null;
+}
+
+export interface ScheduleWarningItemDto {
+  kind: string;
+  message: string;
+  meetingId?: number | null;
+}
+
+export interface ScheduleValidationResultDto {
+  canSave: boolean;
+  blockingConflicts: ScheduleConflictItemDto[];
+  warnings: ScheduleWarningItemDto[];
+}
+
+export type ScheduleMode = "grid" | "list" | "courses" | "time-grids";
+
+export function isMainScheduleMode(mode: ScheduleMode): boolean {
+  return mode === "grid" || mode === "list";
+}
+
+export function isCoursesScheduleMode(mode: ScheduleMode): boolean {
+  return mode === "courses";
+}
+
+export interface ScheduleDraftRow {
+  key: string;
+  serverId: number | null;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  courseDeliveryId: number;
+  courseDeliveryFormName: string;
+  roomId: number;
+  roomName: string;
+  lecturerId: number;
+  lecturerFullName: string;
+  deliveryModeId: number;
+  deliveryModeName: string;
+  startAt: string;
+  endAt: string;
+  status: number;
+  cancellationReason: string;
+  changeReason: string;
+  rescheduledFromMeetingId: number | null;
+  topic: string;
+  notes: string;
+}

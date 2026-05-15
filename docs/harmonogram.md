@@ -437,13 +437,13 @@ Dobór sal:
 Proponowane endpointy intranetu:
 
 ```text
-GET    /api/schedule/weeks?semesterId=...&weekStart=...&filters...
+GET    /api/schedule/weeks?semesterId=...&weekStartUtc=...&courseIds=...&lecturerIds=...&roomIds=...&statuses=...
 GET    /api/schedule/courses?semesterId=...
 GET    /api/schedule/courses/{courseId}
 POST   /api/schedule/save
 POST   /api/schedule/generate
 POST   /api/schedule/courses/{courseId}/generate
-GET    /api/schedule/conflicts/preview
+POST   /api/schedule/conflicts/preview
 ```
 
 Słowniki:
@@ -582,39 +582,38 @@ Osobny dokument dla tego modułu można przygotować później jako `DziennikIOc
 - ✅ `CourseGroupsController` + pełne UI (formularz, tabela, filtry, picker członków, picker grup studenckich).
 - ✅ Seed data dla grup studenckich, członków grup, grup kursowych.
 
-### Etap 3 - słowniki ⬅️ NASTĘPNY
+### Etap 3 - słowniki ✅
 
-- Dodanie `RoomRepository` / `IRoomRepository`.
-- Dodanie `RoomsController` (CRUD: `GET /api/rooms`, `GET /api/rooms/{id}`, `POST /api/rooms`, `PUT /api/rooms/{id}`, `DELETE /api/rooms/{id}`).
-- Dodanie `RoomDto`, `RoomRequest` w `Sklep.Models`.
-- Frontend `features/rooms`: `RoomsPage`, `RoomForm`, `RoomTable`, `RoomFilters`, `roomApi.ts`, hook, typy, mappery.
-- Dodanie `ScheduleHolidayRepository` / `IScheduleHolidayRepository`.
-- Dodanie `ScheduleHolidaysController` (CRUD: `GET /api/schedule-holidays`, `GET /api/schedule-holidays/{id}`, `POST /api/schedule-holidays`, `PUT /api/schedule-holidays/{id}`, `DELETE /api/schedule-holidays/{id}`).
-- Dodanie `ScheduleHolidayDto`, `ScheduleHolidayRequest` w `Sklep.Models`.
-- Frontend `features/schedule-holidays`: `ScheduleHolidaysPage`, `ScheduleHolidayForm`, `ScheduleHolidayTable`, `ScheduleHolidayFilters`, `scheduleHolidayApi.ts`, hook, typy, mappery.
-- Aktualizacja nawigacji - dodanie pozycji `Sale` i `Dni wolne` do odpowiedniej grupy w menu.
+- ✅ `RoomRepository` / `IRoomRepository`, `RoomService` / `IRoomService`, rejestracja DI.
+- ✅ `RoomsController`: CRUD (`GET/POST /api/rooms`, `GET/PUT/DELETE /api/rooms/{id}`) oraz `POST /api/rooms/normalize-sort-order`, `POST /api/rooms/{id}/move-sort-up`, `POST /api/rooms/{id}/move-sort-down` (Admin).
+- ✅ `RoomDto`, `CreateRoomRequest`, `UpdateRoomRequest` w `Sklep.Models`.
+- ✅ Frontend `features/rooms` + `RoomsPage`, nawigacja w grupie `Slowniki` (`#rooms`).
+- ✅ Unikalny `SortOrder` przy zapisie (backend + walidacja w formularzu).
+- ✅ `ScheduleHolidayRepository` / `IScheduleHolidayRepository`, `ScheduleHolidayService` / `IScheduleHolidayService`, rejestracja DI.
+- ✅ `ScheduleHolidaysController`: CRUD pod trasami `api/scheduleholidays` (domyślna konwencja ASP.NET; w `harmonogram.md` sekcja API nadal opisuje docelowy kształt `schedule-holidays`).
+- ✅ `ScheduleHolidayDto`, `CreateScheduleHolidayRequest`, `UpdateScheduleHolidayRequest` w `Sklep.Models`.
+- ✅ Frontend `features/schedule-holidays` + `ScheduleHolidaysPage`, nawigacja (`#schedule-holidays`).
 
-### Etap 4 - API harmonogramu
+### Etap 4 - API harmonogramu ✅
 
-- Pobieranie tygodnia.
-- Pobieranie harmonogramu kursu.
-- Zapis batchowy.
-- Walidacja konfliktów.
-- Historia przełożeń.
-- Backendowe ustawianie `Completed`.
+- ✅ `IScheduleRepository` / `ScheduleRepository` (tydzień, kursy, snapshot semestru, metadane sal, zapis batchowy z historią przełożeń).
+- ✅ `IScheduleService` / `ScheduleService` (walidacja FK, symulacja kolizji, ostrzeżenia).
+- ✅ `ScheduleOverlapValidator` (sala, prowadzący, kurs, studenci, pojemność; ignoruje `Cancelled`/`Rescheduled` w symulacji).
+- ✅ `ScheduleController` pod `api/schedule`: `GET weeks`, `GET courses`, `GET courses/{id}`, `POST conflicts/preview`, `POST save` (rola `Admin`).
+- ✅ `CourseMeetingsCompletionHostedService` — okresowe ustawianie `Completed` dla zakończonych spotkań `Scheduled`.
+- ✅ Rejestracja DI w `DependencyInjectionFactory`.
 
-### Etap 5 - UI harmonogramu
+### Etap 5 - UI harmonogramu ✅
 
-- Pozycja `Harmonogram` w grupie `Program`.
-- Ekran kafelków wejściowych.
-- Harmonogram główny.
-- Harmonogram kursu.
-- Tryb edycji.
-- Modal spotkania.
-- Filtry.
-- Panel konfliktów.
+- ✅ Pozycja `Harmonogram` w grupie `Program` (`#schedule`, rola `Admin`).
+- ✅ Ekran wejścia: wybór semestru, dwa kafelki (główny / kursy).
+- ✅ Harmonogram główny: tydzień (pon–niedz. od lokalnego poniedziałku), `GET /schedule/weeks`, filtry API + filtr trybu na widoku.
+- ✅ Harmonogram kursu: lista kursów semestru, `GET /schedule/courses/{id}`.
+- ✅ Tryb edycji, diff do `POST /schedule/save`, `POST /schedule/conflicts/preview`, obsługa `409`.
+- ✅ Modal spotkania (sala, prowadzący, czas, forma z `CourseDelivery`, status, powody).
+- ✅ Panel konfliktów / ostrzeżeń z odpowiedzi walidacji.
 
-### Etap 6 - generator
+### Etap 6 - generator ⬅️ NASTĘPNY
 
 - Generator kursu.
 - Generator główny dla wybranych kursów.
