@@ -942,6 +942,9 @@ namespace Sklep.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("TimeGridId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CourseDeliveryId");
@@ -955,6 +958,8 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("RescheduledFromMeetingId");
 
                     b.HasIndex("RoomId");
+
+                    b.HasIndex("TimeGridId");
 
                     b.ToTable("CourseMeetings");
                 });
@@ -1564,6 +1569,49 @@ namespace Sklep.Data.Migrations
                     b.ToTable("ScheduleHolidays");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.ScheduleWeekType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ScheduleWeekTypes");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Semester", b =>
                 {
                     b.Property<int>("Id")
@@ -2022,6 +2070,164 @@ namespace Sklep.Data.Migrations
                     b.ToTable("SystemParameters");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGrid", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AllowedCourseDeliveryForms")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("AllowedDays")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("AudienceGroup")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ParentTimeGridId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("PreferredCourseDeliveryForms")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("PreferredEndTime")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("PreferredStartTime")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ScopeType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("WeekType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("ParentTimeGridId");
+
+                    b.ToTable("TimeGrids");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGridSemesterRange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TimeGridId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SemesterId", "StartDate", "EndDate");
+
+                    b.HasIndex("TimeGridId", "SemesterId");
+
+                    b.ToTable("TimeGridSemesterRanges");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.User", b =>
                 {
                     b.Property<string>("Id")
@@ -2358,6 +2564,11 @@ namespace Sklep.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "TimeGrid")
+                        .WithMany()
+                        .HasForeignKey("TimeGridId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Course");
 
                     b.Navigation("CourseDelivery");
@@ -2369,6 +2580,37 @@ namespace Sklep.Data.Migrations
                     b.Navigation("RescheduledFromMeeting");
 
                     b.Navigation("Room");
+
+                    b.Navigation("TimeGrid");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGrid", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "ParentTimeGrid")
+                        .WithMany("ChildTimeGrids")
+                        .HasForeignKey("ParentTimeGridId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentTimeGrid");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGridSemesterRange", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.Semester", "Semester")
+                        .WithMany("TimeGridSemesterRanges")
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "TimeGrid")
+                        .WithMany("SemesterRanges")
+                        .HasForeignKey("TimeGridId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("TimeGrid");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
@@ -2632,6 +2874,8 @@ namespace Sklep.Data.Migrations
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Semester", b =>
                 {
                     b.Navigation("Courses");
+
+                    b.Navigation("TimeGridSemesterRanges");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.StudentGroup", b =>
@@ -2658,6 +2902,13 @@ namespace Sklep.Data.Migrations
             modelBuilder.Entity("Sklep.Data.Data.Sklep.SubjectDelivery", b =>
                 {
                     b.Navigation("CourseDeliveries");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGrid", b =>
+                {
+                    b.Navigation("ChildTimeGrids");
+
+                    b.Navigation("SemesterRanges");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.User", b =>

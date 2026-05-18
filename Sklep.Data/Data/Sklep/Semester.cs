@@ -15,4 +15,5 @@ public class Semester : Rekord
     public DateTime? EnrollmentStartAt { get; set; }
     public DateTime? EnrollmentEndAt { get; set; }
     public ICollection<Course> Courses { get; set; } = new List<Course>();
+    public ICollection<TimeGridSemesterRange> TimeGridSemesterRanges { get; set; } = new List<TimeGridSemesterRange>();
 }

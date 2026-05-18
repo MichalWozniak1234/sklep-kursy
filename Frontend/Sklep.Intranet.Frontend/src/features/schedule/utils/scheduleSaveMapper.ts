@@ -18,6 +18,7 @@ export function scheduleDraftRowToSaveItem(row: ScheduleDraftRow): ScheduleMeeti
     roomId: row.roomId,
     lecturerId: row.lecturerId,
     deliveryModeId: row.deliveryModeId,
+    timeGridId: row.timeGridId,
     startAt: row.startAt,
     endAt: row.endAt,
     status: row.status,
@@ -31,18 +32,33 @@ function sameInstant(a: string, b: string): boolean {
   return new Date(a).getTime() === new Date(b).getTime();
 }
 
-function needsRescheduleReason(baseline: ScheduleMeetingDto, row: ScheduleDraftRow): boolean {
-  if (baseline.status !== STATUS_SCHEDULED) {
-    return false;
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function formatDateTimeRange(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+    return "termin nieprawidlowy";
   }
 
-  return (
-    !sameInstant(baseline.startAt, row.startAt) ||
-    !sameInstant(baseline.endAt, row.endAt) ||
-    baseline.roomId !== row.roomId ||
-    baseline.lecturerId !== row.lecturerId ||
-    baseline.courseDeliveryId !== row.courseDeliveryId
-  );
+  const date = `${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}.${start.getFullYear()}`;
+  const startTime = `${pad2(start.getHours())}:${pad2(start.getMinutes())}`;
+  const endTime = `${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
+  return `${date}, ${startTime}-${endTime}`;
+}
+
+function formatDraftRowRef(row: ScheduleDraftRow, index: number): string {
+  const course = [row.courseCode, row.courseTitle].filter(Boolean).join(" - ") || "Kurs bez nazwy";
+  const details = [
+    row.courseDeliveryFormName || "forma nieuzupelniona",
+    formatDateTimeRange(row.startAt, row.endAt),
+    row.roomName ? `sala ${row.roomName}` : "sala nieuzupelniona",
+    row.lecturerFullName ? `prowadzacy ${row.lecturerFullName}` : "prowadzacy nieuzupelniony",
+  ];
+
+  return `Spotkanie ${index + 1}: ${course} (${details.join(", ")})`;
 }
 
 export function isRowModified(baseline: ScheduleMeetingDto, row: ScheduleDraftRow): boolean {
@@ -51,6 +67,7 @@ export function isRowModified(baseline: ScheduleMeetingDto, row: ScheduleDraftRo
     baseline.roomId !== row.roomId ||
     baseline.lecturerId !== row.lecturerId ||
     baseline.deliveryModeId !== row.deliveryModeId ||
+    baseline.timeGridId !== row.timeGridId ||
     !sameInstant(baseline.startAt, row.startAt) ||
     !sameInstant(baseline.endAt, row.endAt) ||
     baseline.status !== row.status ||
@@ -75,6 +92,8 @@ export function meetingDtoToDraftRow(m: ScheduleMeetingDto, key?: string): Sched
     lecturerFullName: m.lecturerFullName,
     deliveryModeId: m.deliveryModeId,
     deliveryModeName: m.deliveryModeName,
+    timeGridId: m.timeGridId ?? null,
+    timeGridName: m.timeGridName ?? "",
     startAt: m.startAt,
     endAt: m.endAt,
     status: m.status,
@@ -124,13 +143,13 @@ export function buildScheduleSaveRequest(
 }
 
 export function validateDraftCompleteness(rows: ScheduleDraftRow[]): string | null {
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     if (!row.courseDeliveryId) {
-      return `Wybierz forme realizacji (course delivery) dla wiersza: ${row.courseCode || row.key}.`;
+      return `${formatDraftRowRef(row, index)}: wybierz forme realizacji (course delivery).`;
     }
 
     if (!row.roomId || !row.lecturerId || !row.deliveryModeId) {
-      return "Uzupelnij sale, prowadzacego i tryb realizacji dla wszystkich wierszy.";
+      return `${formatDraftRowRef(row, index)}: uzupelnij sale, prowadzacego i tryb realizacji.`;
     }
   }
 
@@ -141,6 +160,8 @@ export function validateBeforeSave(
   baselineById: Map<number, ScheduleMeetingDto>,
   rows: ScheduleDraftRow[]
 ): string | null {
+  void baselineById;
+
   for (const [index, row] of rows.entries()) {
     if (row.serverId != null && row.status === STATUS_RESCHEDULED) {
       const successor = rows.find(
@@ -150,30 +171,9 @@ export function validateBeforeSave(
           candidate.status === STATUS_SCHEDULED
       );
 
-      if (!successor) {
-        return `Spotkanie nr ${index + 1}: przelozone spotkanie musi miec dodane spotkanie nastepne.`;
+      if (successor && sameInstant(row.startAt, successor.startAt) && sameInstant(row.endAt, successor.endAt)) {
+        return `${formatDraftRowRef(row, index)}: nastepca przelozonego spotkania musi miec inny termin.`;
       }
-
-      if (sameInstant(row.startAt, successor.startAt) && sameInstant(row.endAt, successor.endAt)) {
-        return `Spotkanie nr ${index + 1}: nastepca przelozonego spotkania musi miec inny termin.`;
-      }
-    }
-
-    if (row.serverId === null) {
-      continue;
-    }
-
-    const baseline = baselineById.get(row.serverId);
-    if (!baseline) {
-      continue;
-    }
-
-    if (!isRowModified(baseline, row)) {
-      continue;
-    }
-
-    if (needsRescheduleReason(baseline, row) && !row.changeReason.trim()) {
-      return `Spotkanie nr ${index + 1}: przy zmianie czasu, sali, prowadzacego lub formy realizacji podaj powod przelozenia.`;
     }
   }
 

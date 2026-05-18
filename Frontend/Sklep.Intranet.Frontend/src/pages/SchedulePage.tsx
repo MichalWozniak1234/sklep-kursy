@@ -13,6 +13,7 @@ import ScheduleMeetingModal from "@/features/schedule/components/ScheduleMeeting
 import ScheduleMeetingTable from "@/features/schedule/components/ScheduleMeetingTable";
 import ScheduleStatusLegend from "@/features/schedule/components/ScheduleStatusLegend";
 import { useSchedulePage } from "@/features/schedule/hooks/useSchedulePage";
+import ScheduleTimeGridView from "@/features/time-grids/components/ScheduleTimeGridView";
 import {
   isCoursesScheduleMode,
   isMainScheduleMode,
@@ -80,6 +81,25 @@ export default function SchedulePage() {
     }
 
     setModalRowKey(null);
+  };
+
+  const handleModalDelete = (key: string) => {
+    if (pendingModalRow?.key === key) {
+      setPendingModalRow(null);
+      setModalRowKey(null);
+      return;
+    }
+
+    p.removeRow(key);
+    setModalRowKey(null);
+  };
+
+  const handleModalReschedule = async (key: string) => {
+    if (pendingModalRow?.key === key) {
+      return;
+    }
+
+    await handleRescheduleRow(key);
   };
 
   const handleModalPatch = (key: string, patch: Partial<ScheduleDraftRow>) => {
@@ -195,21 +215,42 @@ export default function SchedulePage() {
                 </span>
               </div>
 
-              <Panel title="Tydzien">
-                <div className="schedule-week-nav">
-                  <Button disabled={p.isLoading} onClick={() => p.goPrevWeek()} type="button" variant="secondary">
-                    Poprzedni tydzien
-                  </Button>
-                  <Button disabled={p.isLoading} onClick={() => p.goThisWeek()} type="button" variant="secondary">
-                    Biezacy tydzien
-                  </Button>
-                  <Button disabled={p.isLoading} onClick={() => p.goNextWeek()} type="button" variant="secondary">
-                    Nastepny tydzien
-                  </Button>
-                  <span className="schedule-week-label">
-                    {p.weekStart.toLocaleDateString("pl-PL")} — {weekEndLabel}
-                  </span>
-                </div>
+              <Panel title={p.gridRangeMode === "TimeGridSemester" && p.mode === "grid" ? "Widok siatki" : "Tydzien"}>
+                {p.gridRangeMode === "TimeGridSemester" && p.mode === "grid" ? (
+                  <div className="schedule-week-nav schedule-week-nav--semester-grid">
+                    <span className="schedule-week-label">
+                      Zakres siatki: semestr{" "}
+                      <strong>{p.semesterGridSummary?.semesterName ?? ""}</strong>
+                      {p.semesterGridSummary?.timeGridName ? (
+                        <>
+                          {" "}
+                          — siatka <strong>{p.semesterGridSummary.timeGridName}</strong>
+                        </>
+                      ) : null}
+                    </span>
+                    <span className="schedule-week-label">
+                      Kolumny: <strong>{p.semesterGridSummary?.columnCount ?? 0}</strong> dni
+                    </span>
+                    {p.semesterGridSummary?.message ? (
+                      <span className="schedule-semester-grid-message">{p.semesterGridSummary.message}</span>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="schedule-week-nav">
+                    <Button disabled={p.isLoading} onClick={() => p.goPrevWeek()} type="button" variant="secondary">
+                      Poprzedni tydzien
+                    </Button>
+                    <Button disabled={p.isLoading} onClick={() => p.goThisWeek()} type="button" variant="secondary">
+                      Biezacy tydzien
+                    </Button>
+                    <Button disabled={p.isLoading} onClick={() => p.goNextWeek()} type="button" variant="secondary">
+                      Nastepny tydzien
+                    </Button>
+                    <span className="schedule-week-label">
+                      {p.weekStart.toLocaleDateString("pl-PL")} — {weekEndLabel}
+                    </span>
+                  </div>
+                )}
               </Panel>
 
               <Panel title="Filtry">
@@ -252,6 +293,19 @@ export default function SchedulePage() {
                     searchPlaceholder="Nazwa sali..."
                     placeholder="(wszystkie)"
                     selectedValues={p.filterRoomIds}
+                  />
+                  <ScheduleFilterModalSelect
+                    id="fTimeGrid"
+                    label="Siatka czasowa"
+                    modalTitle="Wybierz siatki czasowe"
+                    onChange={p.setFilterTimeGridIds}
+                    options={p.timeGrids.map((grid) => ({
+                      value: String(grid.id),
+                      label: grid.name,
+                    }))}
+                    searchPlaceholder="Nazwa siatki..."
+                    placeholder="(wszystkie)"
+                    selectedValues={p.filterTimeGridIds}
                   />
                   <div className="field">
                     <label htmlFor="fStatus">Status</label>
@@ -311,7 +365,12 @@ export default function SchedulePage() {
                     </>
                   )}
                 </div>
-                {p.mode === "list" ? (
+                {p.mode === "grid" && p.filterTimeGridIds.length > 1 ? (
+                  <div className="form-status-message" style={{ marginBottom: 12 }}>
+                    Widok siatkowy wymaga wyboru dokladnie jednej siatki czasowej. Ponizej pokazano liste spotkan.
+                  </div>
+                ) : null}
+                {p.mode === "list" || (p.mode === "grid" && p.filterTimeGridIds.length > 1) ? (
                   <ScheduleListView
                     editMode={p.editMode}
                     isLoading={p.isLoading}
@@ -322,12 +381,12 @@ export default function SchedulePage() {
                   />
                 ) : (
                   <ScheduleGridView
+                    columns={p.scheduleGridColumns}
                     editMode={p.editMode}
                     isLoading={p.isLoading}
                     onEditRow={handleGridEditRow}
                     onMoveRow={p.moveRow}
                     rows={p.mainRowsForDisplay}
-                    weekStart={p.weekStart}
                   />
                 )}
               </Panel>
@@ -493,9 +552,7 @@ export default function SchedulePage() {
 
           {p.mode === "time-grids" ? (
             <Panel title="Siatki czasowe">
-              <div className="empty-box">
-                Tryb siatek czasowych zostanie wdrozony w kolejnym etapie.
-              </div>
+              <ScheduleTimeGridView onTimeGridsChanged={p.loadReferenceData} />
             </Panel>
           ) : null}
         </div>
@@ -512,11 +569,14 @@ export default function SchedulePage() {
           onApplyPatch={handleModalPatch}
           onCancel={handleModalCancel}
           onClose={handleModalCancel}
+          onDelete={handleModalDelete}
+          onReschedule={(key) => void handleModalReschedule(key)}
           onSave={handleModalSave}
           rooms={p.rooms}
           row={modalRow}
           selectedCourseId={p.selectedCourseId}
           semesterId={p.semesterId}
+          timeGrids={p.timeGrids}
         />
       </div>
     </AdminFeedbackContext.Provider>

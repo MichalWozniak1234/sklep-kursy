@@ -56,21 +56,41 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             .ToListAsync();
     }
 
-    public async Task<IList<ScheduleMeetingDto>> GetMeetingsForWeekAsync(
+    public Task<IList<ScheduleMeetingDto>> GetMeetingsForWeekAsync(
         int semesterId,
         DateTime weekStartUtc,
         IReadOnlyList<int>? courseIds,
         IReadOnlyList<int>? courseGroupIds,
         IReadOnlyList<int>? lecturerIds,
         IReadOnlyList<int>? roomIds,
-        IReadOnlyList<int>? statuses)
-    {
-        var weekEndUtc = weekStartUtc.AddDays(7);
+        IReadOnlyList<int>? statuses,
+        IReadOnlyList<int>? timeGridIds) =>
+        GetMeetingsForRangeAsync(
+            semesterId,
+            weekStartUtc,
+            weekStartUtc.AddDays(7),
+            courseIds,
+            courseGroupIds,
+            lecturerIds,
+            roomIds,
+            statuses,
+            timeGridIds);
 
+    public async Task<IList<ScheduleMeetingDto>> GetMeetingsForRangeAsync(
+        int semesterId,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc,
+        IReadOnlyList<int>? courseIds,
+        IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? lecturerIds,
+        IReadOnlyList<int>? roomIds,
+        IReadOnlyList<int>? statuses,
+        IReadOnlyList<int>? timeGridIds)
+    {
         var query = Context.CourseMeetings
             .AsNoTracking()
             .Where(m => m.Course != null && m.Course.SemesterId == semesterId)
-            .Where(m => m.StartAt < weekEndUtc && m.EndAt > weekStartUtc);
+            .Where(m => m.StartAt < rangeEndUtc && m.EndAt > rangeStartUtc);
 
         if (courseIds is { Count: > 0 })
         {
@@ -97,6 +117,11 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         if (statuses is { Count: > 0 })
         {
             query = query.Where(m => statuses.Contains((int)m.Status));
+        }
+
+        if (timeGridIds is { Count: > 0 })
+        {
+            query = query.Where(m => m.TimeGridId.HasValue && timeGridIds.Contains(m.TimeGridId.Value));
         }
 
         return await ProjectToScheduleMeetingDto(query.OrderBy(m => m.StartAt)).ToListAsync();
@@ -379,14 +404,12 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
     public Task<bool> DeliveryModeExistsAsync(int deliveryModeId) =>
         Context.DeliveryModes.AsNoTracking().AnyAsync(d => d.Id == deliveryModeId);
 
+    public Task<bool> ActiveTimeGridExistsAsync(int timeGridId) =>
+        Context.TimeGrids.AsNoTracking().AnyAsync(g => g.Id == timeGridId && g.IsActive);
+
     public async Task SaveScheduleBatchAsync(ScheduleSaveRequest request)
     {
         await using var transaction = await Context.Database.BeginTransactionAsync();
-        var successorSourceIds = request.Meetings
-            .Where(m => m.Id is null or 0)
-            .Where(m => m.RescheduledFromMeetingId.HasValue)
-            .Select(m => m.RescheduledFromMeetingId!.Value)
-            .ToHashSet();
 
         foreach (var deleteId in request.DeletedMeetingIds.Distinct())
         {
@@ -455,6 +478,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                     RoomId = item.RoomId,
                     LecturerId = item.LecturerId,
                     DeliveryModeId = item.DeliveryModeId,
+                    TimeGridId = item.TimeGridId,
                     StartAt = item.StartAt,
                     EndAt = item.EndAt,
                     Status = CourseMeetingStatus.Scheduled,
@@ -507,17 +531,12 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 existing.LecturerId = item.LecturerId;
                 existing.CourseDeliveryId = item.CourseDeliveryId;
                 existing.DeliveryModeId = item.DeliveryModeId;
+                existing.TimeGridId = item.TimeGridId;
                 continue;
             }
 
             if (requestedStatus == CourseMeetingStatus.Rescheduled)
             {
-                if (!successorSourceIds.Contains(existing.Id))
-                {
-                    throw new InvalidOperationException(
-                        $"Spotkanie {item.Id} oznaczone jako przelozone musi miec dodane spotkanie nastepne.");
-                }
-
                 if (existing.Status != CourseMeetingStatus.Scheduled && existing.Status != CourseMeetingStatus.Completed)
                 {
                     throw new InvalidOperationException($"Spotkanie {item.Id} nie moze zostac oznaczone jako przelozone.");
@@ -535,6 +554,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 existing.RoomId = item.RoomId;
                 existing.LecturerId = item.LecturerId;
                 existing.DeliveryModeId = item.DeliveryModeId;
+                existing.TimeGridId = item.TimeGridId;
                 existing.StartAt = item.StartAt;
                 existing.EndAt = item.EndAt;
                 existing.Status = CourseMeetingStatus.Completed;
@@ -558,6 +578,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                     RoomId = item.RoomId,
                     LecturerId = item.LecturerId,
                     DeliveryModeId = item.DeliveryModeId,
+                    TimeGridId = item.TimeGridId,
                     StartAt = item.StartAt,
                     EndAt = item.EndAt,
                     Status = CourseMeetingStatus.Scheduled,
@@ -575,6 +596,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             existing.RoomId = item.RoomId;
             existing.LecturerId = item.LecturerId;
             existing.DeliveryModeId = item.DeliveryModeId;
+            existing.TimeGridId = item.TimeGridId;
             existing.StartAt = item.StartAt;
             existing.EndAt = item.EndAt;
             existing.Status = CourseMeetingStatus.Scheduled;
@@ -620,6 +642,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 : string.Empty,
             DeliveryModeId = m.DeliveryModeId,
             DeliveryModeName = m.DeliveryMode != null ? m.DeliveryMode.Name : string.Empty,
+            TimeGridId = m.TimeGridId,
+            TimeGridName = m.TimeGrid != null ? m.TimeGrid.Name : string.Empty,
             StartAt = m.StartAt,
             EndAt = m.EndAt,
             Status = (int)m.Status,

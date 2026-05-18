@@ -13,7 +13,7 @@ import { useSortableList } from "@/hooks/useSortableList";
 
 const PAGE_SIZE = 50;
 
-type ScheduleListSortKey = "date" | "course" | "lecturer" | "room" | "status";
+type ScheduleListSortKey = "date" | "course" | "lecturer" | "room" | "timeGrid" | "status";
 
 interface ScheduleListViewProps {
   rows: ScheduleDraftRow[];
@@ -78,6 +78,7 @@ const sortComparators: Record<
   lecturer: (left, right) =>
     (left.lecturerFullName ?? "").localeCompare(right.lecturerFullName ?? ""),
   room: (left, right) => (left.roomName ?? "").localeCompare(right.roomName ?? ""),
+  timeGrid: (left, right) => (left.timeGridName ?? "").localeCompare(right.timeGridName ?? ""),
   status: (left, right) => left.status - right.status,
 };
 
@@ -88,6 +89,7 @@ const columnDefs: { key: ScheduleListSortKey | null; label: string }[] = [
   { key: null, label: "Forma" },
   { key: "room", label: "Sala" },
   { key: "lecturer", label: "Prowadzacy" },
+  { key: "timeGrid", label: "Siatka" },
   { key: "status", label: "Status" },
 ];
 
@@ -184,6 +186,7 @@ export default function ScheduleListView({
                   </td>
                   <td>{r.roomName || "-"}</td>
                   <td>{r.lecturerFullName || "-"}</td>
+                  <td>{r.timeGridName || "-"}</td>
                   <td>
                     <span className={`schedule-status-badge ${status.className}`}>
                       {status.label}

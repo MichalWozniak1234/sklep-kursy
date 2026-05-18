@@ -48,8 +48,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
     public DbSet<DeliveryMode> DeliveryModes => Set<DeliveryMode>();
+    public DbSet<ScheduleWeekType> ScheduleWeekTypes => Set<ScheduleWeekType>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<ScheduleHoliday> ScheduleHolidays => Set<ScheduleHoliday>();
+    public DbSet<TimeGrid> TimeGrids => Set<TimeGrid>();
+    public DbSet<TimeGridSemesterRange> TimeGridSemesterRanges => Set<TimeGridSemesterRange>();
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
@@ -211,6 +214,73 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(holiday => holiday.Name)
             .HasMaxLength(256);
 
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.ScopeType)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.Description)
+            .HasMaxLength(1024);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.WeekType)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.AllowedDays)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.PreferredStartTime)
+            .HasMaxLength(16);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.PreferredEndTime)
+            .HasMaxLength(16);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.PreferredCourseDeliveryForms)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.AllowedCourseDeliveryForms)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<TimeGrid>()
+            .Property(grid => grid.AudienceGroup)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<TimeGrid>()
+            .HasIndex(grid => grid.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<TimeGrid>()
+            .HasIndex(grid => grid.ParentTimeGridId);
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
+            .Property(range => range.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
+            .HasIndex(range => new
+            {
+                range.TimeGridId,
+                range.SemesterId
+            });
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
+            .HasIndex(range => new
+            {
+                range.SemesterId,
+                range.StartDate,
+                range.EndDate
+            });
+
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.OrderNumber)
             .IsUnique();
@@ -238,6 +308,15 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         modelBuilder.Entity<DeliveryMode>()
             .HasIndex(deliveryMode => deliveryMode.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<ScheduleWeekType>()
+            .Property(weekType => weekType.Name)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<ScheduleWeekType>()
+            .HasIndex(weekType => weekType.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -562,6 +641,30 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(meeting => meeting.DeliveryModeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<CourseMeeting>()
+            .HasOne(meeting => meeting.TimeGrid)
+            .WithMany()
+            .HasForeignKey(meeting => meeting.TimeGridId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<TimeGrid>()
+            .HasOne(grid => grid.ParentTimeGrid)
+            .WithMany(grid => grid.ChildTimeGrids)
+            .HasForeignKey(grid => grid.ParentTimeGridId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
+            .HasOne(range => range.TimeGrid)
+            .WithMany(grid => grid.SemesterRanges)
+            .HasForeignKey(range => range.TimeGridId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
+            .HasOne(range => range.Semester)
+            .WithMany(semester => semester.TimeGridSemesterRanges)
+            .HasForeignKey(range => range.SemesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<StudentGroupMember>()
             .HasOne(member => member.StudentGroup)
             .WithMany(group => group.Members)
@@ -698,6 +801,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<DeliveryMode>(modelBuilder);
         ApplySoftDeleteQueryFilter<Room>(modelBuilder);
         ApplySoftDeleteQueryFilter<ScheduleHoliday>(modelBuilder);
+        ApplySoftDeleteQueryFilter<TimeGrid>(modelBuilder);
+        ApplySoftDeleteQueryFilter<TimeGridSemesterRange>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);

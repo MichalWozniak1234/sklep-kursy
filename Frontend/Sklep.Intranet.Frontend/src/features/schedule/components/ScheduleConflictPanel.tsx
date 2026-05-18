@@ -10,6 +10,40 @@ interface ScheduleConflictPanelProps {
   rows?: ScheduleDraftRow[];
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function formatDateTimeRange(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+    return "termin nieprawidlowy";
+  }
+
+  const date = `${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}.${start.getFullYear()}`;
+  const startTime = `${pad2(start.getHours())}:${pad2(start.getMinutes())}`;
+  const endTime = `${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
+  return `${date}, ${startTime}-${endTime}`;
+}
+
+function formatMeetingRef(row: ScheduleDraftRow, index: number): string {
+  const course = [row.courseCode, row.courseTitle].filter(Boolean).join(" - ") || "Kurs bez nazwy";
+  const details = [
+    row.courseDeliveryFormName || "forma nieuzupelniona",
+    formatDateTimeRange(row.startAt, row.endAt),
+    row.roomName ? `sala ${row.roomName}` : "sala nieuzupelniona",
+    row.lecturerFullName ? `prowadzacy ${row.lecturerFullName}` : "prowadzacy nieuzupelniony",
+  ];
+
+  return `spotkanie ${index + 1}: ${course} (${details.join(", ")})`;
+}
+
+function findRowByMeetingId(rows: ScheduleDraftRow[], id: number): { row: ScheduleDraftRow; index: number } | null {
+  const index = rows.findIndex((row) => row.serverId === id);
+  return index >= 0 ? { row: rows[index], index } : null;
+}
+
 function replaceTechnicalMeetingRefs(message: string, rows: ScheduleDraftRow[]): string {
   let next = message;
   rows.forEach((row, index) => {
@@ -17,11 +51,11 @@ function replaceTechnicalMeetingRefs(message: string, rows: ScheduleDraftRow[]):
       return;
     }
 
-    const nr = index + 1;
-    next = next.replace(new RegExp(`spotkania ${row.serverId}\\b`, "gi"), `spotkania nr ${nr}`);
-    next = next.replace(new RegExp(`spotkanie ${row.serverId}\\b`, "gi"), `spotkanie nr ${nr}`);
-    next = next.replace(new RegExp(`spotkan ${row.serverId}\\b`, "gi"), `spotkan nr ${nr}`);
-    next = next.replace(new RegExp(`\\b${row.serverId}\\b`, "g"), `nr ${nr}`);
+    const ref = formatMeetingRef(row, index);
+    next = next.replace(new RegExp(`spotkania ${row.serverId}\\b`, "gi"), ref);
+    next = next.replace(new RegExp(`spotkanie ${row.serverId}\\b`, "gi"), ref);
+    next = next.replace(new RegExp(`spotkan ${row.serverId}\\b`, "gi"), ref);
+    next = next.replace(new RegExp(`\\b${row.serverId}\\b`, "g"), ref);
   });
   return next;
 }
@@ -53,9 +87,7 @@ function kindLabel(kind: string): string {
     InvalidRequestedStatus: "Niedozwolony nowy status",
     InvalidTimeRange: "Nieprawidlowy czas",
     Lecturer: "Kolizja prowadzacego",
-    MissingChangeReason: "Brak powodu przelozenia",
     MissingRescheduleSource: "Brak zrodla przelozenia",
-    MissingRescheduleSuccessor: "Brak nastepcy przelozenia",
     PreferredBlock: "Niestandardowy blok godzin",
     ReviveCancelled: "Przywracanie odwolanych zajec",
     RemoteAllowedTime: "Niedozwolony termin zdalny",
@@ -81,12 +113,12 @@ function formatRefs(
   const refs = ids
     .filter((id): id is number => id != null)
     .map((id) => {
-      const index = rows.findIndex((row) => row.serverId === id);
-      return index >= 0 ? `nr ${index + 1}` : null;
+      const match = findRowByMeetingId(rows, id);
+      return match ? formatMeetingRef(match.row, match.index) : null;
     })
     .filter((ref): ref is string => ref != null);
 
-  return refs.length > 0 ? ` (${refs.join(", ")})` : "";
+  return refs.length > 0 ? ` (${refs.join(" | ")})` : "";
 }
 
 export default function ScheduleConflictPanel({ validation, rows = [] }: ScheduleConflictPanelProps) {

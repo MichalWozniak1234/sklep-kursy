@@ -18,6 +18,8 @@ public class CourseMeeting : Rekord
     public DateTime EndAt { get; set; } = DateTime.UtcNow;
     public int DeliveryModeId { get; set; }
     public DeliveryMode? DeliveryMode { get; set; }
+    public int? TimeGridId { get; set; }
+    public TimeGrid? TimeGrid { get; set; }
     public CourseMeetingStatus Status { get; set; } = CourseMeetingStatus.Scheduled;
     public string CancellationReason { get; set; } = string.Empty;
     public string ChangeReason { get; set; } = string.Empty;

@@ -7,6 +7,7 @@ import type { Course } from "@/features/courses/types/course";
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
 import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
+import type { TimeGrid } from "@/features/time-grids/types/timeGrid";
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
 import {
   isCoursesScheduleMode,
@@ -34,10 +35,13 @@ interface ScheduleMeetingModalProps {
   rooms: Room[];
   lecturers: LecturerListItem[];
   deliveryModes: DeliveryMode[];
+  timeGrids: TimeGrid[];
   draftRows: ScheduleDraftRow[];
   onClose: () => void;
   onSave?: () => void;
   onCancel?: () => void;
+  onDelete?: (key: string) => void;
+  onReschedule?: (key: string) => void | Promise<void>;
   onApplyPatch: (key: string, patch: Partial<ScheduleDraftRow>) => void;
   onApplyCourse: (rowKey: string, courseId: number, courseCode: string, courseTitle: string) => void;
   onApplyDelivery: (
@@ -58,10 +62,13 @@ export default function ScheduleMeetingModal({
   rooms,
   lecturers,
   deliveryModes,
+  timeGrids,
   draftRows,
   onClose,
   onSave,
   onCancel,
+  onDelete,
+  onReschedule,
   onApplyPatch,
   onApplyCourse,
   onApplyDelivery,
@@ -256,6 +263,11 @@ export default function ScheduleMeetingModal({
   const availableRooms = hasValidRoomRange
     ? activeRoomCandidates.filter((room) => !unavailableRoomIds.has(room.id))
     : [];
+  const canReschedule =
+    Boolean(onReschedule) &&
+    row.serverId != null &&
+    row.status !== STATUS_CANCELLED &&
+    row.status !== STATUS_RESCHEDULED;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Spotkanie">
@@ -397,6 +409,29 @@ export default function ScheduleMeetingModal({
         </div>
 
         <div className="field">
+          <label htmlFor="scheduleModalTimeGrid">Siatka czasowa</label>
+          <select
+            id="scheduleModalTimeGrid"
+            onChange={(e) => {
+              const timeGridId = e.target.value ? Number(e.target.value) : null;
+              const timeGridName =
+                timeGridId === null
+                  ? ""
+                  : timeGrids.find((grid) => grid.id === timeGridId)?.name ?? "";
+              onApplyPatch(row.key, { timeGridId, timeGridName });
+            }}
+            value={row.timeGridId ?? ""}
+          >
+            <option value="">(brak)</option>
+            {timeGrids.map((grid) => (
+              <option key={grid.id} value={grid.id}>
+                {grid.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field">
           <label htmlFor="scheduleModalStatus">Status</label>
           <select
             id="scheduleModalStatus"
@@ -427,12 +462,33 @@ export default function ScheduleMeetingModal({
         />
 
         <div className="editor-footer-actions">
+          {canReschedule ? (
+            <Button
+              onClick={() => {
+                void onReschedule?.(row.key);
+              }}
+              type="button"
+              variant="secondary"
+            >
+              Przeloz
+            </Button>
+          ) : null}
           <Button onClick={onSave ?? onClose} type="button" variant="primary">
             Zapisz
           </Button>
           <Button onClick={onCancel ?? onClose} type="button" variant="secondary">
             Anuluj
           </Button>
+          {onDelete ? (
+            <Button
+              className="schedule-meeting-modal-delete"
+              onClick={() => onDelete(row.key)}
+              type="button"
+              variant="danger"
+            >
+              Usun
+            </Button>
+          ) : null}
         </div>
       </div>
 

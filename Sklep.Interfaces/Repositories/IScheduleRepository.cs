@@ -20,7 +20,19 @@ public interface IScheduleRepository
         IReadOnlyList<int>? courseGroupIds,
         IReadOnlyList<int>? lecturerIds,
         IReadOnlyList<int>? roomIds,
-        IReadOnlyList<int>? statuses);
+        IReadOnlyList<int>? statuses,
+        IReadOnlyList<int>? timeGridIds);
+
+    Task<IList<ScheduleMeetingDto>> GetMeetingsForRangeAsync(
+        int semesterId,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc,
+        IReadOnlyList<int>? courseIds,
+        IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? lecturerIds,
+        IReadOnlyList<int>? roomIds,
+        IReadOnlyList<int>? statuses,
+        IReadOnlyList<int>? timeGridIds);
 
     Task<IList<ScheduleMeetingDto>> GetMeetingsForCourseAsync(int courseId);
 
@@ -67,6 +79,8 @@ public interface IScheduleRepository
     Task<bool> LecturerExistsAsync(int lecturerId);
 
     Task<bool> DeliveryModeExistsAsync(int deliveryModeId);
+
+    Task<bool> ActiveTimeGridExistsAsync(int timeGridId);
 
     /// <summary>
     /// Transakcyjny zapis batcha: soft delete, insert, update lub przełożenie (stare Rescheduled, nowe Scheduled).

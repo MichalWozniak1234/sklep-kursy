@@ -11,6 +11,8 @@ export interface ScheduleMeetingDto {
   lecturerFullName: string;
   deliveryModeId: number;
   deliveryModeName: string;
+  timeGridId: number | null;
+  timeGridName: string;
   startAt: string;
   endAt: string;
   status: number;
@@ -28,6 +30,7 @@ export interface ScheduleRescheduleSuggestionDto {
   roomId: number;
   lecturerId: number;
   deliveryModeId: number;
+  timeGridId: number | null;
   startAt: string;
   endAt: string;
   message: string;
@@ -45,6 +48,8 @@ export interface ScheduleGeneratedMeetingDto {
   lecturerFullName: string;
   deliveryModeId: number;
   deliveryModeName: string;
+  timeGridId: number | null;
+  timeGridName: string;
   startAt: string;
   endAt: string;
 }
@@ -69,6 +74,23 @@ export interface ScheduleWeekResponseDto {
   meetings: ScheduleMeetingDto[];
 }
 
+export interface ScheduleRangeResponseDto {
+  dateFromUtc: string;
+  dateToUtc: string;
+  meetings: ScheduleMeetingDto[];
+}
+
+/** Tryb osi kolumn widoku siatki (dokument V2). */
+export type ScheduleGridRangeMode = "Week" | "TimeGridSemester";
+
+export interface ScheduleGridColumn {
+  key: string;
+  date: Date;
+  label: string;
+  rangeName: string | null;
+  dayOfWeek: number;
+}
+
 export interface ScheduleCourseListItemDto {
   id: number;
   code: string;
@@ -86,6 +108,7 @@ export interface ScheduleMeetingSaveItemDto {
   roomId: number;
   lecturerId: number;
   deliveryModeId: number;
+  timeGridId?: number | null;
   startAt: string;
   endAt: string;
   status: number;
@@ -144,6 +167,8 @@ export interface ScheduleDraftRow {
   lecturerFullName: string;
   deliveryModeId: number;
   deliveryModeName: string;
+  timeGridId: number | null;
+  timeGridName: string;
   startAt: string;
   endAt: string;
   status: number;

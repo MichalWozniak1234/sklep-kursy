@@ -26,7 +26,8 @@ public class ScheduleController : ControllerBase
         [FromQuery] int[]? courseGroupIds,
         [FromQuery] int[]? lecturerIds,
         [FromQuery] int[]? roomIds,
-        [FromQuery] int[]? statuses)
+        [FromQuery] int[]? statuses,
+        [FromQuery] int[]? timeGridIds)
     {
         var result = await _scheduleService.GetWeekMeetingsAsync(
             semesterId,
@@ -35,7 +36,47 @@ public class ScheduleController : ControllerBase
             courseGroupIds,
             lecturerIds,
             roomIds,
-            statuses);
+            statuses,
+            timeGridIds);
+
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    /// <summary>
+    /// Spotkania w przedziale czasu (np. wiele dni siatki semestralnej). Zakres jest przycinany do dat semestru.
+    /// Okno jak w tygodniu: <c>StartAt &lt; dateToUtc</c> oraz <c>EndAt &gt; dateFromUtc</c>.
+    /// Gdy podano dokładnie jedną siatkę (<c>timeGridId</c> albo pojedynczy element <c>timeGridIds</c>),
+    /// wynik jest dodatkowo filtrowany po datach z efektywnego kalendarza tej siatki.
+    /// </summary>
+    [HttpGet("range")]
+    public async Task<IActionResult> GetRangeMeetings(
+        [FromQuery] int semesterId,
+        [FromQuery] DateTime dateFromUtc,
+        [FromQuery] DateTime dateToUtc,
+        [FromQuery] int[]? courseIds,
+        [FromQuery] int[]? courseGroupIds,
+        [FromQuery] int[]? lecturerIds,
+        [FromQuery] int[]? roomIds,
+        [FromQuery] int[]? statuses,
+        [FromQuery] int? timeGridId,
+        [FromQuery] int[]? timeGridIds)
+    {
+        if (dateFromUtc >= dateToUtc)
+        {
+            return BadRequest("dateFromUtc musi byc wczesniejsze niz dateToUtc.");
+        }
+
+        var result = await _scheduleService.GetRangeMeetingsAsync(
+            semesterId,
+            dateFromUtc,
+            dateToUtc,
+            courseIds,
+            courseGroupIds,
+            lecturerIds,
+            roomIds,
+            statuses,
+            timeGridId,
+            timeGridIds);
 
         return result is null ? NotFound() : Ok(result);
     }

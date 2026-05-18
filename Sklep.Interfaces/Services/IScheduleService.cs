@@ -12,7 +12,20 @@ public interface IScheduleService
         int[]? courseGroupIds,
         int[]? lecturerIds,
         int[]? roomIds,
-        int[]? statuses);
+        int[]? statuses,
+        int[]? timeGridIds);
+
+    Task<ScheduleRangeResponseDto?> GetRangeMeetingsAsync(
+        int semesterId,
+        DateTime dateFromUtc,
+        DateTime dateToUtc,
+        int[]? courseIds,
+        int[]? courseGroupIds,
+        int[]? lecturerIds,
+        int[]? roomIds,
+        int[]? statuses,
+        int? timeGridId,
+        int[]? timeGridIds);
 
     Task<IList<ScheduleCourseListItemDto>?> GetCoursesAsync(int semesterId);
 

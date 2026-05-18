@@ -34,10 +34,12 @@ public class ScheduleService : IScheduleService
         DeliveryFormKind Kind);
 
     private readonly IScheduleRepository _repository;
+    private readonly ITimeGridRepository _timeGridRepository;
 
-    public ScheduleService(IScheduleRepository repository)
+    public ScheduleService(IScheduleRepository repository, ITimeGridRepository timeGridRepository)
     {
         _repository = repository;
+        _timeGridRepository = timeGridRepository;
     }
 
     public async Task<ScheduleWeekResponseDto?> GetWeekMeetingsAsync(
@@ -47,7 +49,8 @@ public class ScheduleService : IScheduleService
         int[]? courseGroupIds,
         int[]? lecturerIds,
         int[]? roomIds,
-        int[]? statuses)
+        int[]? statuses,
+        int[]? timeGridIds)
     {
         if (!await _repository.SemesterExistsAsync(semesterId))
         {
@@ -61,7 +64,8 @@ public class ScheduleService : IScheduleService
             courseGroupIds,
             lecturerIds,
             roomIds,
-            statuses);
+            statuses,
+            timeGridIds);
 
         return new ScheduleWeekResponseDto
         {
@@ -70,6 +74,91 @@ public class ScheduleService : IScheduleService
             Meetings = meetings
         };
     }
+
+    public async Task<ScheduleRangeResponseDto?> GetRangeMeetingsAsync(
+        int semesterId,
+        DateTime dateFromUtc,
+        DateTime dateToUtc,
+        int[]? courseIds,
+        int[]? courseGroupIds,
+        int[]? lecturerIds,
+        int[]? roomIds,
+        int[]? statuses,
+        int? timeGridId,
+        int[]? timeGridIds)
+    {
+        if (!await _repository.SemesterExistsAsync(semesterId))
+        {
+            return null;
+        }
+
+        var bounds = await _repository.GetSemesterUtcBoundsAsync(semesterId);
+        if (bounds is null)
+        {
+            return null;
+        }
+
+        var clampedFrom = dateFromUtc > bounds.Value.StartUtc ? dateFromUtc : bounds.Value.StartUtc;
+        var clampedTo = dateToUtc < bounds.Value.EndUtc ? dateToUtc : bounds.Value.EndUtc;
+
+        if (clampedFrom >= clampedTo)
+        {
+            return new ScheduleRangeResponseDto
+            {
+                DateFromUtc = clampedFrom,
+                DateToUtc = clampedTo,
+                Meetings = new List<ScheduleMeetingDto>()
+            };
+        }
+
+        var resolvedTimeGridIds = ResolveTimeGridFilter(timeGridId, timeGridIds);
+
+        var meetings = await _repository.GetMeetingsForRangeAsync(
+            semesterId,
+            clampedFrom,
+            clampedTo,
+            courseIds,
+            courseGroupIds,
+            lecturerIds,
+            roomIds,
+            statuses,
+            resolvedTimeGridIds);
+
+        var calendarGridId = timeGridId ?? (timeGridIds is { Length: 1 } ? timeGridIds[0] : null);
+        if (calendarGridId.HasValue)
+        {
+            var calendar = await _timeGridRepository.GetCalendarAsync(calendarGridId.Value, semesterId);
+            if (calendar is null)
+            {
+                return null;
+            }
+
+            var allowedDates = calendar.Columns.Select(column => column.Date).ToHashSet();
+            meetings = meetings
+                .Where(meeting => allowedDates.Contains(ToUtcDateOnly(meeting.StartAt)))
+                .ToList();
+        }
+
+        return new ScheduleRangeResponseDto
+        {
+            DateFromUtc = clampedFrom,
+            DateToUtc = clampedTo,
+            Meetings = meetings
+        };
+    }
+
+    private static int[]? ResolveTimeGridFilter(int? timeGridId, int[]? timeGridIds)
+    {
+        if (timeGridId.HasValue)
+        {
+            return new[] { timeGridId.Value };
+        }
+
+        return timeGridIds is { Length: > 0 } ? timeGridIds : null;
+    }
+
+    private static DateOnly ToUtcDateOnly(DateTime dateTime) =>
+        DateOnly.FromDateTime(dateTime.Kind == DateTimeKind.Utc ? dateTime : dateTime.ToUniversalTime());
 
     public async Task<IList<ScheduleCourseListItemDto>?> GetCoursesAsync(int semesterId)
     {
@@ -174,6 +263,7 @@ public class ScheduleService : IScheduleService
                         RoomId = roomId,
                         LecturerId = source.LecturerId,
                         DeliveryModeId = source.DeliveryModeId,
+                        TimeGridId = source.TimeGridId,
                         StartAt = start,
                         EndAt = end,
                         Status = StatusScheduled,
@@ -195,6 +285,7 @@ public class ScheduleService : IScheduleService
                                 RoomId = source.RoomId,
                                 LecturerId = source.LecturerId,
                                 DeliveryModeId = source.DeliveryModeId,
+                                TimeGridId = source.TimeGridId,
                                 StartAt = source.StartAt,
                                 EndAt = source.EndAt,
                                 Status = StatusRescheduled,
@@ -219,6 +310,7 @@ public class ScheduleService : IScheduleService
                         RoomId = roomId,
                         LecturerId = source.LecturerId,
                         DeliveryModeId = source.DeliveryModeId,
+                        TimeGridId = source.TimeGridId,
                         StartAt = start,
                         EndAt = end,
                         Message = roomId == source.RoomId
@@ -619,6 +711,16 @@ public class ScheduleService : IScheduleService
                 {
                     Kind = "DeliveryMode",
                     Message = "Nie znaleziono trybu realizacji.",
+                    MeetingIdA = item.Id
+                });
+            }
+
+            if (item.TimeGridId.HasValue && !await _repository.ActiveTimeGridExistsAsync(item.TimeGridId.Value))
+            {
+                result.BlockingConflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "TimeGrid",
+                    Message = "Nie znaleziono aktywnej siatki czasowej.",
                     MeetingIdA = item.Id
                 });
             }

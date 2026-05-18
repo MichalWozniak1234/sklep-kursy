@@ -6,6 +6,7 @@ import type {
   ScheduleGeneratePreviewResponseDto,
   ScheduleMeetingSaveItemDto,
   ScheduleMeetingDto,
+  ScheduleRangeResponseDto,
   ScheduleRescheduleSuggestionDto,
   ScheduleSaveRequest,
   ScheduleValidationResultDto,
@@ -31,6 +32,7 @@ export const scheduleApi = {
     lecturerIds?: number[];
     roomIds?: number[];
     statuses?: number[];
+    timeGridIds?: number[];
   }): Promise<ScheduleWeekResponseDto> {
     const weekStart =
       typeof args.weekStartUtc === "string" ? args.weekStartUtc : toLocalDateTimeString(args.weekStartUtc);
@@ -42,9 +44,46 @@ export const scheduleApi = {
     appendIntArray(params, "lecturerIds", args.lecturerIds);
     appendIntArray(params, "roomIds", args.roomIds);
     appendIntArray(params, "statuses", args.statuses);
+    appendIntArray(params, "timeGridIds", args.timeGridIds);
 
     const response = await apiClient.get<ScheduleWeekResponseDto>(
       `/schedule/weeks?${params.toString()}`
+    );
+    return response.data;
+  },
+
+  async getRangeMeetings(args: {
+    semesterId: number;
+    dateFromUtc: Date | string;
+    dateToUtc: Date | string;
+    courseIds?: number[];
+    courseGroupIds?: number[];
+    lecturerIds?: number[];
+    roomIds?: number[];
+    statuses?: number[];
+    timeGridId?: number | null;
+    timeGridIds?: number[];
+  }): Promise<ScheduleRangeResponseDto> {
+    const dateFrom =
+      typeof args.dateFromUtc === "string" ? args.dateFromUtc : toLocalDateTimeString(args.dateFromUtc);
+    const dateTo =
+      typeof args.dateToUtc === "string" ? args.dateToUtc : toLocalDateTimeString(args.dateToUtc);
+    const params = new URLSearchParams();
+    params.set("semesterId", String(args.semesterId));
+    params.set("dateFromUtc", dateFrom);
+    params.set("dateToUtc", dateTo);
+    appendIntArray(params, "courseIds", args.courseIds);
+    appendIntArray(params, "courseGroupIds", args.courseGroupIds);
+    appendIntArray(params, "lecturerIds", args.lecturerIds);
+    appendIntArray(params, "roomIds", args.roomIds);
+    appendIntArray(params, "statuses", args.statuses);
+    appendIntArray(params, "timeGridIds", args.timeGridIds);
+    if (args.timeGridId != null) {
+      params.set("timeGridId", String(args.timeGridId));
+    }
+
+    const response = await apiClient.get<ScheduleRangeResponseDto>(
+      `/schedule/range?${params.toString()}`
     );
     return response.data;
   },

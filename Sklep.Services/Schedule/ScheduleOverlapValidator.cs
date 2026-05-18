@@ -41,11 +41,6 @@ public static class ScheduleOverlapValidator
 
         var seenMeetingIds = new HashSet<int>();
         var tempId = -1;
-        var successorSourceIds = request.Meetings
-            .Where(m => m.Id is null or 0)
-            .Where(m => m.RescheduledFromMeetingId.HasValue)
-            .Select(m => m.RescheduledFromMeetingId!.Value)
-            .ToHashSet();
         var requestedRescheduledIds = request.Meetings
             .Where(m => m.Id is > 0 && m.Status == StatusRescheduled)
             .Select(m => m.Id!.Value)
@@ -215,17 +210,6 @@ public static class ScheduleOverlapValidator
 
             if (item.Status == StatusRescheduled)
             {
-                if (!successorSourceIds.Contains(id))
-                {
-                    result.BlockingConflicts.Add(new ScheduleConflictItemDto
-                    {
-                        Kind = "MissingRescheduleSuccessor",
-                        Message = "Spotkanie oznaczone jako przelozone musi miec dodane spotkanie nastepne.",
-                        MeetingIdA = id
-                    });
-                    continue;
-                }
-
                 if (row.Status != StatusScheduled && row.Status != StatusCompleted)
                 {
                     result.BlockingConflicts.Add(new ScheduleConflictItemDto
@@ -262,17 +246,6 @@ public static class ScheduleOverlapValidator
 
             if (ShouldReschedule(row, item))
             {
-                if (string.IsNullOrWhiteSpace(item.ChangeReason))
-                {
-                    result.BlockingConflicts.Add(new ScheduleConflictItemDto
-                    {
-                        Kind = "MissingChangeReason",
-                        Message = "Przełożenie spotkania wymaga podania powodu.",
-                        MeetingIdA = id
-                    });
-                    continue;
-                }
-
                 row.Status = StatusRescheduled;
 
                 var successor = CreateSyntheticRow(item, tempId--, defaultDeliveryModeByCourseId, roomMetaById);

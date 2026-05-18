@@ -10,13 +10,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import type { ScheduleDraftRow } from "@/features/schedule/types/schedule";
-import {
-  buildWeekDays,
-  formatDayKey,
-  groupRowsByDay,
-  placeIntoLanes,
-} from "@/features/schedule/utils/scheduleGridLayout";
+import type { ScheduleDraftRow, ScheduleGridColumn } from "@/features/schedule/types/schedule";
+import { formatDayKey, groupRowsByDay, placeIntoLanes } from "@/features/schedule/utils/scheduleGridLayout";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import {
   STATUS_CANCELLED,
@@ -37,10 +32,10 @@ const DRAG_STEP_MINUTES = 15;
 const DRAG_ACTIVATION_DISTANCE = 8;
 
 interface ScheduleGridViewProps {
+  columns: ScheduleGridColumn[];
   rows: ScheduleDraftRow[];
   editMode: boolean;
   isLoading: boolean;
-  weekStart: Date;
   onEditRow: (key: string) => void;
   onMoveRow: (key: string, startAt: string, endAt: string) => void;
 }
@@ -89,15 +84,6 @@ interface ScheduleGridCardProps {
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
-}
-
-function formatDayHeader(date: Date): string {
-  const label = date.toLocaleDateString("pl-PL", { weekday: "short" });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function formatDayDate(date: Date): string {
-  return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}`;
 }
 
 function formatTimeRange(startIso: string, endIso: string): string {
@@ -234,11 +220,11 @@ function getDayIndexForRow(row: ScheduleDraftRow, days: Date[]): number | null {
   }
 
   const key = formatDayKey(start);
-  const index = days.findIndex((day) => formatDayKey(day) === key);
+  const index = days.findIndex((d) => formatDayKey(d) === key);
   return index >= 0 ? index : null;
 }
 
-function ScheduleDayColumn({ day, dayIndex, isDropTarget, children }: ScheduleDayColumnProps) {
+function ScheduleDayColumn({ day: _day, dayIndex, isDropTarget, children }: ScheduleDayColumnProps) {
   const { setNodeRef } = useDroppable({
     id: `schedule-day-${dayIndex}`,
     data: { dayIndex },
@@ -247,7 +233,6 @@ function ScheduleDayColumn({ day, dayIndex, isDropTarget, children }: ScheduleDa
   return (
     <div
       className={`schedule-grid-day-column${isDropTarget ? " is-drop-target" : ""}`}
-      key={formatDayKey(day)}
       ref={setNodeRef}
     >
       {children}
@@ -320,6 +305,7 @@ function ScheduleGridCard({
       <div className="schedule-grid-card-meta">
         <span>{row.roomName || "Brak sali"}</span>
         <span>{row.lecturerFullName || "Brak prowadzacego"}</span>
+        {row.timeGridName ? <span>{row.timeGridName}</span> : null}
       </div>
       <button
         aria-label={`Edytuj spotkanie ${row.courseCode || row.key}`}
@@ -339,14 +325,26 @@ function ScheduleGridCard({
 }
 
 export default function ScheduleGridView({
+  columns,
   rows,
   editMode,
   isLoading,
-  weekStart,
   onEditRow,
   onMoveRow,
 }: ScheduleGridViewProps) {
-  const days = useMemo(() => buildWeekDays(weekStart), [weekStart]);
+  const days = useMemo(
+    () =>
+      columns.map((column) => {
+        const d = column.date;
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+      }),
+    [columns]
+  );
+
+  const columnCount = columns.length;
+  const gridTemplateColumns =
+    columnCount > 0 ? `56px repeat(${columnCount}, minmax(120px, 1fr))` : "56px 1fr";
+  const gridMinWidth = columnCount > 0 ? `${56 + 120 * columnCount}px` : "200px";
   const [dragSnapshot, setDragSnapshot] = useState<DragSnapshot | null>(null);
   const preparedDragKeyRef = useRef<string | null>(null);
   const sensors = useSensors(
@@ -450,6 +448,10 @@ export default function ScheduleGridView({
     return <div className="empty-box">Ladowanie...</div>;
   }
 
+  if (columns.length === 0) {
+    return <div className="empty-box">Brak kolumn do wyswietlenia.</div>;
+  }
+
   return (
     <DndContext
       collisionDetection={pointerWithin}
@@ -459,15 +461,28 @@ export default function ScheduleGridView({
       sensors={sensors}
     >
       <div className="schedule-grid-scroll">
-        <div className="schedule-grid">
+        <div
+          className="schedule-grid"
+          style={{
+            gridTemplateColumns: gridTemplateColumns,
+            minWidth: gridMinWidth,
+          }}
+        >
           <div className="schedule-grid-corner" aria-hidden="true" />
-          <div className="schedule-grid-days-header">
-            {days.map((day) => (
-              <div className="schedule-grid-day-header" key={formatDayKey(day)}>
-                <strong>{formatDayHeader(day)}</strong>
-                <span>{formatDayDate(day)}</span>
-              </div>
-            ))}
+          <div
+            className="schedule-grid-days-header"
+            style={{ gridTemplateColumns: `repeat(${columnCount}, 1fr)` }}
+          >
+            {columns.map((column) => (
+                <div
+                  className="schedule-grid-day-header"
+                  key={column.key}
+                  title={column.rangeName ?? undefined}
+                >
+                  <strong>{column.label}</strong>
+                  {column.rangeName ? <span>{column.rangeName}</span> : null}
+                </div>
+              ))}
           </div>
 
           <div className="schedule-grid-hours" style={{ height: GRID_BODY_HEIGHT }}>
@@ -482,18 +497,19 @@ export default function ScheduleGridView({
             ))}
           </div>
 
-          <div className="schedule-grid-days" style={{ height: GRID_BODY_HEIGHT }}>
+          <div
+            className="schedule-grid-days"
+            style={{
+              height: GRID_BODY_HEIGHT,
+              gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
+            }}
+          >
             {days.map((day, dayIndex) => {
               const dayKey = formatDayKey(day);
               const placed = placedByDay.get(dayKey) ?? [];
               const isDropTarget = dragSnapshot?.targetDayIndex === dayIndex;
               return (
-                <ScheduleDayColumn
-                  day={day}
-                  dayIndex={dayIndex}
-                  isDropTarget={isDropTarget}
-                  key={dayKey}
-                >
+                <ScheduleDayColumn day={day} dayIndex={dayIndex} isDropTarget={isDropTarget} key={dayKey}>
                   {hourLabels.map((hour) => (
                     <div
                       aria-hidden="true"

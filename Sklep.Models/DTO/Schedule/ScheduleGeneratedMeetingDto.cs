@@ -13,6 +13,8 @@ public class ScheduleGeneratedMeetingDto
     public string LecturerFullName { get; set; } = string.Empty;
     public int DeliveryModeId { get; set; }
     public string DeliveryModeName { get; set; } = string.Empty;
+    public int? TimeGridId { get; set; }
+    public string TimeGridName { get; set; } = string.Empty;
     public DateTime StartAt { get; set; }
     public DateTime EndAt { get; set; }
 }
