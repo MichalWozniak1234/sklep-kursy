@@ -34,6 +34,8 @@ export interface CourseFormState {
   isEnrollmentEndManuallyChanged: boolean;
   startDate: string;
   endDate: string;
+  isStartDateManuallyChanged: boolean;
+  isEndDateManuallyChanged: boolean;
   isCertified: string;
   isTranscriptAvailable: string;
   isSubsidized: string;
@@ -87,6 +89,8 @@ export type EditableCourseField = Exclude<
   | "isPriceManuallyChanged"
   | "isEnrollmentStartManuallyChanged"
   | "isEnrollmentEndManuallyChanged"
+  | "isStartDateManuallyChanged"
+  | "isEndDateManuallyChanged"
 >;
 
 export const emptyCourseFormState: CourseFormState = {
@@ -108,6 +112,8 @@ export const emptyCourseFormState: CourseFormState = {
   isEnrollmentEndManuallyChanged: false,
   startDate: "",
   endDate: "",
+  isStartDateManuallyChanged: false,
+  isEndDateManuallyChanged: false,
   isCertified: "false",
   isTranscriptAvailable: "false",
   isSubsidized: "false",

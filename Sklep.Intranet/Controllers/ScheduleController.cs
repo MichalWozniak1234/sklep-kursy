@@ -12,10 +12,14 @@ namespace Sklep.Intranet.Controllers;
 public class ScheduleController : ControllerBase
 {
     private readonly IScheduleService _scheduleService;
+    private readonly IScheduleExportService _scheduleExportService;
 
-    public ScheduleController(IScheduleService scheduleService)
+    public ScheduleController(
+        IScheduleService scheduleService,
+        IScheduleExportService scheduleExportService)
     {
         _scheduleService = scheduleService;
+        _scheduleExportService = scheduleExportService;
     }
 
     [HttpGet("weeks")]
@@ -24,6 +28,8 @@ public class ScheduleController : ControllerBase
         [FromQuery] DateTime weekStartUtc,
         [FromQuery] int[]? courseIds,
         [FromQuery] int[]? courseGroupIds,
+        [FromQuery] int[]? studentGroupIds,
+        [FromQuery] int[]? studentProfileIds,
         [FromQuery] int[]? lecturerIds,
         [FromQuery] int[]? roomIds,
         [FromQuery] int[]? statuses,
@@ -34,6 +40,8 @@ public class ScheduleController : ControllerBase
             weekStartUtc,
             courseIds,
             courseGroupIds,
+            studentGroupIds,
+            studentProfileIds,
             lecturerIds,
             roomIds,
             statuses,
@@ -55,6 +63,8 @@ public class ScheduleController : ControllerBase
         [FromQuery] DateTime dateToUtc,
         [FromQuery] int[]? courseIds,
         [FromQuery] int[]? courseGroupIds,
+        [FromQuery] int[]? studentGroupIds,
+        [FromQuery] int[]? studentProfileIds,
         [FromQuery] int[]? lecturerIds,
         [FromQuery] int[]? roomIds,
         [FromQuery] int[]? statuses,
@@ -72,6 +82,8 @@ public class ScheduleController : ControllerBase
             dateToUtc,
             courseIds,
             courseGroupIds,
+            studentGroupIds,
+            studentProfileIds,
             lecturerIds,
             roomIds,
             statuses,
@@ -130,5 +142,23 @@ public class ScheduleController : ControllerBase
         }
 
         return Ok(result);
+    }
+
+    [HttpPost("export/pdf")]
+    public async Task<IActionResult> ExportPdf([FromBody] ScheduleExportRequest request)
+    {
+        var result = await _scheduleExportService.ExportPdfAsync(request);
+        return result is null
+            ? NotFound()
+            : File(result.Content, result.ContentType, result.FileName);
+    }
+
+    [HttpPost("export/ical")]
+    public async Task<IActionResult> ExportICal([FromBody] ScheduleExportRequest request)
+    {
+        var result = await _scheduleExportService.ExportICalAsync(request);
+        return result is null
+            ? NotFound()
+            : File(result.Content, result.ContentType, result.FileName);
     }
 }

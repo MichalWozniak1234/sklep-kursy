@@ -3,6 +3,7 @@ import Button from "@/components/ui/Button";
 import { AdminFeedbackContext } from "@/components/common/AdminFeedbackContext";
 import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Panel from "@/components/common/Panel";
+import ScheduleDateRangeModal from "@/features/schedule/components/ScheduleDateRangeModal";
 import ScheduleConflictPanel from "@/features/schedule/components/ScheduleConflictPanel";
 import ScheduleCourseFilters from "@/features/schedule/components/ScheduleCourseFilters";
 import ScheduleCourseTable from "@/features/schedule/components/ScheduleCourseTable";
@@ -20,23 +21,29 @@ import {
   type ScheduleDraftRow,
   type ScheduleMode,
 } from "@/features/schedule/types/schedule";
+import { formatScheduleRangeLabel } from "@/features/schedule/utils/scheduleDateRange";
 import { STATUS_CANCELLED } from "@/features/schedule/utils/scheduleSaveMapper";
-import { addDaysUtc } from "@/features/schedule/utils/weekStart";
 
 export default function SchedulePage() {
   const p = useSchedulePage();
   const [modalRowKey, setModalRowKey] = useState<string | null>(null);
   const [pendingModalRow, setPendingModalRow] = useState<ScheduleDraftRow | null>(null);
+  const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
 
   const modalRow = useMemo(
     () => pendingModalRow ?? p.draftRows.find((r) => r.key === modalRowKey) ?? null,
     [modalRowKey, p.draftRows, pendingModalRow]
   );
 
-  const weekEndLabel = useMemo(() => {
-    const end = addDaysUtc(p.weekStart, 7);
-    return end.toLocaleDateString("pl-PL");
-  }, [p.weekStart]);
+  const viewRangeLabel = useMemo(
+    () => formatScheduleRangeLabel(p.viewRangeFrom, p.viewRangeTo),
+    [p.viewRangeFrom, p.viewRangeTo]
+  );
+
+  const selectedSemester = useMemo(
+    () => p.semesters.find((semester) => String(semester.id) === p.semesterId) ?? null,
+    [p.semesterId, p.semesters]
+  );
 
   const handleModeChange = (nextMode: ScheduleMode) => {
     p.setMode(nextMode);
@@ -61,7 +68,8 @@ export default function SchedulePage() {
     setModalRowKey(key);
   };
 
-  const handleAddCourseMeeting = async () => {
+  /** Nowe spotkanie: najpierw modal (createNewRowDraft), kafelek dopiero po Zapisz w modalu (commitNewRow). */
+  const handleAddMeeting = async () => {
     const row = await p.createNewRowDraft();
     if (row) {
       setPendingModalRow(row);
@@ -215,44 +223,6 @@ export default function SchedulePage() {
                 </span>
               </div>
 
-              <Panel title={p.gridRangeMode === "TimeGridSemester" && p.mode === "grid" ? "Widok siatki" : "Tydzien"}>
-                {p.gridRangeMode === "TimeGridSemester" && p.mode === "grid" ? (
-                  <div className="schedule-week-nav schedule-week-nav--semester-grid">
-                    <span className="schedule-week-label">
-                      Zakres siatki: semestr{" "}
-                      <strong>{p.semesterGridSummary?.semesterName ?? ""}</strong>
-                      {p.semesterGridSummary?.timeGridName ? (
-                        <>
-                          {" "}
-                          — siatka <strong>{p.semesterGridSummary.timeGridName}</strong>
-                        </>
-                      ) : null}
-                    </span>
-                    <span className="schedule-week-label">
-                      Kolumny: <strong>{p.semesterGridSummary?.columnCount ?? 0}</strong> dni
-                    </span>
-                    {p.semesterGridSummary?.message ? (
-                      <span className="schedule-semester-grid-message">{p.semesterGridSummary.message}</span>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="schedule-week-nav">
-                    <Button disabled={p.isLoading} onClick={() => p.goPrevWeek()} type="button" variant="secondary">
-                      Poprzedni tydzien
-                    </Button>
-                    <Button disabled={p.isLoading} onClick={() => p.goThisWeek()} type="button" variant="secondary">
-                      Biezacy tydzien
-                    </Button>
-                    <Button disabled={p.isLoading} onClick={() => p.goNextWeek()} type="button" variant="secondary">
-                      Nastepny tydzien
-                    </Button>
-                    <span className="schedule-week-label">
-                      {p.weekStart.toLocaleDateString("pl-PL")} — {weekEndLabel}
-                    </span>
-                  </div>
-                )}
-              </Panel>
-
               <Panel title="Filtry">
                 <div className="filters-stack schedule-filters">
                   <ScheduleFilterModalSelect
@@ -267,6 +237,32 @@ export default function SchedulePage() {
                     searchPlaceholder="Kod kursu lub nazwa grupy..."
                     placeholder="(wszystkie)"
                     selectedValues={p.filterCourseGroupIds}
+                  />
+                  <ScheduleFilterModalSelect
+                    id="fStudentGroup"
+                    label="Grupa studentów"
+                    modalTitle="Wybierz grupy studentów"
+                    onChange={p.setFilterStudentGroupIds}
+                    options={p.studentGroups.map((g) => ({
+                      value: String(g.id),
+                      label: `${g.code} - ${g.name}`,
+                    }))}
+                    searchPlaceholder="Kod lub nazwa grupy..."
+                    placeholder="(wszystkie)"
+                    selectedValues={p.filterStudentGroupIds}
+                  />
+                  <ScheduleFilterModalSelect
+                    id="fStudent"
+                    label="Student"
+                    modalTitle="Wybierz studentów"
+                    onChange={p.setFilterStudentProfileIds}
+                    options={p.students.map((student) => ({
+                      value: String(student.id),
+                      label: `${student.studentNumber} - ${student.fullName}`,
+                    }))}
+                    searchPlaceholder="Numer albumu, imię lub nazwisko..."
+                    placeholder="(wszyscy)"
+                    selectedValues={p.filterStudentProfileIds}
                   />
                   <ScheduleFilterModalSelect
                     id="fLecturer"
@@ -343,34 +339,88 @@ export default function SchedulePage() {
 
               <Panel title="Spotkania">
                 <ScheduleStatusLegend />
-                <div className="schedule-actions">
-                  {!p.editMode ? (
-                    <Button disabled={p.isLoading} onClick={() => p.startEdit()} type="button" variant="primary">
-                      Wejdz w tryb edycji
-                    </Button>
-                  ) : (
-                    <>
-                      <Button disabled={p.isLoading} onClick={() => void p.addNewRow()} type="button" variant="success">
-                        Dodaj spotkanie
-                      </Button>
-                      <Button disabled={p.isLoading} onClick={() => void p.handlePreview()} type="button" variant="secondary">
-                        Sprawdz konflikty
-                      </Button>
-                      <Button disabled={p.isLoading} onClick={() => void p.handleSave()} type="button" variant="primary">
-                        Zapisz
-                      </Button>
-                      <Button disabled={p.isLoading} onClick={() => p.cancelEdit()} type="button" variant="danger">
-                        Anuluj edycje
-                      </Button>
-                    </>
-                  )}
-                </div>
-                {p.mode === "grid" && p.filterTimeGridIds.length > 1 ? (
-                  <div className="form-status-message" style={{ marginBottom: 12 }}>
-                    Widok siatkowy wymaga wyboru dokladnie jednej siatki czasowej. Ponizej pokazano liste spotkan.
+                <div className="schedule-meetings-toolbar">
+                  <div className="schedule-meetings-toolbar__actions">
+                    {!p.editMode ? (
+                      <>
+                        <Button disabled={p.isLoading || p.isExporting} onClick={() => p.startEdit()} type="button" variant="primary">
+                          Wejdź w tryb edycji
+                        </Button>
+                        <Button disabled={p.isLoading || p.isExporting} onClick={() => void p.exportSchedulePdf()} type="button" variant="secondary">
+                          Pobierz PDF
+                        </Button>
+                        <Button disabled={p.isLoading || p.isExporting} onClick={() => void p.exportScheduleICal()} type="button" variant="secondary">
+                          Pobierz iCal
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          disabled={p.isLoading}
+                          onClick={() => void handleAddMeeting()}
+                          type="button"
+                          variant="success"
+                        >
+                          Dodaj spotkanie
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => void p.handlePreview()} type="button" variant="secondary">
+                          Sprawdź konflikty
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => void p.handleSave()} type="button" variant="primary">
+                          Zapisz
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => p.cancelEdit()} type="button" variant="danger">
+                          Anuluj edycję
+                        </Button>
+                      </>
+                    )}
                   </div>
-                ) : null}
-                {p.mode === "list" || (p.mode === "grid" && p.filterTimeGridIds.length > 1) ? (
+                  <div className="schedule-meetings-toolbar__range">
+                    {p.gridRangeMode === "TimeGridSemester" ? (
+                      <div className="schedule-week-nav schedule-week-nav--semester-grid schedule-week-nav--toolbar">
+                        <span className="schedule-week-label">
+                          Zakres siatki: semestr{" "}
+                          <strong>{p.semesterGridSummary?.semesterName ?? ""}</strong>
+                          {p.semesterGridSummary?.timeGridName ? (
+                            <>
+                              {" "}
+                              — <strong>{p.semesterGridSummary.timeGridName}</strong>
+                            </>
+                          ) : null}
+                        </span>
+                        <span className="schedule-week-label">
+                          Kolumny: <strong>{p.semesterGridSummary?.columnCount ?? 0}</strong> dni
+                        </span>
+                        {p.semesterGridSummary?.message ? (
+                          <span className="schedule-semester-grid-message">{p.semesterGridSummary.message}</span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="schedule-week-nav schedule-week-nav--toolbar">
+                        <Button
+                          className="schedule-range-trigger"
+                          disabled={p.isLoading}
+                          onClick={() => setIsDateRangeModalOpen(true)}
+                          type="button"
+                          variant="secondary"
+                        >
+                          <i aria-hidden className="bi bi-calendar3" />
+                          <span>{viewRangeLabel}</span>
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => p.goPrevRange()} type="button" variant="secondary">
+                          Poprzedni zakres
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => p.goCurrentWeek()} type="button" variant="secondary">
+                          Biezacy tydzien
+                        </Button>
+                        <Button disabled={p.isLoading} onClick={() => p.goNextRange()} type="button" variant="secondary">
+                          Nastepny zakres
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {p.mode === "list" ? (
                   <ScheduleListView
                     editMode={p.editMode}
                     isLoading={p.isLoading}
@@ -464,7 +514,7 @@ export default function SchedulePage() {
                             <>
                               <Button
                                 disabled={p.isLoading}
-                                onClick={() => void handleAddCourseMeeting()}
+                                onClick={() => void handleAddMeeting()}
                                 type="button"
                                 variant="success"
                               >
@@ -552,10 +602,22 @@ export default function SchedulePage() {
 
           {p.mode === "time-grids" ? (
             <Panel title="Siatki czasowe">
-              <ScheduleTimeGridView onTimeGridsChanged={p.loadReferenceData} />
+              <ScheduleTimeGridView
+                currentSemesterId={p.semesterId}
+                onTimeGridsChanged={p.loadReferenceData}
+              />
             </Panel>
           ) : null}
         </div>
+
+        <ScheduleDateRangeModal
+          isOpen={isDateRangeModalOpen}
+          onApply={p.setViewRange}
+          onClose={() => setIsDateRangeModalOpen(false)}
+          rangeFrom={p.viewRangeFrom}
+          rangeTo={p.viewRangeTo}
+          semester={selectedSemester}
+        />
 
         <ScheduleMeetingModal
           courseList={p.courseList}

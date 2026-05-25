@@ -30,6 +30,8 @@ export interface CourseGroupListItem {
   courseCode: string;
   courseTitle: string;
   name: string;
+  studentGroupIds: number[];
+  studentProfileIds: number[];
   studentGroupCount: number;
   memberCount: number;
   activeMemberCount: number;

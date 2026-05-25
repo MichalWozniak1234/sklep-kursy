@@ -71,5 +71,6 @@ public static class DependencyInjectionFactory
         services.AddScoped<ITimeGridService, TimeGridService>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<IScheduleService, ScheduleService>();
+        services.AddScoped<IScheduleExportService, ScheduleExportService>();
     }
 }

@@ -1,5 +1,12 @@
 import type { Semester } from "@/features/semesters/types/semester";
 
+import { getDefaultViewRangeForSemester } from "@/features/schedule/utils/scheduleDateRange";
+
+/** @deprecated Uzyj {@link getDefaultViewRangeForSemester}. */
+export function getWeekStartAlignedToSemester(semester: Semester): Date {
+  return getDefaultViewRangeForSemester(semester).from;
+}
+
 /**
  * Semestr obejmujący dzisiejszą datę (wg startDate/endDate z API).
  * Gdy brak dopasowania — ostatnio rozpoczęty semestr z listy.

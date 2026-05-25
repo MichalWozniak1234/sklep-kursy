@@ -267,7 +267,6 @@ public static class ScheduleOverlapValidator
             activeRows,
             activeUsersByCourse,
             maxActiveMembersByCourse,
-            request.AllowRoomCapacityOverride,
             result);
 
         AddDeliveryModeTimeConflicts(
@@ -373,7 +372,6 @@ public static class ScheduleOverlapValidator
         IReadOnlyList<ScheduleOverlapMeetingDto> activeRows,
         IReadOnlyDictionary<int, HashSet<string>> activeUsersByCourse,
         IReadOnlyDictionary<int, int> maxActiveMembersByCourse,
-        bool allowRoomCapacityOverride,
         ScheduleValidationResultDto result)
     {
         for (var i = 0; i < activeRows.Count; i++)
@@ -385,24 +383,12 @@ public static class ScheduleOverlapValidator
                 var message =
                     $"Sala dla {MeetingLabel(row).ToLowerInvariant()} w kursie {CourseLabel(row)} ({FormLabel(row)}) ma pojemnosc {row.RoomCapacity}, a wymagane jest co najmniej {required} miejsc.";
 
-                if (allowRoomCapacityOverride)
+                result.Warnings.Add(new ScheduleWarningItemDto
                 {
-                    result.Warnings.Add(new ScheduleWarningItemDto
-                    {
-                        Kind = "RoomCapacity",
-                        Message = message,
-                        MeetingId = row.Id > 0 ? row.Id : null
-                    });
-                }
-                else
-                {
-                    result.BlockingConflicts.Add(new ScheduleConflictItemDto
-                    {
-                        Kind = "RoomCapacity",
-                        Message = message,
-                        MeetingIdA = row.Id > 0 ? row.Id : null
-                    });
-                }
+                    Kind = "RoomCapacity",
+                    Message = message,
+                    MeetingId = row.Id > 0 ? row.Id : null
+                });
             }
 
             for (var j = i + 1; j < activeRows.Count; j++)

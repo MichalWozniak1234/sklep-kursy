@@ -3,6 +3,8 @@ namespace Sklep.Models.DTO.TimeGrids;
 public class TimeGridDto
 {
     public int Id { get; set; }
+    public int? SemesterId { get; set; }
+    public string SemesterName { get; set; } = string.Empty;
     public int? ParentTimeGridId { get; set; }
     public string ParentTimeGridName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;

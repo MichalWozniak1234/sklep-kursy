@@ -17,9 +17,9 @@ public class TimeGridsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] int? semesterId)
     {
-        var items = await _timeGridService.GetAllTimeGrids();
+        var items = await _timeGridService.GetAllTimeGrids(semesterId);
         return Ok(items);
     }
 

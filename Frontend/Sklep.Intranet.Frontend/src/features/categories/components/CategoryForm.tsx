@@ -1,5 +1,4 @@
 import Button from "@/components/ui/Button";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import type { CategoryFormState } from "@/features/categories/types/categoryForm";
 
@@ -51,7 +50,6 @@ export default function CategoryForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

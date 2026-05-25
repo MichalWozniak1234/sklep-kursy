@@ -1,5 +1,4 @@
 import Button from "@/components/ui/Button";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import { getSystemParameterValueTypeLabel } from "@/features/system-parameters/types/systemParameter";
 import type { SystemParameterFormState } from "@/features/system-parameters/types/systemParameterForm";
@@ -62,7 +61,6 @@ export default function SystemParameterForm({
           Anuluj
         </Button>
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

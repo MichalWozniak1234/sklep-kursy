@@ -5,7 +5,7 @@ namespace Sklep.Interfaces.Services;
 
 public interface ITimeGridService
 {
-    Task<IList<TimeGridDto>> GetAllTimeGrids();
+    Task<IList<TimeGridDto>> GetAllTimeGrids(int? semesterId);
     Task<TimeGridDto?> GetTimeGrid(int id);
     Task<TimeGridDto> CreateTimeGrid(CreateTimeGridRequest request);
     Task<TimeGridDto?> UpdateTimeGrid(UpdateTimeGridRequest request);

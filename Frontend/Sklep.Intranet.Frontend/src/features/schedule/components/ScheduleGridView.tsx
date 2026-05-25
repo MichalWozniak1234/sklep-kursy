@@ -11,7 +11,12 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { ScheduleDraftRow, ScheduleGridColumn } from "@/features/schedule/types/schedule";
-import { formatDayKey, groupRowsByDay, placeIntoLanes } from "@/features/schedule/utils/scheduleGridLayout";
+import {
+  formatDayKey,
+  formatUtcCalendarDayKey,
+  groupRowsByDay,
+  placeIntoLanes,
+} from "@/features/schedule/utils/scheduleGridLayout";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import {
   STATUS_CANCELLED,
@@ -219,8 +224,12 @@ function getDayIndexForRow(row: ScheduleDraftRow, days: Date[]): number | null {
     return null;
   }
 
-  const key = formatDayKey(start);
-  const index = days.findIndex((d) => formatDayKey(d) === key);
+  const locKey = formatDayKey(start);
+  const utcKey = formatUtcCalendarDayKey(start);
+  const index = days.findIndex((d) => {
+    const dk = formatDayKey(d);
+    return dk === locKey || dk === utcKey;
+  });
   return index >= 0 ? index : null;
 }
 

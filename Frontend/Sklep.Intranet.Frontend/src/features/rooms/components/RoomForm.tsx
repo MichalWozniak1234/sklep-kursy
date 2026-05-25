@@ -1,6 +1,5 @@
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import type { EditableRoomField, RoomFormState } from "@/features/rooms/types/roomForm";
 
@@ -108,7 +107,6 @@ export default function RoomForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

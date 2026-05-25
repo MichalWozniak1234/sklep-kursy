@@ -12,6 +12,10 @@ export default function FormStatusMessage() {
   const [dismissedMessageKey, setDismissedMessageKey] = useState("");
 
   useEffect(() => {
+    setDismissedMessageKey("");
+  }, [messageKey]);
+
+  useEffect(() => {
     if (!currentMessage) {
       const resetTimeoutId = window.setTimeout(() => {
         setDismissedMessageKey("");
@@ -27,6 +31,10 @@ export default function FormStatusMessage() {
     return () => window.clearTimeout(timeoutId);
   }, [currentMessage, messageKey]);
 
+  const handleDismiss = () => {
+    setDismissedMessageKey(messageKey);
+  };
+
   if (!currentMessage || dismissedMessageKey === messageKey) {
     return null;
   }
@@ -40,9 +48,16 @@ export default function FormStatusMessage() {
       <div
         className={`form-status-message form-status-message-${currentType}`}
         role={currentType === "error" ? "alert" : "status"}
-        onClick={() => setDismissedMessageKey(messageKey)}
       >
-        {currentMessage}
+        <button
+          aria-label="Zamknij komunikat"
+          className="form-status-message-close"
+          onClick={handleDismiss}
+          type="button"
+        >
+          ×
+        </button>
+        <span className="form-status-message-text">{currentMessage}</span>
       </div>
     </div>,
     document.body,

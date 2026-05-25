@@ -59,6 +59,8 @@ export function toCourseFormState(course: Course): CourseFormState {
     isEnrollmentEndManuallyChanged: false,
     startDate: toDateInputValue(course.startDate),
     endDate: toDateInputValue(course.endDate),
+    isStartDateManuallyChanged: false,
+    isEndDateManuallyChanged: false,
     isCertified: course.isCertified ? "true" : "false",
     isTranscriptAvailable: course.isTranscriptAvailable ? "true" : "false",
     isSubsidized: course.isSubsidized ? "true" : "false",

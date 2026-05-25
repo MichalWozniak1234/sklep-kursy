@@ -80,6 +80,30 @@ export interface ScheduleRangeResponseDto {
   meetings: ScheduleMeetingDto[];
 }
 
+export interface ScheduleExportRequest {
+  semesterId: number;
+  semesterName: string;
+  dateFromUtc: string;
+  dateToUtc: string;
+  gridRangeMode: ScheduleGridRangeMode;
+  viewMode: ScheduleMode;
+  courseIds: number[];
+  courseGroupIds: number[];
+  studentGroupIds: number[];
+  studentProfileIds: number[];
+  lecturerIds: number[];
+  roomIds: number[];
+  statuses: number[];
+  timeGridIds: number[];
+  deliveryModeId: number | null;
+  filterSummary: string[];
+}
+
+export interface ScheduleExportFile {
+  blob: Blob;
+  fileName: string;
+}
+
 /** Tryb osi kolumn widoku siatki (dokument V2). */
 export type ScheduleGridRangeMode = "Week" | "TimeGridSemester";
 

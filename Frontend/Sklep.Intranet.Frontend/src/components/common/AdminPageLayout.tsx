@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AdminFeedbackContext } from "./AdminFeedbackContext";
+import FormStatusMessage from "./FormStatusMessage";
 import Panel from "./Panel";
 import TopBar from "./TopBar";
 
@@ -29,6 +30,7 @@ export default function AdminPageLayout({
   return (
     <AdminFeedbackContext.Provider value={{ errorMessage, successMessage }}>
       <div className="admin-page">
+        <FormStatusMessage />
         <TopBar title={title} description={description} />
 
         <div className="admin-content">

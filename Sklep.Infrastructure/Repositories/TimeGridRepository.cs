@@ -17,15 +17,25 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
     {
     }
 
-    public async Task<IList<TimeGridDto>> GetAllAsync()
+    public async Task<IList<TimeGridDto>> GetAllAsync(int? semesterId)
     {
-        return await Context.TimeGrids
+        var query = Context.TimeGrids
             .AsNoTracking()
+            .AsQueryable();
+
+        if (semesterId.HasValue)
+        {
+            query = query.Where(item => item.SemesterId == semesterId.Value);
+        }
+
+        return await query
             .OrderBy(item => item.Priority)
             .ThenBy(item => item.Name)
             .Select(item => new TimeGridDto
             {
                 Id = item.Id,
+                SemesterId = item.SemesterId,
+                SemesterName = item.Semester != null ? item.Semester.Name : string.Empty,
                 ParentTimeGridId = item.ParentTimeGridId,
                 ParentTimeGridName = item.ParentTimeGrid != null ? item.ParentTimeGrid.Name : string.Empty,
                 Name = item.Name,
@@ -52,6 +62,8 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
             .Select(item => new TimeGridDto
             {
                 Id = item.Id,
+                SemesterId = item.SemesterId,
+                SemesterName = item.Semester != null ? item.Semester.Name : string.Empty,
                 ParentTimeGridId = item.ParentTimeGridId,
                 ParentTimeGridName = item.ParentTimeGrid != null ? item.ParentTimeGrid.Name : string.Empty,
                 Name = item.Name,
@@ -74,11 +86,58 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
     {
         var normalized = Normalize(request);
         await ValidateAsync(normalized, null);
+        await ValidateInitialRangesAsync(normalized);
 
         var item = new TimeGrid();
         Apply(item, normalized);
 
         Context.TimeGrids.Add(item);
+        foreach (var rangeRequest in normalized.Ranges)
+        {
+            item.SemesterRanges.Add(new TimeGridSemesterRange
+            {
+                SemesterId = normalized.SemesterId,
+                StartDate = rangeRequest.StartDate,
+                EndDate = rangeRequest.EndDate,
+                Name = null,
+                Priority = 0,
+                IsActive = rangeRequest.IsActive,
+            });
+
+            if (!string.IsNullOrWhiteSpace(rangeRequest.ChildTimeGridName))
+            {
+                Context.TimeGrids.Add(new TimeGrid
+                {
+                    ParentTimeGrid = item,
+                    SemesterId = normalized.SemesterId,
+                    Name = rangeRequest.ChildTimeGridName.Trim(),
+                    ScopeType = "Derived",
+                    Description = null,
+                    WeekType = normalized.WeekType,
+                    AllowedDays = normalized.AllowedDays,
+                    PreferredStartTime = normalized.PreferredStartTime,
+                    PreferredEndTime = normalized.PreferredEndTime,
+                    PreferredCourseDeliveryForms = normalized.PreferredCourseDeliveryForms,
+                    AllowedCourseDeliveryForms = normalized.AllowedCourseDeliveryForms,
+                    AudienceGroup = normalized.AudienceGroup,
+                    Priority = normalized.Priority,
+                    IsActive = normalized.IsActive,
+                    SemesterRanges =
+                    {
+                        new TimeGridSemesterRange
+                        {
+                            SemesterId = normalized.SemesterId,
+                            StartDate = rangeRequest.StartDate,
+                            EndDate = rangeRequest.EndDate,
+                            Name = null,
+                            Priority = 0,
+                            IsActive = rangeRequest.IsActive,
+                        },
+                    },
+                });
+            }
+        }
+
         await Context.SaveChangesAsync();
 
         return await GetByIdAsync(item.Id)
@@ -241,6 +300,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         new()
         {
             ParentTimeGridId = request.ParentTimeGridId,
+            SemesterId = request.SemesterId,
             Name = request.Name.Trim(),
             ScopeType = string.IsNullOrWhiteSpace(request.ScopeType) ? "Base" : request.ScopeType.Trim(),
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
@@ -253,6 +313,17 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
             AudienceGroup = request.AudienceGroup.Trim(),
             Priority = request.Priority,
             IsActive = request.IsActive,
+            Ranges = request.Ranges
+                .Select(range => new CreateTimeGridInitialRangeRequest
+                {
+                    StartDate = range.StartDate,
+                    EndDate = range.EndDate,
+                    ChildTimeGridName = string.IsNullOrWhiteSpace(range.ChildTimeGridName)
+                        ? null
+                        : range.ChildTimeGridName.Trim(),
+                    IsActive = range.IsActive,
+                })
+                .ToList(),
         };
 
     private async Task ValidateAsync(CreateTimeGridRequest request, int? currentId)
@@ -260,6 +331,15 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             throw new InvalidOperationException("Nazwa siatki czasowej jest wymagana.");
+        }
+
+        var semesterExists = await Context.Semesters
+            .AsNoTracking()
+            .AnyAsync(item => item.Id == request.SemesterId);
+
+        if (!semesterExists)
+        {
+            throw new InvalidOperationException("Nie znaleziono semestru dla siatki czasowej.");
         }
 
         if (!AllowedScopeTypes.Contains(request.ScopeType))
@@ -276,11 +356,14 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
 
             var parentExists = await Context.TimeGrids
                 .AsNoTracking()
-                .AnyAsync(item => item.Id == request.ParentTimeGridId.Value && item.IsActive);
+                .AnyAsync(item =>
+                    item.Id == request.ParentTimeGridId.Value &&
+                    item.SemesterId == request.SemesterId &&
+                    item.IsActive);
 
             if (!parentExists)
             {
-                throw new InvalidOperationException("Nie znaleziono aktywnej siatki bazowej.");
+                throw new InvalidOperationException("Nie znaleziono aktywnej siatki bazowej w wybranym semestrze.");
             }
 
             if (currentId.HasValue && await WouldCreateCycleAsync(currentId.Value, request.ParentTimeGridId.Value))
@@ -317,11 +400,81 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         }
 
         var nameExists = await Context.TimeGrids
-            .AnyAsync(item => item.Name == request.Name && (!currentId.HasValue || item.Id != currentId.Value));
+            .AnyAsync(item =>
+                item.SemesterId == request.SemesterId &&
+                item.Name == request.Name &&
+                (!currentId.HasValue || item.Id != currentId.Value));
 
         if (nameExists)
         {
-            throw new InvalidOperationException("Siatka czasowa o tej nazwie juz istnieje.");
+            throw new InvalidOperationException("Siatka czasowa o tej nazwie juz istnieje w wybranym semestrze.");
+        }
+    }
+
+    private async Task ValidateInitialRangesAsync(CreateTimeGridRequest request)
+    {
+        if (request.Ranges.Count == 0)
+        {
+            throw new InvalidOperationException("Dodaj co najmniej jeden zakres dat dla siatki czasowej.");
+        }
+
+        var semester = await Context.Semesters
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == request.SemesterId);
+
+        if (semester is null)
+        {
+            throw new InvalidOperationException("Nie znaleziono semestru dla zakresu siatki czasowej.");
+        }
+
+        var semesterStart = DateOnly.FromDateTime(semester.StartDate);
+        var semesterEnd = DateOnly.FromDateTime(semester.EndDate);
+
+        foreach (var range in request.Ranges)
+        {
+            if (range.EndDate < range.StartDate)
+            {
+                throw new InvalidOperationException("Data konca zakresu musi byc pozniejsza lub rowna dacie startu.");
+            }
+
+            if (range.StartDate < semesterStart || range.EndDate > semesterEnd)
+            {
+                throw new InvalidOperationException("Zakres siatki czasowej musi miescic sie w granicach semestru.");
+            }
+        }
+
+        ValidateNoOverlappingRanges(request.Ranges.Select(range => (range.StartDate, range.EndDate)).ToList(), null);
+
+        var childNames = request.Ranges
+            .Select(range => range.ChildTimeGridName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!.Trim())
+            .ToList();
+
+        if (childNames.Count == 0)
+        {
+            return;
+        }
+
+        if (childNames.Any(name => string.Equals(name, request.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("Nazwa siatki pochodnej nie moze byc taka sama jak nazwa siatki glownej.");
+        }
+
+        if (childNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != childNames.Count)
+        {
+            throw new InvalidOperationException("Nazwy siatek pochodnych w zakresach nie moga sie powtarzac.");
+        }
+
+        var existingChildName = await Context.TimeGrids
+            .AsNoTracking()
+            .Where(grid => grid.SemesterId == request.SemesterId && childNames.Contains(grid.Name))
+            .Select(grid => grid.Name)
+            .FirstOrDefaultAsync();
+
+        if (!string.IsNullOrWhiteSpace(existingChildName))
+        {
+            throw new InvalidOperationException($"Siatka czasowa o nazwie '{existingChildName}' juz istnieje w wybranym semestrze.");
         }
     }
 
@@ -336,6 +489,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
     private static void Apply(TimeGrid item, CreateTimeGridRequest request)
     {
         item.ParentTimeGridId = request.ParentTimeGridId;
+        item.SemesterId = request.SemesterId;
         item.Name = request.Name;
         item.ScopeType = request.ScopeType;
         item.Description = request.Description;
@@ -374,11 +528,14 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
 
         var timeGridExists = await Context.TimeGrids
             .AsNoTracking()
-            .AnyAsync(grid => grid.Id == request.TimeGridId && grid.IsActive);
+            .AnyAsync(grid =>
+                grid.Id == request.TimeGridId &&
+                grid.SemesterId == request.SemesterId &&
+                grid.IsActive);
 
         if (!timeGridExists)
         {
-            throw new InvalidOperationException("Nie znaleziono aktywnej siatki czasowej dla zakresu.");
+            throw new InvalidOperationException("Nie znaleziono aktywnej siatki czasowej dla wybranego semestru.");
         }
 
         var semester = await Context.Semesters
@@ -400,6 +557,36 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         if (request.Priority < 0)
         {
             throw new InvalidOperationException("Priorytet zakresu nie moze byc ujemny.");
+        }
+
+        var editedRangeId = request is UpdateTimeGridSemesterRangeRequest updateRequest ? updateRequest.Id : (int?)null;
+        var existingRanges = await Context.TimeGridSemesterRanges
+            .AsNoTracking()
+            .Where(range =>
+                range.TimeGridId == request.TimeGridId &&
+                range.SemesterId == request.SemesterId &&
+                range.IsActive &&
+                (!editedRangeId.HasValue || range.Id != editedRangeId.Value))
+            .Select(range => new { range.StartDate, range.EndDate })
+            .ToListAsync();
+
+        var ranges = existingRanges
+            .Select(range => (range.StartDate, range.EndDate))
+            .Append((request.StartDate, request.EndDate))
+            .ToList();
+
+        ValidateNoOverlappingRanges(ranges, "Zakresy dat w jednej siatce nie moga sie nakladac.");
+    }
+
+    private static void ValidateNoOverlappingRanges(IList<(DateOnly StartDate, DateOnly EndDate)> ranges, string? message)
+    {
+        var ordered = ranges.OrderBy(range => range.StartDate).ThenBy(range => range.EndDate).ToList();
+        for (var index = 1; index < ordered.Count; index++)
+        {
+            if (ordered[index].StartDate <= ordered[index - 1].EndDate)
+            {
+                throw new InvalidOperationException(message ?? "Zakresy dat w jednej siatce nie moga sie nakladac.");
+            }
         }
     }
 
@@ -493,6 +680,11 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
 
     private async Task<IList<TimeGridSemesterRangeDto>> GetEffectiveRangesAsync(IReadOnlyList<TimeGrid> chain, int semesterId)
     {
+        if (chain.Any(grid => grid.SemesterId != semesterId))
+        {
+            throw new InvalidOperationException("Siatka czasowa nie nalezy do wybranego semestru.");
+        }
+
         for (var index = chain.Count - 1; index >= 0; index--)
         {
             var gridId = chain[index].Id;

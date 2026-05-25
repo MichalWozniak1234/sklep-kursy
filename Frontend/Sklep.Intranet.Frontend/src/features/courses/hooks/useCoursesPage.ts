@@ -304,6 +304,14 @@ export function useCoursesPage() {
           updated.isEnrollmentEndManuallyChanged = true;
         }
 
+        if (field === "startDate") {
+          updated.isStartDateManuallyChanged = true;
+        }
+
+        if (field === "endDate") {
+          updated.isEndDateManuallyChanged = true;
+        }
+
         if (field === "subjectId") {
           const match = subjects.find((subject) => String(subject.id) === value);
           if (match) {
@@ -337,6 +345,12 @@ export function useCoursesPage() {
             }
             if (!updated.isEnrollmentEndManuallyChanged) {
               updated.enrollmentEndAt = toDateTimeInputValue(match.enrollmentEndAt);
+            }
+            if (!updated.isStartDateManuallyChanged) {
+              updated.startDate = toDateInputValue(match.startDate);
+            }
+            if (!updated.isEndDateManuallyChanged) {
+              updated.endDate = toDateInputValue(match.endDate);
             }
           }
         }
@@ -462,6 +476,8 @@ export function useCoursesPage() {
       enrollmentEndAt: currentSemester
         ? toDateTimeInputValue(currentSemester.enrollmentEndAt)
         : "",
+      startDate: currentSemester ? toDateInputValue(currentSemester.startDate) : "",
+      endDate: currentSemester ? toDateInputValue(currentSemester.endDate) : "",
     }));
   }, [defaultCourseCapacity, resetSelection, semesters, setFormState]);
 
@@ -634,6 +650,10 @@ export function useCoursesPage() {
     updateDeliveryLecturerField,
     updateFormField,
   };
+}
+
+function toDateInputValue(value: string | null) {
+  return value ? value.slice(0, 10) : "";
 }
 
 function toDateTimeInputValue(value: string | null) {

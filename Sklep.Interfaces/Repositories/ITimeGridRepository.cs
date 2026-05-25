@@ -5,7 +5,7 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface ITimeGridRepository
 {
-    Task<IList<TimeGridDto>> GetAllAsync();
+    Task<IList<TimeGridDto>> GetAllAsync(int? semesterId);
     Task<TimeGridDto?> GetByIdAsync(int id);
     Task<TimeGridDto> CreateAsync(CreateTimeGridRequest request);
     Task<TimeGridDto?> UpdateAsync(UpdateTimeGridRequest request);

@@ -36,6 +36,15 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                 CourseCode = group.Course!.Code,
                 CourseTitle = group.Course.Subject!.Title,
                 Name = group.Name,
+                StudentGroupIds = group.StudentGroups
+                    .Where(item => !item.IsDeleted)
+                    .Select(item => item.StudentGroupId)
+                    .ToList(),
+                StudentProfileIds = group.Members
+                    .Where(member => !member.IsDeleted && member.IsActive && member.StudentProfileId.HasValue)
+                    .Select(member => member.StudentProfileId!.Value)
+                    .Distinct()
+                    .ToList(),
                 StudentGroupCount = group.StudentGroups.Count(item => !item.IsDeleted),
                 MemberCount = group.Members.Count(member => !member.IsDeleted),
                 ActiveMemberCount = group.Members.Count(member => !member.IsDeleted && member.IsActive),

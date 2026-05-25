@@ -8,10 +8,12 @@ import type {
   UpdateTimeGridRequest,
   UpdateTimeGridSemesterRangeRequest,
 } from "@/features/time-grids/types/timeGrid";
+import { normalizeTimeGridCalendarDto } from "@/features/time-grids/utils/normalizeTimeGridCalendar";
 
 export const timeGridApi = {
-  async getAllTimeGrids(): Promise<TimeGrid[]> {
-    const response = await apiClient.get<TimeGrid[]>("/timegrids");
+  async getAllTimeGrids(semesterId?: number | string | null): Promise<TimeGrid[]> {
+    const query = semesterId ? `?semesterId=${semesterId}` : "";
+    const response = await apiClient.get<TimeGrid[]>(`/timegrids${query}`);
     return response.data;
   },
 
@@ -19,7 +21,7 @@ export const timeGridApi = {
     const response = await apiClient.get<TimeGridCalendarDto>(
       `/timegrids/${timeGridId}/semesters/${semesterId}/calendar`
     );
-    return response.data;
+    return normalizeTimeGridCalendarDto(response.data);
   },
 
   async getTimeGridRanges(timeGridId: number, semesterId?: number): Promise<TimeGridSemesterRangeDto[]> {

@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { AdminFeedbackContext } from "@/components/common/AdminFeedbackContext";
 import FormStatusMessage from "@/components/common/FormStatusMessage";
+import Modal from "@/components/common/Modal";
 import Panel from "@/components/common/Panel";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { courseDeliveryFormApi } from "@/features/course-delivery-forms/api/courseDeliveryFormApi";
-import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
-import { deliveryModeApi } from "@/features/delivery-modes/api/deliveryModeApi";
-import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
-import { scheduleWeekTypeApi } from "@/features/schedule-week-types/api/scheduleWeekTypeApi";
-import type { ScheduleWeekType } from "@/features/schedule-week-types/types/scheduleWeekType";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
@@ -19,6 +14,12 @@ import type {
   TimeGridFormState,
   TimeGridSemesterRangeDto,
 } from "@/features/time-grids/types/timeGrid";
+
+type DraftDateRange = {
+  startDate: string;
+  endDate: string;
+  childTimeGridName: string;
+};
 
 const dayOptions = [
   { value: "1", short: "Pn", label: "Poniedzialek" },
@@ -30,18 +31,35 @@ const dayOptions = [
   { value: "7", short: "Nd", label: "Niedziela" },
 ];
 
+const scopeTypeOptions = [
+  { value: "Base", label: "Bazowa" },
+  { value: "Derived", label: "Pochodna" },
+  { value: "DayFilter", label: "Filtr dni" },
+];
+
+const showTimeGridPreview = false;
+
 const emptyFormState: TimeGridFormState = {
   id: null,
+  parentTimeGridId: "",
   name: "",
+  scopeType: "Base",
+  description: "",
   weekType: "",
   allowedDays: [],
-  preferredStartTime: "08:00",
-  preferredEndTime: "20:00",
+  preferredStartTime: "06:00",
+  preferredEndTime: "22:00",
   preferredCourseDeliveryForms: "",
   allowedCourseDeliveryForms: "",
   audienceGroup: "",
   priority: "0",
   isActive: true,
+};
+
+const emptyDraftDateRange: DraftDateRange = {
+  startDate: "",
+  endDate: "",
+  childTimeGridName: "",
 };
 
 function splitCsv(value: string): string[] {
@@ -58,7 +76,10 @@ function joinCsv(values: string[]): string {
 function toFormState(grid: TimeGrid): TimeGridFormState {
   return {
     id: grid.id,
+    parentTimeGridId: grid.parentTimeGridId ? String(grid.parentTimeGridId) : "",
     name: grid.name,
+    scopeType: grid.scopeType || "Base",
+    description: grid.description ?? "",
     weekType: grid.weekType,
     allowedDays: splitCsv(grid.allowedDays),
     preferredStartTime: grid.preferredStartTime,
@@ -71,18 +92,37 @@ function toFormState(grid: TimeGrid): TimeGridFormState {
   };
 }
 
-function toRequest(form: TimeGridFormState): CreateTimeGridRequest {
+function toRequest(
+  form: TimeGridFormState,
+  semesterId: number,
+  draftRanges: DraftDateRange[] = []
+): CreateTimeGridRequest {
+  const parentTimeGridId =
+    form.scopeType === "Base" || !form.parentTimeGridId
+      ? null
+      : Number(form.parentTimeGridId);
+
   return {
+    semesterId,
+    parentTimeGridId,
     name: form.name.trim(),
-    weekType: form.weekType.trim(),
+    scopeType: form.scopeType,
+    description: form.description.trim() ? form.description.trim() : null,
+    weekType: "",
     allowedDays: joinCsv(form.allowedDays),
     preferredStartTime: form.preferredStartTime,
     preferredEndTime: form.preferredEndTime,
-    preferredCourseDeliveryForms: form.preferredCourseDeliveryForms.trim(),
-    allowedCourseDeliveryForms: form.allowedCourseDeliveryForms.trim(),
-    audienceGroup: form.audienceGroup.trim(),
-    priority: Number(form.priority) || 0,
+    preferredCourseDeliveryForms: "",
+    allowedCourseDeliveryForms: "",
+    audienceGroup: "",
+    priority: 0,
     isActive: form.isActive,
+    ranges: draftRanges.map((range) => ({
+      startDate: range.startDate,
+      endDate: range.endDate,
+      childTimeGridName: range.childTimeGridName.trim() ? range.childTimeGridName.trim() : null,
+      isActive: true,
+    })),
   };
 }
 
@@ -109,6 +149,10 @@ function validateForm(form: TimeGridFormState): string | null {
     return "Podaj nazwe siatki czasowej.";
   }
 
+  if (form.scopeType !== "Base" && !form.parentTimeGridId) {
+    return "Wybierz siatke nadrzedna dla siatki pochodnej.";
+  }
+
   if (form.allowedDays.length === 0) {
     return "Wybierz co najmniej jeden dzien.";
   }
@@ -121,8 +165,56 @@ function validateForm(form: TimeGridFormState): string | null {
     return "Godzina konca musi byc pozniejsza niz godzina startu.";
   }
 
-  if (Number(form.priority) < 0) {
-    return "Priorytet nie moze byc ujemny.";
+  return null;
+}
+
+function validateDraftRanges(
+  ranges: DraftDateRange[],
+  bounds: { startDate: string; endDate: string } | null,
+  mainName: string
+): string | null {
+  if (ranges.length === 0) {
+    return "Dodaj co najmniej jeden zakres dat.";
+  }
+
+  const orderedRanges = [...ranges].sort((left, right) =>
+    left.startDate.localeCompare(right.startDate) || left.endDate.localeCompare(right.endDate)
+  );
+
+  for (const [index, range] of ranges.entries()) {
+    const rowNumber = index + 1;
+    if (!range.startDate || !range.endDate) {
+      return `Uzupelnij date od i do w zakresie ${rowNumber}.`;
+    }
+
+    if (range.startDate > range.endDate) {
+      return `Data do nie moze byc wczesniejsza niz data od w zakresie ${rowNumber}.`;
+    }
+
+    if (bounds && (range.startDate < bounds.startDate || range.endDate > bounds.endDate)) {
+      return `Zakres ${rowNumber} musi miescic sie w semestrze: ${formatDateLabel(
+        bounds.startDate
+      )} - ${formatDateLabel(bounds.endDate)}.`;
+    }
+  }
+
+  for (let index = 1; index < orderedRanges.length; index += 1) {
+    if (orderedRanges[index].startDate <= orderedRanges[index - 1].endDate) {
+      return "Zakresy dat nie moga sie nakladac. Scal je w jeden wiekszy zakres.";
+    }
+  }
+
+  const childNames = ranges
+    .map((range) => range.childTimeGridName.trim())
+    .filter(Boolean)
+    .map((name) => name.toLocaleLowerCase());
+  const uniqueChildNames = new Set(childNames);
+  if (uniqueChildNames.size !== childNames.length) {
+    return "Nazwy siatek pochodnych w zakresach nie moga sie powtarzac.";
+  }
+
+  if (mainName.trim() && childNames.includes(mainName.trim().toLocaleLowerCase())) {
+    return "Nazwa siatki pochodnej nie moze byc taka sama jak nazwa siatki glownej.";
   }
 
   return null;
@@ -136,23 +228,38 @@ function dayFullLabel(value: string): string {
   return dayOptions.find((day) => day.value === value)?.label ?? value;
 }
 
+function toDateOnly(value: string): string {
+  return value ? value.slice(0, 10) : "";
+}
+
+function formatDateLabel(value: string): string {
+  const date = toDateOnly(value);
+  if (!date) {
+    return "-";
+  }
+
+  const [year, month, day] = date.split("-");
+  return `${day}.${month}.${year}`;
+}
+
 interface ScheduleTimeGridViewProps {
+  currentSemesterId?: string;
   onTimeGridsChanged?: () => Promise<void> | void;
 }
 
-export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTimeGridViewProps) {
+export default function ScheduleTimeGridView({
+  currentSemesterId = "",
+  onTimeGridsChanged,
+}: ScheduleTimeGridViewProps) {
   const [items, setItems] = useState<TimeGrid[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [form, setForm] = useState<TimeGridFormState>(emptyFormState);
   const [isLoading, setIsLoading] = useState(false);
-  const [courseDeliveryForms, setCourseDeliveryForms] = useState<CourseDeliveryForm[]>([]);
-  const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
-  const [scheduleWeekTypes, setScheduleWeekTypes] = useState<ScheduleWeekType[]>([]);
-  const [openDeliveryFormList, setOpenDeliveryFormList] = useState<
-    "preferred" | "allowed" | null
-  >(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [draftRanges, setDraftRanges] = useState<DraftDateRange[]>([{ ...emptyDraftDateRange }]);
+  const [isParentPickerOpen, setIsParentPickerOpen] = useState(false);
+  const [isRangeCopyPickerOpen, setIsRangeCopyPickerOpen] = useState(false);
 
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [rangeSemesterId, setRangeSemesterId] = useState("");
@@ -171,6 +278,50 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     () => items.find((item) => item.id === selectedId) ?? null,
     [items, selectedId]
   );
+  const parentGridOptions = useMemo(
+    () =>
+      items
+        .filter((item) => item.id !== form.id)
+        .filter((item) => item.isActive)
+        .sort((left, right) => left.name.localeCompare(right.name)),
+    [form.id, items]
+  );
+  const rangeCopyOptions = useMemo(
+    () => items.filter((item) => item.isActive).sort((left, right) => left.name.localeCompare(right.name)),
+    [items]
+  );
+  const selectedParentGrid = useMemo(
+    () => parentGridOptions.find((grid) => String(grid.id) === form.parentTimeGridId) ?? null,
+    [form.parentTimeGridId, parentGridOptions]
+  );
+  const selectedRangeSemester = useMemo(
+    () => semesters.find((semester) => String(semester.id) === rangeSemesterId) ?? null,
+    [rangeSemesterId, semesters]
+  );
+  const selectedRangeSemesterBounds = useMemo(() => {
+    if (!selectedRangeSemester) {
+      return null;
+    }
+
+    return {
+      startDate: toDateOnly(selectedRangeSemester.startDate),
+      endDate: toDateOnly(selectedRangeSemester.endDate),
+    };
+  }, [selectedRangeSemester]);
+  const currentSemester = useMemo(
+    () => semesters.find((semester) => String(semester.id) === currentSemesterId) ?? null,
+    [currentSemesterId, semesters]
+  );
+  const currentSemesterBounds = useMemo(() => {
+    if (!currentSemester) {
+      return null;
+    }
+
+    return {
+      startDate: toDateOnly(currentSemester.startDate),
+      endDate: toDateOnly(currentSemester.endDate),
+    };
+  }, [currentSemester]);
 
   const selectedDays = useMemo(
     () =>
@@ -179,30 +330,19 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
         .sort((left, right) => Number(left) - Number(right)),
     [form.allowedDays]
   );
-  const preferredForms = useMemo(
-    () => splitCsv(form.preferredCourseDeliveryForms),
-    [form.preferredCourseDeliveryForms]
-  );
-  const allowedForms = useMemo(
-    () => splitCsv(form.allowedCourseDeliveryForms),
-    [form.allowedCourseDeliveryForms]
-  );
 
   const load = async () => {
+    if (!currentSemesterId) {
+      setItems([]);
+      return;
+    }
+
     setIsLoading(true);
     setError("");
     setMessage("");
     try {
-      const [gridData, formData, modeData, weekTypeData] = await Promise.all([
-        timeGridApi.getAllTimeGrids(),
-        courseDeliveryFormApi.getAllCourseDeliveryForms(),
-        deliveryModeApi.getAllDeliveryModes(),
-        scheduleWeekTypeApi.getAllScheduleWeekTypes(),
-      ]);
+      const gridData = await timeGridApi.getAllTimeGrids(currentSemesterId);
       setItems(gridData);
-      setCourseDeliveryForms(formData);
-      setDeliveryModes(modeData);
-      setScheduleWeekTypes(weekTypeData);
     } catch (loadError) {
       setError(getErrorMessage(loadError, "Nie udalo sie pobrac siatek czasowych."));
     } finally {
@@ -212,13 +352,21 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [currentSemesterId]);
 
   useEffect(() => {
     void semesterApi.getAllSemesters().then(setSemesters).catch(() => {
       setSemesters([]);
     });
   }, []);
+
+  useEffect(() => {
+    if (!currentSemesterId || !semesters.some((semester) => String(semester.id) === currentSemesterId)) {
+      return;
+    }
+
+    setRangeSemesterId((current) => current || currentSemesterId);
+  }, [currentSemesterId, semesters]);
 
   useEffect(() => {
     if (!form.id || !rangeSemesterId) {
@@ -233,6 +381,7 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
 
     let cancelled = false;
     setRangesLoading(true);
+    setSemesterRanges([]);
     void timeGridApi
       .getTimeGridRanges(form.id, semesterNum)
       .then((list) => {
@@ -272,7 +421,8 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     setForm(toFormState(grid));
     setMessage("");
     setError("");
-    setRangeSemesterId("");
+    setRangeSemesterId(currentSemesterId);
+    setDraftRanges([{ ...emptyDraftDateRange }]);
     resetRangeEditor();
   };
 
@@ -281,7 +431,8 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     setForm(emptyFormState);
     setMessage("");
     setError("");
-    setRangeSemesterId("");
+    setRangeSemesterId(currentSemesterId);
+    setDraftRanges([{ ...emptyDraftDateRange }]);
     resetRangeEditor();
   };
 
@@ -289,7 +440,13 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     field: TField,
     value: TimeGridFormState[TField]
   ) => {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => {
+      const next = { ...current, [field]: value };
+      if (field === "scopeType" && value === "Base") {
+        next.parentTimeGridId = "";
+      }
+      return next;
+    });
   };
 
   const toggleDay = (value: string) => {
@@ -301,17 +458,79 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     });
   };
 
-  const toggleDeliveryFormValue = (
-    field: "preferredCourseDeliveryForms" | "allowedCourseDeliveryForms",
-    value: string
+  const updateDraftRange = <TField extends keyof DraftDateRange>(
+    index: number,
+    field: TField,
+    value: DraftDateRange[TField]
   ) => {
-    setForm((current) => {
-      const currentValues = splitCsv(current[field]);
-      const nextValues = currentValues.includes(value)
-        ? currentValues.filter((item) => item !== value)
-        : [...currentValues, value];
-      return { ...current, [field]: joinCsv(nextValues) };
-    });
+    setDraftRanges((current) =>
+      current.map((range, rangeIndex) =>
+        rangeIndex === index ? { ...range, [field]: value } : range
+      )
+    );
+  };
+
+  const addDraftRange = () => {
+    setDraftRanges((current) => [...current, { ...emptyDraftDateRange }]);
+  };
+
+  const removeDraftRange = (index: number) => {
+    setDraftRanges((current) =>
+      current.length === 1 ? current : current.filter((_, rangeIndex) => rangeIndex !== index)
+    );
+  };
+
+  const chooseParentGrid = (grid: TimeGrid) => {
+    updateForm("parentTimeGridId", String(grid.id));
+    setIsParentPickerOpen(false);
+  };
+
+  const clearParentGrid = () => {
+    updateForm("parentTimeGridId", "");
+  };
+
+  const copyRangesFromGrid = async (grid: TimeGrid) => {
+    const semesterNum = Number(currentSemesterId);
+    if (!Number.isFinite(semesterNum) || semesterNum <= 0) {
+      setError("Wybierz semestr przed kopiowaniem zakresow.");
+      setMessage("");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    setMessage("");
+    try {
+      const sourceRanges = await timeGridApi.getTimeGridRanges(grid.id, semesterNum);
+      const copiedRanges = sourceRanges.map((range) => ({
+        startDate: toDateOnly(range.startDate),
+        endDate: toDateOnly(range.endDate),
+        childTimeGridName: "",
+      }));
+
+      if (copiedRanges.length === 0) {
+        setError("Wybrana siatka nie ma zakresow dat do skopiowania.");
+        return;
+      }
+
+      const existingDraftRanges = draftRanges.filter(
+        (range) => range.startDate || range.endDate || range.childTimeGridName.trim()
+      );
+      const nextRanges = [...existingDraftRanges, ...copiedRanges];
+      const validation = validateDraftRanges(nextRanges, currentSemesterBounds, form.name);
+      if (validation) {
+        setError(validation);
+        return;
+      }
+
+      setDraftRanges(nextRanges);
+      setIsRangeCopyPickerOpen(false);
+      setMessage("Skopiowano zakresy dat.");
+    } catch (copyError) {
+      setError(getErrorMessage(copyError, "Nie udalo sie skopiowac zakresow dat."));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const save = async () => {
@@ -326,20 +545,35 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     setError("");
     setMessage("");
     try {
-      const request = toRequest(form);
+      const semesterNum = Number(currentSemesterId);
+      if (!Number.isFinite(semesterNum) || semesterNum <= 0) {
+        setError("Wybierz semestr przed zapisem siatki czasowej.");
+        return;
+      }
+
+      const createRangeValidation =
+        form.id === null ? validateDraftRanges(draftRanges, currentSemesterBounds, form.name) : null;
+      if (createRangeValidation) {
+        setError(createRangeValidation);
+        return;
+      }
+
+      const request = toRequest(form, semesterNum, form.id === null ? draftRanges : []);
       const saved =
         form.id === null
           ? await timeGridApi.createTimeGrid(request)
           : await timeGridApi.updateTimeGrid({ ...request, id: form.id });
 
-      setItems((current) => {
-        if (form.id === null) {
-          return [saved, ...current].sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
-        }
-        return current.map((item) => (item.id === saved.id ? saved : item));
-      });
+      if (form.id === null) {
+        const refreshedItems = await timeGridApi.getAllTimeGrids(currentSemesterId);
+        setItems(refreshedItems);
+      } else {
+        setItems((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+      }
       setSelectedId(saved.id);
       setForm(toFormState(saved));
+      setDraftRanges([{ ...emptyDraftDateRange }]);
+      setRangeSemesterId((current) => current || currentSemesterId);
       setMessage("Zapisano siatke czasowa.");
       await onTimeGridsChanged?.();
     } catch (saveError) {
@@ -373,7 +607,7 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
     }
   };
 
-  const toDateInputValue = (value: string) => (value ? value.slice(0, 10) : "");
+  const toDateInputValue = toDateOnly;
 
   const beginEditRange = (range: TimeGridSemesterRangeDto) => {
     setEditingRangeId(range.id);
@@ -401,6 +635,20 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
 
     if (rangeForm.startDate > rangeForm.endDate) {
       setError("Data konca nie moze byc wczesniejsza od poczatku.");
+      setMessage("");
+      return;
+    }
+
+    if (
+      selectedRangeSemesterBounds &&
+      (rangeForm.startDate < selectedRangeSemesterBounds.startDate ||
+        rangeForm.endDate > selectedRangeSemesterBounds.endDate)
+    ) {
+      setError(
+        `Zakres musi miescic sie w semestrze: ${formatDateLabel(
+          selectedRangeSemesterBounds.startDate
+        )} - ${formatDateLabel(selectedRangeSemesterBounds.endDate)}.`
+      );
       setMessage("");
       return;
     }
@@ -496,6 +744,9 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
               <span>
                 <strong>{item.name}</strong>
                 <small>
+                  {scopeTypeOptions.find((scope) => scope.value === item.scopeType)?.label ??
+                    (item.scopeType || "Bazowa")}
+                  {item.parentTimeGridName ? ` po: ${item.parentTimeGridName}` : ""} |{" "}
                   {splitCsv(item.allowedDays).map(dayLabel).join(", ") || "brak dni"} | {item.preferredStartTime}-{item.preferredEndTime}
                 </small>
               </span>
@@ -507,218 +758,178 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
 
         <div className="time-grid-editor-panel">
           <div className="details-form">
-          <Input
-            id="timeGridName"
-            label="Nazwa"
-            onValueChange={(value) => updateForm("name", value)}
-            value={form.name}
-          />
-
-          <div className="form-grid-2">
-            <div className="field">
-              <label htmlFor="timeGridWeekType">Typ tygodnia</label>
-              <select
-                id="timeGridWeekType"
-                onChange={(event) => updateForm("weekType", event.target.value)}
-                value={form.weekType}
-              >
-                <option value="">-- wybierz typ tygodnia --</option>
-                {scheduleWeekTypes.map((weekType) => (
-                  <option key={weekType.id} value={weekType.name}>
-                    {weekType.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="timeGridAudience">Grupa odbiorcow</label>
-              <select
-                id="timeGridAudience"
-                onChange={(event) => updateForm("audienceGroup", event.target.value)}
-                value={form.audienceGroup}
-              >
-                <option value="">-- wybierz tryb realizacji --</option>
-                {deliveryModes.map((mode) => (
-                  <option key={mode.id} value={mode.name}>
-                    {mode.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="time-grid-semester-inheritance-note">
+            <strong>Wszystkie siatki dziedzicza z wybranego semestru.</strong>
+            <span>
+              Zakres semestru jest nadrzednym ograniczeniem dat. Dla kazdego semestru przypisujesz
+              osobne zakresy obowiazywania tej siatki.
+            </span>
           </div>
 
-          <div className="field">
-            <span>Dozwolone dni</span>
-            <div className="time-grid-day-picker">
-              {dayOptions.map((day) => (
-                <label
-                  className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
-                  key={day.value}
-                >
-                  <input
-                    checked={form.allowedDays.includes(day.value)}
-                    onChange={() => toggleDay(day.value)}
-                    type="checkbox"
-                  />
-                  <span>{day.short}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="form-grid-2">
+          <div className="time-grid-form-section">
             <Input
-              id="timeGridStart"
-              label="Preferowany start"
-              onValueChange={(value) => updateForm("preferredStartTime", value)}
-              type="time"
-              value={form.preferredStartTime}
+              id="timeGridName"
+              label="Nazwa"
+              onValueChange={(value) => updateForm("name", value)}
+              value={form.name}
             />
-            <Input
-              id="timeGridEnd"
-              label="Preferowany koniec"
-              onValueChange={(value) => updateForm("preferredEndTime", value)}
-              type="time"
-              value={form.preferredEndTime}
-            />
-          </div>
 
-          <div className="form-grid-2">
-            <div className="field">
-              <span>Preferowane rodzaje zajec</span>
-              <div className="time-grid-dropdown">
-                <button
-                  aria-expanded={openDeliveryFormList === "preferred"}
-                  className="time-grid-dropdown-trigger"
-                  onClick={() =>
-                    setOpenDeliveryFormList((current) =>
-                      current === "preferred" ? null : "preferred"
-                    )
-                  }
-                  type="button"
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="timeGridScopeType">Typ siatki</label>
+                <select
+                  id="timeGridScopeType"
+                  onChange={(event) => updateForm("scopeType", event.target.value)}
+                  value={form.scopeType}
                 >
-                  <span>
-                    {preferredForms.length === 0
-                      ? "Wybierz rodzaje zajec"
-                      : `Wybrano: ${preferredForms.length}`}
-                  </span>
-                  <span aria-hidden="true">{openDeliveryFormList === "preferred" ? "^" : "v"}</span>
-                </button>
-                {openDeliveryFormList === "preferred" ? (
-                  <div
-                    aria-multiselectable="true"
-                    className="time-grid-dropdown-list"
-                    role="listbox"
+                  {scopeTypeOptions.map((scope) => (
+                    <option key={scope.value} value={scope.value}>
+                      {scope.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <span>Dziedziczy z siatki</span>
+                <div className="time-grid-modal-picker-field">
+                  <button
+                    className="time-grid-modal-picker-trigger"
+                    disabled={form.scopeType === "Base"}
+                    onClick={() => setIsParentPickerOpen(true)}
+                    type="button"
                   >
-                    {courseDeliveryForms.map((deliveryForm) => {
-                      const isSelected = preferredForms.includes(deliveryForm.name);
-                      return (
-                        <button
-                          aria-selected={isSelected}
-                          className={`time-grid-dropdown-option${isSelected ? " is-selected" : ""}`}
-                          key={deliveryForm.id}
-                          onClick={() =>
-                            toggleDeliveryFormValue(
-                              "preferredCourseDeliveryForms",
-                              deliveryForm.name
-                            )
-                          }
-                          role="option"
-                          type="button"
-                        >
-                          <span>{deliveryForm.name}</span>
-                          <strong>{isSelected ? "Wybrane" : "Dodaj"}</strong>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-              <div className="time-grid-selected-values">
-                {preferredForms.length === 0 ? (
-                  <span className="time-grid-selected-empty">Brak wybranych pozycji</span>
-                ) : (
-                  preferredForms.map((deliveryForm) => (
-                    <span className="time-grid-selected-chip" key={deliveryForm}>
-                      {deliveryForm}
+                    <span>
+                      {form.scopeType === "Base"
+                        ? "(siatka bazowa)"
+                        : selectedParentGrid?.name ?? "-- wybierz siatke --"}
                     </span>
-                  ))
-                )}
-              </div>
-            </div>
-            <div className="field">
-              <span>Dozwolone rodzaje zajec</span>
-              <div className="time-grid-dropdown">
-                <button
-                  aria-expanded={openDeliveryFormList === "allowed"}
-                  className="time-grid-dropdown-trigger"
-                  onClick={() =>
-                    setOpenDeliveryFormList((current) =>
-                      current === "allowed" ? null : "allowed"
-                    )
-                  }
-                  type="button"
-                >
-                  <span>
-                    {allowedForms.length === 0
-                      ? "Wybierz rodzaje zajec"
-                      : `Wybrano: ${allowedForms.length}`}
-                  </span>
-                  <span aria-hidden="true">{openDeliveryFormList === "allowed" ? "^" : "v"}</span>
-                </button>
-                {openDeliveryFormList === "allowed" ? (
-                  <div
-                    aria-multiselectable="true"
-                    className="time-grid-dropdown-list"
-                    role="listbox"
-                  >
-                    {courseDeliveryForms.map((deliveryForm) => {
-                      const isSelected = allowedForms.includes(deliveryForm.name);
-                      return (
-                        <button
-                          aria-selected={isSelected}
-                          className={`time-grid-dropdown-option${isSelected ? " is-selected" : ""}`}
-                          key={deliveryForm.id}
-                          onClick={() =>
-                            toggleDeliveryFormValue(
-                              "allowedCourseDeliveryForms",
-                              deliveryForm.name
-                            )
-                          }
-                          role="option"
-                          type="button"
-                        >
-                          <span>{deliveryForm.name}</span>
-                          <strong>{isSelected ? "Wybrane" : "Dodaj"}</strong>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-              <div className="time-grid-selected-values">
-                {allowedForms.length === 0 ? (
-                  <span className="time-grid-selected-empty">Brak wybranych pozycji</span>
-                ) : (
-                  allowedForms.map((deliveryForm) => (
-                    <span className="time-grid-selected-chip" key={deliveryForm}>
-                      {deliveryForm}
-                    </span>
-                  ))
-                )}
+                    <strong>Wybierz</strong>
+                  </button>
+                  {form.scopeType !== "Base" && form.parentTimeGridId ? (
+                    <Button disabled={isLoading} onClick={clearParentGrid} type="button" variant="secondary">
+                      Wyczysc
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="form-grid-2">
-            <Input
-              id="timeGridPriority"
-              label="Priorytet uzycia"
-              min={0}
-              onValueChange={(value) => updateForm("priority", value)}
-              type="number"
-              value={form.priority}
-            />
+          {!form.id ? (
+            <Panel title="Zakresy dat">
+              <div className="time-grid-range-copy-row">
+                <p className="time-grid-ranges-hint">
+                  Dodaj zakresy obowiazywania tej siatki w aktualnym semestrze. Zakresy nie moga
+                  sie nakladac.
+                </p>
+                <div className="time-grid-range-copy-actions">
+                  <Button
+                    disabled={isLoading || rangeCopyOptions.length === 0}
+                    onClick={() => setIsRangeCopyPickerOpen(true)}
+                    type="button"
+                    variant="secondary"
+                  >
+                    Kopiuj zakresy dat z innej siatki
+                  </Button>
+                </div>
+              </div>
+              {currentSemesterBounds ? (
+                <div className="time-grid-semester-range-box">
+                  <span>Zakres nadrzedny semestru</span>
+                  <strong>
+                    {formatDateLabel(currentSemesterBounds.startDate)} -{" "}
+                    {formatDateLabel(currentSemesterBounds.endDate)}
+                  </strong>
+                </div>
+              ) : null}
+              <div className="time-grid-draft-ranges">
+                {draftRanges.map((range, index) => (
+                  <div className="time-grid-draft-range-row" key={index}>
+                    <Input
+                      id={`draftRangeStart${index}`}
+                      label="Data od"
+                      max={currentSemesterBounds?.endDate}
+                      min={currentSemesterBounds?.startDate}
+                      onValueChange={(value) => updateDraftRange(index, "startDate", value)}
+                      type="date"
+                      value={range.startDate}
+                    />
+                    <Input
+                      id={`draftRangeEnd${index}`}
+                      label="Data do"
+                      max={currentSemesterBounds?.endDate}
+                      min={currentSemesterBounds?.startDate}
+                      onValueChange={(value) => updateDraftRange(index, "endDate", value)}
+                      type="date"
+                      value={range.endDate}
+                    />
+                    <Input
+                      id={`draftRangeChildName${index}`}
+                      label="Nazwa opcjonalnie jeśli chcesz dodać nową siatkę"
+                      onValueChange={(value) => updateDraftRange(index, "childTimeGridName", value)}
+                      value={range.childTimeGridName}
+                    />
+                    <div className="time-grid-draft-range-actions">
+                      <Button
+                        disabled={isLoading}
+                        onClick={addDraftRange}
+                        type="button"
+                        variant="secondary"
+                      >
+                        +
+                      </Button>
+                      <Button
+                        disabled={isLoading || draftRanges.length === 1}
+                        onClick={() => removeDraftRange(index)}
+                        type="button"
+                        variant="danger"
+                      >
+                        -
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          ) : null}
+
+          <div className="time-grid-form-section">
+            <div className="field">
+              <span>Dozwolone dni</span>
+              <div className="time-grid-day-picker">
+                {dayOptions.map((day) => (
+                  <label
+                    className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
+                    key={day.value}
+                  >
+                    <input
+                      checked={form.allowedDays.includes(day.value)}
+                      onChange={() => toggleDay(day.value)}
+                      type="checkbox"
+                    />
+                    <span>{day.short}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <Input
+                id="timeGridStart"
+                label="Preferowany start"
+                onValueChange={(value) => updateForm("preferredStartTime", value)}
+                type="time"
+                value={form.preferredStartTime}
+              />
+              <Input
+                id="timeGridEnd"
+                label="Preferowany koniec"
+                onValueChange={(value) => updateForm("preferredEndTime", value)}
+                type="time"
+                value={form.preferredEndTime}
+              />
+            </div>
+
             <label className="checkbox-field time-grid-active-field">
               <input
                 checked={form.isActive}
@@ -729,46 +940,42 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
             </label>
           </div>
 
-          <div className="time-grid-preview">
-            <div className="time-grid-preview-header">
-              <strong>Podglad siatki</strong>
-              <span>{selectedGrid ? selectedGrid.name : "Nowa siatka"}</span>
-            </div>
-            <div className="time-grid-preview-scroll">
-              <div className="time-grid-preview-columns">
-                {selectedDays.length === 0 ? (
-                  <div className="empty-box">Wybierz dni, aby zobaczyc kolumny siatki.</div>
-                ) : (
-                  selectedDays.map((day) => (
-                    <div className="time-grid-preview-column" key={day}>
-                      <div className="time-grid-preview-day">{dayFullLabel(day)}</div>
-                      <div className="time-grid-preview-slot">
-                        <strong>{form.preferredStartTime} - {form.preferredEndTime}</strong>
-                        <span>
-                          Preferowane: {form.preferredCourseDeliveryForms || "nieuzupelnione"}
-                        </span>
-                        <span>
-                          Dozwolone: {form.allowedCourseDeliveryForms || "nieuzupelnione"}
-                        </span>
+          {showTimeGridPreview ? (
+            <div className="time-grid-preview">
+              <div className="time-grid-preview-header">
+                <strong>Podglad siatki</strong>
+                <span>{selectedGrid ? selectedGrid.name : "Nowa siatka"}</span>
+              </div>
+              <div className="time-grid-preview-scroll">
+                <div className="time-grid-preview-columns">
+                  {selectedDays.length === 0 ? (
+                    <div className="empty-box">Wybierz dni, aby zobaczyc kolumny siatki.</div>
+                  ) : (
+                    selectedDays.map((day) => (
+                      <div className="time-grid-preview-column" key={day}>
+                        <div className="time-grid-preview-day">{dayFullLabel(day)}</div>
+                        <div className="time-grid-preview-slot">
+                          <strong>{form.preferredStartTime} - {form.preferredEndTime}</strong>
+                          <span>Widoczne w filtrach administratora.</span>
+                        </div>
                       </div>
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {form.id ? (
-            <Panel title="Zakresy w semestrach">
-              <p className="time-grid-ranges-hint">
-                Okresl, kiedy ta siatka obowiazuje w wybranym semestrze (np. tygodnie wykladowe i cwiczeniowe).
-              </p>
+            <Panel title="Zakresy dat">
+              
               <div className="field">
                 <label htmlFor="rangeSemester">Semestr</label>
                 <select
                   id="rangeSemester"
                   onChange={(event) => {
                     setRangeSemesterId(event.target.value);
+                    setSemesterRanges([]);
                     resetRangeEditor();
                   }}
                   style={{ maxWidth: 420, width: "100%" }}
@@ -782,6 +989,15 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                   ))}
                 </select>
               </div>
+              {selectedRangeSemester && selectedRangeSemesterBounds ? (
+                <div className="time-grid-semester-range-box">
+                  <span>Zakres nadrzedny semestru</span>
+                  <strong>
+                    {formatDateLabel(selectedRangeSemesterBounds.startDate)} -{" "}
+                    {formatDateLabel(selectedRangeSemesterBounds.endDate)}
+                  </strong>
+                </div>
+              ) : null}
 
               {rangeSemesterId ? (
                 <div className="time-grid-ranges-section">
@@ -794,7 +1010,6 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                           <th>Od</th>
                           <th>Do</th>
                           <th>Nazwa</th>
-                          <th>Priorytet</th>
                           <th>Aktywny</th>
                           <th />
                         </tr>
@@ -802,8 +1017,8 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                       <tbody>
                         {semesterRanges.length === 0 ? (
                           <tr>
-                            <td colSpan={6}>
-                              Brak zakresow dla tej siatki w wybranym semestrze.
+                            <td colSpan={5}>
+                              Brak zakresow dat dla tej siatki w wybranym semestrze.
                             </td>
                           </tr>
                         ) : (
@@ -811,8 +1026,7 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                             <tr key={range.id}>
                               <td>{toDateInputValue(range.startDate)}</td>
                               <td>{toDateInputValue(range.endDate)}</td>
-                              <td>{range.name || "—"}</td>
-                              <td>{range.priority}</td>
+                              <td>{range.name || "-"}</td>
                               <td>{range.isActive ? "Tak" : "Nie"}</td>
                               <td>
                                 <Button
@@ -839,21 +1053,46 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                     </table>
                   )}
 
-                  <div className="form-grid-2" style={{ marginTop: 16 }}>
+                  <div className="time-grid-range-edit-form">
+                  <div className="time-grid-draft-range-row time-grid-existing-range-editor">
                     <Input
                       id="rangeStart"
-                      label="Data poczatku"
+                      label="Data od"
+                      max={selectedRangeSemesterBounds?.endDate}
+                      min={selectedRangeSemesterBounds?.startDate}
                       onValueChange={(value) => setRangeForm((current) => ({ ...current, startDate: value }))}
                       type="date"
                       value={rangeForm.startDate}
                     />
                     <Input
                       id="rangeEnd"
-                      label="Data konca"
+                      label="Data do"
+                      max={selectedRangeSemesterBounds?.endDate}
+                      min={selectedRangeSemesterBounds?.startDate}
                       onValueChange={(value) => setRangeForm((current) => ({ ...current, endDate: value }))}
                       type="date"
                       value={rangeForm.endDate}
                     />
+                    <div className="time-grid-draft-range-actions">
+                      <Button
+                        disabled={isLoading}
+                        onClick={() => void saveSemesterRange()}
+                        type="button"
+                        variant="primary"
+                      >
+                        {editingRangeId !== null ? "Zapisz" : "+"}
+                      </Button>
+                      {editingRangeId !== null ? (
+                        <Button
+                          disabled={isLoading}
+                          onClick={() => resetRangeEditor()}
+                          type="button"
+                          variant="secondary"
+                        >
+                          -
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="field">
                     <Input
@@ -863,54 +1102,33 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
                       value={rangeForm.name}
                     />
                   </div>
-                  <div className="form-grid-2">
-                    <Input
-                      id="rangePriority"
-                      label="Priorytet"
-                      min={0}
-                      onValueChange={(value) => setRangeForm((current) => ({ ...current, priority: value }))}
-                      type="number"
-                      value={rangeForm.priority}
+                  <label className="checkbox-field time-grid-active-field">
+                    <input
+                      checked={rangeForm.isActive}
+                      onChange={(event) =>
+                        setRangeForm((current) => ({ ...current, isActive: event.target.checked }))
+                      }
+                      type="checkbox"
                     />
-                    <label className="checkbox-field time-grid-active-field">
-                      <input
-                        checked={rangeForm.isActive}
-                        onChange={(event) =>
-                          setRangeForm((current) => ({ ...current, isActive: event.target.checked }))
-                        }
-                        type="checkbox"
-                      />
-                      <span>Aktywny zakres</span>
-                    </label>
-                  </div>
-                  <div className="editor-footer-actions" style={{ marginTop: 12 }}>
-                    <Button
-                      disabled={isLoading}
-                      onClick={() => void saveSemesterRange()}
-                      type="button"
-                      variant="primary"
-                    >
-                      {editingRangeId !== null ? "Zapisz zmiany zakresu" : "Dodaj zakres"}
-                    </Button>
-                    {editingRangeId !== null ? (
-                      <Button
-                        disabled={isLoading}
-                        onClick={() => resetRangeEditor()}
-                        type="button"
-                        variant="secondary"
-                      >
-                        Anuluj edycje zakresu
-                      </Button>
-                    ) : null}
+                    <span>Aktywny zakres</span>
+                  </label>
                   </div>
                 </div>
               ) : null}
             </Panel>
-          ) : (
-            <p className="time-grid-ranges-hint">
-              Zapisz nowa siatke, aby moc dodawac zakresy obowiazywania w semestrach.
-            </p>
-          )}
+          ) : null}
+
+          <div className="time-grid-form-section time-grid-description-section">
+            <div className="field">
+              <label htmlFor="timeGridDescription">Opis</label>
+              <textarea
+                id="timeGridDescription"
+                onChange={(event) => updateForm("description", event.target.value)}
+                rows={4}
+                value={form.description}
+              />
+            </div>
+          </div>
 
           <div className="editor-footer-actions">
             <Button disabled={isLoading} onClick={() => void save()} type="button" variant="primary">
@@ -926,6 +1144,68 @@ export default function ScheduleTimeGridView({ onTimeGridsChanged }: ScheduleTim
           </div>
         </div>
       </div>
+      <Modal
+        isOpen={isParentPickerOpen}
+        onClose={() => setIsParentPickerOpen(false)}
+        title="Wybierz siatke dziedziczenia"
+      >
+        <div className="time-grid-picker-modal">
+          {parentGridOptions.length === 0 ? (
+            <div className="empty-box">Brak siatek do wyboru w tym semestrze.</div>
+          ) : (
+            <div className="time-grid-picker-modal-list">
+              {parentGridOptions.map((grid) => (
+                <button
+                  className={`time-grid-picker-modal-option${
+                    form.parentTimeGridId === String(grid.id) ? " is-selected" : ""
+                  }`}
+                  key={grid.id}
+                  onClick={() => chooseParentGrid(grid)}
+                  type="button"
+                >
+                  <strong>{grid.name}</strong>
+                  <span>
+                    {scopeTypeOptions.find((scope) => scope.value === grid.scopeType)?.label ??
+                      (grid.scopeType || "Bazowa")}
+                    {grid.parentTimeGridName ? ` po: ${grid.parentTimeGridName}` : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+      <Modal
+        isOpen={isRangeCopyPickerOpen}
+        onClose={() => setIsRangeCopyPickerOpen(false)}
+        title="Kopiuj zakresy dat z siatki"
+      >
+        <div className="time-grid-picker-modal">
+          {rangeCopyOptions.length === 0 ? (
+            <div className="empty-box">Brak siatek do wyboru w tym semestrze.</div>
+          ) : (
+            <div className="time-grid-picker-modal-list">
+              {rangeCopyOptions
+                .map((grid) => (
+                  <button
+                    className="time-grid-picker-modal-option"
+                    disabled={isLoading}
+                    key={grid.id}
+                    onClick={() => void copyRangesFromGrid(grid)}
+                    type="button"
+                  >
+                    <strong>{grid.name}</strong>
+                    <span>
+                      {scopeTypeOptions.find((scope) => scope.value === grid.scopeType)?.label ??
+                        (grid.scopeType || "Bazowa")}
+                      {grid.parentTimeGridName ? ` po: ${grid.parentTimeGridName}` : ""}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      </Modal>
     </AdminFeedbackContext.Provider>
   );
 }

@@ -938,12 +938,12 @@ namespace Sklep.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TimeGridId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<int?>("TimeGridId")
-                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -2105,15 +2105,15 @@ namespace Sklep.Data.Migrations
                     b.Property<string>("DeletedByUserId")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
                     b.Property<DateTime?>("EditDatetimeAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("EditedByUserId")
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(1024)
-                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -2121,13 +2121,13 @@ namespace Sklep.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("ParentTimeGridId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<int?>("ParentTimeGridId")
+                        .HasColumnType("int");
 
                     b.Property<string>("PreferredCourseDeliveryForms")
                         .IsRequired()
@@ -2152,6 +2152,9 @@ namespace Sklep.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<int?>("SemesterId")
+                        .HasColumnType("int");
+
                     b.Property<string>("WeekType")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -2159,11 +2162,13 @@ namespace Sklep.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("ParentTimeGridId");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("SemesterId", "Name")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
-
-                    b.HasIndex("ParentTimeGridId");
 
                     b.ToTable("TimeGrids");
                 });
@@ -2221,9 +2226,9 @@ namespace Sklep.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SemesterId", "StartDate", "EndDate");
-
                     b.HasIndex("TimeGridId", "SemesterId");
+
+                    b.HasIndex("SemesterId", "StartDate", "EndDate");
 
                     b.ToTable("TimeGridSemesterRanges");
                 });
@@ -2584,35 +2589,6 @@ namespace Sklep.Data.Migrations
                     b.Navigation("TimeGrid");
                 });
 
-            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGrid", b =>
-                {
-                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "ParentTimeGrid")
-                        .WithMany("ChildTimeGrids")
-                        .HasForeignKey("ParentTimeGridId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("ParentTimeGrid");
-                });
-
-            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGridSemesterRange", b =>
-                {
-                    b.HasOne("Sklep.Data.Data.Sklep.Semester", "Semester")
-                        .WithMany("TimeGridSemesterRanges")
-                        .HasForeignKey("SemesterId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "TimeGrid")
-                        .WithMany("SemesterRanges")
-                        .HasForeignKey("TimeGridId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Semester");
-
-                    b.Navigation("TimeGrid");
-                });
-
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
@@ -2779,6 +2755,42 @@ namespace Sklep.Data.Migrations
                     b.Navigation("CourseDeliveryForm");
 
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGrid", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "ParentTimeGrid")
+                        .WithMany("ChildTimeGrids")
+                        .HasForeignKey("ParentTimeGridId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentTimeGrid");
+
+                    b.Navigation("Semester");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.TimeGridSemesterRange", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.Semester", "Semester")
+                        .WithMany("TimeGridSemesterRanges")
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.TimeGrid", "TimeGrid")
+                        .WithMany("SemesterRanges")
+                        .HasForeignKey("TimeGridId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("TimeGrid");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.BuyerProfile", b =>

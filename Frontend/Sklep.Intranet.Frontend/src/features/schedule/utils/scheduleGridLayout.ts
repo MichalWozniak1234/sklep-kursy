@@ -117,6 +117,21 @@ export function placeIntoLanes(rows: ScheduleDraftRow[]): PlacedScheduleRow[] {
   return result;
 }
 
+export function formatDayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Dzień kalendarzowy wg UTC — gdy rozjezdza sie z lokalnym, kafelek nadal trafia pod kolumnę DateOnly z backendu. */
+export function formatUtcCalendarDayKey(date: Date): string {
+  const y = date.getUTCFullYear();
+  const mo = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const da = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
+}
+
 export function groupRowsByDay(
   rows: ScheduleDraftRow[],
   days: Date[]
@@ -130,20 +145,16 @@ export function groupRowsByDay(
     if (!Number.isFinite(start.getTime())) {
       continue;
     }
-    const key = formatDayKey(start);
-    const bucket = byDay.get(key);
-    if (bucket) {
-      bucket.push(row);
+    const variants = [...new Set([formatDayKey(start), formatUtcCalendarDayKey(start)])];
+    for (const key of variants) {
+      const bucket = byDay.get(key);
+      if (bucket) {
+        bucket.push(row);
+        break;
+      }
     }
   }
   return byDay;
-}
-
-export function formatDayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }
 
 export function buildWeekDays(weekStart: Date): Date[] {

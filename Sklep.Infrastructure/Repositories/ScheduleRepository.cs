@@ -61,6 +61,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         DateTime weekStartUtc,
         IReadOnlyList<int>? courseIds,
         IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? studentGroupIds,
+        IReadOnlyList<int>? studentProfileIds,
         IReadOnlyList<int>? lecturerIds,
         IReadOnlyList<int>? roomIds,
         IReadOnlyList<int>? statuses,
@@ -71,6 +73,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             weekStartUtc.AddDays(7),
             courseIds,
             courseGroupIds,
+            studentGroupIds,
+            studentProfileIds,
             lecturerIds,
             roomIds,
             statuses,
@@ -82,6 +86,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         DateTime rangeEndUtc,
         IReadOnlyList<int>? courseIds,
         IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? studentGroupIds,
+        IReadOnlyList<int>? studentProfileIds,
         IReadOnlyList<int>? lecturerIds,
         IReadOnlyList<int>? roomIds,
         IReadOnlyList<int>? statuses,
@@ -89,6 +95,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
     {
         var query = Context.CourseMeetings
             .AsNoTracking()
+            .Where(m => !m.IsDeleted)
             .Where(m => m.Course != null && m.Course.SemesterId == semesterId)
             .Where(m => m.StartAt < rangeEndUtc && m.EndAt > rangeStartUtc);
 
@@ -102,6 +109,25 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             query = query.Where(m =>
                 m.Course != null &&
                 m.Course.CourseGroups.Any(g => courseGroupIds.Contains(g.Id)));
+        }
+
+        if (studentGroupIds is { Count: > 0 })
+        {
+            query = query.Where(m =>
+                m.Course != null &&
+                m.Course.CourseGroups.Any(g =>
+                    g.StudentGroups.Any(sg => studentGroupIds.Contains(sg.StudentGroupId))));
+        }
+
+        if (studentProfileIds is { Count: > 0 })
+        {
+            query = query.Where(m =>
+                m.Course != null &&
+                m.Course.CourseGroups.Any(g =>
+                    g.Members.Any(member =>
+                        member.IsActive &&
+                        member.StudentProfileId.HasValue &&
+                        studentProfileIds.Contains(member.StudentProfileId.Value))));
         }
 
         if (lecturerIds is { Count: > 0 })

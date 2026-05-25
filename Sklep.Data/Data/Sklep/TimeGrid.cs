@@ -5,6 +5,8 @@ namespace Sklep.Data.Data.Sklep;
 public class TimeGrid : Rekord
 {
     public int Id { get; set; }
+    public int? SemesterId { get; set; }
+    public Semester? Semester { get; set; }
     public int? ParentTimeGridId { get; set; }
     public TimeGrid? ParentTimeGrid { get; set; }
     public ICollection<TimeGrid> ChildTimeGrids { get; set; } = new List<TimeGrid>();

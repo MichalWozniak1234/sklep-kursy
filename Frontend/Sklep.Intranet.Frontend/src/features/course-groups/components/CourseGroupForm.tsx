@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import Pagination from "@/components/common/Pagination";
 import CourseGroupMemberPickerModal from "@/features/course-groups/components/CourseGroupMemberPickerModal";
@@ -368,7 +367,6 @@ export default function CourseGroupForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

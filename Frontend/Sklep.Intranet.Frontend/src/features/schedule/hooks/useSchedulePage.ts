@@ -10,6 +10,7 @@ import {
   isMainScheduleMode,
   type ScheduleCourseListItemDto,
   type ScheduleDraftRow,
+  type ScheduleExportRequest,
   type ScheduleGeneratedMeetingDto,
   type ScheduleGeneratePreviewResponseDto,
   type ScheduleGridColumn,
@@ -30,6 +31,11 @@ import {
   validateBeforeSave,
   validateDraftCompleteness,
 } from "@/features/schedule/utils/scheduleSaveMapper";
+import {
+  getDefaultViewRangeForSemester,
+  normalizeViewRange,
+  shiftViewRange,
+} from "@/features/schedule/utils/scheduleDateRange";
 import { addDaysUtc, startOfLocalWeekMonday } from "@/features/schedule/utils/weekStart";
 import { deliveryModeApi } from "@/features/delivery-modes/api/deliveryModeApi";
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
@@ -39,11 +45,25 @@ import { roomApi } from "@/features/rooms/api/roomApi";
 import type { Room } from "@/features/rooms/types/room";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
+import { studentGroupApi } from "@/features/student-groups/api/studentGroupApi";
+import type { StudentGroupListItem } from "@/features/student-groups/types/studentGroup";
+import { studentApi } from "@/features/students/api/studentApi";
+import type { StudentPickerItem } from "@/features/students/types/student";
 import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
 import type { TimeGrid, TimeGridCalendarDto } from "@/features/time-grids/types/timeGrid";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
-import { buildWeekGridColumns, mapTimeGridCalendarToGridColumns } from "@/features/schedule/utils/scheduleGridColumns";
-import { getDefaultSemesterId } from "@/features/schedule/utils/scheduleSemesterDefaults";
+import {
+  buildDateRangeGridColumns,
+  mapTimeGridCalendarToGridColumns,
+} from "@/features/schedule/utils/scheduleGridColumns";
+import {
+  buildSyntheticMergedCalendarPayload,
+  dedupeMeetingsById,
+  mergeCalendarColumns,
+} from "@/features/schedule/utils/mergeTimeGridCalendars";
+import {
+  getDefaultSemesterId,
+} from "@/features/schedule/utils/scheduleSemesterDefaults";
 import { useSortableList } from "@/hooks/useSortableList";
 
 export type ScheduleCourseSortKey = "id" | "code" | "subjectTitle" | "deliveryModeName";
@@ -187,15 +207,77 @@ function validationFromGenerateResult(result: ScheduleGeneratePreviewResponseDto
   };
 }
 
+function expandTimeGridIdsWithDescendants(selectedIds: number[], timeGrids: TimeGrid[]): number[] {
+  const selected = selectedIds.filter(Number.isFinite);
+  if (selected.length === 0) {
+    return [];
+  }
+
+  const expanded = new Set(selected);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const grid of timeGrids) {
+      if (
+        grid.parentTimeGridId !== null &&
+        expanded.has(grid.parentTimeGridId) &&
+        !expanded.has(grid.id)
+      ) {
+        expanded.add(grid.id);
+        changed = true;
+      }
+    }
+  }
+
+  return [...expanded];
+}
+
+function toNumberList(values: string[]): number[] {
+  return values.map(Number).filter(Number.isFinite);
+}
+
+function joinSelectedLabels<T>(
+  selectedIds: string[],
+  items: T[],
+  getId: (item: T) => number,
+  getLabel: (item: T) => string
+): string {
+  const selected = new Set(toNumberList(selectedIds));
+  if (selected.size === 0) {
+    return "";
+  }
+
+  return items
+    .filter((item) => selected.has(getId(item)))
+    .map(getLabel)
+    .join(", ");
+}
+
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export function useSchedulePage() {
   const [mode, setModeState] = useState<ScheduleMode>("grid");
   const [semesterId, setSemesterIdState] = useState(() => readStoredScheduleSemesterId());
-  const [weekStart, setWeekStart] = useState(() => startOfLocalWeekMonday());
+  const [viewRange, setViewRangeState] = useState(() => {
+    const from = startOfLocalWeekMonday();
+    return normalizeViewRange(from, addDaysUtc(from, 6));
+  });
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
 
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [courseList, setCourseList] = useState<ScheduleCourseListItemDto[]>([]);
   const [courseGroups, setCourseGroups] = useState<CourseGroupListItem[]>([]);
+  const [studentGroups, setStudentGroups] = useState<StudentGroupListItem[]>([]);
+  const [students, setStudents] = useState<StudentPickerItem[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [lecturers, setLecturers] = useState<LecturerListItem[]>([]);
   const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
@@ -211,11 +293,14 @@ export function useSchedulePage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [isCourseListLoading, setIsCourseListLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
   const [filterCourseIds, setFilterCourseIds] = useState<string[]>([]);
   const [filterCourseGroupIds, setFilterCourseGroupIds] = useState<string[]>([]);
+  const [filterStudentGroupIds, setFilterStudentGroupIds] = useState<string[]>([]);
+  const [filterStudentProfileIds, setFilterStudentProfileIds] = useState<string[]>([]);
   const [filterLecturerIds, setFilterLecturerIds] = useState<string[]>([]);
   const [filterRoomIds, setFilterRoomIds] = useState<string[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<string[]>([]);
@@ -233,6 +318,12 @@ export function useSchedulePage() {
   const [validation, setValidation] = useState<ScheduleValidationResultDto | null>(null);
 
   const tempKeyRef = useRef(1);
+  /** Nadpisanie kolejnego zadania anuluje stare requesty tygodnia / siatki (np. szybkie przestawienie filtra siatki). */
+  const scheduleLoadSeqRef = useRef(0);
+  /** Po zapisie odswiezamy harmonogram recznie; nastepny efekt po wyjsciu z edycji nie powinien czyscic toastu. */
+  const skipNextMainScheduleAutoLoadRef = useRef(false);
+  /** Zapobiega podwójnemu ustawianiu zakresu dat przy tym samym semestrze (np. odświeżenie listy semestrów). */
+  const viewRangeSyncedForSemesterIdRef = useRef<string | null>(null);
 
   const semesterIdNum = Number(semesterId);
   const hasSemester = Number.isFinite(semesterIdNum) && semesterIdNum > 0;
@@ -326,6 +417,8 @@ export function useSchedulePage() {
       setSelectedCourseId(null);
       setFilterCourseIds([]);
       setFilterCourseGroupIds([]);
+      setFilterStudentGroupIds([]);
+      setFilterStudentProfileIds([]);
       setFilterLecturerIds([]);
       setFilterRoomIds([]);
       setFilterStatuses([]);
@@ -340,16 +433,24 @@ export function useSchedulePage() {
   );
 
   const loadReferenceData = useCallback(async () => {
-    const [semRes, roomRes, lecRes, dmRes, timeGridRes] = await Promise.allSettled([
+    const [semRes, studentGroupRes, studentRes, roomRes, lecRes, dmRes, timeGridRes] = await Promise.allSettled([
       semesterApi.getAllSemesters(),
+      studentGroupApi.getStudentGroupList(),
+      studentApi.getStudentPickerItems(),
       roomApi.getAllRooms(),
       lecturerApi.getLecturerList(),
       deliveryModeApi.getAllDeliveryModes(),
-      timeGridApi.getAllTimeGrids(),
+      timeGridApi.getAllTimeGrids(hasSemester ? semesterIdNum : null),
     ]);
 
     if (semRes.status === "fulfilled") {
       setSemesters(semRes.value);
+    }
+    if (studentGroupRes.status === "fulfilled") {
+      setStudentGroups(studentGroupRes.value.filter((group) => group.isActive));
+    }
+    if (studentRes.status === "fulfilled") {
+      setStudents(studentRes.value);
     }
     if (roomRes.status === "fulfilled") {
       setRooms(roomRes.value.filter((r) => r.isActive));
@@ -363,7 +464,7 @@ export function useSchedulePage() {
     if (timeGridRes.status === "fulfilled") {
       setTimeGrids(timeGridRes.value.filter((grid) => grid.isActive));
     }
-  }, []);
+  }, [hasSemester, semesterIdNum]);
 
   useEffect(() => {
     void loadReferenceData();
@@ -389,6 +490,29 @@ export function useSchedulePage() {
       return getDefaultSemesterId(semesters);
     });
   }, [semesters, setSemesterIdRaw]);
+
+  // Po zmianie semestru: bieżący semestr → tydzień zawierający dziś; inny → pierwszy tydzień tego semestru.
+  useEffect(() => {
+    if (!hasSemester || semesters.length === 0) {
+      return;
+    }
+
+    const sem = semesters.find((s) => String(s.id) === semesterId);
+    if (!sem) {
+      return;
+    }
+
+    if (viewRangeSyncedForSemesterIdRef.current === semesterId) {
+      return;
+    }
+
+    viewRangeSyncedForSemesterIdRef.current = semesterId;
+    setViewRangeState(getDefaultViewRangeForSemester(sem));
+  }, [hasSemester, semesterId, semesters]);
+
+  const setViewRange = useCallback((from: Date, to: Date) => {
+    setViewRangeState(normalizeViewRange(from, to));
+  }, []);
 
   const loadCourseList = useCallback(async () => {
     if (!hasSemester) {
@@ -418,38 +542,76 @@ export function useSchedulePage() {
   const buildWeekQueryFilters = useCallback(() => {
     const courseIds = filterCourseIds.map(Number).filter(Number.isFinite);
     const courseGroupIds = filterCourseGroupIds.map(Number).filter(Number.isFinite);
+    const studentGroupIds = filterStudentGroupIds.map(Number).filter(Number.isFinite);
+    const studentProfileIds = filterStudentProfileIds.map(Number).filter(Number.isFinite);
     const lecturerIds = filterLecturerIds.map(Number).filter(Number.isFinite);
     const roomIds = filterRoomIds.map(Number).filter(Number.isFinite);
     const statuses = filterStatuses.map(Number).filter(Number.isFinite);
     const timeGridIds = filterTimeGridIds.map(Number).filter(Number.isFinite);
-    return { courseIds, courseGroupIds, lecturerIds, roomIds, statuses, timeGridIds };
+    return {
+      courseIds,
+      courseGroupIds,
+      studentGroupIds,
+      studentProfileIds,
+      lecturerIds,
+      roomIds,
+      statuses,
+      timeGridIds,
+    };
   }, [
     filterCourseGroupIds,
     filterCourseIds,
+    filterStudentGroupIds,
+    filterStudentProfileIds,
     filterLecturerIds,
     filterRoomIds,
     filterStatuses,
     filterTimeGridIds,
   ]);
 
-  const loadWeek = useCallback(async () => {
+  const loadViewRange = useCallback(async () => {
     if (!hasSemester) {
       return;
     }
 
+    const seq = ++scheduleLoadSeqRef.current;
     setIsLoading(true);
     clearMessages();
-    setSemesterGridState(null);
+
     try {
       const f = buildWeekQueryFilters();
-      const data = await scheduleApi.getWeekMeetings({
+      const dateFromUtc = new Date(
+        viewRange.from.getFullYear(),
+        viewRange.from.getMonth(),
+        viewRange.from.getDate(),
+        0,
+        0,
+        0,
+        0
+      );
+      const dateToUtc = addDaysUtc(viewRange.to, 1);
+      const data = await scheduleApi.getRangeMeetings({
         semesterId: semesterIdNum,
-        weekStartUtc: weekStart,
+        dateFromUtc: toLocalDateTimeString(dateFromUtc),
+        dateToUtc: toLocalDateTimeString(dateToUtc),
         ...f,
       });
-      setWeekData(data);
+
+      if (seq !== scheduleLoadSeqRef.current) {
+        return;
+      }
+
+      setWeekData({
+        weekStartUtc: toLocalDateTimeString(dateFromUtc),
+        weekEndUtc: toLocalDateTimeString(dateToUtc),
+        meetings: data.meetings,
+      });
+      setSemesterGridState(null);
     } catch {
-      setErrorMessage("Nie udalo sie pobrac harmonogramu tygodnia.");
+      if (seq !== scheduleLoadSeqRef.current) {
+        return;
+      }
+      setErrorMessage("Nie udalo sie pobrac harmonogramu dla wybranego zakresu dat.");
       setWeekData(null);
     } finally {
       setIsLoading(false);
@@ -459,77 +621,95 @@ export function useSchedulePage() {
     clearMessages,
     hasSemester,
     semesterIdNum,
-    weekStart,
+    viewRange.from,
+    viewRange.to,
   ]);
 
   const loadSemesterGrid = useCallback(async () => {
-    if (!hasSemester || mode !== "grid" || filterTimeGridIds.length !== 1) {
+    if (!hasSemester || filterTimeGridIds.length < 1) {
       return;
     }
 
-    const timeGridId = Number(filterTimeGridIds[0]);
-    if (!Number.isFinite(timeGridId)) {
+    const timeGridIds = filterTimeGridIds.map(Number).filter(Number.isFinite);
+    if (!timeGridIds.length) {
       return;
     }
 
+    const seq = ++scheduleLoadSeqRef.current;
     setIsLoading(true);
     clearMessages();
-    setWeekData(null);
-    setSemesterGridState(null);
+
     try {
-      const calendar = await timeGridApi.getTimeGridCalendar(timeGridId, semesterIdNum);
-      const cols = calendar.columns ?? [];
-      if (cols.length === 0) {
-        setSemesterGridState({ calendar, meetings: [] });
+      const calendars = await Promise.all(
+        timeGridIds.map((id) => timeGridApi.getTimeGridCalendar(id, semesterIdNum))
+      );
+
+      const mergedColumns = mergeCalendarColumns(calendars);
+      if (!mergedColumns.length) {
+        const primary = calendars[0]!;
+        if (seq !== scheduleLoadSeqRef.current) {
+          return;
+        }
+        setWeekData(null);
+        setSemesterGridState({
+          calendar: {
+            timeGridId: primary.timeGridId,
+            timeGridName: primary.timeGridName,
+            semesterId: primary.semesterId,
+            semesterName: primary.semesterName,
+            effectiveRules: primary.effectiveRules,
+            columns: mergedColumns,
+            message: primary.message ?? "",
+          },
+          meetings: [],
+        });
         return;
       }
 
-      const mappedCols = mapTimeGridCalendarToGridColumns(cols);
+      const mappedCols = mapTimeGridCalendarToGridColumns(mergedColumns);
       const first = mappedCols[0]!.date;
       const last = mappedCols[mappedCols.length - 1]!.date;
       const dateFromUtc = new Date(first.getFullYear(), first.getMonth(), first.getDate(), 0, 0, 0, 0);
       const dateToUtc = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1, 0, 0, 0, 0);
 
-      const f = buildWeekQueryFilters();
       const rangeData = await scheduleApi.getRangeMeetings({
         semesterId: semesterIdNum,
         dateFromUtc: toLocalDateTimeString(dateFromUtc),
         dateToUtc: toLocalDateTimeString(dateToUtc),
-        courseIds: f.courseIds.length ? f.courseIds : undefined,
-        courseGroupIds: f.courseGroupIds.length ? f.courseGroupIds : undefined,
-        lecturerIds: f.lecturerIds.length ? f.lecturerIds : undefined,
-        roomIds: f.roomIds.length ? f.roomIds : undefined,
-        statuses: f.statuses.length ? f.statuses : undefined,
-        timeGridId,
       });
 
-      setSemesterGridState({ calendar, meetings: rangeData.meetings });
+      if (seq !== scheduleLoadSeqRef.current) {
+        return;
+      }
+
+      const mergedMeetings = dedupeMeetingsById(rangeData.meetings);
+
+      const calendarMerged = buildSyntheticMergedCalendarPayload(calendars, mergedColumns);
+
+      setWeekData(null);
+      setSemesterGridState({ calendar: { ...calendarMerged }, meetings: mergedMeetings });
     } catch {
+      if (seq !== scheduleLoadSeqRef.current) {
+        return;
+      }
       setErrorMessage("Nie udalo sie pobrac widoku siatki semestralnej.");
       setSemesterGridState(null);
     } finally {
       setIsLoading(false);
     }
-  }, [
-    buildWeekQueryFilters,
-    clearMessages,
-    filterTimeGridIds,
-    hasSemester,
-    mode,
-    semesterIdNum,
-  ]);
+  }, [clearMessages, filterTimeGridIds, hasSemester, semesterIdNum]);
 
   const refreshMainSchedule = useCallback(async () => {
     if (!hasSemester || !isMainScheduleMode(mode)) {
       return;
     }
 
-    if (mode === "grid" && filterTimeGridIds.length === 1) {
+    if (filterTimeGridIds.length >= 1) {
       await loadSemesterGrid();
     } else {
-      await loadWeek();
+      await loadViewRange();
     }
-  }, [filterTimeGridIds, hasSemester, loadSemesterGrid, loadWeek, mode]);
+  }, [filterTimeGridIds, hasSemester, loadSemesterGrid, loadViewRange, mode]);
 
   const loadCourseMeetings = useCallback(async () => {
     if (!selectedCourseId) {
@@ -560,26 +740,36 @@ export function useSchedulePage() {
     void loadCourseList();
   }, [hasSemester, loadCourseList]);
 
-  // Reaktywne ladowanie tygodnia - tryb glowny bez jednej siatki w widoku Siatka oraz tryb Lista.
+  // Reaktywne ladowanie tygodnia - tylko bez wybranej siatki (zarowno Siatka, jak i Lista wtedy widok tygodnia).
   useEffect(() => {
     if (!isMainScheduleMode(mode) || !hasSemester || editMode) {
       return;
     }
 
-    if (mode === "grid" && filterTimeGridIds.length === 1) {
+    if (filterTimeGridIds.length >= 1) {
       return;
     }
 
-    void loadWeek();
-  }, [editMode, filterTimeGridIds.length, hasSemester, loadWeek, mode, weekStart]);
+    if (skipNextMainScheduleAutoLoadRef.current) {
+      skipNextMainScheduleAutoLoadRef.current = false;
+      return;
+    }
 
-  // Widok siatki semestralnej przy dokladnie jednej wybranej siatce czasowej.
+    void loadViewRange();
+  }, [editMode, filterTimeGridIds.length, hasSemester, loadViewRange, mode, viewRange.from, viewRange.to]);
+
+  // Widok semestralnej siatki dla Siatki i Listy — ta sama lista spotkan co w scalonym kalendarzu.
   useEffect(() => {
     if (!isMainScheduleMode(mode) || !hasSemester || editMode) {
       return;
     }
 
-    if (mode !== "grid" || filterTimeGridIds.length !== 1) {
+    if (filterTimeGridIds.length < 1) {
+      return;
+    }
+
+    if (skipNextMainScheduleAutoLoadRef.current) {
+      skipNextMainScheduleAutoLoadRef.current = false;
       return;
     }
 
@@ -672,7 +862,7 @@ export function useSchedulePage() {
   );
 
   const gridRangeMode: ScheduleGridRangeMode = useMemo(() => {
-    if (mode === "grid" && filterTimeGridIds.length === 1) {
+    if (filterTimeGridIds.length >= 1 && isMainScheduleMode(mode)) {
       return "TimeGridSemester";
     }
     return "Week";
@@ -685,8 +875,8 @@ export function useSchedulePage() {
     if (gridRangeMode === "TimeGridSemester") {
       return [];
     }
-    return buildWeekGridColumns(weekStart);
-  }, [gridRangeMode, semesterGridState, weekStart]);
+    return buildDateRangeGridColumns(viewRange.from, viewRange.to);
+  }, [gridRangeMode, semesterGridState, viewRange.from, viewRange.to]);
 
   const semesterGridSummary = useMemo(() => {
     if (gridRangeMode !== "TimeGridSemester" || !semesterGridState) {
@@ -738,15 +928,38 @@ export function useSchedulePage() {
     (rows: ScheduleDraftRow[]) => {
       const courseIdSet = new Set(filterCourseIds.map(Number).filter(Number.isFinite));
       const courseGroupIdSet = new Set(filterCourseGroupIds.map(Number).filter(Number.isFinite));
+      const studentGroupIdSet = new Set(filterStudentGroupIds.map(Number).filter(Number.isFinite));
+      const studentProfileIdSet = new Set(filterStudentProfileIds.map(Number).filter(Number.isFinite));
       const courseIdsFromGroups = new Set(
         courseGroups
           .filter((group) => courseGroupIdSet.has(group.id))
           .map((group) => group.courseId)
       );
+      const courseIdsFromStudentGroups = new Set(
+        courseGroups
+          .filter((group) =>
+            group.studentGroupIds.some((studentGroupId) => studentGroupIdSet.has(studentGroupId))
+          )
+          .map((group) => group.courseId)
+      );
+      const courseIdsFromStudents = new Set(
+        courseGroups
+          .filter((group) =>
+            group.studentProfileIds.some((studentProfileId) =>
+              studentProfileIdSet.has(studentProfileId)
+            )
+          )
+          .map((group) => group.courseId)
+      );
       const lecturerIdSet = new Set(filterLecturerIds.map(Number).filter(Number.isFinite));
       const roomIdSet = new Set(filterRoomIds.map(Number).filter(Number.isFinite));
       const statusSet = new Set(filterStatuses.map(Number).filter(Number.isFinite));
-      const timeGridIdSet = new Set(filterTimeGridIds.map(Number).filter(Number.isFinite));
+      const selectedTimeGridIds = filterTimeGridIds.map(Number).filter(Number.isFinite);
+      const timeGridIdSet = new Set(
+        gridRangeMode === "TimeGridSemester"
+          ? expandTimeGridIdsWithDescendants(selectedTimeGridIds, timeGrids)
+          : selectedTimeGridIds
+      );
       const deliveryModeId = filterDeliveryModeId ? Number(filterDeliveryModeId) : null;
 
       return rows.filter((row) => {
@@ -755,6 +968,14 @@ export function useSchedulePage() {
         }
 
         if (courseIdsFromGroups.size > 0 && !courseIdsFromGroups.has(row.courseId)) {
+          return false;
+        }
+
+        if (studentGroupIdSet.size > 0 && !courseIdsFromStudentGroups.has(row.courseId)) {
+          return false;
+        }
+
+        if (studentProfileIdSet.size > 0 && !courseIdsFromStudents.has(row.courseId)) {
           return false;
         }
 
@@ -770,11 +991,27 @@ export function useSchedulePage() {
           return false;
         }
 
-        if (
-          timeGridIdSet.size > 0 &&
-          (row.timeGridId === null || !timeGridIdSet.has(row.timeGridId))
-        ) {
-          return false;
+        // Tydzień: API przycina po timeGridIds — filtrowanie musi pozostac scisle.
+        if (timeGridIdSet.size > 0 && gridRangeMode === "Week") {
+          const rowGridId =
+            row.timeGridId !== null && row.timeGridId !== undefined
+              ? Number(row.timeGridId)
+              : NaN;
+          if (!Number.isFinite(rowGridId) || !timeGridIdSet.has(rowGridId)) {
+            return false;
+          }
+        }
+
+        // Siatka semestralna: backend zwraca szerszy zakres bez filtru timeGridIds;
+        // puste TimeGridId przepuszczamy, zeby pojawily sie rekordy jeszcze bez przypisania siatki.
+        if (timeGridIdSet.size > 0 && gridRangeMode !== "Week") {
+          const raw = row.timeGridId;
+          if (raw !== null && raw !== undefined) {
+            const rowGridId = Number(raw);
+            if (!Number.isFinite(rowGridId) || !timeGridIdSet.has(rowGridId)) {
+              return false;
+            }
+          }
         }
 
         if (deliveryModeId !== null && row.deliveryModeId !== deliveryModeId) {
@@ -792,7 +1029,11 @@ export function useSchedulePage() {
       filterLecturerIds,
       filterRoomIds,
       filterStatuses,
+      filterStudentGroupIds,
+      filterStudentProfileIds,
       filterTimeGridIds,
+      gridRangeMode,
+      timeGrids,
     ]
   );
 
@@ -915,7 +1156,7 @@ export function useSchedulePage() {
   // Akcje lokalne na draftRows.
   // Zasada Etapu 2: zadna z tych akcji nie zapisuje do bazy.
   // Mutuja wylacznie stan komponentu (draftRows / deletedIds / validation).
-  // Wyjatek: akcje korzystajace z generatora (addNewRow, applyDeliveryToRow,
+  // Wyjatek: akcje korzystajace z generatora (applyDeliveryToRow,
   // suggestDeliveryForDraftRow, generateCoursePreview) wolaja read-only endpoint
   // /schedule/courses/{id}/generate-preview, ktory zwraca propozycje
   // i nie zapisuje danych do bazy.
@@ -1080,145 +1321,6 @@ export function useSchedulePage() {
     [clearMessages, deliveryModes, draftRows, lecturers, rooms, semesterIdNum, timeGrids]
   );
 
-  const addNewRow = useCallback(async (): Promise<string | null> => {
-    if (!hasSemester) {
-      return null;
-    }
-
-    const course =
-      isCoursesScheduleMode(mode) && selectedCourseId
-        ? courseList.find((c) => c.id === selectedCourseId)
-        : courseList[0];
-
-    if (!course) {
-      setErrorMessage("Brak kursu w semestrze. Dodaj kurs lub wybierz inny semestr.");
-      return null;
-    }
-
-    if (isCoursesScheduleMode(mode) && selectedCourseId) {
-      setIsLoading(true);
-      clearMessages();
-      try {
-        const currentMeetings = getCurrentCoursePlanRows(draftRows, selectedCourseId);
-        let result = await scheduleApi.generateCoursePreview(
-          selectedCourseId,
-          semesterIdNum,
-          false,
-          currentMeetings
-        );
-        const capacityConflict = result.blockingConflicts.find(
-          (conflict) => conflict.kind === "GeneratorRoomCapacity"
-        );
-
-        if (capacityConflict) {
-          setIsLoading(false);
-          const shouldContinue = window.confirm(capacityConflict.message);
-          if (!shouldContinue) {
-            setValidation({
-              canSave: false,
-              blockingConflicts: result.blockingConflicts,
-              warnings: result.warnings,
-            });
-            setErrorMessage("Dodawanie spotkania anulowane.");
-            return null;
-          }
-
-          setIsLoading(true);
-          result = await scheduleApi.generateCoursePreview(
-            selectedCourseId,
-            semesterIdNum,
-            true,
-            currentMeetings
-          );
-          setAllowRoomCapacityOverride(true);
-        }
-
-        setValidation({
-          canSave: result.blockingConflicts.length === 0,
-          blockingConflicts: result.blockingConflicts,
-          warnings: result.warnings,
-        });
-
-        const proposal = result.meetings[0];
-        if (!proposal) {
-          setErrorMessage(
-            result.blockingConflicts.length > 0
-              ? "Generator nie znalazl propozycji spotkania. Sprawdz konflikty ponizej."
-              : "Generator nie wykryl brakujacego spotkania dla tego kursu."
-          );
-          return null;
-        }
-
-        const proposedKey = `generated-single-${tempKeyRef.current++}`;
-        setDraftRows((rows) => [...rows, generatedMeetingToDraftRow(proposal, proposedKey)]);
-        setSuccessMessage("Dodano kolejna propozycje generatora. Mozesz zmienic forme realizacji w szczegolach spotkania.");
-        return proposedKey;
-      } catch {
-        setErrorMessage("Nie udalo sie pobrac propozycji generatora.");
-        return null;
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    const key = `new-${tempKeyRef.current++}`;
-    const defaultDayBase =
-      gridRangeMode === "TimeGridSemester" && scheduleGridColumns.length > 0
-        ? scheduleGridColumns[0]!.date
-        : weekStart;
-    const start = new Date(defaultDayBase);
-    start.setHours(8, 0, 0, 0);
-    const end = new Date(start.getTime() + 135 * 60 * 1000);
-    const defaultRoom = rooms[0]?.id ?? 0;
-    const defaultLecturer = lecturers[0]?.id ?? 0;
-    const defaultDm = deliveryModes[0]?.id ?? 0;
-
-    const row: ScheduleDraftRow = {
-      key,
-      serverId: null,
-      courseId: course.id,
-      courseCode: course.code,
-      courseTitle: course.subjectTitle,
-      courseDeliveryId: 0,
-      courseDeliveryFormName: "",
-      roomId: defaultRoom,
-      roomName: rooms.find((r) => r.id === defaultRoom)?.name ?? "",
-      lecturerId: defaultLecturer,
-      lecturerFullName: lecturers.find((l) => l.id === defaultLecturer)?.fullName ?? "",
-      deliveryModeId: defaultDm,
-      deliveryModeName: deliveryModes.find((d) => d.id === defaultDm)?.name ?? "",
-      timeGridId: null,
-      timeGridName: "",
-      startAt: toLocalDateTimeString(start),
-      endAt: toLocalDateTimeString(end),
-      status: 0,
-      cancellationReason: "",
-      changeReason: "",
-      rescheduledFromMeetingId: null,
-      topic: "",
-      notes: "",
-    };
-
-    setDraftRows((rows) => [...rows, row]);
-    setValidation(null);
-    clearMessages();
-    return key;
-  }, [
-    clearMessages,
-    courseList,
-    deliveryModes,
-    draftRows,
-    gridRangeMode,
-    hasSemester,
-    lecturers,
-    mode,
-    rooms,
-    scheduleGridColumns,
-    selectedCourseId,
-    semesterIdNum,
-    weekStart,
-  ]);
-
   const createNewRowDraft = useCallback(async (): Promise<ScheduleDraftRow | null> => {
     if (!hasSemester) {
       return null;
@@ -1292,7 +1394,7 @@ export function useSchedulePage() {
     const defaultDayBase =
       gridRangeMode === "TimeGridSemester" && scheduleGridColumns.length > 0
         ? scheduleGridColumns[0]!.date
-        : weekStart;
+        : viewRange.from;
     const start = new Date(defaultDayBase);
     start.setHours(8, 0, 0, 0);
     return blankMeetingToDraftRow(
@@ -1316,7 +1418,7 @@ export function useSchedulePage() {
     scheduleGridColumns,
     selectedCourseId,
     semesterIdNum,
-    weekStart,
+    viewRange.from,
   ]);
 
   const commitNewRow = useCallback((row: ScheduleDraftRow) => {
@@ -1420,6 +1522,217 @@ export function useSchedulePage() {
     semesterIdNum,
   ]);
 
+  const buildExportRequest = useCallback((): ScheduleExportRequest | null => {
+    if (!hasSemester || !isMainScheduleMode(mode)) {
+      return null;
+    }
+
+    const rangeFrom =
+      gridRangeMode === "TimeGridSemester" && scheduleGridColumns.length > 0
+        ? scheduleGridColumns[0]!.date
+        : viewRange.from;
+    const rangeTo =
+      gridRangeMode === "TimeGridSemester" && scheduleGridColumns.length > 0
+        ? scheduleGridColumns[scheduleGridColumns.length - 1]!.date
+        : viewRange.to;
+    const dateFromUtc = new Date(
+      rangeFrom.getFullYear(),
+      rangeFrom.getMonth(),
+      rangeFrom.getDate(),
+      0,
+      0,
+      0,
+      0
+    );
+    const dateToUtc = addDaysUtc(rangeTo, 1);
+
+    const filterSummary = [
+      joinSelectedLabels(
+        filterCourseIds,
+        courseList,
+        (course) => course.id,
+        (course) => `${course.code} - ${course.subjectTitle}`
+      )
+        ? `Kurs: ${joinSelectedLabels(
+            filterCourseIds,
+            courseList,
+            (course) => course.id,
+            (course) => `${course.code} - ${course.subjectTitle}`
+          )}`
+        : "",
+      joinSelectedLabels(
+        filterCourseGroupIds,
+        courseGroups,
+        (group) => group.id,
+        (group) => `${group.courseCode} - ${group.name}`
+      )
+        ? `Grupa kursu: ${joinSelectedLabels(
+            filterCourseGroupIds,
+            courseGroups,
+            (group) => group.id,
+            (group) => `${group.courseCode} - ${group.name}`
+          )}`
+        : "",
+      joinSelectedLabels(
+        filterStudentGroupIds,
+        studentGroups,
+        (group) => group.id,
+        (group) => `${group.code} - ${group.name}`
+      )
+        ? `Grupa studentow: ${joinSelectedLabels(
+            filterStudentGroupIds,
+            studentGroups,
+            (group) => group.id,
+            (group) => `${group.code} - ${group.name}`
+          )}`
+        : "",
+      joinSelectedLabels(
+        filterStudentProfileIds,
+        students,
+        (student) => student.id,
+        (student) => `${student.studentNumber} - ${student.fullName}`
+      )
+        ? `Student: ${joinSelectedLabels(
+            filterStudentProfileIds,
+            students,
+            (student) => student.id,
+            (student) => `${student.studentNumber} - ${student.fullName}`
+          )}`
+        : "",
+      joinSelectedLabels(
+        filterLecturerIds,
+        lecturers,
+        (lecturer) => lecturer.id,
+        (lecturer) => lecturer.fullName
+      )
+        ? `Prowadzacy: ${joinSelectedLabels(
+            filterLecturerIds,
+            lecturers,
+            (lecturer) => lecturer.id,
+            (lecturer) => lecturer.fullName
+          )}`
+        : "",
+      joinSelectedLabels(filterRoomIds, rooms, (room) => room.id, (room) => room.name)
+        ? `Sala: ${joinSelectedLabels(filterRoomIds, rooms, (room) => room.id, (room) => room.name)}`
+        : "",
+      joinSelectedLabels(
+        filterTimeGridIds,
+        timeGrids,
+        (grid) => grid.id,
+        (grid) => grid.name
+      )
+        ? `Siatka: ${joinSelectedLabels(
+            filterTimeGridIds,
+            timeGrids,
+            (grid) => grid.id,
+            (grid) => grid.name
+          )}`
+        : "",
+      filterDeliveryModeId
+        ? `Tryb realizacji: ${
+            deliveryModes.find((mode) => String(mode.id) === filterDeliveryModeId)?.name ??
+            filterDeliveryModeId
+          }`
+        : "",
+      filterStatuses.length
+        ? `Status: ${filterStatuses
+            .map((status) =>
+              status === "0"
+                ? "Zaplanowane"
+                : status === "1"
+                ? "Odwolane"
+                : status === "2"
+                ? "Zakonczone"
+                : status === "3"
+                ? "Przelozone"
+                : status
+            )
+            .join(", ")}`
+        : "",
+    ].filter(Boolean);
+
+    return {
+      semesterId: semesterIdNum,
+      semesterName: semesters.find((semester) => String(semester.id) === semesterId)?.name ?? "",
+      dateFromUtc: toLocalDateTimeString(dateFromUtc),
+      dateToUtc: toLocalDateTimeString(dateToUtc),
+      gridRangeMode,
+      viewMode: mode,
+      courseIds: toNumberList(filterCourseIds),
+      courseGroupIds: toNumberList(filterCourseGroupIds),
+      studentGroupIds: toNumberList(filterStudentGroupIds),
+      studentProfileIds: toNumberList(filterStudentProfileIds),
+      lecturerIds: toNumberList(filterLecturerIds),
+      roomIds: toNumberList(filterRoomIds),
+      statuses: toNumberList(filterStatuses),
+      timeGridIds: toNumberList(filterTimeGridIds),
+      deliveryModeId: filterDeliveryModeId ? Number(filterDeliveryModeId) : null,
+      filterSummary,
+    };
+  }, [
+    courseGroups,
+    courseList,
+    deliveryModes,
+    filterCourseGroupIds,
+    filterCourseIds,
+    filterDeliveryModeId,
+    filterLecturerIds,
+    filterRoomIds,
+    filterStatuses,
+    filterStudentGroupIds,
+    filterStudentProfileIds,
+    filterTimeGridIds,
+    gridRangeMode,
+    hasSemester,
+    lecturers,
+    mode,
+    rooms,
+    scheduleGridColumns,
+    semesterId,
+    semesterIdNum,
+    semesters,
+    studentGroups,
+    students,
+    timeGrids,
+    viewRange.from,
+    viewRange.to,
+  ]);
+
+  const exportSchedule = useCallback(
+    async (format: "pdf" | "ical") => {
+      const request = buildExportRequest();
+      if (!request) {
+        setErrorMessage("Eksport jest dostepny w trybie Siatka lub Lista po wybraniu semestru.");
+        return;
+      }
+
+      if (editMode) {
+        setErrorMessage("Zapisz albo anuluj edycje przed eksportem harmonogramu.");
+        return;
+      }
+
+      setIsExporting(true);
+      clearMessages();
+      try {
+        const file =
+          format === "pdf"
+            ? await scheduleApi.exportPdf(request)
+            : await scheduleApi.exportICal(request);
+        downloadBlob(file.blob, file.fileName);
+        setSuccessMessage(format === "pdf" ? "Wygenerowano plik PDF." : "Wygenerowano plik iCal.");
+      } catch {
+        setErrorMessage("Nie udalo sie wygenerowac eksportu harmonogramu.");
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [buildExportRequest, clearMessages, editMode]
+  );
+
+  const exportSchedulePdf = useCallback(() => exportSchedule("pdf"), [exportSchedule]);
+
+  const exportScheduleICal = useCallback(() => exportSchedule("ical"), [exportSchedule]);
+
   // ============================================================
   // Tylko handlePreview i handleSave rozmawiaja z API w sposob
   // bezposrednio zwiazany z zapisem. handlePreview wola read-only
@@ -1485,12 +1798,13 @@ export function useSchedulePage() {
     setValidation(null);
     try {
       const result = await scheduleApi.save(req);
-      discardEdit();
       if (isMainScheduleMode(mode)) {
         await refreshMainSchedule();
+        skipNextMainScheduleAutoLoadRef.current = true;
       } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
         await loadCourseMeetings();
       }
+      discardEdit();
       setValidation(result);
       setSuccessMessage(
         result.warnings.length > 0
@@ -1519,17 +1833,31 @@ export function useSchedulePage() {
     selectedCourseId,
   ]);
 
-  const goPrevWeek = useCallback(() => {
-    setWeekStart((d) => addDaysUtc(d, -7));
+  const shiftViewRangeByLength = useCallback((direction: -1 | 1) => {
+    setViewRangeState((current) => {
+      const dayCount =
+        Math.floor((current.to.getTime() - current.from.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+      return shiftViewRange(current.from, current.to, direction * dayCount);
+    });
   }, []);
 
-  const goNextWeek = useCallback(() => {
-    setWeekStart((d) => addDaysUtc(d, 7));
-  }, []);
+  const goPrevRange = useCallback(() => {
+    shiftViewRangeByLength(-1);
+  }, [shiftViewRangeByLength]);
 
-  const goThisWeek = useCallback(() => {
-    setWeekStart(startOfLocalWeekMonday());
-  }, []);
+  const goNextRange = useCallback(() => {
+    shiftViewRangeByLength(1);
+  }, [shiftViewRangeByLength]);
+
+  const goCurrentWeek = useCallback(() => {
+    const sem = semesters.find((s) => String(s.id) === semesterId);
+    if (sem) {
+      setViewRangeState(getDefaultViewRangeForSemester(sem));
+      return;
+    }
+    const from = startOfLocalWeekMonday();
+    setViewRangeState(normalizeViewRange(from, addDaysUtc(from, 6)));
+  }, [semesterId, semesters]);
 
   const applyCourseSelectionToRow = useCallback(
     (rowKey: string, courseId: number, courseCode: string, courseTitle: string) => {
@@ -1760,12 +2088,15 @@ export function useSchedulePage() {
     setMode,
     semesterId,
     setSemesterId,
-    weekStart,
-    setWeekStart,
+    viewRangeFrom: viewRange.from,
+    viewRangeTo: viewRange.to,
+    setViewRange,
     selectedCourseId,
     semesters,
     courseList,
     courseGroups,
+    studentGroups,
+    students,
     rooms,
     lecturers,
     deliveryModes,
@@ -1778,12 +2109,17 @@ export function useSchedulePage() {
     courseDeliveryOptions,
     isLoading,
     isCourseListLoading,
+    isExporting,
     errorMessage,
     successMessage,
     filterCourseIds,
     setFilterCourseIds,
     filterCourseGroupIds,
     setFilterCourseGroupIds,
+    filterStudentGroupIds,
+    setFilterStudentGroupIds,
+    filterStudentProfileIds,
+    setFilterStudentProfileIds,
     filterLecturerIds,
     setFilterLecturerIds,
     filterRoomIds,
@@ -1812,7 +2148,7 @@ export function useSchedulePage() {
     missingDeliveryHours,
     hasSemester,
     selectCourseForDetail,
-    loadWeek,
+    loadViewRange,
     loadCourseList,
     loadCourseMeetings,
     loadReferenceData,
@@ -1822,15 +2158,16 @@ export function useSchedulePage() {
     moveRow,
     removeRow,
     rescheduleRowWithSuccessor,
-    addNewRow,
     createNewRowDraft,
     commitNewRow,
     generateCoursePreview,
     handlePreview,
     handleSave,
-    goPrevWeek,
-    goNextWeek,
-    goThisWeek,
+    exportSchedulePdf,
+    exportScheduleICal,
+    goPrevRange,
+    goNextRange,
+    goCurrentWeek,
     clearMessages,
     applyRowMetaFromLists,
     applyCourseSelectionToRow,

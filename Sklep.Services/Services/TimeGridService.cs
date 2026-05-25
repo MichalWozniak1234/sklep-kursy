@@ -14,9 +14,9 @@ public class TimeGridService : ITimeGridService
         _timeGridRepository = timeGridRepository;
     }
 
-    public async Task<IList<TimeGridDto>> GetAllTimeGrids()
+    public async Task<IList<TimeGridDto>> GetAllTimeGrids(int? semesterId)
     {
-        return await _timeGridRepository.GetAllAsync();
+        return await _timeGridRepository.GetAllAsync(semesterId);
     }
 
     public async Task<TimeGridDto?> GetTimeGrid(int id)

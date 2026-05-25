@@ -1,6 +1,12 @@
 export interface TimeGrid {
   id: number;
+  semesterId: number | null;
+  semesterName: string;
+  parentTimeGridId: number | null;
+  parentTimeGridName: string;
   name: string;
+  scopeType: string;
+  description: string;
   weekType: string;
   allowedDays: string;
   preferredStartTime: string;
@@ -63,12 +69,23 @@ export interface CreateTimeGridSemesterRangeRequest {
   isActive: boolean;
 }
 
+export interface CreateTimeGridInitialRangeRequest {
+  startDate: string;
+  endDate: string;
+  childTimeGridName?: string | null;
+  isActive: boolean;
+}
+
 export interface UpdateTimeGridSemesterRangeRequest extends CreateTimeGridSemesterRangeRequest {
   id: number;
 }
 
 export interface CreateTimeGridRequest {
+  semesterId: number;
+  parentTimeGridId?: number | null;
   name: string;
+  scopeType: string;
+  description?: string | null;
   weekType: string;
   allowedDays: string;
   preferredStartTime: string;
@@ -78,6 +95,7 @@ export interface CreateTimeGridRequest {
   audienceGroup: string;
   priority: number;
   isActive: boolean;
+  ranges?: CreateTimeGridInitialRangeRequest[];
 }
 
 export interface UpdateTimeGridRequest extends CreateTimeGridRequest {
@@ -86,7 +104,10 @@ export interface UpdateTimeGridRequest extends CreateTimeGridRequest {
 
 export interface TimeGridFormState {
   id: number | null;
+  parentTimeGridId: string;
   name: string;
+  scopeType: string;
+  description: string;
   weekType: string;
   allowedDays: string[];
   preferredStartTime: string;

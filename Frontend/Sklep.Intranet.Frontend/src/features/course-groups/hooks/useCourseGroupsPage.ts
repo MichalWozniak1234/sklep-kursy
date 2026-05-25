@@ -297,6 +297,10 @@ export function useCourseGroupsPage() {
     courseCode: group.courseCode,
     courseTitle: group.courseTitle,
     name: group.name,
+    studentGroupIds: group.studentGroups.map((studentGroup) => studentGroup.studentGroupId),
+    studentProfileIds: group.members
+      .filter((member) => member.isActive && member.studentProfileId !== null)
+      .map((member) => member.studentProfileId!),
     studentGroupCount: group.studentGroups.length,
     memberCount: group.members.length,
     activeMemberCount: group.members.filter((member) => member.isActive).length,

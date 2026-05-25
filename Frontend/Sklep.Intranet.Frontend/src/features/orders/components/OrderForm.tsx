@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
@@ -381,7 +380,6 @@ export default function OrderForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
 
       {isBuyerModalOpen ? (
         <OrderBuyerPickerModal

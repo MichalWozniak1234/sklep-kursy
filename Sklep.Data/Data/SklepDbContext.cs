@@ -255,9 +255,16 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasMaxLength(128);
 
         modelBuilder.Entity<TimeGrid>()
-            .HasIndex(grid => grid.Name)
+            .HasIndex(grid => new
+            {
+                grid.SemesterId,
+                grid.Name
+            })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<TimeGrid>()
+            .HasIndex(grid => grid.SemesterId);
 
         modelBuilder.Entity<TimeGrid>()
             .HasIndex(grid => grid.ParentTimeGridId);
@@ -651,6 +658,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(grid => grid.ParentTimeGrid)
             .WithMany(grid => grid.ChildTimeGrids)
             .HasForeignKey(grid => grid.ParentTimeGridId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TimeGrid>()
+            .HasOne(grid => grid.Semester)
+            .WithMany()
+            .HasForeignKey(grid => grid.SemesterId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<TimeGridSemesterRange>()

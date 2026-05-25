@@ -1,6 +1,5 @@
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import type {
   EditableScheduleHolidayField,
@@ -72,7 +71,6 @@ export default function ScheduleHolidayForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

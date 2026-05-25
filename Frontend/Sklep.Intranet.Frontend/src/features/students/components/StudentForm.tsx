@@ -1,6 +1,5 @@
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import TextArea from "@/components/ui/TextArea";
@@ -228,7 +227,6 @@ export default function StudentForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

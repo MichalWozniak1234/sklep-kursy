@@ -2,6 +2,8 @@ import { apiClient } from "@/api/axios";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import type {
   ScheduleCourseListItemDto,
+  ScheduleExportFile,
+  ScheduleExportRequest,
   ScheduleGenerateCoursePreviewRequest,
   ScheduleGeneratePreviewResponseDto,
   ScheduleMeetingSaveItemDto,
@@ -23,12 +25,28 @@ function appendIntArray(params: URLSearchParams, key: string, values: number[] |
   }
 }
 
+function getFileNameFromContentDisposition(value: unknown, fallback: string): string {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const utfMatch = /filename\*=UTF-8''([^;]+)/i.exec(value);
+  if (utfMatch?.[1]) {
+    return decodeURIComponent(utfMatch[1]);
+  }
+
+  const match = /filename="?([^";]+)"?/i.exec(value);
+  return match?.[1] ?? fallback;
+}
+
 export const scheduleApi = {
   async getWeekMeetings(args: {
     semesterId: number;
     weekStartUtc: Date | string;
     courseIds?: number[];
     courseGroupIds?: number[];
+    studentGroupIds?: number[];
+    studentProfileIds?: number[];
     lecturerIds?: number[];
     roomIds?: number[];
     statuses?: number[];
@@ -41,6 +59,8 @@ export const scheduleApi = {
     params.set("weekStartUtc", weekStart);
     appendIntArray(params, "courseIds", args.courseIds);
     appendIntArray(params, "courseGroupIds", args.courseGroupIds);
+    appendIntArray(params, "studentGroupIds", args.studentGroupIds);
+    appendIntArray(params, "studentProfileIds", args.studentProfileIds);
     appendIntArray(params, "lecturerIds", args.lecturerIds);
     appendIntArray(params, "roomIds", args.roomIds);
     appendIntArray(params, "statuses", args.statuses);
@@ -58,6 +78,8 @@ export const scheduleApi = {
     dateToUtc: Date | string;
     courseIds?: number[];
     courseGroupIds?: number[];
+    studentGroupIds?: number[];
+    studentProfileIds?: number[];
     lecturerIds?: number[];
     roomIds?: number[];
     statuses?: number[];
@@ -74,6 +96,8 @@ export const scheduleApi = {
     params.set("dateToUtc", dateTo);
     appendIntArray(params, "courseIds", args.courseIds);
     appendIntArray(params, "courseGroupIds", args.courseGroupIds);
+    appendIntArray(params, "studentGroupIds", args.studentGroupIds);
+    appendIntArray(params, "studentProfileIds", args.studentProfileIds);
     appendIntArray(params, "lecturerIds", args.lecturerIds);
     appendIntArray(params, "roomIds", args.roomIds);
     appendIntArray(params, "statuses", args.statuses);
@@ -143,5 +167,31 @@ export const scheduleApi = {
   async save(request: ScheduleSaveRequest): Promise<ScheduleValidationResultDto> {
     const response = await apiClient.post<ScheduleValidationResultDto>("/schedule/save", request);
     return response.data;
+  },
+
+  async exportPdf(request: ScheduleExportRequest): Promise<ScheduleExportFile> {
+    const response = await apiClient.post<Blob>("/schedule/export/pdf", request, {
+      responseType: "blob",
+    });
+    return {
+      blob: response.data,
+      fileName: getFileNameFromContentDisposition(
+        response.headers["content-disposition"],
+        "harmonogram.pdf"
+      ),
+    };
+  },
+
+  async exportICal(request: ScheduleExportRequest): Promise<ScheduleExportFile> {
+    const response = await apiClient.post<Blob>("/schedule/export/ical", request, {
+      responseType: "blob",
+    });
+    return {
+      blob: response.data,
+      fileName: getFileNameFromContentDisposition(
+        response.headers["content-disposition"],
+        "harmonogram.ics"
+      ),
+    };
   },
 };
