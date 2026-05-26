@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import cloudaLogo from "@/assets/images/CloudaLogo2.svg";
 import SearchInput from "@/components/ui/SearchInput";
+import { getPortalZoneBrand } from "@/features/auth/utils/portalZone";
 
 export interface NavItem {
   key: string;
@@ -15,8 +16,17 @@ export interface CategoryNavItem {
   icon: string;
 }
 
+interface AccountInfo {
+  displayName: string;
+  email: string;
+  roles: string[];
+  hasBuyerProfile?: boolean;
+  hasStudentProfile?: boolean;
+}
+
 interface AppShellProps {
   children: ReactNode;
+  account?: AccountInfo | null;
   activeSidebarKey: string;
   navItems: NavItem[];
   categoryItems: CategoryNavItem[];
@@ -26,10 +36,13 @@ interface AppShellProps {
   onSearchChange: (value: string) => void;
   onCategorySelect: (key: string) => void;
   onNavItemClick: (key: string) => void;
+  onLogout?: () => void;
+  showCategoryFilters?: boolean;
 }
 
 export default function AppShell({
   children,
+  account = null,
   activeSidebarKey,
   navItems,
   categoryItems,
@@ -39,8 +52,12 @@ export default function AppShell({
   onSearchChange,
   onCategorySelect,
   onNavItemClick,
+  onLogout,
+  showCategoryFilters = true,
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 960px)");
@@ -60,7 +77,29 @@ export default function AppShell({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isAccountMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isAccountMenuOpen]);
+
   const closeSidebar = () => setIsSidebarOpen(false);
+  const roleLabel = account?.roles.length ? account.roles.join(", ") : "Konto użytkownika";
+  const zoneBrand = getPortalZoneBrand(account?.roles);
+  const showBuyerProfileLink = Boolean(account?.roles.includes("Customer"));
+  const showStudentProfileLink = Boolean(account?.hasStudentProfile);
 
   return (
     <div className="app-shell">
@@ -70,13 +109,17 @@ export default function AppShell({
       />
 
       <aside className={`app-sidebar ${isSidebarOpen ? "is-open" : ""}`}>
-        <a className="app-brand-link" href="#home" aria-label="Przejdź do strony głównej">
+        <a
+          className="app-brand-link"
+          href="#home"
+          aria-label={`Przejdź do strony głównej — ${zoneBrand.line1} ${zoneBrand.line2}`}
+        >
           <div className="app-brand">
             <img className="app-brand-mark" src={cloudaLogo} alt="CloudA" />
             <div className="app-brand-separator" aria-hidden="true" />
             <div className="app-brand-meta">
-              <span className="app-brand-subtitle-line">Kursy</span>
-              <span className="app-brand-subtitle-line">Otwarte</span>
+              <span className="app-brand-subtitle-line">{zoneBrand.line1}</span>
+              <span className="app-brand-subtitle-line">{zoneBrand.line2}</span>
             </div>
           </div>
         </a>
@@ -98,23 +141,27 @@ export default function AppShell({
             </a>
           ))}
 
-          <div className="app-nav-divider" />
+          {showCategoryFilters ? (
+            <>
+              <div className="app-nav-divider" />
 
-          <div className="app-nav-section-label">Popularne kategorie</div>
-          {categoryItems.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              className={`app-nav-category-link ${activeSidebarKey === cat.key ? "is-active" : ""}`}
-              onClick={() => {
-                onCategorySelect(cat.key);
-                closeSidebar();
-              }}
-            >
-              <i className={`bi ${cat.icon}`} aria-hidden="true" />
-              {cat.label}
-            </button>
-          ))}
+              <div className="app-nav-section-label">Popularne kategorie</div>
+              {categoryItems.map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  className={`app-nav-category-link ${activeSidebarKey === cat.key ? "is-active" : ""}`}
+                  onClick={() => {
+                    onCategorySelect(cat.key);
+                    closeSidebar();
+                  }}
+                >
+                  <i className={`bi ${cat.icon}`} aria-hidden="true" />
+                  {cat.label}
+                </button>
+              ))}
+            </>
+          ) : null}
         </nav>
 
         <div className="app-sidebar-footer">
@@ -153,14 +200,88 @@ export default function AppShell({
 
             <div className="topbar-divider" aria-hidden="true" />
 
-            <a
-              className="topbar-icon-btn"
-              href="#login"
-              aria-label="Moje konto"
-              title="Moje konto"
-            >
-              <i className="bi bi-person-circle" aria-hidden="true" />
-            </a>
+            <div className="account-menu-wrapper" ref={accountMenuRef}>
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                aria-expanded={isAccountMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Moje konto"
+                title="Moje konto"
+                onClick={() => setIsAccountMenuOpen((isOpen) => !isOpen)}
+              >
+                <i className="bi bi-person-circle" aria-hidden="true" />
+              </button>
+
+              {isAccountMenuOpen && (
+                <div className="account-menu" role="menu">
+                  {account ? (
+                    <>
+                      <div className="account-menu-header">
+                        <strong>{account.displayName || account.email}</strong>
+                        <span>{roleLabel}</span>
+                        <small>{account.email}</small>
+                      </div>
+                      {showBuyerProfileLink ? (
+                        <a
+                          className="account-menu-item"
+                          href="#buyer-profile"
+                          role="menuitem"
+                          onClick={() => setIsAccountMenuOpen(false)}
+                        >
+                          <i className="bi bi-person-lines-fill" aria-hidden="true" />
+                          Mój profil kupującego
+                        </a>
+                      ) : null}
+                      {showStudentProfileLink ? (
+                        <a
+                          className="account-menu-item"
+                          href="#student-profile"
+                          role="menuitem"
+                          onClick={() => setIsAccountMenuOpen(false)}
+                        >
+                          <i className="bi bi-mortarboard" aria-hidden="true" />
+                          Mój profil studencki
+                        </a>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="account-menu-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsAccountMenuOpen(false);
+                          onLogout?.();
+                        }}
+                      >
+                        <i className="bi bi-box-arrow-right" aria-hidden="true" />
+                        Wyloguj się
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <a
+                        className="account-menu-item"
+                        href="#login"
+                        role="menuitem"
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        <i className="bi bi-box-arrow-in-right" aria-hidden="true" />
+                        Zaloguj się
+                      </a>
+                      <a
+                        className="account-menu-item"
+                        href="#register"
+                        role="menuitem"
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        <i className="bi bi-person-plus" aria-hidden="true" />
+                        Rejestracja
+                      </a>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

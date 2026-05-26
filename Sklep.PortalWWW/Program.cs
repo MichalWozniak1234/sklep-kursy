@@ -1,8 +1,15 @@
 using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Sklep.Data.Data;
+using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 
 namespace Sklep.PortalWWW
@@ -13,6 +20,7 @@ namespace Sklep.PortalWWW
         {
             var app = BuildApplication(args);
             ApplyAutomaticMigrations(app);
+            InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
             app.Run();
@@ -32,12 +40,81 @@ namespace Sklep.PortalWWW
                 options.SupportedUICultures = supportedCultures;
             });
             builder.Services.AddOpenApi();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "Sklep.PortalWWW",
+                    Version = "v1"
+                });
+
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Wklej sam token JWT bez prefiksu Bearer."
+                });
+
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecuritySchemeReference("Bearer", document, null),
+                        []
+                    }
+                });
+            });
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("SklepDBContext")
                         ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+            builder.Services.AddIdentityCore<User>(options =>
+                {
+                    options.User.RequireUniqueEmail = true;
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+                })
+                .AddRoles<Role>()
+                .AddEntityFrameworkStores<SklepDbContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders();
+
+            var jwtSection = builder.Configuration.GetSection("Jwt");
+            var jwtKey = GetRequiredConfigurationValue(jwtSection, "Key", "Jwt:Key");
+            var jwtIssuer = GetRequiredConfigurationValue(jwtSection, "Issuer", "Jwt:Issuer");
+            var jwtAudience = GetRequiredConfigurationValue(jwtSection, "Audience", "Jwt:Audience");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtIssuer,
+                        ValidAudience = jwtAudience,
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                        ClockSkew = TimeSpan.FromMinutes(1)
+                    };
+                });
+
+            builder.Services.AddAuthorization();
 
             builder.Services.AddCors(options =>
             {
@@ -50,6 +127,7 @@ namespace Sklep.PortalWWW
                 });
             });
 
+            builder.Services.AddDataProtection();
             DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
             return builder.Build();
@@ -57,6 +135,14 @@ namespace Sklep.PortalWWW
 
         private static void ApplyAutomaticMigrations(WebApplication app)
         {
+            if (string.Equals(
+                    Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"),
+                    "false",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             using var scope = app.Services.CreateScope();
             var services = scope.ServiceProvider;
 
@@ -72,6 +158,24 @@ namespace Sklep.PortalWWW
             }
         }
 
+        private static async Task InitializeIdentityData(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+
+            try
+            {
+                var userManager = services.GetRequiredService<UserManager<User>>();
+                var roleManager = services.GetRequiredService<RoleManager<Role>>();
+                await IdentitySeedData.InitializeAsync(userManager, roleManager);
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas inicjalizacji rol i uzytkownikow Identity.");
+            }
+        }
+
         private static void ConfigureEnvironment(WebApplication app)
         {
             if (!app.Environment.IsDevelopment())
@@ -82,6 +186,12 @@ namespace Sklep.PortalWWW
             else
             {
                 app.MapOpenApi();
+                app.UseSwagger();
+
+                app.UseSwaggerUI(options =>
+                {
+                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Sklep.PortalWWW v1");
+                });
             }
         }
 
@@ -91,7 +201,7 @@ namespace Sklep.PortalWWW
 
             var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
-            if (!runningInContainer)
+            if (!runningInContainer && !app.Environment.IsDevelopment())
             {
                 app.UseHttpsRedirection();
             }
@@ -99,6 +209,7 @@ namespace Sklep.PortalWWW
             UseCourseImageStaticFiles(app);
 
             app.UseCors("ReactFrontend");
+            app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
         }
@@ -114,6 +225,20 @@ namespace Sklep.PortalWWW
                 FileProvider = new PhysicalFileProvider(storagePath),
                 RequestPath = storageService.PublicPath
             });
+        }
+
+        private static string GetRequiredConfigurationValue(
+            IConfiguration configuration,
+            string key,
+            string displayName)
+        {
+            var value = configuration[key];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException($"Brak konfiguracji {displayName}.");
+            }
+
+            return value;
         }
     }
 }

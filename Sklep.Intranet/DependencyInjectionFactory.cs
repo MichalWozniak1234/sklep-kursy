@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Sklep.Infrastructure;
 using Sklep.Infrastructure.Repositories;
 using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Services;
@@ -16,6 +17,8 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
+        services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
 
         services.AddHttpContextAccessor();
@@ -23,6 +26,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<ISecurityLogService, SecurityLogService>();
         services.AddScoped<ICourseGroupAssignmentService, CourseGroupAssignmentService>();
+        services.AddScoped<IStudentEmailGenerator, StudentEmailGenerator>();
+        services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
+        services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IEmailNotificationService, LoggingEmailNotificationService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();

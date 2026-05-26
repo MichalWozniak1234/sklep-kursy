@@ -8,5 +8,12 @@ namespace Sklep.Models.DTO.Auth
         public bool IsEmailConfirmed { get; set; }
         public bool IsActive { get; set; }
         public IList<string> Roles { get; set; } = new List<string>();
+        public int? BuyerProfileId { get; set; }
+        public bool HasBuyerProfile { get; set; }
+        public int? StudentProfileId { get; set; }
+        public bool HasStudentProfile { get; set; }
+        public bool HasLinkedPortalStudentAccount { get; set; }
+        public string InstitutionalEmail { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
     }
 }

@@ -9,6 +9,7 @@ public class User : IdentityUser<string>, IAuditableEntity
     public DateTime? LastLoginAt { get; set; }
     public BuyerProfile? BuyerProfile { get; set; }
     public StudentProfile? StudentProfile { get; set; }
+    public ICollection<StudentProfile> PortalLinkedStudentProfiles { get; set; } = new List<StudentProfile>();
     public ICollection<Order> Orders { get; set; } = new List<Order>();
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     public ICollection<Address> Addresses { get; set; } = new List<Address>();

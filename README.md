@@ -1,6 +1,42 @@
 # sklep-kursy
 BestShop
 
+## Uruchomienie calej aplikacji w Dockerze
+
+Wymagania: Docker + Docker Compose v2.
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Pierwsze uruchomienie trwa dluzej (migracje + seed danych w intranecie, ok. 1-2 min).
+Sprawdz postep: `docker compose logs -f intranet-api` — poczekaj na `Application started`, potem odswiez http://localhost:8080.
+
+Adresy po starcie:
+
+```text
+Portal WWW:      http://localhost:8080
+Intranet:        http://localhost:8081
+Portal API:      http://localhost:5128/swagger
+Intranet API:    http://localhost:5263/swagger
+SQL Server:      localhost:1433 (sa / haslo z .env)
+```
+
+Tylko baza danych:
+
+```bash
+docker compose -f docker-compose-db.yml up -d
+```
+
+Zatrzymanie:
+
+```bash
+docker compose down
+```
+
+Konta testowe intranetu: `admin / Admin1234`, `employee / Employee1234`, `student001 / Seed1234`.
+
 ## Test database for agent work
 
 Use this database for agent-assisted development. It runs on a separate Docker container,

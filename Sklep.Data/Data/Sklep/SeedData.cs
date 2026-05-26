@@ -28,7 +28,7 @@ namespace Sklep.Data.Data.Sklep
             if (context.Subjects.Any() ||
                 context.Courses.Any() ||
                 context.Lecturers.Any() ||
-                context.Users.Any())
+                context.Categories.Any())
             {
                 InitializeScheduleGroupSeedData(context);
                 return;
@@ -36,8 +36,14 @@ namespace Sklep.Data.Data.Sklep
 
             var categories = BuildCategories();
             var deliveryForms = BuildCourseDeliveryForms();
-            var deliveryModes = BuildDeliveryModes();
-            var rooms = BuildRooms();
+            EnsureDeliveryModeSeedData(context);
+            EnsureRoomSeedData(context);
+            var deliveryModes = context.DeliveryModes
+                .Where(item => !item.IsDeleted)
+                .ToList();
+            var rooms = context.Rooms
+                .Where(item => !item.IsDeleted)
+                .ToList();
             var lecturerTitles = BuildLecturerTitles();
             var semesters = BuildSemesters();
             var lecturers = BuildLecturers(lecturerTitles);
@@ -70,8 +76,6 @@ namespace Sklep.Data.Data.Sklep
 
             context.Categories.AddRange(categories);
             context.CourseDeliveryForms.AddRange(deliveryForms);
-            context.DeliveryModes.AddRange(deliveryModes);
-            context.Rooms.AddRange(rooms);
             context.LecturerTitles.AddRange(lecturerTitles);
             context.Semesters.AddRange(semesters);
             context.Lecturers.AddRange(lecturers);

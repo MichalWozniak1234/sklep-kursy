@@ -1,4 +1,6 @@
 import type { CartItem } from "@/features/cart/types/cart";
+import type { CurrentUser } from "@/features/auth/types/auth";
+import { hasCompleteBuyerContext, requiresBuyerProfile } from "@/features/auth/utils/profileState";
 import { formatPrice } from "@/utils/formatPrice";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 
@@ -6,9 +8,24 @@ interface CartPageProps {
   items: CartItem[];
   total: number;
   onRemoveItem: (courseId: number) => void;
+  currentUser?: CurrentUser | null;
+  isSubmittingCheckout?: boolean;
+  onCheckout?: () => void;
 }
 
-export default function CartPage({ items, total, onRemoveItem }: CartPageProps) {
+export default function CartPage({
+  items,
+  total,
+  onRemoveItem,
+  currentUser = null,
+  isSubmittingCheckout = false,
+  onCheckout,
+}: CartPageProps) {
+  const isLoggedIn = Boolean(currentUser);
+  const needsBuyerProfile = currentUser ? requiresBuyerProfile(currentUser) : false;
+  const canCheckout =
+    isLoggedIn && (currentUser?.hasStudentProfile || hasCompleteBuyerContext(currentUser!));
+
   if (items.length === 0) {
     return (
       <div className="empty-state cart-empty-state">
@@ -90,10 +107,42 @@ export default function CartPage({ items, total, onRemoveItem }: CartPageProps) 
           <strong className={`cart-summary-total ${total === 0 ? "is-free" : ""}`}>
             {formatPrice(total)}
           </strong>
-          <p className="cart-summary-note">
-            Zamówienia i płatności zostaną podpięte w kolejnym etapie.
-          </p>
-          <a className="btn btn-primary cart-summary-button" href="#courses">
+
+          {!isLoggedIn ? (
+            <>
+              <p className="cart-summary-note">
+                Aby złożyć zamówienie, zaloguj się lub utwórz konto.
+              </p>
+              <a className="btn btn-primary cart-summary-button" href="#login">
+                Zaloguj się
+              </a>
+            </>
+          ) : needsBuyerProfile ? (
+            <>
+              <p className="cart-summary-note">
+                Przed złożeniem zamówienia uzupełnij profil kupującego.
+              </p>
+              <a className="btn btn-primary cart-summary-button" href="#buyer-profile">
+                Uzupełnij profil kupującego
+              </a>
+            </>
+          ) : canCheckout ? (
+            <>
+              <p className="cart-summary-note">
+                Po złożeniu zamówienia otrzymasz potwierdzenie i dostęp do zakupionych kursów.
+              </p>
+              <button
+                className="btn btn-primary cart-summary-button"
+                disabled={isSubmittingCheckout}
+                type="button"
+                onClick={onCheckout}
+              >
+                {isSubmittingCheckout ? "Składanie zamówienia..." : "Złóż zamówienie"}
+              </button>
+            </>
+          ) : null}
+
+          <a className="btn btn-outline cart-summary-secondary-button" href="#courses">
             Kontynuuj zakupy
           </a>
         </aside>

@@ -10,6 +10,8 @@ public interface IBuyerRepository
     Task<IList<BuyerAccountPickerDto>> GetAvailableAccountsAsync();
     Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id);
     Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request);
+    Task<BuyerFormDto> CreateMyBuyerProfileAsync(string userId, CreateMyBuyerProfileRequest request);
+    Task<int> ResolveBuyerProfileIdForCheckoutAsync(string userId);
     Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request);
     Task DeleteBuyerAsync(int id);
 }

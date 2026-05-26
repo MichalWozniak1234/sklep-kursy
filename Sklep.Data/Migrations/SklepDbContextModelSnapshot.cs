@@ -1859,6 +1859,29 @@ namespace Sklep.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<string>("InstitutionalEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("InstitutionalAccountAzureObjectId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("InstitutionalAccountLastProvisioningError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("InstitutionalAccountPendingPasswordProtected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("InstitutionalAccountProvisionedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("InstitutionalAccountProvisioningStatus")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -1880,6 +1903,10 @@ namespace Sklep.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("PortalCustomerUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -1900,6 +1927,14 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("StudentNumber")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("InstitutionalEmail")
+                        .IsUnique()
+                        .HasFilter("[InstitutionalEmail] IS NOT NULL AND [InstitutionalEmail] <> '' AND [IsDeleted] = 0");
+
+                    b.HasIndex("PortalCustomerUserId")
+                        .IsUnique()
+                        .HasFilter("[PortalCustomerUserId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("UserId")
                         .IsUnique()
@@ -2734,11 +2769,18 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.StudentProfile", b =>
                 {
+                    b.HasOne("Sklep.Data.Data.Sklep.User", "PortalCustomerUser")
+                        .WithMany("PortalLinkedStudentProfiles")
+                        .HasForeignKey("PortalCustomerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Sklep.Data.Data.Sklep.User", "User")
                         .WithOne("StudentProfile")
                         .HasForeignKey("Sklep.Data.Data.Sklep.StudentProfile", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("PortalCustomerUser");
 
                     b.Navigation("User");
                 });
@@ -2950,6 +2992,8 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Enrollments");
 
                     b.Navigation("Orders");
+
+                    b.Navigation("PortalLinkedStudentProfiles");
 
                     b.Navigation("StudentGroupMembers");
 

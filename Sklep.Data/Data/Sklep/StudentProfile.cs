@@ -8,6 +8,11 @@ public class StudentProfile : Rekord
     public int Id { get; set; }
     public string UserId { get; set; } = string.Empty;
     public User? User { get; set; }
+    /// <summary>
+    /// Konto Customer w portalu WWW, które opłaciło kurs i ma powiązane osobne konto studenckie.
+    /// </summary>
+    public string? PortalCustomerUserId { get; set; }
+    public User? PortalCustomerUser { get; set; }
     public string StudentNumber { get; set; } = string.Empty;
     public string FirstName { get; set; } = string.Empty;
     public string MiddleName { get; set; } = string.Empty;
@@ -16,6 +21,13 @@ public class StudentProfile : Rekord
     public DateOnly? BirthDate { get; set; }
     public string ContactPhoneNumber { get; set; } = string.Empty;
     public string ContactEmail { get; set; } = string.Empty;
+    public string InstitutionalEmail { get; set; } = string.Empty;
+    public InstitutionalAccountProvisioningStatus InstitutionalAccountProvisioningStatus { get; set; } =
+        InstitutionalAccountProvisioningStatus.NotRequired;
+    public string? InstitutionalAccountAzureObjectId { get; set; }
+    public DateTime? InstitutionalAccountProvisionedAtUtc { get; set; }
+    public string? InstitutionalAccountLastProvisioningError { get; set; }
+    public string? InstitutionalAccountPendingPasswordProtected { get; set; }
     public StudyMode StudyMode { get; set; } = StudyMode.Stationary;
     public StudentStatus Status { get; set; } = StudentStatus.Active;
     public int CurrentSemesterNumber { get; set; } = 1;

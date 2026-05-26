@@ -103,6 +103,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
                 BirthDate = item.BirthDate,
                 ContactPhoneNumber = item.ContactPhoneNumber,
                 ContactEmail = item.ContactEmail,
+                InstitutionalEmail = item.InstitutionalEmail,
                 StudyMode = item.StudyMode,
                 Status = item.Status,
                 CurrentSemesterNumber = item.CurrentSemesterNumber,
@@ -396,6 +397,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
             BirthDate = student.BirthDate,
             ContactPhoneNumber = student.ContactPhoneNumber,
             ContactEmail = student.ContactEmail,
+            InstitutionalEmail = student.InstitutionalEmail,
             StudyMode = (int)student.StudyMode,
             StudyModeLabel = GetStudyModeLabel(student.StudyMode),
             Status = (int)student.Status,
@@ -453,6 +455,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
         public DateOnly? BirthDate { get; set; }
         public string ContactPhoneNumber { get; set; } = string.Empty;
         public string ContactEmail { get; set; } = string.Empty;
+        public string InstitutionalEmail { get; set; } = string.Empty;
         public StudyMode StudyMode { get; set; }
         public StudentStatus Status { get; set; }
         public int CurrentSemesterNumber { get; set; }

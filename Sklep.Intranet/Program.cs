@@ -148,6 +148,7 @@ public class Program
             });
         });
 
+        builder.Services.AddDataProtection();
         DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
         builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();

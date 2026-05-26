@@ -22,7 +22,7 @@ export default function LoginPage({
     event.preventDefault();
 
     const nextFieldErrors = {
-      login: login.trim() ? undefined : "Podaj login lub e-mail.",
+      login: login.trim() ? undefined : "Podaj adres e-mail.",
       password: password ? undefined : "Podaj haslo.",
     };
 
@@ -40,11 +40,12 @@ export default function LoginPage({
       <div className="auth-card auth-card-login">
         <form className="auth-form" onSubmit={handleSubmit}>
           <Input
-            autoComplete="username"
+            autoComplete="email"
             containerClassName="auth-field"
             error={fieldErrors.login}
             id="login"
-            label="Twoj adres e-mail WSB-NLU"
+            label="Adres e-mail"
+            type="email"
             onValueChange={(value) => {
               setLogin(value);
               setFieldErrors((currentErrors) => ({

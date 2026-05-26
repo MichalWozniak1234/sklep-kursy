@@ -251,6 +251,101 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kupujacego.");
     }
 
+    public async Task<BuyerFormDto> CreateMyBuyerProfileAsync(string userId, CreateMyBuyerProfileRequest request)
+    {
+        var user = await Context.Users
+            .Include(item => item.BuyerProfile)
+            .Include(item => item.StudentProfile)
+            .FirstOrDefaultAsync(item => item.Id == userId);
+
+        if (user is null || user.IsDeleted)
+        {
+            throw new InvalidOperationException("Konto użytkownika nie istnieje.");
+        }
+
+        if (user.StudentProfile is not null && !user.StudentProfile.IsDeleted)
+        {
+            throw new InvalidOperationException("Student nie wymaga osobnego profilu kupującego.");
+        }
+
+        if (user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted)
+        {
+            throw new InvalidOperationException("Profil kupującego został już uzupełniony.");
+        }
+
+        var buyer = new BuyerProfile
+        {
+            UserId = user.Id,
+            FirstName = request.FirstName.Trim(),
+            MiddleName = request.MiddleName.Trim(),
+            LastName = request.LastName.Trim(),
+            Pesel = request.Pesel.Trim(),
+            Gender = (Gender)request.Gender,
+            BirthDate = request.BirthDate,
+            ContactPhoneNumber = request.ContactPhoneNumber.Trim(),
+            ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
+                ? (user.Email ?? string.Empty).Trim()
+                : request.ContactEmail.Trim(),
+            IdentityDocumentType = (IdentityDocumentType)request.IdentityDocumentType,
+            IdentityDocumentNumber = request.IdentityDocumentNumber.Trim(),
+            Country = request.Country.Trim(),
+            City = request.City.Trim(),
+            Street = request.Street.Trim(),
+            HouseNumber = request.HouseNumber.Trim(),
+            ApartmentNumber = request.ApartmentNumber.Trim(),
+            PostalCode = request.PostalCode.Trim(),
+            PostOffice = request.PostOffice.Trim()
+        };
+
+        Context.BuyerProfiles.Add(buyer);
+        await Context.SaveChangesAsync();
+
+        return await GetBuyerFormByIdAsync(buyer.Id)
+            ?? throw new InvalidOperationException("Nie udało się pobrać utworzonego profilu kupującego.");
+    }
+
+    public async Task<int> ResolveBuyerProfileIdForCheckoutAsync(string userId)
+    {
+        var user = await Context.Users
+            .Include(item => item.BuyerProfile)
+            .Include(item => item.StudentProfile)
+            .FirstOrDefaultAsync(item => item.Id == userId);
+
+        if (user is null || user.IsDeleted || !user.IsActive)
+        {
+            throw new InvalidOperationException("Konto użytkownika nie istnieje.");
+        }
+
+        if (user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted)
+        {
+            return user.BuyerProfile.Id;
+        }
+
+        if (user.StudentProfile is not null && !user.StudentProfile.IsDeleted)
+        {
+            var buyerFromStudent = new BuyerProfile
+            {
+                UserId = user.Id,
+                FirstName = user.StudentProfile.FirstName.Trim(),
+                MiddleName = user.StudentProfile.MiddleName.Trim(),
+                LastName = user.StudentProfile.LastName.Trim(),
+                Pesel = user.StudentProfile.Pesel.Trim(),
+                BirthDate = user.StudentProfile.BirthDate,
+                ContactPhoneNumber = user.StudentProfile.ContactPhoneNumber.Trim(),
+                ContactEmail = string.IsNullOrWhiteSpace(user.StudentProfile.ContactEmail)
+                    ? (user.Email ?? string.Empty).Trim()
+                    : user.StudentProfile.ContactEmail.Trim()
+            };
+
+            Context.BuyerProfiles.Add(buyerFromStudent);
+            await Context.SaveChangesAsync();
+
+            return buyerFromStudent.Id;
+        }
+
+        throw new InvalidOperationException("Uzupełnij profil kupującego przed złożeniem zamówienia.");
+    }
+
     public async Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request)
     {
         var buyer = await Context.BuyerProfiles

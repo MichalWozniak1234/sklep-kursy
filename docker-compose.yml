@@ -1,17 +1,87 @@
+name: sklep
+
+include:
+  - docker-compose-db.yml
+
 services:
-  db:
-    # SQL Server container images are amd64; this keeps Apple Silicon Docker setups explicit.
-    platform: linux/amd64
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sklep-sqlserver
+  portal-api:
+    build:
+      context: .
+      dockerfile: Sklep.PortalWWW/Dockerfile
+    container_name: sklep-portal-api
+    depends_on:
+      db:
+        condition: service_healthy
+      intranet-api:
+        condition: service_started
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: "Developer"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
-    ports:
-      - "1433:1433"
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      APPLY_MIGRATIONS: "false"
+      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:-SklepLocal123!};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      Jwt__Key: ${JWT_KEY:-local-docker-jwt-key-change-me-32chars-minimum}
+      Jwt__Issuer: Sklep.PortalWWW
+      Jwt__Audience: Sklep.Frontend
+      CourseImages__StoragePath: /app/uploads/courses
+      EmailNotification__WriteOutboxFiles: "true"
+      PortalCheckout__MarkOrderAsPaidOnCheckout: "true"
+      Microsoft365__Enabled: "false"
     volumes:
-      - sklep-sqlserver-data:/var/opt/mssql
+      - sklep-uploads:/app/uploads/courses
+      - sklep-email-outbox:/app/App_Data/email-outbox
+    ports:
+      - "${PORTAL_API_PORT:-5128}:8080"
+    restart: unless-stopped
+
+  intranet-api:
+    build:
+      context: .
+      dockerfile: Sklep.Intranet/Dockerfile
+    container_name: sklep-intranet-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:-SklepLocal123!};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      Jwt__Key: ${JWT_KEY:-local-docker-jwt-key-change-me-32chars-minimum}
+      Jwt__Issuer: Sklep.Intranet
+      Jwt__Audience: Sklep.Frontend
+      CourseImages__StoragePath: /app/uploads/courses
+      Microsoft365__Enabled: "false"
+    volumes:
+      - sklep-uploads:/app/uploads/courses
+    ports:
+      - "${INTRANET_API_PORT:-5263}:8080"
+    restart: unless-stopped
+
+  portal-frontend:
+    build:
+      context: .
+      dockerfile: Frontend/Sklep.PortalWWW.Frontend/Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: sklep-portal-frontend
+    depends_on:
+      - portal-api
+    ports:
+      - "${PORTAL_FRONTEND_PORT:-8080}:80"
+    restart: unless-stopped
+
+  intranet-frontend:
+    build:
+      context: .
+      dockerfile: Frontend/Sklep.Intranet.Frontend/Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: sklep-intranet-frontend
+    depends_on:
+      - intranet-api
+    ports:
+      - "${INTRANET_FRONTEND_PORT:-8081}:80"
+    restart: unless-stopped
 
 volumes:
-  sklep-sqlserver-data:
+  sklep-uploads:
+  sklep-email-outbox:

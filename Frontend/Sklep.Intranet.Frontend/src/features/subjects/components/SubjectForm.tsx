@@ -157,7 +157,7 @@ export default function SubjectForm({
           <div className="subject-description-note-shell">
             <RichTextField
               disabled={isSaving}
-              emojiOptions={["??", "??", "?", "?", "??", "???", "??", "??"]}
+              emojiOptions={["📚", "🎓", "✅", "💡", "📝", "🔬", "💻", "⭐"]}
               id="subjectDescription"
               label="Opis"
               onValueChange={(value) => onUpdateField("description", value)}

@@ -37,7 +37,10 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
 
         var studentProfile = await _context.StudentProfiles
             .AsNoTracking()
-            .Where(student => student.UserId == enrollment.UserId)
+            .Where(student =>
+                !student.IsDeleted &&
+                (student.UserId == enrollment.UserId ||
+                 student.PortalCustomerUserId == enrollment.UserId))
             .Select(student => new
             {
                 student.Id,

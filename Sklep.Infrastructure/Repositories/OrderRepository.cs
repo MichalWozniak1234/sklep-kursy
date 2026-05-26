@@ -15,12 +15,15 @@ namespace Sklep.Infrastructure.Repositories;
 public class OrderRepository : BaseRepository, IOrderRepository
 {
     private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
+    private readonly IOrderFulfillmentService _orderFulfillmentService;
 
     public OrderRepository(
         SklepDbContext context,
-        ICourseGroupAssignmentService courseGroupAssignmentService) : base(context)
+        ICourseGroupAssignmentService courseGroupAssignmentService,
+        IOrderFulfillmentService orderFulfillmentService) : base(context)
     {
         _courseGroupAssignmentService = courseGroupAssignmentService;
+        _orderFulfillmentService = orderFulfillmentService;
     }
 
     public async Task<IList<OrderListItemDto>> GetOrderListAsync()
@@ -323,6 +326,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
         await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id)
@@ -394,6 +398,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
         await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id);
@@ -430,6 +435,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
         await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id);

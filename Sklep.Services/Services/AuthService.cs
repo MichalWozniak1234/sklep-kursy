@@ -53,12 +53,9 @@ public class AuthService : IAuthService
     private string GenerateJwtToken(CurrentUserDto user, DateTime expiresAtUtc)
     {
         var jwtSection = _configuration.GetSection("Jwt");
-        var key = jwtSection["Key"]
-            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Key.");
-        var issuer = jwtSection["Issuer"]
-            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Issuer.");
-        var audience = jwtSection["Audience"]
-            ?? throw new InvalidOperationException("Brak konfiguracji Jwt:Audience.");
+        var key = GetRequiredConfigurationValue(jwtSection, "Key", "Jwt:Key");
+        var issuer = GetRequiredConfigurationValue(jwtSection, "Issuer", "Jwt:Issuer");
+        var audience = GetRequiredConfigurationValue(jwtSection, "Audience", "Jwt:Audience");
 
         var claims = new List<Claim>
         {
@@ -84,5 +81,19 @@ public class AuthService : IAuthService
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static string GetRequiredConfigurationValue(
+        IConfiguration configuration,
+        string key,
+        string displayName)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new InvalidOperationException($"Brak konfiguracji {displayName}.");
+        }
+
+        return value;
     }
 }

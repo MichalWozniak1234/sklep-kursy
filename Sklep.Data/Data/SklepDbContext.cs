@@ -194,6 +194,36 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(profile => profile.LastName)
             .HasMaxLength(128);
 
+        modelBuilder.Entity<StudentProfile>()
+            .Property(profile => profile.InstitutionalEmail)
+            .HasMaxLength(200);
+
+        modelBuilder.Entity<StudentProfile>()
+            .Property(profile => profile.InstitutionalAccountAzureObjectId)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<StudentProfile>()
+            .Property(profile => profile.InstitutionalAccountLastProvisioningError)
+            .HasMaxLength(2000);
+
+        modelBuilder.Entity<StudentProfile>()
+            .Property(profile => profile.InstitutionalAccountPendingPasswordProtected)
+            .HasMaxLength(2000);
+
+        modelBuilder.Entity<StudentProfile>()
+            .Property(profile => profile.PortalCustomerUserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<StudentProfile>()
+            .HasIndex(profile => profile.PortalCustomerUserId)
+            .IsUnique()
+            .HasFilter("[PortalCustomerUserId] IS NOT NULL AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentProfile>()
+            .HasIndex(profile => profile.InstitutionalEmail)
+            .IsUnique()
+            .HasFilter("[InstitutionalEmail] IS NOT NULL AND [InstitutionalEmail] <> '' AND [IsDeleted] = 0");
+
         modelBuilder.Entity<StudentGroup>()
             .Property(group => group.Code)
             .HasMaxLength(64);
@@ -482,6 +512,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(user => user.StudentProfile)
             .WithOne(profile => profile.User)
             .HasForeignKey<StudentProfile>(profile => profile.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudentProfile>()
+            .HasOne(profile => profile.PortalCustomerUser)
+            .WithMany(user => user.PortalLinkedStudentProfiles)
+            .HasForeignKey(profile => profile.PortalCustomerUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Subject>()

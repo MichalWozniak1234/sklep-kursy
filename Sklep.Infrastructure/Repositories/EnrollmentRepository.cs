@@ -61,6 +61,61 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         return enrollments.Select(MapEnrollmentListItemDto).ToList();
     }
 
+    public async Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(string studentUserId)
+    {
+        var studentProfile = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(profile => profile.UserId == studentUserId && !profile.IsDeleted)
+            .Select(profile => new
+            {
+                profile.UserId,
+                profile.PortalCustomerUserId
+            })
+            .FirstOrDefaultAsync();
+
+        if (studentProfile is null)
+        {
+            return Array.Empty<MyEnrollmentCourseListItemDto>();
+        }
+
+        var enrollmentOwnerUserId = studentProfile.PortalCustomerUserId ?? studentProfile.UserId;
+
+        var enrollments = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment =>
+                !enrollment.IsDeleted &&
+                enrollment.UserId == enrollmentOwnerUserId &&
+                (enrollment.Status == EnrollmentStatus.Active ||
+                 enrollment.Status == EnrollmentStatus.Completed))
+            .OrderByDescending(enrollment => enrollment.ActivatedAt)
+            .Select(enrollment => new MyEnrollmentCourseListItemDto
+            {
+                EnrollmentId = enrollment.Id,
+                CourseId = enrollment.CourseId,
+                Title = enrollment.Course != null && enrollment.Course.Subject != null
+                    ? enrollment.Course.Subject.Title
+                    : string.Empty,
+                CategoryName = enrollment.Course != null &&
+                               enrollment.Course.Subject != null &&
+                               enrollment.Course.Subject.Category != null
+                    ? enrollment.Course.Subject.Category.Name
+                    : string.Empty,
+                ImageUrl = enrollment.Course == null ? null : enrollment.Course.ImageUrl,
+                DurationMinutes = enrollment.Course == null ? 0 : enrollment.Course.TotalDurationMinutes,
+                Status = (int)enrollment.Status,
+                StatusLabel = enrollment.Status == EnrollmentStatus.Completed
+                    ? "Ukończony"
+                    : enrollment.Status == EnrollmentStatus.Active
+                        ? "Aktywny"
+                        : "Nieznany",
+                ActivatedAt = enrollment.ActivatedAt,
+                ProgressPercentage = enrollment.ProgressPercentage
+            })
+            .ToListAsync();
+
+        return enrollments;
+    }
+
     public async Task<EnrollmentFormDto?> GetEnrollmentFormByIdAsync(int id)
     {
         var enrollment = await Context.Enrollments

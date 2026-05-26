@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Sklep.Data.Data;
 using Sklep.Data.Data.Security;
 using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Auth;
@@ -10,11 +13,16 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class AuthRepository : IAuthRepository
 {
+    private readonly SklepDbContext _context;
     private readonly UserManager<User> _userManager;
     private readonly ISecurityLogService _securityLogService;
 
-    public AuthRepository(UserManager<User> userManager, ISecurityLogService securityLogService)
+    public AuthRepository(
+        SklepDbContext context,
+        UserManager<User> userManager,
+        ISecurityLogService securityLogService)
     {
+        _context = context;
         _userManager = userManager;
         _securityLogService = securityLogService;
     }
@@ -26,16 +34,26 @@ public class AuthRepository : IAuthRepository
             throw new InvalidOperationException("Hasła nie są takie same.");
         }
 
+        var email = request.Email.Trim();
+        var userName = email;
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
         var user = new User
         {
             Id = Guid.NewGuid().ToString(),
-            UserName = request.UserName.Trim(),
-            Email = request.Email.Trim(),
+            UserName = userName,
+            Email = email,
             IsActive = true
         };
 
-        var result = await _userManager.CreateAsync(user, request.Password);
-        ThrowIfFailed(result);
+        var createResult = await _userManager.CreateAsync(user, request.Password);
+        ThrowIfFailed(createResult);
+
+        var roleResult = await _userManager.AddToRoleAsync(user, RoleNames.Customer);
+        ThrowIfFailed(roleResult);
+
+        await transaction.CommitAsync();
 
         return await MapCurrentUser(user);
     }
@@ -56,7 +74,7 @@ public class AuthRepository : IAuthRepository
                 await _securityLogService.LogLoginFailed(login, SecurityFailureReasons.DeletedUser, user.Id);
             }
 
-            throw new InvalidOperationException("Nieprawidłowy login lub hasło.");
+            throw new InvalidOperationException("Nieprawidłowy adres e-mail lub hasło.");
         }
 
         if (!user.IsActive)
@@ -71,7 +89,7 @@ public class AuthRepository : IAuthRepository
         {
             await _securityLogService.LogLoginFailed(login, SecurityFailureReasons.InvalidPassword, user.Id);
 
-            throw new InvalidOperationException("Nieprawidłowy login lub hasło.");
+            throw new InvalidOperationException("Nieprawidłowy adres e-mail lub hasło.");
         }
 
         user.LastLoginAt = DateTime.UtcNow;
@@ -99,21 +117,64 @@ public class AuthRepository : IAuthRepository
             return null;
         }
 
-        if (login.Contains('@'))
+        var normalizedLogin = login.Trim();
+        var byEmail = await _userManager.FindByEmailAsync(normalizedLogin);
+        if (byEmail is not null)
         {
-            var byEmail = await _userManager.FindByEmailAsync(login);
-            if (byEmail is not null)
-            {
-                return byEmail;
-            }
+            return byEmail;
         }
 
-        return await _userManager.FindByNameAsync(login);
+        return await _userManager.FindByNameAsync(normalizedLogin);
     }
 
     private async Task<CurrentUserDto> MapCurrentUser(User user)
     {
         var roles = await _userManager.GetRolesAsync(user);
+        var profile = await _userManager.Users
+            .AsNoTracking()
+            .Where(item => item.Id == user.Id)
+            .Select(item => new
+            {
+                BuyerProfileId = item.BuyerProfile == null ? null : (int?)item.BuyerProfile.Id,
+                BuyerFirstName = item.BuyerProfile == null ? null : item.BuyerProfile.FirstName,
+                BuyerLastName = item.BuyerProfile == null ? null : item.BuyerProfile.LastName,
+                StudentProfileId = item.StudentProfile == null ? null : (int?)item.StudentProfile.Id,
+                StudentFirstName = item.StudentProfile == null ? null : item.StudentProfile.FirstName,
+                StudentLastName = item.StudentProfile == null ? null : item.StudentProfile.LastName,
+                InstitutionalEmail = item.StudentProfile == null ? null : item.StudentProfile.InstitutionalEmail,
+                LinkedPortalStudentProfileId = item.PortalLinkedStudentProfiles
+                    .Where(studentProfile => !studentProfile.IsDeleted)
+                    .Select(studentProfile => (int?)studentProfile.Id)
+                    .FirstOrDefault(),
+                LinkedPortalStudentFirstName = item.PortalLinkedStudentProfiles
+                    .Where(studentProfile => !studentProfile.IsDeleted)
+                    .Select(studentProfile => studentProfile.FirstName)
+                    .FirstOrDefault(),
+                LinkedPortalStudentLastName = item.PortalLinkedStudentProfiles
+                    .Where(studentProfile => !studentProfile.IsDeleted)
+                    .Select(studentProfile => studentProfile.LastName)
+                    .FirstOrDefault(),
+                LinkedPortalInstitutionalEmail = item.PortalLinkedStudentProfiles
+                    .Where(studentProfile => !studentProfile.IsDeleted)
+                    .Select(studentProfile => studentProfile.InstitutionalEmail)
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
+
+        var hasOwnStudentProfile = profile?.StudentProfileId is not null;
+        var hasLinkedPortalStudent = profile?.LinkedPortalStudentProfileId is not null;
+        var studentProfileId = profile?.StudentProfileId ?? profile?.LinkedPortalStudentProfileId;
+        var institutionalEmail = hasOwnStudentProfile
+            ? profile?.InstitutionalEmail
+            : profile?.LinkedPortalInstitutionalEmail;
+        var studentFirstName = profile?.StudentFirstName ?? profile?.LinkedPortalStudentFirstName;
+        var studentLastName = profile?.StudentLastName ?? profile?.LinkedPortalStudentLastName;
+
+        var displayName = BuildDisplayName(
+            studentFirstName ?? profile?.BuyerFirstName,
+            studentLastName ?? profile?.BuyerLastName,
+            user.UserName,
+            user.Email);
 
         return new CurrentUserDto
         {
@@ -122,8 +183,40 @@ public class AuthRepository : IAuthRepository
             Email = user.Email ?? string.Empty,
             IsEmailConfirmed = user.EmailConfirmed,
             IsActive = user.IsActive,
-            Roles = roles.ToList()
+            Roles = roles.ToList(),
+            BuyerProfileId = profile?.BuyerProfileId,
+            HasBuyerProfile = profile?.BuyerProfileId is not null,
+            StudentProfileId = studentProfileId,
+            HasStudentProfile = hasOwnStudentProfile || hasLinkedPortalStudent,
+            HasLinkedPortalStudentAccount = hasLinkedPortalStudent,
+            InstitutionalEmail = institutionalEmail ?? string.Empty,
+            DisplayName = displayName
         };
+    }
+
+    private static string BuildDisplayName(
+        string? firstName,
+        string? lastName,
+        string? userName,
+        string? email)
+    {
+        var fullName = string.Join(
+            " ",
+            new[] { firstName, lastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+
+        if (!string.IsNullOrWhiteSpace(fullName))
+        {
+            return fullName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(userName))
+        {
+            return userName;
+        }
+
+        return email ?? string.Empty;
     }
 
     private static void ThrowIfFailed(IdentityResult result)

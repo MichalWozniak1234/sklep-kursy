@@ -17,6 +17,7 @@ public class StudentFormDto
     public DateOnly? BirthDate { get; set; }
     public string ContactPhoneNumber { get; set; } = string.Empty;
     public string ContactEmail { get; set; } = string.Empty;
+    public string InstitutionalEmail { get; set; } = string.Empty;
     public int StudyMode { get; set; }
     public string StudyModeLabel { get; set; } = string.Empty;
     public int Status { get; set; }

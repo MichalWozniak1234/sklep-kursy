@@ -39,6 +39,16 @@ public class BuyerService : IBuyerService
         return await _buyerRepository.CreateBuyerAsync(request);
     }
 
+    public async Task<BuyerFormDto> CreateMyBuyerProfileAsync(string userId, CreateMyBuyerProfileRequest request)
+    {
+        return await _buyerRepository.CreateMyBuyerProfileAsync(userId, request);
+    }
+
+    public async Task<int> ResolveBuyerProfileIdForCheckoutAsync(string userId)
+    {
+        return await _buyerRepository.ResolveBuyerProfileIdForCheckoutAsync(userId);
+    }
+
     public async Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request)
     {
         return await _buyerRepository.UpdateBuyerAsync(request);

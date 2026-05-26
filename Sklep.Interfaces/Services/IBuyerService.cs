@@ -10,6 +10,8 @@ namespace Sklep.Interfaces.Services
         Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts();
         Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id);
         Task<BuyerFormDto> CreateBuyerAsync(CreateBuyerRequest request);
+        Task<BuyerFormDto> CreateMyBuyerProfileAsync(string userId, CreateMyBuyerProfileRequest request);
+        Task<int> ResolveBuyerProfileIdForCheckoutAsync(string userId);
         Task<BuyerFormDto?> UpdateBuyerAsync(UpdateBuyerRequest request);
         Task DeleteBuyerAsync(int id);
     }
