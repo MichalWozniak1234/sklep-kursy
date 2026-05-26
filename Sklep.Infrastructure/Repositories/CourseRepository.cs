@@ -163,6 +163,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
                     ? string.Empty
                     : course.DefaultDeliveryMode.Name,
                 course.DefaultLocation,
+                course.ImageUrl,
                 course.StartDate,
                 course.EndDate,
                 course.IsActive,
@@ -284,6 +285,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
             DefaultDeliveryModeId = course.DefaultDeliveryModeId,
             DefaultDeliveryModeName = course.DefaultDeliveryModeName,
             DefaultLocation = course.DefaultLocation,
+            ImageUrl = course.ImageUrl,
             StartDate = course.StartDate,
             EndDate = course.EndDate,
             IsActive = course.IsActive,
@@ -326,7 +328,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             IsTranscriptAvailable = request.IsTranscriptAvailable,
             IsSubsidized = request.IsSubsidized,
             DefaultLocation = request.DefaultLocation.Trim(),
-            DefaultDeliveryModeId = request.DefaultDeliveryModeId
+            DefaultDeliveryModeId = request.DefaultDeliveryModeId,
+            ImageUrl = NormalizeImageUrl(request.ImageUrl)
         };
 
         CreateDeliveriesFromSubject(course, request.Deliveries, subjectDeliveries);
@@ -375,6 +378,7 @@ public class CourseRepository : BaseRepository, ICourseRepository
         course.IsSubsidized = request.IsSubsidized;
         course.DefaultLocation = request.DefaultLocation.Trim();
         course.DefaultDeliveryModeId = request.DefaultDeliveryModeId;
+        course.ImageUrl = NormalizeImageUrl(request.ImageUrl);
 
         if (subjectChanged)
         {
@@ -458,6 +462,153 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return !exists;
     }
 
+    public async Task<IList<PublicCourseListItemDto>> GetPublicCourseListAsync(
+        int? categoryId,
+        bool? promoted,
+        string? search)
+    {
+        var query = Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                !course.IsDeleted &&
+                course.IsActive &&
+                (course.Status == CourseStatus.Published ||
+                 course.Status == CourseStatus.EnrollmentOpen) &&
+                course.Subject != null &&
+                Context.Categories.Any(category =>
+                    category.Id == course.Subject!.CategoryId &&
+                    !category.IsDeleted &&
+                    category.IsVisibleOnPortal));
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(course =>
+                course.Subject != null &&
+                course.Subject.CategoryId == categoryId.Value);
+        }
+
+        if (promoted == true)
+        {
+            query = query.Where(course => course.IsPromoted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim().ToLower();
+            query = query.Where(course =>
+                (course.Subject != null &&
+                 course.Subject.Title.ToLower().Contains(normalizedSearch)) ||
+                (course.Subject != null &&
+                 course.Subject.Category != null &&
+                 course.Subject.Category.Name.ToLower().Contains(normalizedSearch)));
+        }
+
+        return await query
+            .OrderByDescending(course => course.IsPromoted)
+            .ThenByDescending(course => course.Id)
+            .Select(course => new PublicCourseListItemDto
+            {
+                Id = course.Id,
+                Title = course.Subject == null ? string.Empty : course.Subject.Title,
+                CategoryId = course.Subject == null ? 0 : course.Subject.CategoryId,
+                CategoryName = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Name,
+                Price = course.Price,
+                DurationMinutes = course.TotalDurationMinutes,
+                ImageUrl = course.ImageUrl,
+                IsPromoted = course.IsPromoted
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)
+    {
+        var course = await Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                course.Id == id &&
+                !course.IsDeleted &&
+                course.IsActive &&
+                (course.Status == CourseStatus.Published ||
+                 course.Status == CourseStatus.EnrollmentOpen) &&
+                course.Subject != null &&
+                Context.Categories.Any(category =>
+                    category.Id == course.Subject!.CategoryId &&
+                    !category.IsDeleted &&
+                    category.IsVisibleOnPortal))
+            .Select(course => new
+            {
+                course.Id,
+                Title = course.Subject == null ? string.Empty : course.Subject.Title,
+                Description = course.Subject == null ? string.Empty : course.Subject.Description,
+                CategoryId = course.Subject == null ? 0 : course.Subject.CategoryId,
+                CategoryName = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Name,
+                CategoryIcon = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Icon,
+                course.Price,
+                DurationMinutes = course.TotalDurationMinutes,
+                course.ImageUrl,
+                course.IsPromoted,
+                course.Code,
+                course.Status,
+                course.StartDate,
+                course.EndDate,
+                course.EnrollmentStartAt,
+                course.EnrollmentEndAt,
+                course.IsCertified,
+                course.IsTranscriptAvailable,
+                course.IsSubsidized
+            })
+            .FirstOrDefaultAsync();
+
+        if (course is null)
+        {
+            return null;
+        }
+
+        return new PublicCourseDetailDto
+        {
+            Id = course.Id,
+            Title = course.Title,
+            Description = course.Description,
+            CategoryId = course.CategoryId,
+            CategoryName = course.CategoryName,
+            CategoryIcon = course.CategoryIcon,
+            Price = course.Price,
+            DurationMinutes = course.DurationMinutes,
+            ImageUrl = course.ImageUrl,
+            IsPromoted = course.IsPromoted,
+            Code = course.Code,
+            StatusLabel = GetCourseStatusLabel(course.Status),
+            StartDate = course.StartDate,
+            EndDate = course.EndDate,
+            EnrollmentStartAt = course.EnrollmentStartAt,
+            EnrollmentEndAt = course.EnrollmentEndAt,
+            IsCertified = course.IsCertified,
+            IsTranscriptAvailable = course.IsTranscriptAvailable,
+            IsSubsidized = course.IsSubsidized
+        };
+    }
+
+    public async Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl)
+    {
+        var course = await Context.Courses
+            .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
+
+        if (course is null)
+        {
+            return false;
+        }
+
+        course.ImageUrl = imageUrl;
+        await Context.SaveChangesAsync();
+        return true;
+    }
+
     private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)
     {
         if (request.SubjectId <= 0)
@@ -494,6 +645,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
         {
             throw new InvalidOperationException("Data rozpoczecia nie moze byc pozniejsza niz data zakonczenia.");
         }
+
+        NormalizeImageUrl(request.ImageUrl);
 
         if (request.EnrollmentStartAt.HasValue &&
             request.EnrollmentEndAt.HasValue &&
@@ -827,6 +980,34 @@ public class CourseRepository : BaseRepository, ICourseRepository
     //        IsSoldOut = availableSeats <= 0
     //    };
     //}
+
+    private static string? NormalizeImageUrl(string? imageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(imageUrl))
+        {
+            return null;
+        }
+
+        var trimmed = imageUrl.Trim();
+
+        if (trimmed.StartsWith("/uploads/courses/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (trimmed.Contains("..", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Adres URL zdjecia jest nieprawidlowy.");
+            }
+
+            return trimmed;
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException("Adres URL zdjecia jest nieprawidlowy.");
+        }
+
+        return trimmed;
+    }
 
     private static string BuildLecturerFullName(Lecturer? lecturer)
     {

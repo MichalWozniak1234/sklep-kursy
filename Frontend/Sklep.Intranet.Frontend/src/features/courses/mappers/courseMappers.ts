@@ -66,6 +66,7 @@ export function toCourseFormState(course: Course): CourseFormState {
     isSubsidized: course.isSubsidized ? "true" : "false",
     totalDurationHours: formatDurationHours(course.totalDurationMinutes),
     defaultLocation: course.defaultLocation,
+    imageUrl: course.imageUrl ?? "",
     defaultDeliveryModeId: course.defaultDeliveryModeId?.toString() ?? "",
     defaultDeliveryModeName: course.defaultDeliveryModeName,
     deliveries: course.deliveries.map((delivery) => ({
@@ -223,6 +224,7 @@ function parseCourseFormState(formState: CourseFormState): CreateCourseRequest {
     isTranscriptAvailable: formState.isTranscriptAvailable === "true",
     isSubsidized: formState.isSubsidized === "true",
     defaultLocation: formState.defaultLocation.trim(),
+    imageUrl: formState.imageUrl.trim() || null,
     defaultDeliveryModeId: formState.defaultDeliveryModeId
       ? Number(formState.defaultDeliveryModeId)
       : null,

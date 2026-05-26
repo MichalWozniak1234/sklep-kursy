@@ -1,10 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.FileProviders;
 using Sklep.Data.Data;
-using Sklep.Data.Data.Sklep;
+using Sklep.Interfaces.Services;
 
 namespace Sklep.PortalWWW
 {
@@ -13,7 +12,7 @@ namespace Sklep.PortalWWW
         public static void Main(string[] args)
         {
             var app = BuildApplication(args);
-            //InitializeSeedData(app);
+            ApplyAutomaticMigrations(app);
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
             app.Run();
@@ -23,7 +22,6 @@ namespace Sklep.PortalWWW
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
             builder.Services.AddControllers();
             builder.Services.Configure<RequestLocalizationOptions>(options =>
             {
@@ -33,7 +31,6 @@ namespace Sklep.PortalWWW
                 options.SupportedCultures = supportedCultures;
                 options.SupportedUICultures = supportedCultures;
             });
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
@@ -42,26 +39,38 @@ namespace Sklep.PortalWWW
                         ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
 
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("ReactFrontend", policy =>
+                {
+                    policy
+                        .WithOrigins("http://localhost:5174")
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });
+
+            DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+
             return builder.Build();
         }
 
+        private static void ApplyAutomaticMigrations(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
 
-        //private static void InitializeSeedData(WebApplication app)
-        //{
-        //    using var scope = app.Services.CreateScope();
-        //    var services = scope.ServiceProvider;
-
-        //    try
-        //    {
-        //        var context = services.GetRequiredService<SklepDbContext>();
-        //        SeedData.Initialize(context);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        var logger = services.GetRequiredService<ILogger<Program>>();
-        //        logger.LogError(ex, "Error during database seeding.");
-        //    }
-        //}
+            try
+            {
+                var context = services.GetRequiredService<SklepDbContext>();
+                context.Database.Migrate();
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas migracji bazy danych.");
+            }
+        }
 
         private static void ConfigureEnvironment(WebApplication app)
         {
@@ -87,9 +96,24 @@ namespace Sklep.PortalWWW
                 app.UseHttpsRedirection();
             }
 
-            app.UseAuthorization();
+            UseCourseImageStaticFiles(app);
 
+            app.UseCors("ReactFrontend");
+            app.UseAuthorization();
             app.MapControllers();
+        }
+
+        private static void UseCourseImageStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
         }
     }
 }

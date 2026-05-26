@@ -213,7 +213,7 @@ public class UserRepository : BaseRepository, IUserRepository
 
         if (invalidRoles.Count > 0)
         {
-            throw new InvalidOperationException($"Nie istniejÄ… role: {string.Join(", ", invalidRoles)}.");
+            throw new InvalidOperationException($"Nie istnieją role: {string.Join(", ", invalidRoles)}.");
         }
 
         var currentRoles = await _userManager.GetRolesAsync(user);
@@ -239,7 +239,7 @@ public class UserRepository : BaseRepository, IUserRepository
     {
         if (request.NewPassword != request.ConfirmPassword)
         {
-            throw new InvalidOperationException("HasĹ‚a nie sÄ… takie same.");
+            throw new InvalidOperationException("Hasła nie są takie same.");
         }
 
         var user = await Context.Users
@@ -272,7 +272,7 @@ public class UserRepository : BaseRepository, IUserRepository
 
         if (user.IsDeleted)
         {
-            throw new InvalidOperationException("Nie moĹĽna aktywowaÄ‡ usuniÄ™tego uĹĽytkownika. Najpierw go przywrĂłÄ‡.");
+            throw new InvalidOperationException("Nie można aktywować usuniętego użytkownika. Najpierw go przywróć.");
         }
 
         user.IsActive = true;
@@ -450,7 +450,7 @@ public class UserRepository : BaseRepository, IUserRepository
     //         UserName = user.UserName ?? string.Empty,
     //         Email = user.Email ?? string.Empty,
     //         Roles = orderedRoles,
-    //         RolesLabel = orderedRoles.Count == 0 ? "Brak rĂłl" : string.Join(", ", orderedRoles),
+    //         RolesLabel = orderedRoles.Count == 0 ? "Brak ról" : string.Join(", ", orderedRoles),
     //         IsEmailConfirmed = user.EmailConfirmed,
     //         EmailConfirmationLabel = user.EmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
     //         IsActive = user.IsActive,
@@ -467,14 +467,14 @@ public class UserRepository : BaseRepository, IUserRepository
 
     private static string GetRolesLabel(IList<string> roles)
     {
-        return roles.Count == 0 ? "Brak rĂłl" : string.Join(", ", roles);
+        return roles.Count == 0 ? "Brak ról" : string.Join(", ", roles);
     }
 
     private static string GetStatusLabel(bool isDeleted, bool isActive)
     {
         if (isDeleted)
         {
-            return "UsuniÄ™ty";
+            return "Usunięty";
         }
 
         return isActive ? "Aktywny" : "Nieaktywny";

@@ -19,6 +19,7 @@ namespace Sklep.Models.DTO.Course
         public int? DefaultDeliveryModeId { get; set; }
         public string DefaultDeliveryModeName { get; set; } = string.Empty;
         public string DefaultLocation { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
         public bool IsActive { get; set; }

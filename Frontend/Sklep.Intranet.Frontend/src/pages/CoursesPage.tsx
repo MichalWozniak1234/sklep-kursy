@@ -52,10 +52,13 @@ export default function CoursesPage() {
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
+          isUploadingImage={coursePage.isUploadingImage}
+          imageUploadError={coursePage.imageUploadError}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onSave={() => void coursePage.handleSave()}
+          onUploadImage={(file) => void coursePage.handleUploadImage(file)}
           onTabChange={coursePage.setActiveTab}
           onAddDeliveryLecturer={coursePage.addDeliveryLecturer}
           onRemoveDeliveryLecturer={coursePage.removeDeliveryLecturer}

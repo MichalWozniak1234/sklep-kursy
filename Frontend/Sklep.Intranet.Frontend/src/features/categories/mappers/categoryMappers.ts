@@ -5,21 +5,33 @@ import type {
   UpdateCategoryRequest,
 } from "@/features/categories/types/category";
 import type { CategoryFormState } from "@/features/categories/types/categoryForm";
+import { categoryIconOptions } from "@/features/categories/types/categoryForm";
 import { createValidationResult } from "@/utils/validation";
+
+const allowedIcons = new Set<string>(categoryIconOptions.map((option) => option.value));
 
 export function toCategoryFormState(category: Category): CategoryFormState {
   return {
     id: category.id,
     name: category.name,
+    icon: category.icon || "bi-tag",
+    isVisibleOnPortal: category.isVisibleOnPortal ? "true" : "false",
   };
 }
 
 export function getCategoryValidationResult(formState: CategoryFormState) {
   const nameMissing = !formState.name.trim();
+  const iconInvalid = !allowedIcons.has(formState.icon);
 
   return createValidationResult(
-    [["name", nameMissing ? "Uzupełnij nazwę kategorii." : null]],
-    nameMissing ? ["Nazwa"] : []
+    [
+      ["name", nameMissing ? "Uzupelnij nazwe kategorii." : null],
+      ["icon", iconInvalid ? "Wybierz poprawna ikone." : null],
+    ],
+    [
+      ...(nameMissing ? ["Nazwa"] : []),
+      ...(iconInvalid ? ["Ikona"] : []),
+    ]
   );
 }
 
@@ -32,6 +44,8 @@ export function toCreateCategoryRequest(
 ): CreateCategoryRequest {
   return {
     name: formState.name.trim(),
+    icon: formState.icon,
+    isVisibleOnPortal: formState.isVisibleOnPortal === "true",
   };
 }
 
@@ -41,6 +55,8 @@ export function toUpdateCategoryRequest(
   return {
     id: formState.id!,
     name: formState.name.trim(),
+    icon: formState.icon,
+    isVisibleOnPortal: formState.isVisibleOnPortal === "true",
   };
 }
 

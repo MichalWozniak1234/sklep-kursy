@@ -1,0 +1,58 @@
+:root {
+  --color-primary: #1a3a5c;
+  --color-primary-mid: #2d558d;
+  --color-primary-dark: #0f2744;
+  --color-accent: #e91e8c;
+  --color-accent-dark: #c4166f;
+  --color-background: #f0f4f9;
+  --color-surface: #ffffff;
+  --color-border: #d4e2f0;
+  --color-text: #1a3a5c;
+  --color-text-muted: #7a8fa8;
+  --color-text-on-primary: #ffffff;
+  --color-row-hover: #e6f0fb;
+
+  /* Sidebar — light blue */
+  --color-sidebar-bg: #e8f2fb;
+  --color-sidebar-border: #c0d6ee;
+  --color-sidebar-text: #1a3a5c;
+  --color-sidebar-text-muted: #6b87a8;
+  --color-sidebar-hover: rgba(45, 85, 141, 0.08);
+  --color-sidebar-active-bg: rgba(45, 85, 141, 0.14);
+  --color-sidebar-icon: #183A68;
+
+  /* Topbar */
+  --color-topbar-bg: #ffffff;
+  --color-topbar-border: #d4e2f0;
+
+  /* Shadows */
+  --shadow-soft: 0 2px 12px rgba(26, 58, 92, 0.07);
+  --shadow-card: 0 4px 18px rgba(26, 58, 92, 0.09);
+  --shadow-sidebar: 2px 0 12px rgba(26, 58, 92, 0.10);
+
+  /* Layout */
+  --sidebar-width: 320px;
+  --topbar-height: 70px;
+
+  /* Typography */
+  --font-family-base: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-md: 15px;
+  --font-size-lg: 20px;
+  --font-size-xl: 28px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}

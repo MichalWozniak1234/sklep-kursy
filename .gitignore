@@ -24,6 +24,9 @@ bld/
 [Ll]ogs/
 .vs/
 
+.build/
+*.log
+
 # .NET Core
 project.lock.json
 project.fragment.lock.json
@@ -75,3 +78,7 @@ nunit-*.xml
 # Local secret/config files
 **/secrets.json
 **/*.secret.json
+
+# Uploaded course images
+Uploads/Courses/**
+!Uploads/Courses/.gitkeep

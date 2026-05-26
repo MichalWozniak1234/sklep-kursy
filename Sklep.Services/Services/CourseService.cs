@@ -8,10 +8,14 @@ namespace Sklep.Services.Services;
 public class CourseService : ICourseService
 {
     private readonly ICourseRepository _courseRepository;
+    private readonly ICourseImageStorageService _courseImageStorageService;
 
-    public CourseService(ICourseRepository courseRepository)
+    public CourseService(
+        ICourseRepository courseRepository,
+        ICourseImageStorageService courseImageStorageService)
     {
         _courseRepository = courseRepository;
+        _courseImageStorageService = courseImageStorageService;
     }
 
     public async Task<IList<CourseListItemDto>> GetCourseListAsync()
@@ -47,5 +51,46 @@ public class CourseService : ICourseService
     public async Task<bool> IsCodeUniqueAsync(string code, int? excludeCourseId)
     {
         return await _courseRepository.IsCodeUniqueAsync(code, excludeCourseId);
+    }
+
+    public async Task<IList<PublicCourseListItemDto>> GetPublicCourseListAsync(
+        int? categoryId,
+        bool? promoted,
+        string? search)
+    {
+        return await _courseRepository.GetPublicCourseListAsync(categoryId, promoted, search);
+    }
+
+    public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)
+    {
+        return await _courseRepository.GetPublicCourseByIdAsync(id);
+    }
+
+    public async Task<CourseFormDto?> UploadCourseImageAsync(
+        int courseId,
+        Stream content,
+        string contentType,
+        string originalFileName)
+    {
+        var course = await _courseRepository.GetCourseFormByIdAsync(courseId);
+        if (course is null)
+        {
+            return null;
+        }
+
+        var imageUrl = await _courseImageStorageService.SaveCourseImageAsync(
+            courseId,
+            content,
+            contentType,
+            originalFileName);
+
+        var updated = await _courseRepository.UpdateCourseImageUrlAsync(courseId, imageUrl);
+        if (!updated)
+        {
+            return null;
+        }
+
+        await _courseImageStorageService.TryDeleteCourseImageAsync(course.ImageUrl);
+        return await _courseRepository.GetCourseFormByIdAsync(courseId);
     }
 }

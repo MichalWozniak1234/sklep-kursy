@@ -45,4 +45,11 @@ export const courseApi = {
     const response = await apiClient.get<{ isUnique: boolean }>("/courses/check-code", { params });
     return response.data.isUnique;
   },
+
+  async uploadCourseImage(courseId: number, file: File): Promise<Course> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<Course>(`/courses/${courseId}/image`, formData);
+    return response.data;
+  },
 };

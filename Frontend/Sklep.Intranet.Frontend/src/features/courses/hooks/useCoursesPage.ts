@@ -96,6 +96,8 @@ export function useCoursesPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
 
   const {
     formState,
@@ -607,6 +609,29 @@ export function useCoursesPage() {
     }
   }, [executeCrudAction, formState.id, loadCourses, resetSelection]);
 
+  const handleUploadImage = useCallback(
+    async (file: File) => {
+      if (!formState.id) {
+        return;
+      }
+
+      setIsUploadingImage(true);
+      setImageUploadError(null);
+
+      try {
+        const savedCourse = await courseApi.uploadCourseImage(formState.id, file);
+        setSelectedCourse(savedCourse);
+        selectEntity(savedCourse);
+        setSuccessMessage("Zdjecie zostalo wgrane.");
+      } catch (error) {
+        setImageUploadError(getCoursesApiErrorMessage(error, "Nie udalo sie wgrac zdjecia."));
+      } finally {
+        setIsUploadingImage(false);
+      }
+    },
+    [formState.id, selectEntity]
+  );
+
   return {
     activeFilter,
     activeTab,
@@ -618,9 +643,12 @@ export function useCoursesPage() {
     handleDelete,
     handleSave,
     handleSortChange,
+    handleUploadImage,
+    imageUploadError,
     isCreating,
     isLoading,
     isSaving,
+    isUploadingImage,
     deliveryModes,
     lecturers,
     loadCourses,

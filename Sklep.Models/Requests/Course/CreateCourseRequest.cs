@@ -19,6 +19,7 @@ namespace Sklep.Models.Requests.Course
         public bool IsTranscriptAvailable { get; set; }
         public bool IsSubsidized { get; set; }
         public string DefaultLocation { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public int? DefaultDeliveryModeId { get; set; }
         public IList<CourseDeliveryRequest> Deliveries { get; set; } =
             new List<CourseDeliveryRequest>();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
@@ -15,6 +15,7 @@ import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode"
 import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
 import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
+import { resolveMediaUrl } from "@/utils/mediaUrl";
 
 interface CourseFormProps {
   activeTab: CourseTab;
@@ -35,6 +36,9 @@ interface CourseFormProps {
     value: string
   ) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
+  onUploadImage: (file: File) => void;
+  isUploadingImage: boolean;
+  imageUploadError: string | null;
   selectedCourse: Course | null;
   semesters: Semester[];
   subjects: SubjectCourseSetupItem[];
@@ -62,6 +66,9 @@ export default function CourseForm({
   onRemoveDeliveryLecturer,
   onUpdateDeliveryLecturerField,
   onUpdateField,
+  onUploadImage,
+  isUploadingImage,
+  imageUploadError,
   selectedCourse,
   semesters,
   subjects,
@@ -73,6 +80,8 @@ export default function CourseForm({
     lecturerIndex: number;
   } | null>(null);
   const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const imagePreviewUrl = resolveMediaUrl(formState.imageUrl);
   const selectedSubjectLabel = useMemo(() => {
     if (formState.subjectId) {
       const match = subjects.find((subject) => String(subject.id) === formState.subjectId);
@@ -334,6 +343,47 @@ export default function CourseForm({
             label="Promowany"
             onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
           />
+
+          <div className="field">
+            <label htmlFor="courseImageUpload">Zdjecie kursu (opcjonalnie)</label>
+            {imagePreviewUrl ? (
+              <img
+                alt="Podglad zdjecia kursu"
+                className="course-image-preview"
+                src={imagePreviewUrl}
+                style={{ maxWidth: 240, maxHeight: 160, objectFit: "cover", borderRadius: 8 }}
+              />
+            ) : null}
+            {formState.id ? (
+              <>
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  id="courseImageUpload"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      onUploadImage(file);
+                    }
+                    event.target.value = "";
+                  }}
+                  ref={imageInputRef}
+                  type="file"
+                />
+                <Button
+                  disabled={isSaving || isUploadingImage}
+                  onClick={() => imageInputRef.current?.click()}
+                  type="button"
+                  variant="secondary"
+                >
+                  {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
+                </Button>
+              </>
+            ) : (
+              <p className="home-section-subtitle">Zapisz kurs, aby dodac zdjecie.</p>
+            )}
+            {imageUploadError ? <span className="field-error">{imageUploadError}</span> : null}
+          </div>
         </section>
       ) : null}
 

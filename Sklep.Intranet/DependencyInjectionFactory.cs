@@ -6,6 +6,7 @@ using Sklep.Interfaces.Services;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
 using Sklep.Intranet.Security;
+using Sklep.Models.Options;
 using Sklep.Services.Services;
 
 namespace Sklep.Intranet;
@@ -14,6 +15,9 @@ public static class DependencyInjectionFactory
 {
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
+
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddScoped<IRequestContext, HttpRequestContext>();

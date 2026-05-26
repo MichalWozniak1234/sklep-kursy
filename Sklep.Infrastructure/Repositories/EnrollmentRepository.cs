@@ -117,7 +117,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 
         if (!Enum.IsDefined(typeof(EnrollmentStatus), request.Status))
         {
-            throw new InvalidOperationException("Wybrany status zapisu jest nieprawidĹ‚owy.");
+            throw new InvalidOperationException("Wybrany status zapisu jest nieprawidłowy.");
         }
 
         var status = (EnrollmentStatus)request.Status;
@@ -225,9 +225,9 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         return status switch
         {
             EnrollmentStatus.Active => "Aktywny",
-            EnrollmentStatus.Completed => "UkoĹ„czony",
+            EnrollmentStatus.Completed => "Ukończony",
             EnrollmentStatus.Blocked => "Zablokowany",
-            EnrollmentStatus.Expired => "WygasĹ‚y",
+            EnrollmentStatus.Expired => "Wygasły",
             EnrollmentStatus.Cancelled => "Anulowany",
             _ => "Nieznany"
         };

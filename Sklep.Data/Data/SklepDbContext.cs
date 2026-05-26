@@ -297,10 +297,23 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
+        modelBuilder.Entity<Category>()
+            .Property(category => category.Icon)
+            .HasMaxLength(64)
+            .HasDefaultValue("bi-tag");
+
+        modelBuilder.Entity<Category>()
+            .Property(category => category.IsVisibleOnPortal)
+            .HasDefaultValue(true);
+
         modelBuilder.Entity<Course>()
             .HasIndex(course => course.Code)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Course>()
+            .Property(course => course.ImageUrl)
+            .HasMaxLength(500);
 
         modelBuilder.Entity<Course>()
             .HasOne(course => course.DefaultDeliveryMode)

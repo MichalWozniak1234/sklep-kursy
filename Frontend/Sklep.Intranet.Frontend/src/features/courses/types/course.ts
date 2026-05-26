@@ -33,6 +33,7 @@ export interface Course {
   defaultDeliveryModeId: number | null;
   defaultDeliveryModeName: string;
   defaultLocation: string;
+  imageUrl: string | null;
   startDate: string;
   endDate: string;
   isActive: boolean;
@@ -111,6 +112,7 @@ export interface CreateCourseRequest {
   isTranscriptAvailable: boolean;
   isSubsidized: boolean;
   defaultLocation: string;
+  imageUrl?: string | null;
   defaultDeliveryModeId: number | null;
   deliveries: CreateCourseDeliveryRequest[];
 }

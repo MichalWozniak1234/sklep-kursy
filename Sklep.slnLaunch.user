@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "ObaProjekty",
+    "Projects": [
+      {
+        "Path": "Sklep.Intranet\\Sklep.Intranet.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "Sklep.PortalWWW\\Sklep.PortalWWW.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

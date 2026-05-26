@@ -27,6 +27,7 @@ public class Course : Rekord
     public bool IsSubsidized { get; set; }
     public int TotalDurationMinutes { get; set; }
     public string DefaultLocation { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
     public int? DefaultDeliveryModeId { get; set; }
     public DeliveryMode? DefaultDeliveryMode { get; set; }
     public ICollection<CourseDelivery> Deliveries { get; set; } = new List<CourseDelivery>();

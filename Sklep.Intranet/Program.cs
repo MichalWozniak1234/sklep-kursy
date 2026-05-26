@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Intranet.Hosting;
+using Sklep.Interfaces.Services;
 
 namespace Sklep.Intranet;
 
@@ -252,6 +254,8 @@ public class Program
             app.UseHttpsRedirection();
         }
 
+        UseCourseImageStaticFiles(app);
+
         if (app.Environment.IsDevelopment())
         {
             app.UseMiniProfiler();
@@ -263,5 +267,18 @@ public class Program
         app.UseAuthorization();
 
         app.MapControllers();
+    }
+
+    private static void UseCourseImageStaticFiles(WebApplication app)
+    {
+        var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+        var storagePath = storageService.GetStorageRootPath();
+        Directory.CreateDirectory(storagePath);
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(storagePath),
+            RequestPath = storageService.PublicPath
+        });
     }
 }

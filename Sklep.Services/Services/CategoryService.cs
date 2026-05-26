@@ -19,6 +19,11 @@ public class CategoryService : ICategoryService
         return await _categoryRepository.GetAllAsync();
     }
 
+    public async Task<IList<CategoryDto>> GetPublicCategories()
+    {
+        return await _categoryRepository.GetPublicListAsync();
+    }
+
     public async Task<CategoryDto?> GetCategory(int id)
     {
         return await _categoryRepository.GetByIdAsync(id);
@@ -26,12 +31,12 @@ public class CategoryService : ICategoryService
 
     public async Task<CategoryDto> CreateCategory(CreateCategoryRequest request)
     {
-        return await _categoryRepository.AddAsync(request.Name);
+        return await _categoryRepository.AddAsync(request);
     }
 
     public async Task<CategoryDto?> UpdateCategory(UpdateCategoryRequest request)
     {
-        return await _categoryRepository.UpdateNameAsync(request.Id, request.Name);
+        return await _categoryRepository.UpdateAsync(request);
     }
 
     public async Task DeleteCategory(int id)

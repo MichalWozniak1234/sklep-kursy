@@ -105,4 +105,36 @@ public class CoursesController : IntranetBaseController
             return Conflict(new { message = exception.Message });
         }
     }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("{id:int}/image")]
+    [RequestSizeLimit(5_242_880)]
+    public async Task<IActionResult> UploadImage(int id, IFormFile file)
+    {
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest wymagany." });
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var course = await _courseService.Value.UploadCourseImageAsync(
+                id,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
 }
