@@ -2,6 +2,7 @@ export interface CurrentUser {
   id: string;
   userName: string;
   email: string;
+  portalZone: "Public" | "Student" | "Admin" | "Employee" | "Customer";
   isEmailConfirmed: boolean;
   isActive: boolean;
   roles: string[];
@@ -35,4 +36,17 @@ export interface AuthSession {
   token: string;
   expiresAtUtc: string;
   user: CurrentUser;
+}
+
+export interface MobileLoginTicketRequest {
+  state: string;
+  codeChallenge: string;
+  redirectUri: string;
+}
+
+export interface MobileLoginTicketResponse {
+  code: string;
+  state: string;
+  redirectUri: string;
+  expiresAtUtc: string;
 }

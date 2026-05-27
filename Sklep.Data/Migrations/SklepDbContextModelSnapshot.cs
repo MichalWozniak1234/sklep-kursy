@@ -1252,6 +1252,58 @@ namespace Sklep.Data.Migrations
                     b.ToTable("LecturerTitles");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.MobileLoginTicket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodeChallenge")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RedirectUri")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("UsedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAtUtc");
+
+                    b.ToTable("MobileLoginTickets");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -1859,11 +1911,6 @@ namespace Sklep.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<string>("InstitutionalEmail")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<string>("InstitutionalAccountAzureObjectId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -1881,6 +1928,11 @@ namespace Sklep.Data.Migrations
 
                     b.Property<int>("InstitutionalAccountProvisioningStatus")
                         .HasColumnType("int");
+
+                    b.Property<string>("InstitutionalEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -1924,10 +1976,6 @@ namespace Sklep.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentNumber")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
-
                     b.HasIndex("InstitutionalEmail")
                         .IsUnique()
                         .HasFilter("[InstitutionalEmail] IS NOT NULL AND [InstitutionalEmail] <> '' AND [IsDeleted] = 0");
@@ -1935,6 +1983,10 @@ namespace Sklep.Data.Migrations
                     b.HasIndex("PortalCustomerUserId")
                         .IsUnique()
                         .HasFilter("[PortalCustomerUserId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("StudentNumber")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("UserId")
                         .IsUnique()

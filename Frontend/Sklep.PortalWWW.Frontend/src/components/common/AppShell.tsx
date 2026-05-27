@@ -19,6 +19,7 @@ export interface CategoryNavItem {
 interface AccountInfo {
   displayName: string;
   email: string;
+  portalZone?: string;
   roles: string[];
   hasBuyerProfile?: boolean;
   hasStudentProfile?: boolean;
@@ -97,7 +98,7 @@ export default function AppShell({
 
   const closeSidebar = () => setIsSidebarOpen(false);
   const roleLabel = account?.roles.length ? account.roles.join(", ") : "Konto użytkownika";
-  const zoneBrand = getPortalZoneBrand(account?.roles);
+  const zoneBrand = getPortalZoneBrand(account?.roles, account?.portalZone);
   const showBuyerProfileLink = Boolean(account?.roles.includes("Customer"));
   const showStudentProfileLink = Boolean(account?.hasStudentProfile);
 

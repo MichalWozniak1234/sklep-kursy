@@ -1,17 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { setAccessToken } from "@/api/axios";
-import AppShell, { type CategoryNavItem, type NavItem } from "@/components/common/AppShell";
+import { type CategoryNavItem } from "@/components/common/AppShell";
 import AuthLayout from "@/features/auth/components/AuthLayout";
 import LoginPage from "@/features/auth/components/LoginPage";
 import RegisterPage from "@/features/auth/components/RegisterPage";
 import { authApi } from "@/features/auth/api/authApi";
-import type { AuthResponse, AuthSession } from "@/features/auth/types/auth";
+import type { AuthResponse, AuthSession, CurrentUser } from "@/features/auth/types/auth";
 import { canManageBuyerProfile, canViewEnrolledCourses } from "@/features/auth/utils/profileState";
 import {
   clearAuthSession,
   loadStoredAuthSession,
   saveAuthSession,
 } from "@/features/auth/utils/authStorage";
+import {
+  buildMobileAuthHash,
+  getMobileLoginParamsFromHash,
+  redirectToMobileCallback,
+  type MobileLoginParams,
+} from "@/features/auth/utils/mobileAuthFlow";
 import { refreshAuthSession } from "@/features/auth/utils/sessionHelpers";
 import { buyerProfileApi } from "@/features/buyer-profile/api/buyerProfileApi";
 import BuyerProfilePage from "@/features/buyer-profile/components/BuyerProfilePage";
@@ -22,15 +28,27 @@ import { cartItemFromCourseDetail, cartItemFromCourseListItem } from "@/features
 import { useCart } from "@/features/cart/useCart";
 import type { CourseDetail, CourseListItem } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
-import { ORDER_STATUS_PAID } from "@/features/orders/types/order";
+import {
+  ORDER_STATUS_PAID,
+  PAYMENT_STATUS_PENDING,
+  PAYMENT_STATUS_SUCCEEDED,
+} from "@/features/orders/types/order";
 import CartPage from "@/pages/CartPage";
 import CourseDetailPage from "@/pages/CourseDetailPage";
 import HomePage from "@/pages/HomePage";
 import MyCoursesPage from "@/pages/MyCoursesPage";
+import ZoneHomePage from "@/pages/ZoneHomePage";
+import AdminLayout from "@/layouts/AdminLayout";
+import CustomerLayout from "@/layouts/CustomerLayout";
+import EmployeeLayout from "@/layouts/EmployeeLayout";
+import PublicLayout from "@/layouts/PublicLayout";
+import StudentLayout from "@/layouts/StudentLayout";
+import type { PortalLayoutProps } from "@/layouts/PortalLayoutProps";
 
 type AppPageKey =
   | "home"
-  | "courses"
+  | "shop"
+  | "myCourses"
   | "courseDetail"
   | "cart"
   | "login"
@@ -44,12 +62,6 @@ interface AppRoute {
   courseId?: number;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { key: "home", label: "Strona główna", icon: "bi-house-door", href: "#home" },
-  { key: "courses", label: "Kursy", icon: "bi-mortarboard", href: "#courses" },
-  { key: "cart", label: "Mój koszyk", icon: "bi-cart3", href: "#cart" },
-];
-
 const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
   { key: "wszystkie", label: "Wszystkie", icon: "bi-grid" },
   { key: "promowane", label: "Promowane", icon: "bi-star" },
@@ -57,23 +69,32 @@ const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
 
 function getRouteFromHash(): AppRoute {
   const hash = window.location.hash.replace("#", "");
+  const [path] = hash.split("?");
 
-  const courseDetailMatch = hash.match(/^courses\/(\d+)$/);
+  const courseDetailMatch = path.match(/^courses\/(\d+)$/);
   if (courseDetailMatch) {
     return { page: "courseDetail", courseId: Number(courseDetailMatch[1]) };
   }
 
-  if (hash === "buyer-profile") {
+  if (path === "buyer-profile") {
     return { page: "buyerProfile" };
   }
 
-  if (hash === "student-profile") {
+  if (path === "student-profile") {
     return { page: "studentAccount" };
   }
 
-  const valid: AppPageKey[] = ["home", "courses", "cart", "login", "register"];
-  if (valid.includes(hash as AppPageKey)) {
-    return { page: hash as AppPageKey };
+  if (path === "courses") {
+    return { page: "shop" };
+  }
+
+  if (path === "my-courses") {
+    return { page: "myCourses" };
+  }
+
+  const valid: AppPageKey[] = ["home", "shop", "cart", "login", "register"];
+  if (valid.includes(path as AppPageKey)) {
+    return { page: path as AppPageKey };
   }
   return { page: "home" };
 }
@@ -112,6 +133,34 @@ function getApiMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function userHasRole(user: CurrentUser | null | undefined, role: string): boolean {
+  return Boolean(user?.roles.includes(role));
+}
+
+function getPortalLayout(user: CurrentUser | null): ComponentType<PortalLayoutProps> {
+  if (!user) {
+    return PublicLayout;
+  }
+
+  if (user.portalZone === "Student" || userHasRole(user, "Student")) {
+    return StudentLayout;
+  }
+
+  if (user.portalZone === "Admin" || userHasRole(user, "Admin")) {
+    return AdminLayout;
+  }
+
+  if (user.portalZone === "Employee" || userHasRole(user, "Employee")) {
+    return EmployeeLayout;
+  }
+
+  if (user.portalZone === "Customer" || userHasRole(user, "Customer")) {
+    return CustomerLayout;
+  }
+
+  return PublicLayout;
+}
+
 export default function App() {
   const [activeRoute, setActiveRoute] = useState<AppRoute>(getRouteFromHash);
   const [activeCategoryKey, setActiveCategoryKey] = useState("wszystkie");
@@ -125,6 +174,9 @@ export default function App() {
   const [isSubmittingBuyerProfile, setIsSubmittingBuyerProfile] = useState(false);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [mobileLoginParams, setMobileLoginParams] = useState<MobileLoginParams | null>(
+    getMobileLoginParamsFromHash
+  );
   const [courseCount, setCourseCount] = useState(0);
   const [categoryItems, setCategoryItems] = useState<CategoryNavItem[]>(STATIC_CATEGORY_ITEMS);
   const [categoryKeyToId, setCategoryKeyToId] = useState<Record<string, number>>({});
@@ -133,7 +185,7 @@ export default function App() {
     promowane: "Promowane kursy",
   });
   const pendingCategorySelectionRef = useRef<string | null>(null);
-  const lastCourseListPageRef = useRef<AppPageKey>("courses");
+  const lastCourseListPageRef = useRef<AppPageKey>("shop");
   const bootstrapStartedRef = useRef(false);
   const cart = useCart();
 
@@ -143,7 +195,7 @@ export default function App() {
     navSelection === "category"
       ? activeCategoryKey
       : activePage === "courseDetail"
-        ? "courses"
+        ? "shop"
         : activePage;
 
   useEffect(() => {
@@ -152,6 +204,15 @@ export default function App() {
     }
 
     bootstrapStartedRef.current = true;
+
+    const initialMobileLoginParams = getMobileLoginParamsFromHash();
+    if (initialMobileLoginParams) {
+      clearAuthSession();
+      setAccessToken(null);
+      setSession(null);
+      setMobileLoginParams(initialMobileLoginParams);
+      return;
+    }
 
     const storedSession = loadStoredAuthSession();
     if (!storedSession) {
@@ -228,13 +289,20 @@ export default function App() {
       const pendingCategory = pendingCategorySelectionRef.current;
       if (pendingCategory) {
         pendingCategorySelectionRef.current = null;
-        setActiveRoute({ page: "home" });
+        setActiveRoute({ page: "shop" });
         setActiveCategoryKey(pendingCategory);
         setNavSelection("category");
         return;
       }
 
       const route = getRouteFromHash();
+      const nextMobileLoginParams = getMobileLoginParamsFromHash();
+      if (nextMobileLoginParams) {
+        setMobileLoginParams(nextMobileLoginParams);
+      } else if (route.page !== "login" && route.page !== "register") {
+        setMobileLoginParams(null);
+      }
+
       setActiveRoute(route);
       if (route.page === "courseDetail") {
         return;
@@ -273,10 +341,21 @@ export default function App() {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
+
+    if (activePage === "myCourses" && !session) {
+      setActiveRoute({ page: "login" });
+      window.history.replaceState(null, "", "#login");
+      return;
+    }
+
+    if (activePage === "myCourses" && session && !canViewEnrolledCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
+    }
   }, [activePage, session]);
 
   useEffect(() => {
-    if (activePage === "home" || activePage === "courses") {
+    if (activePage === "shop") {
       lastCourseListPageRef.current = activePage;
     }
   }, [activePage]);
@@ -305,20 +384,20 @@ export default function App() {
   const handleCategorySelect = (key: string) => {
     setActiveCategoryKey(key);
     setNavSelection("category");
-    setActiveRoute({ page: "home" });
+    setActiveRoute({ page: "shop" });
 
     const currentHash = window.location.hash.replace("#", "");
-    if (currentHash !== "home" && currentHash !== "") {
+    if (currentHash !== "shop") {
       pendingCategorySelectionRef.current = key;
-      window.history.replaceState(null, "", "#home");
+      window.history.replaceState(null, "", "#shop");
     }
   };
 
   const handleSearchChange = (value: string) => {
     setSearchValue(value);
-    if (activePage !== "home") {
-      setActiveRoute({ page: "home" });
-      window.history.replaceState(null, "", "#home");
+    if (activePage !== "shop") {
+      setActiveRoute({ page: "shop" });
+      window.history.replaceState(null, "", "#shop");
     }
     if (value.trim()) {
       setActiveCategoryKey("wszystkie");
@@ -336,15 +415,8 @@ export default function App() {
     setCartMessage(result.added ? "Dodano do koszyka" : "Ten kurs jest już w koszyku");
   };
 
-  const redirectAfterAuth = (successMessage: string, user = session?.user) => {
+  const redirectAfterAuth = (successMessage: string) => {
     setAuthMessage(successMessage);
-
-    if (user && canViewEnrolledCourses(user)) {
-      setActiveRoute({ page: "courses" });
-      setNavSelection("menu");
-      window.history.pushState(null, "", "#courses");
-      return;
-    }
 
     setActiveRoute({ page: "home" });
     setNavSelection("menu");
@@ -362,7 +434,13 @@ export default function App() {
       saveAuthSession(nextSession);
       setAccessToken(nextSession.token);
       setSession(nextSession);
-      redirectAfterAuth("Zalogowano.", nextSession.user);
+
+      if (mobileLoginParams) {
+        await redirectToMobileCallback(mobileLoginParams);
+        return;
+      }
+
+      redirectAfterAuth("Zalogowano.");
     } catch (error) {
       clearAuthSession();
       setAccessToken(null);
@@ -390,7 +468,13 @@ export default function App() {
       saveAuthSession(nextSession);
       setAccessToken(nextSession.token);
       setSession(nextSession);
-      redirectAfterAuth("Konto utworzone i zalogowano.", nextSession.user);
+
+      if (mobileLoginParams) {
+        await redirectToMobileCallback(mobileLoginParams);
+        return;
+      }
+
+      redirectAfterAuth("Konto utworzone i zalogowano.");
     } catch (error) {
       clearAuthSession();
       setAccessToken(null);
@@ -454,9 +538,20 @@ export default function App() {
       cart.clear();
 
       let nextSession = session;
-      if (order.status === ORDER_STATUS_PAID) {
+      if (order.paymentRedirectUrl && order.paymentStatus === PAYMENT_STATUS_PENDING) {
+        setCartMessage(`Zamówienie ${order.orderNumber} złożone. Otwieram płatność ${order.paymentProvider}.`);
+        window.location.href = order.paymentRedirectUrl;
+      } else if (order.status === ORDER_STATUS_PAID || order.paymentStatus === PAYMENT_STATUS_SUCCEEDED) {
         nextSession = await refreshAuthSession(session);
         setSession(nextSession);
+
+        if (canViewEnrolledCourses(nextSession.user)) {
+          setCartMessage(`Zamówienie ${order.orderNumber} opłacone. Kurs dodano do Twoich kursów.`);
+          setActiveRoute({ page: "myCourses" });
+          setNavSelection("menu");
+          window.history.pushState(null, "", "#my-courses");
+          return;
+        }
 
         const institutionalEmail = nextSession.user.institutionalEmail?.trim();
         if (institutionalEmail) {
@@ -474,7 +569,7 @@ export default function App() {
         }
       } else {
         setCartMessage(
-          `Zamówienie ${order.orderNumber} złożone. Oczekuje na płatność (${order.statusLabel.toLowerCase()}).`
+          `Zamówienie ${order.orderNumber} złożone. Oczekuje na płatność (${order.paymentStatusLabel.toLowerCase()}).`
         );
       }
     } catch (error) {
@@ -518,7 +613,7 @@ export default function App() {
   };
 
   const renderAuthPage = () => {
-    if (session) {
+    if (session && !mobileLoginParams) {
       return (
         <AuthLayout>
           <div className="portal-auth-already-logged-in">
@@ -526,19 +621,27 @@ export default function App() {
             <p>
               Jesteś zalogowany jako <strong>{session.user.displayName || session.user.email}</strong>.
             </p>
-            <a className="portal-auth-submit" href="#courses">
-              Przejdź do listy kursów
+            <a className="portal-auth-submit" href="#home">
+              Przejdź do swojej strefy
             </a>
           </div>
         </AuthLayout>
       );
     }
 
+    const mobileRegisterHref = mobileLoginParams
+      ? buildMobileAuthHash("register", mobileLoginParams)
+      : "#register";
+    const mobileLoginHref = mobileLoginParams
+      ? buildMobileAuthHash("login", mobileLoginParams)
+      : "#login";
+
     if (activePage === "login") {
       return (
         <LoginPage
           errorMessage={authErrorMessage}
           isSubmitting={isSubmittingLogin}
+          registerHref={mobileRegisterHref}
           onSubmit={handleLogin}
         />
       );
@@ -548,6 +651,7 @@ export default function App() {
       <RegisterPage
         errorMessage={authErrorMessage}
         isSubmitting={isSubmittingRegister}
+        loginHref={mobileLoginHref}
         onSubmit={handleRegister}
       />
     );
@@ -572,19 +676,8 @@ export default function App() {
   const renderPage = () => {
     switch (activePage) {
       case "home":
-        return (
-          <HomePage
-            activeCategoryKey={activeCategoryKey}
-            categoryKeyToId={categoryKeyToId}
-            categoryLabels={categoryLabels}
-            onAddToCart={handleAddToCart}
-            onCoursesCountChange={handleCoursesCountChange}
-            searchValue={searchValue}
-          />
-        );
-      case "courses":
-        if (session && canViewEnrolledCourses(session.user)) {
-          return <MyCoursesPage />;
+        if (session) {
+          return <ZoneHomePage user={session.user} />;
         }
 
         return (
@@ -597,12 +690,29 @@ export default function App() {
             searchValue={searchValue}
           />
         );
+      case "shop":
+        return (
+          <HomePage
+            activeCategoryKey={activeCategoryKey}
+            categoryKeyToId={categoryKeyToId}
+            categoryLabels={categoryLabels}
+            onAddToCart={handleAddToCart}
+            onCoursesCountChange={handleCoursesCountChange}
+            searchValue={searchValue}
+          />
+        );
+      case "myCourses":
+        if (session && canViewEnrolledCourses(session.user)) {
+          return <MyCoursesPage />;
+        }
+
+        return null;
       case "courseDetail":
         if (!activeCourseId) {
           return (
             <div className="empty-state">
               <p className="empty-state-title">Nieprawidłowy adres kursu.</p>
-              <a className="btn btn-outline" href="#courses">
+              <a className="btn btn-outline" href="#shop">
                 Przejdź do listy kursów
               </a>
             </div>
@@ -679,27 +789,25 @@ export default function App() {
     );
   }
 
-  const isStudentCoursesView = Boolean(
-    session && canViewEnrolledCourses(session.user) && activePage === "courses"
-  );
+  const showCategoryFilters = activePage === "shop" || (!session && activePage === "home");
+  const Layout = getPortalLayout(session?.user ?? null);
 
   return (
-    <AppShell
+    <Layout
       activeSidebarKey={activeSidebarKey}
       cartCount={cart.count}
       categoryItems={categoryItems}
       courseCount={displayedCourseCount}
-      navItems={NAV_ITEMS}
       onCategorySelect={handleCategorySelect}
       onNavItemClick={handleNavItemClick}
       onSearchChange={handleSearchChange}
       searchValue={searchValue}
       account={session?.user ?? null}
       onLogout={handleLogout}
-      showCategoryFilters={!isStudentCoursesView}
+      showCategoryFilters={showCategoryFilters}
     >
       {renderPage()}
       {toastMessages}
-    </AppShell>
+    </Layout>
   );
 }

@@ -24,6 +24,7 @@ public static class DependencyInjectionFactory
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
 
         services.AddHttpContextAccessor();
+        services.AddScoped<PortalZoneContext>();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<ISecurityLogService, SecurityLogService>();
@@ -38,6 +39,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+        services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBuyerService, BuyerService>();
         services.AddScoped<ICategoryService, CategoryService>();

@@ -65,7 +65,9 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
     {
         var studentProfile = await Context.StudentProfiles
             .AsNoTracking()
-            .Where(profile => profile.UserId == studentUserId && !profile.IsDeleted)
+            .Where(profile =>
+                !profile.IsDeleted &&
+                (profile.UserId == studentUserId || profile.PortalCustomerUserId == studentUserId))
             .Select(profile => new
             {
                 profile.UserId,
@@ -78,13 +80,16 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             return Array.Empty<MyEnrollmentCourseListItemDto>();
         }
 
-        var enrollmentOwnerUserId = studentProfile.PortalCustomerUserId ?? studentProfile.UserId;
+        var enrollmentOwnerUserIds = new[] { studentProfile.UserId, studentProfile.PortalCustomerUserId }
+            .Where(userId => !string.IsNullOrWhiteSpace(userId))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         var enrollments = await Context.Enrollments
             .AsNoTracking()
             .Where(enrollment =>
                 !enrollment.IsDeleted &&
-                enrollment.UserId == enrollmentOwnerUserId &&
+                enrollmentOwnerUserIds.Contains(enrollment.UserId) &&
                 (enrollment.Status == EnrollmentStatus.Active ||
                  enrollment.Status == EnrollmentStatus.Completed))
             .OrderByDescending(enrollment => enrollment.ActivatedAt)

@@ -35,7 +35,7 @@ export default function CartPage({
           <p className="home-section-subtitle">
             Zapoznaj się z naszą ofertą kursów. Wybrane szkolenia pojawią się tutaj.
           </p>
-          <a className="btn btn-primary" href="#courses">
+          <a className="btn btn-primary" href="#shop">
             Przejdź do listy kursów
           </a>
         </div>
@@ -52,7 +52,7 @@ export default function CartPage({
             {items.length === 1 ? "1 kurs" : `${items.length} kursy`}
           </p>
         </div>
-        <a className="btn btn-outline" href="#courses">
+        <a className="btn btn-outline" href="#shop">
           <i className="bi bi-arrow-left" aria-hidden="true" />
           Kontynuuj zakupy
         </a>
@@ -142,7 +142,7 @@ export default function CartPage({
             </>
           ) : null}
 
-          <a className="btn btn-outline cart-summary-secondary-button" href="#courses">
+          <a className="btn btn-outline cart-summary-secondary-button" href="#shop">
             Kontynuuj zakupy
           </a>
         </aside>

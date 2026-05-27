@@ -9,4 +9,8 @@ public class PortalCheckoutOptions
     /// W produkcji ustaw false i oznaczaj opłacone po webhooku płatności.
     /// </summary>
     public bool MarkOrderAsPaidOnCheckout { get; set; }
+    public string PaymentProvider { get; set; } = "demo";
+    public string PaymentRedirectUrl { get; set; } = string.Empty;
+    public string PaymentReturnUrl { get; set; } = "sklepkursy://payment/return";
+    public string PaymentWebhookPath { get; set; } = "/api/payments/webhook/{provider}";
 }

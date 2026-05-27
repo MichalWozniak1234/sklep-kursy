@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
@@ -110,6 +112,88 @@ public class AuthRepository : IAuthRepository
         return await MapCurrentUser(user);
     }
 
+    public async Task<MobileLoginTicketDto> CreateMobileLoginTicketAsync(
+        string userId,
+        MobileLoginTicketRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null || user.IsDeleted || !user.IsActive)
+        {
+            throw new InvalidOperationException("Nieprawidłowy użytkownik.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.State))
+        {
+            throw new InvalidOperationException("Brak parametru state.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.CodeChallenge))
+        {
+            throw new InvalidOperationException("Brak parametru code_challenge.");
+        }
+
+        if (!IsAllowedMobileRedirectUri(request.RedirectUri))
+        {
+            throw new InvalidOperationException("Nieprawidłowy redirect_uri.");
+        }
+
+        var code = CreateUrlSafeToken(32);
+        var now = DateTime.UtcNow;
+        var ticket = new MobileLoginTicket
+        {
+            CodeHash = Sha256Base64Url(code),
+            UserId = userId,
+            State = request.State.Trim(),
+            CodeChallenge = request.CodeChallenge.Trim(),
+            RedirectUri = request.RedirectUri.Trim(),
+            CreatedAtUtc = now,
+            ExpiresAtUtc = now.AddSeconds(60)
+        };
+
+        _context.MobileLoginTickets.Add(ticket);
+        await _context.SaveChangesAsync();
+
+        return new MobileLoginTicketDto
+        {
+            Code = code,
+            State = ticket.State,
+            RedirectUri = ticket.RedirectUri,
+            ExpiresAtUtc = ticket.ExpiresAtUtc
+        };
+    }
+
+    public async Task<CurrentUserDto?> ConsumeMobileLoginTicketAsync(MobileLoginExchangeRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.CodeVerifier))
+        {
+            return null;
+        }
+
+        var codeHash = Sha256Base64Url(request.Code.Trim());
+        var now = DateTime.UtcNow;
+        var ticket = await _context.MobileLoginTickets
+            .FirstOrDefaultAsync(item => item.CodeHash == codeHash);
+
+        if (ticket is null || ticket.UsedAtUtc is not null || ticket.ExpiresAtUtc < now)
+        {
+            return null;
+        }
+
+        var challenge = Sha256Base64Url(request.CodeVerifier.Trim());
+        var expectedChallengeBytes = Encoding.UTF8.GetBytes(ticket.CodeChallenge);
+        var actualChallengeBytes = Encoding.UTF8.GetBytes(challenge);
+        if (expectedChallengeBytes.Length != actualChallengeBytes.Length
+            || !CryptographicOperations.FixedTimeEquals(expectedChallengeBytes, actualChallengeBytes))
+        {
+            return null;
+        }
+
+        ticket.UsedAtUtc = now;
+        await _context.SaveChangesAsync();
+
+        return await GetCurrentUserAsync(ticket.UserId);
+    }
+
     private async Task<User?> FindByLogin(string login)
     {
         if (string.IsNullOrWhiteSpace(login))
@@ -125,6 +209,58 @@ public class AuthRepository : IAuthRepository
         }
 
         return await _userManager.FindByNameAsync(normalizedLogin);
+    }
+
+    private static bool IsAllowedMobileRedirectUri(string redirectUri)
+    {
+        if (string.IsNullOrWhiteSpace(redirectUri))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(redirectUri.Trim(), UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        if (string.Equals(uri.Scheme, "sklepkursy", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(uri.Host, "auth", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(uri.AbsolutePath, "/callback", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if ((string.Equals(uri.Scheme, "exp", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Scheme, "exps", StringComparison.OrdinalIgnoreCase))
+            && uri.AbsoluteUri.Contains("/--/auth/callback", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return string.Equals(
+            redirectUri.Trim(),
+            "sklepkursy://auth/callback",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string CreateUrlSafeToken(int byteCount)
+    {
+        var bytes = RandomNumberGenerator.GetBytes(byteCount);
+        return Base64UrlEncode(bytes);
+    }
+
+    private static string Sha256Base64Url(string value)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(value));
+        return Base64UrlEncode(bytes);
+    }
+
+    private static string Base64UrlEncode(byte[] bytes)
+    {
+        return Convert.ToBase64String(bytes)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
     }
 
     private async Task<CurrentUserDto> MapCurrentUser(User user)
@@ -170,17 +306,16 @@ public class AuthRepository : IAuthRepository
         var studentFirstName = profile?.StudentFirstName ?? profile?.LinkedPortalStudentFirstName;
         var studentLastName = profile?.StudentLastName ?? profile?.LinkedPortalStudentLastName;
 
-        var displayName = BuildDisplayName(
-            studentFirstName ?? profile?.BuyerFirstName,
-            studentLastName ?? profile?.BuyerLastName,
-            user.UserName,
-            user.Email);
+        var displayName = hasOwnStudentProfile
+            ? BuildDisplayName(studentFirstName, studentLastName, user.UserName, user.Email)
+            : BuildDisplayName(profile?.BuyerFirstName, profile?.BuyerLastName, user.UserName, user.Email);
 
         return new CurrentUserDto
         {
             Id = user.Id,
             UserName = user.UserName ?? string.Empty,
             Email = user.Email ?? string.Empty,
+            PortalZone = ResolvePortalZone(roles, hasOwnStudentProfile),
             IsEmailConfirmed = user.EmailConfirmed,
             IsActive = user.IsActive,
             Roles = roles.ToList(),
@@ -192,6 +327,31 @@ public class AuthRepository : IAuthRepository
             InstitutionalEmail = institutionalEmail ?? string.Empty,
             DisplayName = displayName
         };
+    }
+
+    private static string ResolvePortalZone(IList<string> roles, bool hasOwnStudentProfile)
+    {
+        if (hasOwnStudentProfile || roles.Contains(RoleNames.Student))
+        {
+            return PortalZoneNames.Student;
+        }
+
+        if (roles.Contains(RoleNames.Admin))
+        {
+            return PortalZoneNames.Admin;
+        }
+
+        if (roles.Contains(RoleNames.Employee))
+        {
+            return PortalZoneNames.Employee;
+        }
+
+        if (roles.Contains(RoleNames.Customer))
+        {
+            return PortalZoneNames.Customer;
+        }
+
+        return PortalZoneNames.Public;
     }
 
     private static string BuildDisplayName(

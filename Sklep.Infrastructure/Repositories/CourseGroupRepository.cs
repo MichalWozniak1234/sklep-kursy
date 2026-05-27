@@ -155,12 +155,19 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                     (student.MiddleName == string.Empty ? string.Empty : student.MiddleName + " ") +
                     student.LastName,
                 StudentEmail = student.User!.Email ?? student.ContactEmail,
-                EnrollmentId = student.User!.Enrollments
-                    .Where(enrollment => enrollment.CourseId == targetCourseId.Value)
+                EnrollmentId = Context.Enrollments
+                    .Where(enrollment => enrollment.CourseId == targetCourseId.Value &&
+                                         (enrollment.UserId == student.UserId ||
+                                          (!string.IsNullOrWhiteSpace(student.PortalCustomerUserId) &&
+                                           enrollment.UserId == student.PortalCustomerUserId)))
                     .OrderByDescending(enrollment => enrollment.ActivatedAt)
                     .Select(enrollment => (int?)enrollment.Id)
                     .FirstOrDefault(),
-                HasEnrollmentForCourse = student.User!.Enrollments.Any(enrollment => enrollment.CourseId == targetCourseId.Value),
+                HasEnrollmentForCourse = Context.Enrollments.Any(enrollment =>
+                    enrollment.CourseId == targetCourseId.Value &&
+                    (enrollment.UserId == student.UserId ||
+                     (!string.IsNullOrWhiteSpace(student.PortalCustomerUserId) &&
+                      enrollment.UserId == student.PortalCustomerUserId))),
                 IsAlreadyInCourseGroup = courseGroupId > 0 && student.CourseGroupMembers.Any(member =>
                     member.CourseGroupId == courseGroupId && !member.IsDeleted && member.IsActive),
                 Source = "Student"
@@ -170,6 +177,14 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
         var studentUserIds = students
             .Select(student => student.UserId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var linkedCustomerUserIds = await Context.StudentProfiles
+            .AsNoTracking()
+            .Where(student => !student.IsDeleted &&
+                              student.PortalCustomerUserId != null &&
+                              student.PortalCustomerUserId != string.Empty)
+            .Select(student => student.PortalCustomerUserId!)
+            .ToListAsync();
+        var linkedCustomerUserIdSet = linkedCustomerUserIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var customerRoleId = await Context.Roles
             .Where(role => role.NormalizedName == RoleNames.Customer.ToUpperInvariant())
@@ -181,6 +196,7 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             : await Context.Users
             .AsNoTracking()
             .Where(user => !studentUserIds.Contains(user.Id) &&
+                           !linkedCustomerUserIdSet.Contains(user.Id) &&
                            Context.UserRoles.Any(userRole =>
                                userRole.UserId == user.Id && userRole.RoleId == customerRoleId))
             .OrderBy(user => user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
@@ -743,7 +759,17 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             .Select(enrollment => new
             {
                 enrollment.Id,
-                enrollment.UserId
+                enrollment.UserId,
+                StudentProfileId = Context.StudentProfiles
+                    .Where(student => !student.IsDeleted &&
+                                      student.PortalCustomerUserId == enrollment.UserId)
+                    .Select(student => (int?)student.Id)
+                    .FirstOrDefault(),
+                StudentUserId = Context.StudentProfiles
+                    .Where(student => !student.IsDeleted &&
+                                      student.PortalCustomerUserId == enrollment.UserId)
+                    .Select(student => student.UserId)
+                    .FirstOrDefault()
             })
             .ToListAsync();
 
@@ -763,6 +789,10 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
 
         foreach (var enrollment in customerEnrollments)
         {
+            var targetUserId = string.IsNullOrWhiteSpace(enrollment.StudentUserId)
+                ? enrollment.UserId
+                : enrollment.StudentUserId;
+
             if (existingMembersByEnrollmentId.TryGetValue(enrollment.Id, out var existingMember))
             {
                 if (existingMember.CourseGroupId != courseGroupId)
@@ -770,8 +800,8 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
                     continue;
                 }
 
-                existingMember.StudentProfileId = null;
-                existingMember.UserId = enrollment.UserId;
+                existingMember.StudentProfileId = enrollment.StudentProfileId;
+                existingMember.UserId = targetUserId;
                 existingMember.IsActive = true;
                 existingMember.IsDeleted = false;
                 existingMember.ImportedFromStudentGroup = false;
@@ -784,8 +814,8 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             Context.CourseGroupMembers.Add(new CourseGroupMember
             {
                 CourseGroupId = courseGroupId,
-                StudentProfileId = null,
-                UserId = enrollment.UserId,
+                StudentProfileId = enrollment.StudentProfileId,
+                UserId = targetUserId,
                 EnrollmentId = enrollment.Id,
                 IsActive = true,
                 ImportedFromStudentGroup = false,
@@ -1026,11 +1056,15 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             .Select(student => new
             {
                 StudentProfileId = student.Id,
-                student.UserId
+                student.UserId,
+                student.PortalCustomerUserId
             })
             .ToListAsync();
 
         var usersToAdd = studentsToAdd.Select(student => student.UserId)
+            .Concat(studentsToAdd
+                .Select(student => student.PortalCustomerUserId)
+                .Where(userId => !string.IsNullOrWhiteSpace(userId))!)
             .Concat(userIdsToAdd)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -1054,7 +1088,10 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
             CourseGroupId = courseGroupId,
             StudentProfileId = student.StudentProfileId,
             UserId = student.UserId,
-            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId),
+            EnrollmentId = enrollmentsByUserId.GetValueOrDefault(student.UserId) ??
+                           (string.IsNullOrWhiteSpace(student.PortalCustomerUserId)
+                               ? null
+                               : enrollmentsByUserId.GetValueOrDefault(student.PortalCustomerUserId)),
             IsActive = true,
             ImportedFromStudentGroup = false,
             ExcludedFromStudentGroupSync = false,
@@ -1159,7 +1196,16 @@ public class CourseGroupRepository : BaseRepository, ICourseGroupRepository
 
         if (enrollment.UserId != userId)
         {
-            throw new InvalidOperationException("Wybrany zapis nalezy do innego uzytkownika.");
+            var isLinkedStudentEnrollment = await Context.StudentProfiles
+                .AsNoTracking()
+                .AnyAsync(student => !student.IsDeleted &&
+                                     student.UserId == userId &&
+                                     student.PortalCustomerUserId == enrollment.UserId);
+
+            if (!isLinkedStudentEnrollment)
+            {
+                throw new InvalidOperationException("Wybrany zapis nalezy do innego uzytkownika.");
+            }
         }
 
         if (enrollment.CourseId != courseId)

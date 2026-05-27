@@ -4,6 +4,7 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Students;
 
@@ -14,15 +15,18 @@ public class CustomerPromotionService : ICustomerPromotionService
     private readonly SklepDbContext _context;
     private readonly UserManager<User> _userManager;
     private readonly IStudentEmailGenerator _studentEmailGenerator;
+    private readonly IStudentRepository _studentRepository;
 
     public CustomerPromotionService(
         SklepDbContext context,
         UserManager<User> userManager,
-        IStudentEmailGenerator studentEmailGenerator)
+        IStudentEmailGenerator studentEmailGenerator,
+        IStudentRepository studentRepository)
     {
         _context = context;
         _userManager = userManager;
         _studentEmailGenerator = studentEmailGenerator;
+        _studentRepository = studentRepository;
     }
 
     public async Task<CustomerPromotionResultDto> PromoteAfterPaidOrderAsync(int orderId)
@@ -55,6 +59,11 @@ public class CustomerPromotionService : ICustomerPromotionService
 
         var roles = await _userManager.GetRolesAsync(customerUser);
         if (roles.Contains(RoleNames.Admin) || roles.Contains(RoleNames.Employee))
+        {
+            return new CustomerPromotionResultDto();
+        }
+
+        if (await _studentRepository.IsActivePortalStudentAccountAsync(customerUser.Id))
         {
             return new CustomerPromotionResultDto();
         }
@@ -147,11 +156,6 @@ public class CustomerPromotionService : ICustomerPromotionService
         studentProfile.PortalCustomerUserId = customerUser.Id;
         studentProfile.InstitutionalEmail = institutionalEmail;
         await _context.SaveChangesAsync();
-
-        if (await _userManager.IsInRoleAsync(customerUser, RoleNames.Student))
-        {
-            await _userManager.RemoveFromRoleAsync(customerUser, RoleNames.Student);
-        }
 
         return new CustomerPromotionResultDto
         {
@@ -263,11 +267,6 @@ public class CustomerPromotionService : ICustomerPromotionService
             var studentUser = await CreateStudentIdentityUserAsync(institutionalEmail, temporaryPassword);
             studentProfile.UserId = studentUser.Id;
             studentProfile.PortalCustomerUserId = customerUser.Id;
-
-            if (await _userManager.IsInRoleAsync(customerUser, RoleNames.Student))
-            {
-                await _userManager.RemoveFromRoleAsync(customerUser, RoleNames.Student);
-            }
         }
         else
         {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Orders;
 using Sklep.Models.Options;
 using Sklep.Models.Requests.Orders;
 
@@ -54,6 +55,7 @@ public class OrdersController : PortalBaseController
         {
             var buyerProfileId = await _buyerService.ResolveBuyerProfileIdForCheckoutAsync(userId);
             var markAsPaid = _checkoutOptions.MarkOrderAsPaidOnCheckout;
+            var paymentStatus = markAsPaid ? PaymentStatus.Succeeded : PaymentStatus.Pending;
             var now = DateTime.UtcNow;
 
             var createOrderRequest = new CreateOrderRequest
@@ -64,6 +66,8 @@ public class OrdersController : PortalBaseController
                 DiscountAmount = 0m,
                 OrderedAt = now,
                 PaidAt = markAsPaid ? now : null,
+                InitialPaymentProvider = _checkoutOptions.PaymentProvider,
+                InitialPaymentStatus = (int)paymentStatus,
                 Items = request.CourseIds
                     .Select(courseId => new OrderItemRequest
                     {
@@ -74,11 +78,47 @@ public class OrdersController : PortalBaseController
             };
 
             var order = await _orderService.CreateOrderAsync(createOrderRequest);
-            return Created($"/api/orders/{order.Id}", order);
+            var checkoutOrder = MapCheckoutOrder(order);
+            return Created($"/api/orders/{order.Id}", checkoutOrder);
         }
         catch (InvalidOperationException exception)
         {
             return Conflict(new { message = exception.Message });
         }
+    }
+
+    private CheckoutOrderDto MapCheckoutOrder(OrderFormDto order)
+    {
+        return new CheckoutOrderDto
+        {
+            Id = order.Id,
+            OrderNumber = order.OrderNumber,
+            Status = order.Status,
+            StatusLabel = order.StatusLabel,
+            TotalAmount = order.TotalAmount,
+            Currency = order.Currency,
+            PaymentProvider = order.PaymentProvider,
+            PaymentSessionId = order.PaymentSessionId,
+            PaymentRedirectUrl = string.IsNullOrWhiteSpace(_checkoutOptions.PaymentRedirectUrl)
+                ? null
+                : BuildPaymentUrl(_checkoutOptions.PaymentRedirectUrl, order),
+            PaymentStatus = order.PaymentStatus,
+            PaymentStatusLabel = order.PaymentStatusLabel,
+            PaymentReturnUrl = BuildPaymentUrl(_checkoutOptions.PaymentReturnUrl, order),
+            PaymentWebhookPath = _checkoutOptions.PaymentWebhookPath.Replace(
+                "{provider}",
+                Uri.EscapeDataString(order.PaymentProvider))
+        };
+    }
+
+    private static string BuildPaymentUrl(string baseUrl, OrderFormDto order)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            return string.Empty;
+        }
+
+        var separator = baseUrl.Contains('?') ? "&" : "?";
+        return $"{baseUrl}{separator}orderNumber={Uri.EscapeDataString(order.OrderNumber)}";
     }
 }

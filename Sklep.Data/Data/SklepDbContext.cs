@@ -75,6 +75,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<SystemParameter> SystemParameters => Set<SystemParameter>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
+    public DbSet<MobileLoginTicket> MobileLoginTickets => Set<MobileLoginTicket>();
 
     public override int SaveChanges()
     {
@@ -177,6 +178,33 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         modelBuilder.Entity<SystemParameter>()
             .Property(parameter => parameter.Name)
             .HasMaxLength(256);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .Property(ticket => ticket.CodeHash)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .Property(ticket => ticket.UserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .Property(ticket => ticket.State)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .Property(ticket => ticket.CodeChallenge)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .Property(ticket => ticket.RedirectUri)
+            .HasMaxLength(2048);
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .HasIndex(ticket => ticket.CodeHash)
+            .IsUnique();
+
+        modelBuilder.Entity<MobileLoginTicket>()
+            .HasIndex(ticket => new { ticket.UserId, ticket.ExpiresAtUtc });
 
         modelBuilder.Entity<StudentProfile>()
             .Property(profile => profile.StudentNumber)

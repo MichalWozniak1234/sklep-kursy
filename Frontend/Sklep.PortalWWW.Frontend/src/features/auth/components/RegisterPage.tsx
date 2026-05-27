@@ -4,6 +4,7 @@ import AuthLayout from "@/features/auth/components/AuthLayout";
 interface RegisterPageProps {
   errorMessage?: string;
   isSubmitting: boolean;
+  loginHref?: string;
   onSubmit: (email: string, password: string, confirmPassword: string) => Promise<void>;
 }
 
@@ -16,6 +17,7 @@ interface RegisterFieldErrors {
 export default function RegisterPage({
   errorMessage = "",
   isSubmitting,
+  loginHref = "#login",
   onSubmit,
 }: RegisterPageProps) {
   const [email, setEmail] = useState("");
@@ -125,7 +127,7 @@ export default function RegisterPage({
         </button>
 
         <p className="portal-auth-footer">
-          Masz już konto? <a href="#login">Zaloguj się</a>
+          Masz już konto? <a href={loginHref}>Zaloguj się</a>
         </p>
       </form>
     </AuthLayout>

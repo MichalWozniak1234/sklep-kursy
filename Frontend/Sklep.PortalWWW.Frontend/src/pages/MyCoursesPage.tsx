@@ -31,7 +31,7 @@ export default function MyCoursesPage() {
             <p className="home-section-subtitle">
               Kursy zakupione na koncie Customer pojawią się tutaj po zalogowaniu kontem studenckim.
             </p>
-            <a className="btn btn-outline" href="#home">
+            <a className="btn btn-outline" href="#shop">
               Przejdź do katalogu
             </a>
           </div>

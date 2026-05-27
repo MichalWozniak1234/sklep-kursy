@@ -70,4 +70,40 @@ public class AuthController : PortalBaseController
     {
         return Ok();
     }
+
+    [Authorize]
+    [HttpPost("mobile-login-ticket")]
+    public async Task<IActionResult> CreateMobileLoginTicket([FromBody] MobileLoginTicketRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var ticket = await _authService.CreateMobileLoginTicket(userId, request);
+            return Ok(ticket);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [AllowAnonymous]
+    [HttpPost("mobile-login-exchange")]
+    public async Task<IActionResult> ExchangeMobileLoginTicket([FromBody] MobileLoginExchangeRequest request)
+    {
+        try
+        {
+            var response = await _authService.ExchangeMobileLoginTicket(request);
+            return Ok(response);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Unauthorized(new { message = exception.Message });
+        }
+    }
 }

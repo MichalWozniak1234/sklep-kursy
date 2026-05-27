@@ -8,4 +8,8 @@ public interface IAuthRepository
     Task<CurrentUserDto> RegisterAsync(RegisterRequest request);
     Task<CurrentUserDto> LoginAsync(LoginRequest request);
     Task<CurrentUserDto?> GetCurrentUserAsync(string userId);
+    Task<MobileLoginTicketDto> CreateMobileLoginTicketAsync(
+        string userId,
+        MobileLoginTicketRequest request);
+    Task<CurrentUserDto?> ConsumeMobileLoginTicketAsync(MobileLoginExchangeRequest request);
 }

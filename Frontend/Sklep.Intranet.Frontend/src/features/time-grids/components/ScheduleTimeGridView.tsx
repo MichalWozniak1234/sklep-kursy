@@ -904,10 +904,12 @@ export default function ScheduleTimeGridView({
                   >
                     <input
                       checked={form.allowedDays.includes(day.value)}
+                      className="time-grid-day-native-input"
                       onChange={() => toggleDay(day.value)}
                       type="checkbox"
                     />
-                    <span>{day.short}</span>
+                    <span className="time-grid-day-check" aria-hidden="true" />
+                    <span className="time-grid-day-label">{day.short}</span>
                   </label>
                 ))}
               </div>

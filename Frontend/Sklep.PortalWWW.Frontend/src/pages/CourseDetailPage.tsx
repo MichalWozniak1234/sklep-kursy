@@ -101,7 +101,7 @@ function CourseDetailBackLink({ onBackToList }: CourseDetailBackLinkProps) {
   return (
     <a
       className="course-detail-back-link"
-      href="#courses"
+      href="#shop"
       onClick={(event) => {
         event.preventDefault();
         onBackToList();

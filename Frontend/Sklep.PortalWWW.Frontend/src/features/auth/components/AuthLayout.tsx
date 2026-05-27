@@ -17,7 +17,7 @@ export default function AuthLayout({
 }: AuthLayoutProps) {
   return (
     <div className="portal-auth-screen">
-      <a className="portal-auth-back-link" href="#courses">
+      <a className="portal-auth-back-link" href="#shop">
         <i className="bi bi-arrow-left" aria-hidden="true" />
         Powrót do portalu
       </a>

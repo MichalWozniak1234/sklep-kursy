@@ -3,6 +3,8 @@ import type {
   AuthResponse,
   CurrentUser,
   LoginRequest,
+  MobileLoginTicketRequest,
+  MobileLoginTicketResponse,
   RegisterRequest,
 } from "@/features/auth/types/auth";
 
@@ -19,6 +21,16 @@ export const authApi = {
 
   async getCurrentUser(): Promise<CurrentUser> {
     const response = await apiClient.get<CurrentUser>("/auth/me");
+    return response.data;
+  },
+
+  async createMobileLoginTicket(
+    request: MobileLoginTicketRequest
+  ): Promise<MobileLoginTicketResponse> {
+    const response = await apiClient.post<MobileLoginTicketResponse>(
+      "/auth/mobile-login-ticket",
+      request
+    );
     return response.data;
   },
 };

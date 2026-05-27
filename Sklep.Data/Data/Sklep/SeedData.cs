@@ -226,25 +226,30 @@ namespace Sklep.Data.Data.Sklep
         {
             var passwordHasher = new PasswordHasher<User>();
             var normalizedNames = BuildSeedStudentNormalizedUserNames();
-            var usersByNormalizedName = context.Users
-                .Where(user => user.NormalizedUserName != null && normalizedNames.Contains(user.NormalizedUserName))
-                .ToDictionary(user => user.NormalizedUserName!, StringComparer.OrdinalIgnoreCase);
+            var usersByIndex = context.Users
+                .Where(user =>
+                    (user.NormalizedUserName != null && normalizedNames.Contains(user.NormalizedUserName)) ||
+                    (user.NormalizedEmail != null && normalizedNames.Contains(user.NormalizedEmail)))
+                .AsEnumerable()
+                .Select(user => new { User = user, Index = GetSeedStudentIndex(user.UserName) ?? GetSeedStudentIndex(user.Email) })
+                .Where(item => item.Index.HasValue)
+                .GroupBy(item => item.Index!.Value)
+                .ToDictionary(group => group.Key, group => group.First().User);
 
             foreach (var index in Enumerable.Range(1, StudentSeedCount))
             {
-                var normalizedUserName = BuildSeedStudentUserName(index).ToUpperInvariant();
-
-                if (usersByNormalizedName.ContainsKey(normalizedUserName))
+                if (usersByIndex.TryGetValue(index, out var existingUser))
                 {
+                    ApplySeedStudentUserIdentity(existingUser, index);
                     continue;
                 }
 
                 var user = BuildSeedStudentUser(index, passwordHasher);
                 context.Users.Add(user);
-                usersByNormalizedName[normalizedUserName] = user;
+                usersByIndex[index] = user;
             }
 
-            return usersByNormalizedName
+            return usersByIndex
                 .Values
                 .OrderBy(user => user.UserName)
                 .ToList();
@@ -300,27 +305,31 @@ namespace Sklep.Data.Data.Sklep
 
         private static void EnsureSeedStudentProfiles(SklepDbContext context, IReadOnlyList<User> seedUsers)
         {
-            var existingProfileUserIds = context.StudentProfiles
-                .Select(profile => profile.UserId)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var existingProfilesByUserId = context.StudentProfiles
+                .ToDictionary(profile => profile.UserId, StringComparer.OrdinalIgnoreCase);
 
             var forbiddenUserIds = GetUsersWithForbiddenStudentRoles(context);
 
             foreach (var user in seedUsers)
             {
-                if (forbiddenUserIds.Contains(user.Id) || existingProfileUserIds.Contains(user.Id))
-                {
-                    continue;
-                }
-
-                var index = GetSeedStudentIndex(user.UserName);
+                var index = GetSeedStudentIndex(user.UserName) ?? GetSeedStudentIndex(user.Email);
                 if (index is null)
                 {
                     continue;
                 }
 
+                if (existingProfilesByUserId.TryGetValue(user.Id, out var existingProfile))
+                {
+                    ApplySeedStudentProfileEmails(existingProfile, user, index.Value);
+                    continue;
+                }
+
+                if (forbiddenUserIds.Contains(user.Id))
+                {
+                    continue;
+                }
+
                 context.StudentProfiles.Add(BuildStudentProfile(user, index.Value));
-                existingProfileUserIds.Add(user.Id);
             }
         }
 
@@ -900,9 +909,17 @@ namespace Sklep.Data.Data.Sklep
 
         private static HashSet<string> BuildSeedStudentNormalizedUserNames()
         {
-            return Enumerable.Range(1, StudentSeedCount)
+            var names = Enumerable.Range(1, StudentSeedCount)
                 .Select(index => BuildSeedStudentUserName(index).ToUpperInvariant())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var legacyName in Enumerable.Range(1, StudentSeedCount)
+                         .Select(index => BuildLegacySeedStudentUserName(index).ToUpperInvariant()))
+            {
+                names.Add(legacyName);
+            }
+
+            return names;
         }
 
         private static HashSet<string> BuildSeedCustomerNormalizedUserNames()
@@ -914,7 +931,22 @@ namespace Sklep.Data.Data.Sklep
 
         private static string BuildSeedStudentUserName(int index)
         {
+            return BuildSeedStudentInstitutionalEmail(index);
+        }
+
+        private static string BuildLegacySeedStudentUserName(int index)
+        {
             return $"student{index:D3}";
+        }
+
+        private static string BuildSeedStudentInstitutionalEmail(int index)
+        {
+            return $"{BuildLegacySeedStudentUserName(index)}@seed.local.pl";
+        }
+
+        private static string BuildSeedStudentContactEmail(int index)
+        {
+            return $"{BuildLegacySeedStudentUserName(index)}.kontakt@seed.local.pl";
         }
 
         private static string BuildSeedCustomerUserName(int index)
@@ -924,9 +956,20 @@ namespace Sklep.Data.Data.Sklep
 
         private static int? GetSeedStudentIndex(string? userName)
         {
-            if (string.IsNullOrWhiteSpace(userName) ||
-                !userName.StartsWith("student", StringComparison.OrdinalIgnoreCase) ||
-                !int.TryParse(userName[7..], out var index))
+            if (string.IsNullOrWhiteSpace(userName))
+            {
+                return null;
+            }
+
+            var normalizedUserName = userName.Trim();
+            var atIndex = normalizedUserName.IndexOf('@');
+            if (atIndex >= 0)
+            {
+                normalizedUserName = normalizedUserName[..atIndex];
+            }
+
+            if (!normalizedUserName.StartsWith("student", StringComparison.OrdinalIgnoreCase) ||
+                !int.TryParse(normalizedUserName[7..], out var index))
             {
                 return null;
             }
@@ -1462,7 +1505,7 @@ namespace Sklep.Data.Data.Sklep
         private static User BuildSeedStudentUser(int index, PasswordHasher<User> passwordHasher)
         {
             var userName = BuildSeedStudentUserName(index);
-            var email = $"{userName}@seed.local";
+            var email = BuildSeedStudentInstitutionalEmail(index);
             var user = new User
             {
                 Id = Guid.NewGuid().ToString(),
@@ -1482,6 +1525,19 @@ namespace Sklep.Data.Data.Sklep
             user.PasswordHash = passwordHasher.HashPassword(user, SeedStudentPassword);
 
             return user;
+        }
+
+        private static void ApplySeedStudentUserIdentity(User user, int index)
+        {
+            var institutionalEmail = BuildSeedStudentInstitutionalEmail(index);
+
+            user.UserName = institutionalEmail;
+            user.NormalizedUserName = institutionalEmail.ToUpperInvariant();
+            user.Email = institutionalEmail;
+            user.NormalizedEmail = institutionalEmail.ToUpperInvariant();
+            user.EmailConfirmed = true;
+            user.IsActive = true;
+            user.IsDeleted = false;
         }
 
         private static User BuildSeedCustomerUser(int index, PasswordHasher<User> passwordHasher)
@@ -1545,7 +1601,8 @@ namespace Sklep.Data.Data.Sklep
                 Pesel = $"990101{index:D5}"[..11],
                 BirthDate = new DateOnly(1998 + index % 8, (index % 12) + 1, (index % 27) + 1),
                 ContactPhoneNumber = $"+48500{index:D6}"[..12],
-                ContactEmail = user.Email ?? string.Empty,
+                ContactEmail = BuildSeedStudentContactEmail(index),
+                InstitutionalEmail = user.Email ?? BuildSeedStudentInstitutionalEmail(index),
                 StudyMode = index % 3 == 0 ? StudyMode.Online : StudyMode.Stationary,
                 Status = StudentStatus.Active,
                 CurrentSemesterNumber = currentSemesterNumber,
@@ -1553,6 +1610,12 @@ namespace Sklep.Data.Data.Sklep
                 CreateDatetimeAt = SeedTimestamp.AddMinutes(index * 3),
                 IsDeleted = false
             };
+        }
+
+        private static void ApplySeedStudentProfileEmails(StudentProfile profile, User user, int index)
+        {
+            profile.InstitutionalEmail = user.Email ?? BuildSeedStudentInstitutionalEmail(index);
+            profile.ContactEmail = BuildSeedStudentContactEmail(index);
         }
 
         private static List<UserRole> BuildStudentUserRoles(IReadOnlyList<User> users, Role studentRole)

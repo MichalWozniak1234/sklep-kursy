@@ -38,6 +38,24 @@ public class AuthService : IAuthService
         return await _authRepository.GetCurrentUserAsync(userId);
     }
 
+    public async Task<MobileLoginTicketDto> CreateMobileLoginTicket(
+        string userId,
+        MobileLoginTicketRequest request)
+    {
+        return await _authRepository.CreateMobileLoginTicketAsync(userId, request);
+    }
+
+    public async Task<AuthResponseDto> ExchangeMobileLoginTicket(MobileLoginExchangeRequest request)
+    {
+        var currentUser = await _authRepository.ConsumeMobileLoginTicketAsync(request);
+        if (currentUser is null)
+        {
+            throw new InvalidOperationException("Nieprawidłowy lub wygasły kod logowania.");
+        }
+
+        return BuildAuthResponse(currentUser);
+    }
+
     private AuthResponseDto BuildAuthResponse(CurrentUserDto currentUser)
     {
         var expiresAtUtc = DateTime.UtcNow.AddHours(12);
@@ -60,7 +78,8 @@ public class AuthService : IAuthService
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.UserName)
+            new(ClaimTypes.Name, user.UserName),
+            new("portal_zone", user.PortalZone)
         };
 
         if (!string.IsNullOrWhiteSpace(user.Email))

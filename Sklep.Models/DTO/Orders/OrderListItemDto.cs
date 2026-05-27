@@ -13,4 +13,7 @@ public class OrderListItemDto
     public decimal TotalAmount { get; set; }
     public DateTime OrderedAt { get; set; }
     public int ItemCount { get; set; }
+    public string PaymentProvider { get; set; } = string.Empty;
+    public int PaymentStatus { get; set; }
+    public string PaymentStatusLabel { get; set; } = string.Empty;
 }

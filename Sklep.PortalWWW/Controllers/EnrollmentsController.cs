@@ -1,19 +1,24 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Auth;
+using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW.Controllers;
 
-[Authorize(Roles = RoleNames.Student)]
+[Authorize]
 public class EnrollmentsController : PortalBaseController
 {
     private readonly IPortalMyCoursesService _portalMyCoursesService;
+    private readonly PortalZoneContext _portalZoneContext;
 
-    public EnrollmentsController(IPortalMyCoursesService portalMyCoursesService)
+    public EnrollmentsController(
+        IPortalMyCoursesService portalMyCoursesService,
+        PortalZoneContext portalZoneContext)
     {
         _portalMyCoursesService = portalMyCoursesService;
+        _portalZoneContext = portalZoneContext;
     }
 
     [HttpGet("me")]
@@ -25,14 +30,13 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        if (User.IsInRole(RoleNames.Customer))
+        if (_portalZoneContext.Zone != PortalZoneNames.Student)
         {
             return StatusCode(
                 StatusCodes.Status403Forbidden,
                 new
                 {
-                    message =
-                        "Konto Customer nie ma dostępu do listy kursów studenckich. Zaloguj się osobnym kontem Student."
+                    message = "Ta strefa konta nie ma dostępu do listy kursów studenta."
                 });
         }
 

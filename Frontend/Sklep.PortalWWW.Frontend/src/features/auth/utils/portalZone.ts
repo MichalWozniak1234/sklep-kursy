@@ -3,7 +3,23 @@ export interface PortalZoneBrand {
   line2: string;
 }
 
-export function getPortalZoneBrand(roles: string[] | undefined): PortalZoneBrand {
+export function getPortalZoneBrand(roles: string[] | undefined, portalZone?: string): PortalZoneBrand {
+  if (portalZone === "Admin") {
+    return { line1: "Strefa", line2: "Administratora" };
+  }
+
+  if (portalZone === "Employee") {
+    return { line1: "Strefa", line2: "Pracownika" };
+  }
+
+  if (portalZone === "Student") {
+    return { line1: "Strefa", line2: "Studenta" };
+  }
+
+  if (portalZone === "Customer") {
+    return { line1: "Strefa", line2: "Klienta" };
+  }
+
   if (!roles?.length) {
     return { line1: "Kursy", line2: "Otwarte" };
   }

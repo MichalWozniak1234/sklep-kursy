@@ -67,6 +67,7 @@ nunit-*.xml
 **/.env
 **/.env.*
 !.env.example
+!**/.env.example
 
 # Database exports/backups
 *.bacpac

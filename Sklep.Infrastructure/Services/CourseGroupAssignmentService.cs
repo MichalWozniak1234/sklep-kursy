@@ -47,6 +47,7 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
                 student.UserId
             })
             .FirstOrDefaultAsync();
+        var targetUserId = studentProfile?.UserId ?? enrollment.UserId;
 
         var existingByEnrollment = await _context.CourseGroupMembers
             .IgnoreQueryFilters()
@@ -61,7 +62,7 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
                 return;
             }
 
-            ApplyEnrollment(existingByEnrollment, enrollment.UserId, studentProfile?.Id, enrollment.Id);
+            ApplyEnrollment(existingByEnrollment, targetUserId, studentProfile?.Id, enrollment.Id);
             await _context.SaveChangesAsync();
             return;
         }
@@ -102,7 +103,7 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
                 return;
             }
 
-            ApplyEnrollment(existingByPerson, enrollment.UserId, studentProfile?.Id, enrollment.Id);
+            ApplyEnrollment(existingByPerson, targetUserId, studentProfile?.Id, enrollment.Id);
             await _context.SaveChangesAsync();
             return;
         }
@@ -128,7 +129,7 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
         {
             CourseGroupId = targetGroup.Id,
             StudentProfileId = studentProfile?.Id,
-            UserId = enrollment.UserId,
+            UserId = targetUserId,
             EnrollmentId = enrollment.Id,
             IsActive = true,
             ImportedFromStudentGroup = false,

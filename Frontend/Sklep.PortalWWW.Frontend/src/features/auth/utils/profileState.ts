@@ -12,6 +12,14 @@ export function hasCompleteBuyerContext(user: CurrentUser): boolean {
   return user.hasStudentProfile || user.hasBuyerProfile;
 }
 
+export function isPortalStudentAccount(user: CurrentUser): boolean {
+  return (
+    user.portalZone === "Student" ||
+    user.roles.includes("Student") ||
+    (user.hasStudentProfile && !user.hasLinkedPortalStudentAccount)
+  );
+}
+
 export function canViewEnrolledCourses(user: CurrentUser): boolean {
-  return user.roles.includes("Student") && !user.roles.includes("Customer");
+  return isPortalStudentAccount(user);
 }

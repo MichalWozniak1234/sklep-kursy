@@ -5,6 +5,7 @@ namespace Sklep.Models.DTO.Auth
         public string Id { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string PortalZone { get; set; } = PortalZoneNames.Public;
         public bool IsEmailConfirmed { get; set; }
         public bool IsActive { get; set; }
         public IList<string> Roles { get; set; } = new List<string>();

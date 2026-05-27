@@ -45,7 +45,16 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 order.Currency,
                 order.TotalAmount,
                 order.OrderedAt,
-                ItemCount = order.OrderItems.Count(item => !item.IsDeleted)
+                ItemCount = order.OrderItems.Count(item => !item.IsDeleted),
+                LatestPayment = order.Payments
+                    .Where(payment => !payment.IsDeleted)
+                    .OrderByDescending(payment => payment.Id)
+                    .Select(payment => new
+                    {
+                        payment.Provider,
+                        payment.Status
+                    })
+                    .FirstOrDefault()
             })
             .ToListAsync();
 
@@ -65,7 +74,10 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 Currency = order.Currency,
                 TotalAmount = order.TotalAmount,
                 OrderedAt = order.OrderedAt,
-                ItemCount = order.ItemCount
+                ItemCount = order.ItemCount,
+                PaymentProvider = order.LatestPayment?.Provider ?? string.Empty,
+                PaymentStatus = order.LatestPayment is null ? (int)PaymentStatus.Pending : (int)order.LatestPayment.Status,
+                PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending)
             })
             .ToList();
     }
@@ -94,6 +106,16 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 order.OrderedAt,
                 order.PaidAt,
                 PaymentCount = order.Payments.Count(payment => !payment.IsDeleted),
+                LatestPayment = order.Payments
+                    .Where(payment => !payment.IsDeleted)
+                    .OrderByDescending(payment => payment.Id)
+                    .Select(payment => new
+                    {
+                        payment.Provider,
+                        PaymentSessionId = payment.ProviderPaymentId,
+                        payment.Status
+                    })
+                    .FirstOrDefault(),
                 Items = order.OrderItems
                     .Where(item => !item.IsDeleted)
                     .OrderBy(item => item.Id)
@@ -139,6 +161,10 @@ public class OrderRepository : BaseRepository, IOrderRepository
             OrderedAt = order.OrderedAt,
             PaidAt = order.PaidAt,
             PaymentCount = order.PaymentCount,
+            PaymentProvider = order.LatestPayment?.Provider ?? string.Empty,
+            PaymentSessionId = order.LatestPayment?.PaymentSessionId ?? string.Empty,
+            PaymentStatus = order.LatestPayment is null ? (int)PaymentStatus.Pending : (int)order.LatestPayment.Status,
+            PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending),
             Items = order.Items
         };
     }
@@ -306,13 +332,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
         }
 
+        var orderNumber = await GenerateOrderNumber();
+        var currency = request.Currency.Trim().ToUpperInvariant();
         var order = new Order
         {
-            OrderNumber = await GenerateOrderNumber(),
+            OrderNumber = orderNumber,
             UserId = buyer.UserId,
             BuyerProfileId = buyer.Id,
             Status = status,
-            Currency = request.Currency.Trim().ToUpperInvariant(),
+            Currency = currency,
             SubtotalAmount = subtotalAmount,
             DiscountAmount = request.DiscountAmount,
             TotalAmount = totalAmount,
@@ -320,6 +348,8 @@ public class OrderRepository : BaseRepository, IOrderRepository
             PaidAt = request.PaidAt,
             OrderItems = preparedItems
         };
+
+        AddInitialPaymentIfRequested(order, request);
 
         Context.Orders.Add(order);
         await Context.SaveChangesAsync();
@@ -905,6 +935,48 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return (OrderStatus)status;
     }
 
+    private static PaymentStatus GetValidatedPaymentStatus(int status)
+    {
+        if (!Enum.IsDefined(typeof(PaymentStatus), status))
+        {
+            throw new InvalidOperationException("Wybrany status platnosci jest nieprawidlowy.");
+        }
+
+        return (PaymentStatus)status;
+    }
+
+    private static void AddInitialPaymentIfRequested(Order order, CreateOrderRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.InitialPaymentProvider))
+        {
+            return;
+        }
+
+        var status = request.InitialPaymentStatus.HasValue
+            ? GetValidatedPaymentStatus(request.InitialPaymentStatus.Value)
+            : IsSeatOccupyingStatus(order.Status)
+                ? PaymentStatus.Succeeded
+                : PaymentStatus.Pending;
+
+        var provider = request.InitialPaymentProvider.Trim();
+        var sessionId = string.IsNullOrWhiteSpace(request.InitialPaymentSessionId)
+            ? $"{provider}-{order.OrderNumber}".ToLowerInvariant()
+            : request.InitialPaymentSessionId.Trim();
+
+        order.Payments.Add(new Payment
+        {
+            Provider = provider,
+            ProviderPaymentId = sessionId,
+            TransactionReference = string.IsNullOrWhiteSpace(request.InitialPaymentTransactionReference)
+                ? order.OrderNumber
+                : request.InitialPaymentTransactionReference.Trim(),
+            Amount = order.TotalAmount,
+            Currency = order.Currency,
+            Status = status,
+            PaidAt = status == PaymentStatus.Succeeded ? order.PaidAt ?? DateTime.UtcNow : null
+        });
+    }
+
     private static bool IsSeatOccupyingStatus(OrderStatus status)
     {
         return status == OrderStatus.Paid || status == OrderStatus.Completed;
@@ -956,6 +1028,19 @@ public class OrderRepository : BaseRepository, IOrderRepository
             OrderStatus.Cancelled => "Anulowane",
             OrderStatus.Refunded => "Zwrocone",
             OrderStatus.Completed => "Zakonczone",
+            _ => "Nieznany"
+        };
+    }
+
+    private static string GetPaymentStatusLabel(PaymentStatus status)
+    {
+        return status switch
+        {
+            PaymentStatus.Pending => "Oczekujaca",
+            PaymentStatus.Succeeded => "Oplacona",
+            PaymentStatus.Failed => "Nieudana",
+            PaymentStatus.Refunded => "Zwrocona",
+            PaymentStatus.Cancelled => "Anulowana",
             _ => "Nieznany"
         };
     }

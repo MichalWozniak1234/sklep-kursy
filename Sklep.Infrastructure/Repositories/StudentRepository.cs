@@ -136,6 +136,11 @@ public class StudentRepository : BaseRepository, IStudentRepository
             throw new InvalidOperationException("Wybrane konto ma juz profil studenta.");
         }
 
+        if (await _userManager.IsInRoleAsync(user, RoleNames.Student))
+        {
+            throw new InvalidOperationException("Wybrane konto ma juz role studenta.");
+        }
+
         await EnsureUserCanBeStudent(user);
         await EnsureStudentRole(user);
 
@@ -152,6 +157,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
             ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
                 ? user.Email ?? string.Empty
                 : request.ContactEmail.Trim(),
+            InstitutionalEmail = user.Email ?? string.Empty,
             StudyMode = studyMode,
             Status = status,
             CurrentSemesterNumber = Math.Max(request.CurrentSemesterNumber, 1),
@@ -190,8 +196,6 @@ public class StudentRepository : BaseRepository, IStudentRepository
 
         await EnsureUserCanBeStudent(student.User);
 
-        student.User.UserName = NormalizeRequired(request.UserName, "Login jest wymagany.");
-        student.User.Email = NormalizeRequired(request.Email, "E-mail jest wymagany.");
         student.User.EmailConfirmed = request.IsEmailConfirmed;
         student.User.IsActive = request.IsUserActive;
         ThrowIfFailed(await _userManager.UpdateAsync(student.User));
@@ -207,6 +211,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
         student.ContactEmail = string.IsNullOrWhiteSpace(request.ContactEmail)
             ? student.User.Email ?? string.Empty
             : request.ContactEmail.Trim();
+        student.InstitutionalEmail = student.User.Email ?? string.Empty;
         student.StudyMode = studyMode;
         student.Status = status;
         student.CurrentSemesterNumber = Math.Max(request.CurrentSemesterNumber, 1);
@@ -214,6 +219,36 @@ public class StudentRepository : BaseRepository, IStudentRepository
 
         await Context.SaveChangesAsync();
         return await GetStudentFormByIdAsync(student.Id);
+    }
+
+    public async Task<bool> IsActivePortalStudentAccountAsync(string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var hasOwnActiveProfile = await Context.StudentProfiles
+            .AsNoTracking()
+            .AnyAsync(profile =>
+                !profile.IsDeleted &&
+                profile.UserId == userId);
+
+        if (hasOwnActiveProfile)
+        {
+            return true;
+        }
+
+        var user = await Context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == userId && !item.IsDeleted);
+
+        if (user is null)
+        {
+            return false;
+        }
+
+        return await _userManager.IsInRoleAsync(user, RoleNames.Student);
     }
 
     public async Task<bool> DeleteStudentAsync(int id)
@@ -249,8 +284,8 @@ public class StudentRepository : BaseRepository, IStudentRepository
 
     private async Task<User> CreateUserForStudent(CreateStudentRequest request)
     {
-        var userName = NormalizeRequired(request.UserName, "Login jest wymagany.");
         var email = NormalizeRequired(request.Email, "E-mail jest wymagany.");
+        var userName = email;
         if (string.IsNullOrWhiteSpace(request.Password))
         {
             throw new ArgumentException("Haslo jest wymagane przy tworzeniu nowego konta studenta.");

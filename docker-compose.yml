@@ -25,6 +25,10 @@ services:
       CourseImages__StoragePath: /app/uploads/courses
       EmailNotification__WriteOutboxFiles: "true"
       PortalCheckout__MarkOrderAsPaidOnCheckout: "true"
+      PortalCheckout__PaymentProvider: demo
+      PortalCheckout__PaymentRedirectUrl: ""
+      PortalCheckout__PaymentReturnUrl: sklepkursy://payment/return
+      PortalCheckout__PaymentWebhookPath: /api/payments/webhook/{provider}
       Microsoft365__Enabled: "false"
     volumes:
       - sklep-uploads:/app/uploads/courses

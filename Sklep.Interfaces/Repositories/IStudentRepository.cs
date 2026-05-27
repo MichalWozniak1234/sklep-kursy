@@ -11,4 +11,5 @@ public interface IStudentRepository
     Task<StudentFormDto> CreateStudentAsync(CreateStudentRequest request);
     Task<StudentFormDto?> UpdateStudentAsync(UpdateStudentRequest request);
     Task<bool> DeleteStudentAsync(int id);
+    Task<bool> IsActivePortalStudentAccountAsync(string userId);
 }

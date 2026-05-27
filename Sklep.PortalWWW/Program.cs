@@ -11,6 +11,7 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW
 {
@@ -210,6 +211,7 @@ namespace Sklep.PortalWWW
 
             app.UseCors("ReactFrontend");
             app.UseAuthentication();
+            app.UseMiddleware<PortalZoneMiddleware>();
             app.UseAuthorization();
             app.MapControllers();
         }
