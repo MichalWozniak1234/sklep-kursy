@@ -1,0 +1,129 @@
+# Sklep Kursy Mobile
+
+Expo + React Native client for `Sklep.PortalWWW`.
+
+Current development SDK: Expo SDK 54, matched to the available iOS Expo Go 54.x app.
+
+## Etap 0
+
+This project is prepared according to the mobile assumptions in `docs/mobilka.md`:
+
+- mobile app is a portal client, not an intranet client,
+- login and registration stay in the web portal,
+- mobile auth returns through `sklepkursy://auth/callback`,
+- cart is native in the app,
+- MVP works online only,
+- payment flow can start as demo checkout, but must stay ready for Przelewy24 or Stripe later,
+- package identifiers are `pl.bestshop.sklepkursy` for iOS and Android.
+
+## Local Setup
+
+Copy the env file:
+
+```bash
+cp .env.example .env
+```
+
+Run from this directory:
+
+```bash
+npm run start
+```
+
+Default local addresses:
+
+```text
+EXPO_PUBLIC_API_URL=http://localhost:5128/api
+EXPO_PUBLIC_WEB_URL=http://localhost:8080
+EXPO_PUBLIC_AUTH_REDIRECT_URI=sklepkursy://auth/callback
+```
+
+On a physical phone, `localhost` points to the phone, not the MacBook. Use the MacBook LAN IP or a tunnel for `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL`.
+
+In Expo Go development, the app also tries to replace `localhost` with the Expo bundler host IP. If the phone and MacBook are on the same network, the default `.env.example` values can work without manual IP changes.
+
+## Etap 1
+
+Implemented baseline:
+
+- `expo-router` entrypoint and `app/` routes,
+- bottom tabs: `Kursy`, `Koszyk`, `Moje kursy`, `Profil`,
+- `src/api` shared fetch-based API client,
+- `src/config` environment reader,
+- `src/auth`, `src/cart`, `src/courses` domain type folders,
+- `src/design` theme and base screen components,
+- `src/navigation` route constants.
+
+Native login, native registration, intranet screens and offline course cache remain outside the MVP scope.
+
+## Next Etap
+
+Etap 2 is implemented:
+
+- `GET /api/courses/public`,
+- `GET /api/courses/public/{id}`,
+- `GET /api/categories`,
+- search, category filtering and promoted courses toggle.
+
+## Etap 3
+
+Etap 3 is implemented:
+
+- add course to cart from the detail screen,
+- remove cart items,
+- calculate total price,
+- keep cart locally in the app,
+- show the right CTA for anonymous and logged-in users.
+
+The cart is persisted with AsyncStorage. Checkout and web-login callback remain in later stages.
+
+## Etap 4
+
+Etap 4 is implemented:
+
+- open portal login with `mobile=1`, `redirect_uri` and `state`,
+- handle `sklepkursy://auth/callback`,
+- exchange mobile login ticket for JWT,
+- store the token securely,
+- fetch `GET /api/auth/me`.
+
+Expo Go development uses `Linking.createURL('auth/callback')`, so the callback can be an `exp://.../--/auth/callback` URL while testing. Production builds use the app scheme from `app.json`.
+
+## Etap 5
+
+Etap 5 is implemented:
+
+- read `CurrentUser` roles and profile flags after web login,
+- preserve the portal rule that `Customer` gets the buyer view,
+- show the student view only for a `Student` account that is not also `Customer`,
+- show buyer-before-purchase and missing-student-access states,
+- keep checkout blocked until Etap 6 while still showing the correct role state.
+
+## Etap 6
+
+Etap 6 is implemented:
+
+- call `POST /api/orders/checkout` from the native cart,
+- support both buyer accounts and student accounts buying another course,
+- clear the cart after successful checkout,
+- refresh `CurrentUser` after checkout,
+- show paid/pending checkout status from the current demo flow.
+
+## Etap 7
+
+Etap 7 is implemented:
+
+- fetch `GET /api/enrollments/me` for student accounts,
+- render assigned courses with status, activation date and progress,
+- handle missing session and non-student accounts,
+- keep profile/logout native while buyer profile editing stays in the web portal.
+
+## Etap 8
+
+Etap 8 is implemented:
+
+- checkout reads payment metadata from `POST /api/orders/checkout`,
+- the contract includes provider, session id, redirect URL, payment status, return URL and webhook path,
+- a pending payment with `paymentRedirectUrl` opens the external operator URL,
+- `sklepkursy://payment/return` is handled by the mobile app,
+- the current demo checkout still works without a real payment provider.

@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Sklep Kursy",
+    "slug": "sklep-kursy-mobile",
+    "scheme": "sklepkursy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo_Mobile_app.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/logo_Mobile_app.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "icon": "./assets/logo_Mobile_app.png",
+      "supportsTablet": true,
+      "bundleIdentifier": "pl.bestshop.sklepkursy"
+    },
+    "android": {
+      "package": "pl.bestshop.sklepkursy",
+      "icon": "./assets/logo_Mobile_app.png",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/logo_Mobile_app.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/logo_Mobile_app.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/logo_Mobile_app.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-build-properties"
+    ]
+  }
+}
