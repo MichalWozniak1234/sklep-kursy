@@ -37,7 +37,9 @@ interface CourseFormProps {
   ) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   onUploadImage: (file: File) => void;
+  onDeleteImage: () => void;
   isUploadingImage: boolean;
+  isDeletingImage: boolean;
   imageUploadError: string | null;
   selectedCourse: Course | null;
   semesters: Semester[];
@@ -67,7 +69,9 @@ export default function CourseForm({
   onUpdateDeliveryLecturerField,
   onUpdateField,
   onUploadImage,
+  onDeleteImage,
   isUploadingImage,
+  isDeletingImage,
   imageUploadError,
   selectedCourse,
   semesters,
@@ -370,14 +374,26 @@ export default function CourseForm({
                   ref={imageInputRef}
                   type="file"
                 />
-                <Button
-                  disabled={isSaving || isUploadingImage}
-                  onClick={() => imageInputRef.current?.click()}
-                  type="button"
-                  variant="secondary"
-                >
-                  {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
-                </Button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <Button
+                    disabled={isSaving || isUploadingImage || isDeletingImage}
+                    onClick={() => imageInputRef.current?.click()}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
+                  </Button>
+                  {imagePreviewUrl ? (
+                    <Button
+                      disabled={isSaving || isUploadingImage || isDeletingImage}
+                      onClick={onDeleteImage}
+                      type="button"
+                      variant="danger"
+                    >
+                      {isDeletingImage ? "Usuwanie..." : "Usun zdjecie"}
+                    </Button>
+                  ) : null}
+                </div>
               </>
             ) : (
               <p className="home-section-subtitle">Zapisz kurs, aby dodac zdjecie.</p>

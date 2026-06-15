@@ -137,4 +137,18 @@ public class CoursesController : IntranetBaseController
             return BadRequest(new { message = exception.Message });
         }
     }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpDelete("{id:int}/image")]
+    public async Task<IActionResult> DeleteImage(int id)
+    {
+        var course = await _courseService.Value.DeleteCourseImageAsync(id);
+
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(course);
+    }
 }

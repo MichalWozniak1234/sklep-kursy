@@ -22,5 +22,6 @@ namespace Sklep.Interfaces.Services
             Stream content,
             string contentType,
             string originalFileName);
+        Task<CourseFormDto?> DeleteCourseImageAsync(int courseId);
     }
 }

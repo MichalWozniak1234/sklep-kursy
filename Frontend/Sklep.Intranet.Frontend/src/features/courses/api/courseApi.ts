@@ -52,4 +52,9 @@ export const courseApi = {
     const response = await apiClient.post<Course>(`/courses/${courseId}/image`, formData);
     return response.data;
   },
+
+  async deleteCourseImage(courseId: number): Promise<Course> {
+    const response = await apiClient.delete<Course>(`/courses/${courseId}/image`);
+    return response.data;
+  },
 };

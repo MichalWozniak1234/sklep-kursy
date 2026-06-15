@@ -97,6 +97,7 @@ export function useCoursesPage() {
   const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isDeletingImage, setIsDeletingImage] = useState(false);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
 
   const {
@@ -632,6 +633,31 @@ export function useCoursesPage() {
     [formState.id, selectEntity]
   );
 
+  const handleDeleteImage = useCallback(async () => {
+    if (!formState.id || !formState.imageUrl) {
+      return;
+    }
+
+    const confirmed = window.confirm("Czy na pewno chcesz usunac zdjecie kursu?");
+    if (!confirmed) {
+      return;
+    }
+
+    setIsDeletingImage(true);
+    setImageUploadError(null);
+
+    try {
+      const savedCourse = await courseApi.deleteCourseImage(formState.id);
+      setSelectedCourse(savedCourse);
+      selectEntity(savedCourse);
+      setSuccessMessage("Zdjecie zostalo usuniete.");
+    } catch (error) {
+      setImageUploadError(getCoursesApiErrorMessage(error, "Nie udalo sie usunac zdjecia."));
+    } finally {
+      setIsDeletingImage(false);
+    }
+  }, [formState.id, formState.imageUrl, selectEntity]);
+
   return {
     activeFilter,
     activeTab,
@@ -641,11 +667,13 @@ export function useCoursesPage() {
     handleCancel,
     handleCreate,
     handleDelete,
+    handleDeleteImage,
     handleSave,
     handleSortChange,
     handleUploadImage,
     imageUploadError,
     isCreating,
+    isDeletingImage,
     isLoading,
     isSaving,
     isUploadingImage,

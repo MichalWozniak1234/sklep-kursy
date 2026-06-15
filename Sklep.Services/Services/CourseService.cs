@@ -93,4 +93,28 @@ public class CourseService : ICourseService
         await _courseImageStorageService.TryDeleteCourseImageAsync(course.ImageUrl);
         return await _courseRepository.GetCourseFormByIdAsync(courseId);
     }
+
+    public async Task<CourseFormDto?> DeleteCourseImageAsync(int courseId)
+    {
+        var course = await _courseRepository.GetCourseFormByIdAsync(courseId);
+        if (course is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(course.ImageUrl))
+        {
+            return course;
+        }
+
+        await _courseImageStorageService.TryDeleteCourseImageAsync(course.ImageUrl);
+
+        var updated = await _courseRepository.UpdateCourseImageUrlAsync(courseId, null);
+        if (!updated)
+        {
+            return null;
+        }
+
+        return await _courseRepository.GetCourseFormByIdAsync(courseId);
+    }
 }

@@ -53,10 +53,12 @@ export default function CoursesPage() {
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
           isUploadingImage={coursePage.isUploadingImage}
+          isDeletingImage={coursePage.isDeletingImage}
           imageUploadError={coursePage.imageUploadError}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
+          onDeleteImage={() => void coursePage.handleDeleteImage()}
           onSave={() => void coursePage.handleSave()}
           onUploadImage={(file) => void coursePage.handleUploadImage(file)}
           onTabChange={coursePage.setActiveTab}
