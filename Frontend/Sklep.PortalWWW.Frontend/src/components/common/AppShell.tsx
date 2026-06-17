@@ -39,6 +39,7 @@ interface AppShellProps {
   onNavItemClick: (key: string) => void;
   onLogout?: () => void;
   showCategoryFilters?: boolean;
+  showShopTopbar?: boolean;
 }
 
 export default function AppShell({
@@ -55,6 +56,7 @@ export default function AppShell({
   onNavItemClick,
   onLogout,
   showCategoryFilters = true,
+  showShopTopbar = false,
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
@@ -184,22 +186,69 @@ export default function AppShell({
             <i className="bi bi-list" aria-hidden="true" />
           </button>
 
-          <div className="app-topbar-search">
-            <SearchInput
-              value={searchValue}
-              onChange={onSearchChange}
-              placeholder="Znajdź swój kurs..."
-            />
-          </div>
+          {showShopTopbar ? (
+            <div className="app-topbar-search">
+              <SearchInput
+                value={searchValue}
+                onChange={onSearchChange}
+                placeholder="Znajdź swój kurs..."
+              />
+            </div>
+          ) : (
+            <div aria-hidden="true" className="app-topbar-spacer" />
+          )}
 
           <div className="app-topbar-actions">
-            <a className="btn-cart" href="#cart" aria-label={`Mój koszyk, ${cartCount} pozycji`}>
-              <i className="bi bi-cart3" aria-hidden="true" />
-              Mój koszyk
-              <span className="btn-cart-badge">{cartCount}</span>
-            </a>
+            {showShopTopbar ? (
+              <>
+                <a className="btn-cart" href="#cart" aria-label={`Mój koszyk, ${cartCount} pozycji`}>
+                  <i className="bi bi-cart3" aria-hidden="true" />
+                  Mój koszyk
+                  <span className="btn-cart-badge">{cartCount}</span>
+                </a>
 
-            <div className="topbar-divider" aria-hidden="true" />
+                <div className="topbar-divider" aria-hidden="true" />
+              </>
+            ) : account ? (
+              <div className="app-topbar-workplace" aria-label="Narzędzia strefy">
+                <button
+                  className="topbar-icon-btn"
+                  onClick={() => onLogout?.()}
+                  title="Wyloguj się"
+                  type="button"
+                  aria-label="Wyloguj się"
+                >
+                  <i className="bi bi-box-arrow-in-right" aria-hidden="true" />
+                </button>
+                <button
+                  className="topbar-icon-btn topbar-icon-btn-soon"
+                  disabled
+                  title="Poczta (wkrótce)"
+                  type="button"
+                  aria-label="Poczta (wkrótce)"
+                >
+                  <i className="bi bi-envelope" aria-hidden="true" />
+                </button>
+                <button
+                  className="topbar-icon-btn topbar-icon-btn-soon"
+                  disabled
+                  title="CloudA Office (wkrótce)"
+                  type="button"
+                  aria-label="CloudA Office (wkrótce)"
+                >
+                  <i className="bi bi-building" aria-hidden="true" />
+                </button>
+                <button
+                  className="topbar-icon-btn topbar-icon-btn-soon"
+                  disabled
+                  title="Aplikacja mobilna (wkrótce)"
+                  type="button"
+                  aria-label="Aplikacja mobilna (wkrótce)"
+                >
+                  <i className="bi bi-phone" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
 
             <div className="account-menu-wrapper" ref={accountMenuRef}>
               <button
@@ -223,6 +272,15 @@ export default function AppShell({
                         <span>{roleLabel}</span>
                         <small>{account.email}</small>
                       </div>
+                      <a
+                        className="account-menu-item"
+                        href="#my-profile"
+                        role="menuitem"
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        <i className="bi bi-person" aria-hidden="true" />
+                        Mój profil
+                      </a>
                       {showBuyerProfileLink ? (
                         <a
                           className="account-menu-item"

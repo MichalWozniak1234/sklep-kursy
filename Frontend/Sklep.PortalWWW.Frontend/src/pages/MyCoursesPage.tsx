@@ -1,4 +1,4 @@
-import MyCourseCard from "@/features/my-courses/components/MyCourseCard";
+import MyCourseListItemRow from "@/features/my-courses/components/MyCourseListItemRow";
 import { useMyCoursesPage } from "@/features/my-courses/hooks/useMyCoursesPage";
 
 export default function MyCoursesPage() {
@@ -6,7 +6,7 @@ export default function MyCoursesPage() {
   const countLabel = courses.length === 1 ? "1 kurs" : `${courses.length} kursów`;
 
   return (
-    <div className="page-layout">
+    <div className="page-layout my-courses-page">
       <div className="page-layout-header">
         <div>
           <h1 className="page-layout-title">Moje kursy</h1>
@@ -36,9 +36,9 @@ export default function MyCoursesPage() {
             </a>
           </div>
         ) : (
-          <div className="course-grid">
+          <div className="my-course-list">
             {courses.map((course) => (
-              <MyCourseCard key={course.enrollmentId} course={course} />
+              <MyCourseListItemRow key={course.enrollmentId} course={course} />
             ))}
           </div>
         )}

@@ -1,6 +1,7 @@
 import { apiClient } from "@/api/axios";
 import type {
   AuthResponse,
+  ChangePasswordRequest,
   CurrentUser,
   LoginRequest,
   MobileLoginTicketRequest,
@@ -22,6 +23,10 @@ export const authApi = {
   async getCurrentUser(): Promise<CurrentUser> {
     const response = await apiClient.get<CurrentUser>("/auth/me");
     return response.data;
+  },
+
+  async changePassword(request: ChangePasswordRequest): Promise<void> {
+    await apiClient.post("/auth/change-password", request);
   },
 
   async createMobileLoginTicket(

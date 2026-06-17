@@ -1,5 +1,8 @@
 import type { CurrentUser } from "@/features/auth/types/auth";
+import { hasIntranetAccess } from "@/features/auth/utils/backofficeAccess";
 import { getPortalZoneBrand } from "@/features/auth/utils/portalZone";
+
+const INTRANET_URL = import.meta.env.VITE_INTRANET_URL ?? "http://localhost:8081";
 
 interface ZoneHomePageProps {
   user: CurrentUser;
@@ -41,20 +44,25 @@ function buildActions(user: CurrentUser): ZoneAction[] {
   }
 
   if (hasRole(user, "Admin") || hasRole(user, "Employee")) {
-    return [
+    const actions: ZoneAction[] = [
       {
         href: "#shop",
         icon: "bi-bag",
         label: "Sklep",
         text: "Podejrzyj publiczny katalog kursów widoczny dla klientów.",
       },
-      {
-        href: "http://localhost:8081",
+    ];
+
+    if (hasIntranetAccess(user)) {
+      actions.push({
+        href: INTRANET_URL,
         icon: "bi-window-sidebar",
         label: hasRole(user, "Admin") ? "Panel admina" : "Panel pracownika",
         text: "Otwórz intranet do obsługi administracji, sprzedaży i harmonogramu.",
-      },
-    ];
+      });
+    }
+
+    return actions;
   }
 
   if (hasRole(user, "Customer")) {

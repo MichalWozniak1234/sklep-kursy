@@ -43,4 +43,32 @@ public class EnrollmentsController : PortalBaseController
         var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(userId);
         return Ok(courses);
     }
+
+    [HttpGet("me/courses/{courseId:int}")]
+    public async Task<IActionResult> GetMyCourseDetail(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (_portalZoneContext.Zone != PortalZoneNames.Student)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new
+                {
+                    message = "Ta strefa konta nie ma dostępu do szczegółów kursu studenta."
+                });
+        }
+
+        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(course);
+    }
 }

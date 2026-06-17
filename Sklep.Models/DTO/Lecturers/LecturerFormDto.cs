@@ -3,6 +3,8 @@ namespace Sklep.Models.DTO.Lecturers
     public class LecturerFormDto
     {
         public int Id { get; set; }
+        public int? WorkerId { get; set; }
+        public string WorkerFullName { get; set; } = string.Empty;
         public int? LecturerTitleId { get; set; }
         public string LecturerTitleName { get; set; } = string.Empty;
         public string FirstName { get; set; } = string.Empty;

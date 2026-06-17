@@ -11,6 +11,7 @@ import { createValidationResult } from "@/utils/validation";
 export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
   return {
     id: lecturer.id,
+    workerId: lecturer.workerId ? String(lecturer.workerId) : "",
     lecturerTitleId: lecturer.lecturerTitleId ? String(lecturer.lecturerTitleId) : "",
     firstName: lecturer.firstName,
     lastName: lecturer.lastName,
@@ -23,6 +24,8 @@ export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
 export function toLecturerListItem(lecturer: Lecturer): LecturerListItem {
   return {
     id: lecturer.id,
+    workerId: lecturer.workerId,
+    workerFullName: lecturer.workerFullName,
     lecturerTitleId: lecturer.lecturerTitleId,
     lecturerTitleName: lecturer.lecturerTitleName,
     firstName: lecturer.firstName,
@@ -61,14 +64,9 @@ export function getLecturerValidationResult(formState: LecturerFormState) {
   );
 }
 
-export function getLecturerValidationError(formState: LecturerFormState) {
-  return getLecturerValidationResult(formState).message;
-}
-
-export function toCreateLecturerRequest(
-  formState: LecturerFormState
-): CreateLecturerRequest {
+export function toCreateLecturerRequest(formState: LecturerFormState): CreateLecturerRequest {
   return {
+    workerId: formState.workerId.trim() ? Number(formState.workerId) : null,
     lecturerTitleId: formState.lecturerTitleId.trim()
       ? Number(formState.lecturerTitleId)
       : null,
@@ -80,19 +78,10 @@ export function toCreateLecturerRequest(
   };
 }
 
-export function toUpdateLecturerRequest(
-  formState: LecturerFormState
-): UpdateLecturerRequest {
+export function toUpdateLecturerRequest(formState: LecturerFormState): UpdateLecturerRequest {
   return {
     id: formState.id!,
-    lecturerTitleId: formState.lecturerTitleId.trim()
-      ? Number(formState.lecturerTitleId)
-      : null,
-    firstName: formState.firstName.trim(),
-    lastName: formState.lastName.trim(),
-    email: formState.email.trim(),
-    phoneNumber: formState.phoneNumber.trim(),
-    biography: formState.biography.trim(),
+    ...toCreateLecturerRequest(formState),
   };
 }
 

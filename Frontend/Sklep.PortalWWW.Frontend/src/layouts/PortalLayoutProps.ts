@@ -11,6 +11,7 @@ export interface PortalLayoutProps {
   courseCount: number;
   searchValue: string;
   showCategoryFilters: boolean;
+  showShopTopbar: boolean;
   onCategorySelect: (key: string) => void;
   onLogout: () => void;
   onNavItemClick: (key: string) => void;

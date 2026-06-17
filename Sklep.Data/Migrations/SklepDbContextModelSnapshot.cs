@@ -1022,6 +1022,52 @@ namespace Sklep.Data.Migrations
                     b.ToTable("DeliveryModes");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Department", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Departments");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
                 {
                     b.Property<int>("Id")
@@ -1151,6 +1197,52 @@ namespace Sklep.Data.Migrations
                     b.ToTable("AspNetUserRoles", (string)null);
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.JobPosition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("JobPositions");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Lecturer", b =>
                 {
                     b.Property<int>("Id")
@@ -1203,9 +1295,16 @@ namespace Sklep.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("WorkerId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LecturerTitleId");
+
+                    b.HasIndex("WorkerId")
+                        .IsUnique()
+                        .HasFilter("[WorkerId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.ToTable("Lecturers");
                 });
@@ -2429,6 +2528,96 @@ namespace Sklep.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Worker", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("InstitutionalEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("JobPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("EmployeeNumber")
+                        .IsUnique()
+                        .HasFilter("[EmployeeNumber] IS NOT NULL AND [EmployeeNumber] <> '' AND [IsDeleted] = 0");
+
+                    b.HasIndex("InstitutionalEmail")
+                        .IsUnique()
+                        .HasFilter("[InstitutionalEmail] IS NOT NULL AND [InstitutionalEmail] <> '' AND [IsDeleted] = 0");
+
+                    b.HasIndex("JobPositionId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("Workers");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.Identity.Role", null)
@@ -2741,7 +2930,14 @@ namespace Sklep.Data.Migrations
                         .HasForeignKey("LecturerTitleId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Sklep.Data.Data.Sklep.Worker", "Worker")
+                        .WithOne("LecturerProfile")
+                        .HasForeignKey("Sklep.Data.Data.Sklep.Lecturer", "WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("LecturerTitle");
+
+                    b.Navigation("Worker");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Order", b =>
@@ -2903,6 +3099,32 @@ namespace Sklep.Data.Migrations
                     b.Navigation("TimeGrid");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Worker", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.Department", "Department")
+                        .WithMany("Workers")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.JobPosition", "JobPosition")
+                        .WithMany("Workers")
+                        .HasForeignKey("JobPositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.User", "User")
+                        .WithOne("WorkerProfile")
+                        .HasForeignKey("Sklep.Data.Data.Sklep.Worker", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Department");
+
+                    b.Navigation("JobPosition");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.BuyerProfile", b =>
                 {
                     b.Navigation("Addresses");
@@ -2959,9 +3181,19 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Meetings");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Department", b =>
+                {
+                    b.Navigation("Workers");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
                 {
                     b.Navigation("CourseGroupMember");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.JobPosition", b =>
+                {
+                    b.Navigation("Workers");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Lecturer", b =>
@@ -3050,6 +3282,13 @@ namespace Sklep.Data.Migrations
                     b.Navigation("StudentGroupMembers");
 
                     b.Navigation("StudentProfile");
+
+                    b.Navigation("WorkerProfile");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.Worker", b =>
+                {
+                    b.Navigation("LecturerProfile");
                 });
 #pragma warning restore 612, 618
         }

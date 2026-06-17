@@ -12,4 +12,5 @@ public interface IAuthRepository
         string userId,
         MobileLoginTicketRequest request);
     Task<CurrentUserDto?> ConsumeMobileLoginTicketAsync(MobileLoginExchangeRequest request);
+    Task ChangePasswordAsync(string userId, ChangePasswordRequest request);
 }

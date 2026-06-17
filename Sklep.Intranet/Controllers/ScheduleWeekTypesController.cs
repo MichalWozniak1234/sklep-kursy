@@ -6,7 +6,7 @@ using Sklep.Models.Requests.ScheduleWeekTypes;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class ScheduleWeekTypesController : IntranetBaseController
 {
     private readonly IScheduleWeekTypeService _scheduleWeekTypeService;

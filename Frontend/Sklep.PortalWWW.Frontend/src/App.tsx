@@ -23,6 +23,7 @@ import { buyerProfileApi } from "@/features/buyer-profile/api/buyerProfileApi";
 import BuyerProfilePage from "@/features/buyer-profile/components/BuyerProfilePage";
 import type { CreateMyBuyerProfileRequest } from "@/features/buyer-profile/types/buyerProfile";
 import StudentAccountPage from "@/features/student-account/components/StudentAccountPage";
+import MyProfilePage from "@/features/account/components/MyProfilePage";
 import { categoryApi } from "@/features/categories/api/categoryApi";
 import { cartItemFromCourseDetail, cartItemFromCourseListItem } from "@/features/cart/cartMappers";
 import { useCart } from "@/features/cart/useCart";
@@ -37,6 +38,7 @@ import CartPage from "@/pages/CartPage";
 import CourseDetailPage from "@/pages/CourseDetailPage";
 import HomePage from "@/pages/HomePage";
 import MyCoursesPage from "@/pages/MyCoursesPage";
+import MyCourseDetailPage from "@/pages/MyCourseDetailPage";
 import ZoneHomePage from "@/pages/ZoneHomePage";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -49,12 +51,14 @@ type AppPageKey =
   | "home"
   | "shop"
   | "myCourses"
+  | "myCourseDetail"
   | "courseDetail"
   | "cart"
   | "login"
   | "register"
   | "buyerProfile"
-  | "studentAccount";
+  | "studentAccount"
+  | "myProfile";
 type NavSelection = "menu" | "category";
 
 interface AppRoute {
@@ -84,12 +88,21 @@ function getRouteFromHash(): AppRoute {
     return { page: "studentAccount" };
   }
 
+  if (path === "my-profile") {
+    return { page: "myProfile" };
+  }
+
   if (path === "courses") {
     return { page: "shop" };
   }
 
   if (path === "my-courses") {
     return { page: "myCourses" };
+  }
+
+  const myCourseDetailMatch = path.match(/^my-courses\/(\d+)$/);
+  if (myCourseDetailMatch) {
+    return { page: "myCourseDetail", courseId: Number(myCourseDetailMatch[1]) };
   }
 
   const valid: AppPageKey[] = ["home", "shop", "cart", "login", "register"];
@@ -196,7 +209,9 @@ export default function App() {
       ? activeCategoryKey
       : activePage === "courseDetail"
         ? "shop"
-        : activePage;
+        : activePage === "myCourseDetail"
+          ? "myCourses"
+          : activePage;
 
   useEffect(() => {
     if (bootstrapStartedRef.current) {
@@ -342,15 +357,25 @@ export default function App() {
       window.history.replaceState(null, "", "#home");
     }
 
-    if (activePage === "myCourses" && !session) {
+    if (activePage === "myCourses" && session && !canViewEnrolledCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
+    }
+
+    if ((activePage === "myCourses" || activePage === "myCourseDetail") && !session) {
       setActiveRoute({ page: "login" });
       window.history.replaceState(null, "", "#login");
       return;
     }
 
-    if (activePage === "myCourses" && session && !canViewEnrolledCourses(session.user)) {
+    if (activePage === "myCourseDetail" && session && !canViewEnrolledCourses(session.user)) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
+    }
+
+    if (activePage === "myProfile" && !session) {
+      setActiveRoute({ page: "login" });
+      window.history.replaceState(null, "", "#login");
     }
   }, [activePage, session]);
 
@@ -612,6 +637,11 @@ export default function App() {
     window.history.pushState(null, "", `#${page}`);
   };
 
+  const handleBackToMyCourses = () => {
+    setActiveRoute({ page: "myCourses" });
+    window.history.pushState(null, "", "#my-courses");
+  };
+
   const renderAuthPage = () => {
     if (session && !mobileLoginParams) {
       return (
@@ -707,6 +737,14 @@ export default function App() {
         }
 
         return null;
+      case "myCourseDetail":
+        if (session && canViewEnrolledCourses(session.user) && activeCourseId) {
+          return (
+            <MyCourseDetailPage courseId={activeCourseId} onBackToList={handleBackToMyCourses} />
+          );
+        }
+
+        return null;
       case "courseDetail":
         if (!activeCourseId) {
           return (
@@ -752,6 +790,12 @@ export default function App() {
             isCustomerView={session.user.roles.includes("Customer")}
           />
         );
+      case "myProfile":
+        if (!session) {
+          return null;
+        }
+
+        return <MyProfilePage user={session.user} />;
       default:
         return (
           <div className="empty-state">
@@ -790,6 +834,7 @@ export default function App() {
   }
 
   const showCategoryFilters = activePage === "shop" || (!session && activePage === "home");
+  const showShopTopbar = activePage === "shop" || activePage === "courseDetail";
   const Layout = getPortalLayout(session?.user ?? null);
 
   return (
@@ -805,6 +850,7 @@ export default function App() {
       account={session?.user ?? null}
       onLogout={handleLogout}
       showCategoryFilters={showCategoryFilters}
+      showShopTopbar={showShopTopbar}
     >
       {renderPage()}
       {toastMessages}

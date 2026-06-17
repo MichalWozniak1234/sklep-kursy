@@ -19,6 +19,9 @@ interface LecturerTableProps {
 
 const sortableColumns = [
   sortableColumn<LecturerListItem, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
+  sortableColumn<LecturerListItem, LecturerSortKey>("fullName", "Pracownik", (lecturer) =>
+    lecturer.workerFullName || "-"
+  ),
   sortableColumn<LecturerListItem, LecturerSortKey>("lecturerTitleName", "Tytul", (lecturer) =>
     lecturer.lecturerTitleName || "-"
   ),
@@ -26,7 +29,9 @@ const sortableColumns = [
   sortableColumn<LecturerListItem, LecturerSortKey>("lastName", "Nazwisko", (lecturer) =>
     lecturer.lastName
   ),
-  sortableColumn<LecturerListItem, LecturerSortKey>("email", "E-mail", (lecturer) => lecturer.email || "-"),
+  sortableColumn<LecturerListItem, LecturerSortKey>("email", "Mail kontaktowy", (lecturer) =>
+    lecturer.email || "-"
+  ),
   sortableColumn<LecturerListItem, LecturerSortKey>("phoneNumber", "Telefon", (lecturer) =>
     lecturer.phoneNumber || "-"
   ),

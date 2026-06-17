@@ -17,4 +17,11 @@ public class PortalMyCoursesService : IPortalMyCoursesService
     {
         return _enrollmentRepository.GetMyCoursesForStudentUserAsync(studentUserId);
     }
+
+    public Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId)
+    {
+        return _enrollmentRepository.GetMyCourseDetailForStudentUserAsync(studentUserId, courseId);
+    }
 }

@@ -182,6 +182,7 @@ public class Program
         {
             var context = services.GetRequiredService<SklepDbContext>();
             SeedData.Initialize(context);
+            WorkerDictionarySeedData.Initialize(context);
         }
         catch (Exception ex)
         {

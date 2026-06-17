@@ -5,7 +5,7 @@ using Sklep.Interfaces.Services;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class PaymentsController : IntranetBaseController
 {
     private readonly IPaymentService _paymentService;

@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Categories;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class CategoriesController : IntranetBaseController
 {
     private readonly Lazy<ICategoryService> _categoryService;

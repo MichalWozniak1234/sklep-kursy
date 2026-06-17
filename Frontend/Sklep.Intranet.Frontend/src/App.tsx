@@ -17,12 +17,14 @@ import {
 } from "@/features/auth/utils/authStorage";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
+import DepartmentsPage from "./pages/DepartmentsPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
 import CourseGroupsPage from "./pages/CourseGroupsPage";
 import DeliveryModesPage from "./pages/DeliveryModesPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
+import JobPositionsPage from "./pages/JobPositionsPage";
 import LecturersPage from "./pages/LecturersPage";
 import LecturerTitlesPage from "./pages/LecturerTitlesPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
@@ -36,6 +38,7 @@ import StudentGroupsPage from "./pages/StudentGroupsPage";
 import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
+import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
 
 type ModulePageKey =
@@ -47,8 +50,11 @@ type ModulePageKey =
   | "course-delivery-forms"
   | "delivery-modes"
   | "categories"
+  | "departments"
+  | "job-positions"
   | "lecturer-titles"
   | "lecturers"
+  | "workers"
   | "buyers"
   | "users"
   | "orders"
@@ -97,6 +103,14 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     label: "Kategorie",
     render: () => <CategoriesPage />,
   },
+  departments: {
+    label: "Dzialy",
+    render: () => <DepartmentsPage />,
+  },
+  "job-positions": {
+    label: "Funkcje",
+    render: () => <JobPositionsPage />,
+  },
   "lecturer-titles": {
     label: "Tytuly prowadzacych",
     render: () => <LecturerTitlesPage />,
@@ -104,6 +118,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
   lecturers: {
     label: "Prowadzacy",
     render: () => <LecturersPage />,
+  },
+  workers: {
+    label: "Pracownicy",
+    render: () => <WorkersPage />,
   },
   buyers: {
     label: "Kupujacy",
@@ -165,8 +183,11 @@ const adminModulePageKeys: ModulePageKey[] = [
   "course-delivery-forms",
   "delivery-modes",
   "categories",
+  "departments",
+  "job-positions",
   "lecturer-titles",
   "lecturers",
+  "workers",
   "users",
   "rooms",
   "schedule",
@@ -204,7 +225,7 @@ function getAccessibleModuleKeys(user: CurrentUser | null): ModulePageKey[] {
     return [...adminModulePageKeys, ...employeeModulePageKeys];
   }
 
-  if (hasRole(user, "Employee")) {
+  if (hasRole(user, "BackofficeOperator")) {
     return employeeModulePageKeys;
   }
 
@@ -227,8 +248,11 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "course-delivery-forms" ||
       hash === "delivery-modes" ||
       hash === "categories" ||
+      hash === "departments" ||
+      hash === "job-positions" ||
       hash === "lecturer-titles" ||
       hash === "lecturers" ||
+      hash === "workers" ||
       hash === "buyers" ||
       hash === "users" ||
       hash === "orders" ||
@@ -410,6 +434,7 @@ export default function App() {
       });
     };
 
+    addGroup("hr", "HR", ["workers"]);
     addGroup("program", "Program", [
       "subjects",
       "courses",
@@ -425,6 +450,8 @@ export default function App() {
     addGroup("settings", "Ustawienia", ["system-parameters"]);
     addGroup("dictionaries", "Slowniki", [
       "categories",
+      "departments",
+      "job-positions",
       "course-delivery-forms",
       "delivery-modes",
       "lecturer-titles",

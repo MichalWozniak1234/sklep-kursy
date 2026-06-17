@@ -6,7 +6,7 @@ using Sklep.Models.Requests.CourseDeliveryForms;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class CourseDeliveryFormsController : IntranetBaseController
 {
     private readonly ICourseDeliveryFormService _courseDeliveryFormService;

@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { courseApi } from "../api/courseApi";
+import { COURSE_LIST_PAGE_SIZE } from "../constants/coursePagination";
 import type { CourseListItem } from "../types/course";
 
 export interface CoursesPageState {
   courses: CourseListItem[];
+  paginatedCourses: CourseListItem[];
+  currentPage: number;
+  pageSize: number;
+  totalPages: number;
+  setCurrentPage: (page: number) => void;
   isLoading: boolean;
   error: string | null;
 }
@@ -14,6 +20,7 @@ export function useCoursesPage(
   categoryKeyToId: Record<string, number>
 ): CoursesPageState {
   const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +37,23 @@ export function useCoursesPage(
 
     return { search };
   }, [activeCategoryKey, categoryKeyToId, searchValue]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters]);
+
+  const totalPages = Math.max(1, Math.ceil(courses.length / COURSE_LIST_PAGE_SIZE));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedCourses = useMemo(() => {
+    const startIndex = (currentPage - 1) * COURSE_LIST_PAGE_SIZE;
+    return courses.slice(startIndex, startIndex + COURSE_LIST_PAGE_SIZE);
+  }, [courses, currentPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,5 +86,14 @@ export function useCoursesPage(
     };
   }, [filters]);
 
-  return { courses, isLoading, error };
+  return {
+    courses,
+    paginatedCourses,
+    currentPage,
+    pageSize: COURSE_LIST_PAGE_SIZE,
+    totalPages,
+    setCurrentPage,
+    isLoading,
+    error,
+  };
 }

@@ -6,7 +6,7 @@ using Sklep.Models.Requests.TimeGrids;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class TimeGridsController : IntranetBaseController
 {
     private readonly ITimeGridService _timeGridService;

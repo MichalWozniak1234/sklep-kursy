@@ -6,7 +6,7 @@ using Sklep.Models.Requests.SystemParameters;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class SystemParametersController : IntranetBaseController
 {
     private readonly ISystemParameterService _systemParameterService;

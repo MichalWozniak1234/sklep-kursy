@@ -56,6 +56,11 @@ public class AuthService : IAuthService
         return BuildAuthResponse(currentUser);
     }
 
+    public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    {
+        await _authRepository.ChangePasswordAsync(userId, request);
+    }
+
     private AuthResponseDto BuildAuthResponse(CurrentUserDto currentUser)
     {
         var expiresAtUtc = DateTime.UtcNow.AddHours(12);

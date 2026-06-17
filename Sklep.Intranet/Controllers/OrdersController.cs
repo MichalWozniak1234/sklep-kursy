@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class OrdersController : IntranetBaseController
 {
     private readonly IOrderService _orderService;

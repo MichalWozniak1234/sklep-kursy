@@ -14,6 +14,8 @@ namespace Sklep.Models.DTO.Auth
         public int? StudentProfileId { get; set; }
         public bool HasStudentProfile { get; set; }
         public bool HasLinkedPortalStudentAccount { get; set; }
+        public int? WorkerId { get; set; }
+        public bool HasWorkerProfile { get; set; }
         public string InstitutionalEmail { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
     }

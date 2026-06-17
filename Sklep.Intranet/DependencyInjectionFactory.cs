@@ -18,6 +18,7 @@ public static class DependencyInjectionFactory
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
+        services.Configure<EmployeeEmailOptions>(configuration.GetSection(EmployeeEmailOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
 
@@ -27,12 +28,17 @@ public static class DependencyInjectionFactory
         services.AddScoped<ISecurityLogService, SecurityLogService>();
         services.AddScoped<ICourseGroupAssignmentService, CourseGroupAssignmentService>();
         services.AddScoped<IStudentEmailGenerator, StudentEmailGenerator>();
+        services.AddScoped<IEmployeeEmailGenerator, EmployeeEmailGenerator>();
+        services.AddScoped<IWorkerPortalAccountService, WorkerPortalAccountService>();
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         services.AddScoped<IEmailNotificationService, LoggingEmailNotificationService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IJobPositionRepository, JobPositionRepository>();
+        services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
         services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
@@ -65,6 +71,9 @@ public static class DependencyInjectionFactory
         services.AddScoped<ISystemParameterService, SystemParameterService>();
         services.AddScoped<IStudentService, StudentService>();
         services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IDepartmentService, DepartmentService>();
+        services.AddScoped<IJobPositionService, JobPositionService>();
+        services.AddScoped<IWorkerService, WorkerService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
         services.AddScoped<ILecturerService, LecturerService>();

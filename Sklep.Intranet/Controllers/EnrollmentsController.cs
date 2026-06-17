@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class EnrollmentsController : IntranetBaseController
 {
     private readonly IEnrollmentService _enrollmentService;

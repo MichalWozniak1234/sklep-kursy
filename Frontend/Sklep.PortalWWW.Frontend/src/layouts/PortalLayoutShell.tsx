@@ -15,6 +15,7 @@ export default function PortalLayoutShell({
   navItems,
   searchValue,
   showCategoryFilters,
+  showShopTopbar,
   onCategorySelect,
   onLogout,
   onNavItemClick,
@@ -34,6 +35,7 @@ export default function PortalLayoutShell({
       account={account}
       onLogout={onLogout}
       showCategoryFilters={showCategoryFilters}
+      showShopTopbar={showShopTopbar}
     >
       {children}
     </AppShell>

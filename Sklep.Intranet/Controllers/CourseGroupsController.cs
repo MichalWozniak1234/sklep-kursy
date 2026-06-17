@@ -6,7 +6,7 @@ using Sklep.Models.Requests.CourseGroups;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class CourseGroupsController : IntranetBaseController
 {
     private readonly ICourseGroupService _courseGroupService;

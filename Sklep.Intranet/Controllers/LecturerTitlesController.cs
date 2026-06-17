@@ -6,7 +6,7 @@ using Sklep.Models.Requests.LecturerTitles;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class LecturerTitlesController : IntranetBaseController
 {
     private readonly ILecturerTitleService _lecturerTitleService;

@@ -6,7 +6,7 @@ using Sklep.Models.Requests.ScheduleHolidays;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class ScheduleHolidaysController : IntranetBaseController
 {
     private readonly IScheduleHolidayService _scheduleHolidayService;

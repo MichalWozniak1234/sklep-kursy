@@ -57,6 +57,9 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<JobPosition> JobPositions => Set<JobPosition>();
+    public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<LecturerTitle> LecturerTitles => Set<LecturerTitle>();
     public DbSet<Semester> Semesters => Set<Semester>();
@@ -418,6 +421,36 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
+        modelBuilder.Entity<Department>()
+            .HasIndex(department => department.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<JobPosition>()
+            .HasIndex(jobPosition => jobPosition.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Worker>()
+            .HasIndex(worker => worker.UserId)
+            .IsUnique()
+            .HasFilter("[UserId] IS NOT NULL AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<Worker>()
+            .HasIndex(worker => worker.InstitutionalEmail)
+            .IsUnique()
+            .HasFilter("[InstitutionalEmail] IS NOT NULL AND [InstitutionalEmail] <> '' AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<Worker>()
+            .HasIndex(worker => worker.EmployeeNumber)
+            .IsUnique()
+            .HasFilter("[EmployeeNumber] IS NOT NULL AND [EmployeeNumber] <> '' AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<Lecturer>()
+            .HasIndex(lecturer => lecturer.WorkerId)
+            .IsUnique()
+            .HasFilter("[WorkerId] IS NOT NULL AND [IsDeleted] = 0");
+
         modelBuilder.Entity<SystemParameter>()
             .HasIndex(parameter => parameter.Key)
             .IsUnique()
@@ -588,6 +621,30 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(lecturer => lecturer.LecturerTitle)
             .WithMany(lecturerTitle => lecturerTitle.Lecturers)
             .HasForeignKey(lecturer => lecturer.LecturerTitleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Lecturer>()
+            .HasOne(lecturer => lecturer.Worker)
+            .WithOne(worker => worker.LecturerProfile)
+            .HasForeignKey<Lecturer>(lecturer => lecturer.WorkerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Worker>()
+            .HasOne(worker => worker.User)
+            .WithOne(user => user.WorkerProfile)
+            .HasForeignKey<Worker>(worker => worker.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Worker>()
+            .HasOne(worker => worker.Department)
+            .WithMany(department => department.Workers)
+            .HasForeignKey(worker => worker.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Worker>()
+            .HasOne(worker => worker.JobPosition)
+            .WithMany(jobPosition => jobPosition.Workers)
+            .HasForeignKey(worker => worker.JobPositionId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<CourseDelivery>()
@@ -885,6 +942,9 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Address>(modelBuilder);
         ApplySoftDeleteQueryFilter<BuyerProfile>(modelBuilder);
         ApplySoftDeleteQueryFilter<Category>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Department>(modelBuilder);
+        ApplySoftDeleteQueryFilter<JobPosition>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Worker>(modelBuilder);
         ApplySoftDeleteQueryFilter<Course>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);

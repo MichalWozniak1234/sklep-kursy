@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Subject;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class SubjectsController : IntranetBaseController
 {
     private readonly ISubjectService _subjectService;

@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Semesters;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class SemestersController : IntranetBaseController
 {
     private readonly ISemesterService _semesterService;

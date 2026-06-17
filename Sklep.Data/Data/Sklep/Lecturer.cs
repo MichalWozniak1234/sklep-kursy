@@ -5,6 +5,8 @@ namespace Sklep.Data.Data.Sklep;
 public class Lecturer : Rekord
 {
     public int Id { get; set; }
+    public int? WorkerId { get; set; }
+    public Worker? Worker { get; set; }
     public int? LecturerTitleId { get; set; }
     public LecturerTitle? LecturerTitle { get; set; }
     public string FirstName { get; set; } = string.Empty;

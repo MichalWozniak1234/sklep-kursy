@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Rooms;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class RoomsController : IntranetBaseController
 {
     private readonly IRoomService _roomService;

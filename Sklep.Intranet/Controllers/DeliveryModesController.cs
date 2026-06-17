@@ -6,7 +6,7 @@ using Sklep.Models.Requests.DeliveryModes;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class DeliveryModesController : IntranetBaseController
 {
     private readonly IDeliveryModeService _deliveryModeService;

@@ -2,6 +2,7 @@ export interface MyCourseListItem {
   enrollmentId: number;
   courseId: number;
   title: string;
+  code: string;
   categoryName: string;
   imageUrl: string | null;
   durationMinutes: number;
@@ -9,4 +10,36 @@ export interface MyCourseListItem {
   statusLabel: string;
   activatedAt: string;
   progressPercentage: number;
+}
+
+export interface MyCourseDeliveryLecturer {
+  lecturerId: number;
+  lecturerFullName: string;
+}
+
+export interface MyCourseDelivery {
+  id: number;
+  formName: string;
+  durationMinutes: number;
+  sortOrder: number;
+  lecturers: MyCourseDeliveryLecturer[];
+}
+
+export interface MyCourseDetail {
+  enrollmentId: number;
+  courseId: number;
+  title: string;
+  code: string;
+  subjectTitle: string;
+  semesterName: string;
+  categoryName: string;
+  description: string;
+  durationMinutes: number;
+  status: number;
+  statusLabel: string;
+  activatedAt: string;
+  progressPercentage: number;
+  isCertified: boolean;
+  isTranscriptAvailable: boolean;
+  deliveries: MyCourseDelivery[];
 }

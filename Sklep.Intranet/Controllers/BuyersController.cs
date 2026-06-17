@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Buyers;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class BuyersController : IntranetBaseController
 {
     private readonly IBuyerService _buyerService;

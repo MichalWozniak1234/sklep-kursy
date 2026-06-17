@@ -19,6 +19,8 @@ import {
   type LecturerFormState,
   type LecturerSortKey,
 } from "@/features/lecturers/types/lecturerForm";
+import { workerApi } from "@/features/workers/api/workerApi";
+import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
@@ -41,6 +43,7 @@ export function useLecturersPage() {
   const [lecturers, setLecturers] = useState<LecturerListItem[]>([]);
   const [selectedLecturer, setSelectedLecturer] = useState<Lecturer | null>(null);
   const [lecturerTitles, setLecturerTitles] = useState<LecturerTitle[]>([]);
+  const [workers, setWorkers] = useState<WorkerPickerItem[]>([]);
   const [searchText, setSearchText] = useState(initialLecturerFiltersState.searchText);
   const [firstNameText, setFirstNameText] = useState(
     initialLecturerFiltersState.firstNameText
@@ -135,10 +138,23 @@ export function useLecturersPage() {
     }
   }, []);
 
+  const loadWorkers = useCallback(async () => {
+    try {
+      const data = await workerApi.getWorkerPickerItems();
+      setWorkers(data);
+      return data;
+    } catch (error) {
+      console.error("Error while loading workers:", error);
+      setErrorMessage("Nie udalo sie pobrac pracownikow z API.");
+      return [];
+    }
+  }, []);
+
   useEffect(() => {
     void loadLecturers();
     void loadLecturerTitles();
-  }, [loadLecturerTitles, loadLecturers]);
+    void loadWorkers();
+  }, [loadLecturerTitles, loadLecturers, loadWorkers]);
 
   const updateField = useCallback(
     <TField extends EditableLecturerField>(
@@ -146,10 +162,26 @@ export function useLecturersPage() {
       value: LecturerFormState[TField]
     ) => {
       setFormState((currentFormState) => {
-        const nextFormState = {
+        let nextFormState: LecturerFormState = {
           ...currentFormState,
           [field]: value,
         };
+
+        if (field === "workerId") {
+          const worker = workers.find((item) => String(item.id) === value);
+          if (worker) {
+            const nameParts = worker.fullName.split(" ");
+            const firstName = nameParts[0] ?? "";
+            const lastName = nameParts.slice(1).join(" ");
+            nextFormState = {
+              ...nextFormState,
+              firstName,
+              lastName,
+              email: worker.contactEmail,
+              phoneNumber: worker.contactPhone,
+            };
+          }
+        }
 
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getLecturerValidationResult(nextFormState);
@@ -160,7 +192,7 @@ export function useLecturersPage() {
         return nextFormState;
       });
     },
-    [setFormState, validationErrors]
+    [setFormState, validationErrors, workers]
   );
 
   const handleCancel = useCallback(() => {
@@ -299,5 +331,6 @@ export function useLecturersPage() {
     titleFilter,
     updateField,
     validationErrors,
+    workers,
   };
 }

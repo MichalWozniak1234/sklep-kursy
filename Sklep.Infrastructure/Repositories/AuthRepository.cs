@@ -194,6 +194,26 @@ public class AuthRepository : IAuthRepository
         return await GetCurrentUserAsync(ticket.UserId);
     }
 
+    public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    {
+        if (request.NewPassword != request.ConfirmNewPassword)
+        {
+            throw new InvalidOperationException("Hasła nie są takie same.");
+        }
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null || user.IsDeleted || !user.IsActive)
+        {
+            throw new InvalidOperationException("Nieprawidłowy użytkownik.");
+        }
+
+        var result = await _userManager.ChangePasswordAsync(
+            user,
+            request.CurrentPassword,
+            request.NewPassword);
+        ThrowIfFailed(result);
+    }
+
     private async Task<User?> FindByLogin(string login)
     {
         if (string.IsNullOrWhiteSpace(login))
@@ -293,22 +313,39 @@ public class AuthRepository : IAuthRepository
                 LinkedPortalInstitutionalEmail = item.PortalLinkedStudentProfiles
                     .Where(studentProfile => !studentProfile.IsDeleted)
                     .Select(studentProfile => studentProfile.InstitutionalEmail)
-                    .FirstOrDefault()
+                    .FirstOrDefault(),
+                WorkerId = item.WorkerProfile == null || item.WorkerProfile.IsDeleted
+                    ? null
+                    : (int?)item.WorkerProfile.Id,
+                WorkerFirstName = item.WorkerProfile == null || item.WorkerProfile.IsDeleted
+                    ? null
+                    : item.WorkerProfile.FirstName,
+                WorkerLastName = item.WorkerProfile == null || item.WorkerProfile.IsDeleted
+                    ? null
+                    : item.WorkerProfile.LastName,
+                WorkerInstitutionalEmail = item.WorkerProfile == null || item.WorkerProfile.IsDeleted
+                    ? null
+                    : item.WorkerProfile.InstitutionalEmail
             })
             .FirstOrDefaultAsync();
 
         var hasOwnStudentProfile = profile?.StudentProfileId is not null;
         var hasLinkedPortalStudent = profile?.LinkedPortalStudentProfileId is not null;
+        var hasWorkerProfile = profile?.WorkerId is not null;
         var studentProfileId = profile?.StudentProfileId ?? profile?.LinkedPortalStudentProfileId;
         var institutionalEmail = hasOwnStudentProfile
             ? profile?.InstitutionalEmail
-            : profile?.LinkedPortalInstitutionalEmail;
+            : hasWorkerProfile
+                ? profile?.WorkerInstitutionalEmail
+                : profile?.LinkedPortalInstitutionalEmail;
         var studentFirstName = profile?.StudentFirstName ?? profile?.LinkedPortalStudentFirstName;
         var studentLastName = profile?.StudentLastName ?? profile?.LinkedPortalStudentLastName;
 
         var displayName = hasOwnStudentProfile
             ? BuildDisplayName(studentFirstName, studentLastName, user.UserName, user.Email)
-            : BuildDisplayName(profile?.BuyerFirstName, profile?.BuyerLastName, user.UserName, user.Email);
+            : hasWorkerProfile
+                ? BuildDisplayName(profile?.WorkerFirstName, profile?.WorkerLastName, user.UserName, user.Email)
+                : BuildDisplayName(profile?.BuyerFirstName, profile?.BuyerLastName, user.UserName, user.Email);
 
         return new CurrentUserDto
         {
@@ -324,6 +361,8 @@ public class AuthRepository : IAuthRepository
             StudentProfileId = studentProfileId,
             HasStudentProfile = hasOwnStudentProfile || hasLinkedPortalStudent,
             HasLinkedPortalStudentAccount = hasLinkedPortalStudent,
+            WorkerId = profile?.WorkerId,
+            HasWorkerProfile = hasWorkerProfile,
             InstitutionalEmail = institutionalEmail ?? string.Empty,
             DisplayName = displayName
         };

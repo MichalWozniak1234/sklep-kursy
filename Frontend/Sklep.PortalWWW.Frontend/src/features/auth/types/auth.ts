@@ -11,6 +11,8 @@ export interface CurrentUser {
   studentProfileId: number | null;
   hasStudentProfile: boolean;
   hasLinkedPortalStudentAccount: boolean;
+  workerId: number | null;
+  hasWorkerProfile: boolean;
   institutionalEmail: string;
   displayName: string;
 }
@@ -30,6 +32,12 @@ export interface RegisterRequest {
 export interface LoginRequest {
   login: string;
   password: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
 }
 
 export interface AuthSession {

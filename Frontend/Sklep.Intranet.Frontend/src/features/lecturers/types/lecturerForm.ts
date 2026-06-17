@@ -1,5 +1,6 @@
 export interface LecturerFormState {
   id: number | null;
+  workerId: string;
   lecturerTitleId: string;
   firstName: string;
   lastName: string;
@@ -28,6 +29,7 @@ export type EditableLecturerField = Exclude<keyof LecturerFormState, "id">;
 
 export const emptyLecturerFormState: LecturerFormState = {
   id: null,
+  workerId: "",
   lecturerTitleId: "",
   firstName: "",
   lastName: "",

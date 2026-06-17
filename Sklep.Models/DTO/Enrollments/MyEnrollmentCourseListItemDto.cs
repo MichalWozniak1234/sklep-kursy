@@ -5,6 +5,7 @@ public class MyEnrollmentCourseListItemDto
     public int EnrollmentId { get; set; }
     public int CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
     public int DurationMinutes { get; set; }
