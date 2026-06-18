@@ -1231,12 +1231,14 @@ button {
 .my-course-detail-toolbar {
   display: flex;
   justify-content: flex-start;
+  margin-bottom: var(--space-4);
 }
 
 .my-course-back-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  margin: 0;
   padding: 10px 22px;
   border: none;
   border-radius: var(--radius-sm);
@@ -1301,7 +1303,7 @@ button {
   display: inline-flex;
   padding: 6px 16px;
   border-radius: 999px;
-  background: #00aeef;
+  background: var(--color-detail-blue);
   color: #fff;
   font-size: var(--font-size-xs);
   font-weight: 700;
@@ -1431,6 +1433,149 @@ button {
   box-shadow: none;
 }
 
+.my-course-delivery-card-assigned {
+  border-color: #7eb8e0;
+  box-shadow: inset 3px 0 0 #2f7fbf;
+}
+
+.lecturer-attendance-page .page-layout-body,
+.my-courses-page .page-layout-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lecturer-attendance-page .my-course-detail-toolbar,
+.my-courses-page .my-course-detail-toolbar {
+  margin-bottom: 0;
+}
+
+.lecturer-attendance-page .lecturer-attendance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: 0;
+}
+
+.lecturer-attendance-page .lecturer-attendance-summary .my-course-badge {
+  margin: 0;
+}
+
+.lecturer-attendance-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #c8dced;
+  background: var(--color-surface);
+}
+
+.lecturer-attendance-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lecturer-attendance-table th,
+.lecturer-attendance-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid #e3edf7;
+  text-align: left;
+  vertical-align: top;
+}
+
+.lecturer-attendance-table th:nth-child(3),
+.lecturer-attendance-table td:nth-child(3),
+.lecturer-attendance-table th:nth-child(4),
+.lecturer-attendance-table td:nth-child(4) {
+  width: 22%;
+  min-width: 220px;
+}
+
+.lecturer-attendance-table th {
+  background: #eef5fb;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.lecturer-attendance-table td strong {
+  display: block;
+}
+
+.lecturer-attendance-email {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.attendance-field-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid #c8dced;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.attendance-status-control {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 180px;
+}
+
+.attendance-status-quick-btn {
+  flex-shrink: 0;
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid #c8dced;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.attendance-status-quick-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.attendance-status-quick-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.attendance-status-quick-btn-present.is-active {
+  border-color: var(--color-detail-blue);
+  background: var(--color-detail-blue-soft);
+  color: var(--color-detail-blue-dark);
+}
+
+.attendance-status-quick-btn-absent.is-active {
+  border-color: var(--color-accent);
+  background: rgba(233, 30, 140, 0.1);
+  color: var(--color-accent);
+}
+
+.attendance-status-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.attendance-notes-input {
+  min-width: 140px;
+}
+
+.lecturer-attendance-actions {
+  margin-top: 0;
+}
+
 .my-course-delivery-header {
   display: flex;
   justify-content: space-between;
@@ -1484,7 +1629,7 @@ button {
 }
 
 .my-course-badge-cyan {
-  background: #00aeef;
+  background: var(--color-detail-blue);
 }
 
 .my-course-badge-dark {
@@ -1493,6 +1638,99 @@ button {
 
 .my-course-badge-pink {
   background: var(--color-accent);
+}
+
+.student-attendance-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.student-attendance-badge-present {
+  background: var(--color-detail-blue);
+  color: #fff;
+}
+
+.student-attendance-badge-absent {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.student-attendance-badge-excused {
+  background: var(--color-primary-mid);
+  color: #fff;
+}
+
+.student-attendance-badge-unmarked {
+  background: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.student-meeting-detail-page .page-layout-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.student-meeting-detail-card {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.student-meeting-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.student-meeting-detail-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.student-meeting-detail-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.student-meeting-detail-list div {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: var(--space-2);
+}
+
+.student-meeting-detail-list dt {
+  margin: 0;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.student-meeting-detail-list dd {
+  margin: 0;
+}
+
+.student-meeting-attendance-panel {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.student-meeting-attendance-panel h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.student-meeting-attendance-notes {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
 }
 
 .my-course-delivery-body {
@@ -1819,10 +2057,10 @@ button {
   gap: var(--space-6);
   padding-bottom: 140px;
   /* Clouda „A” — jasny błękit */
-  --detail-blue: #00aeef;
-  --detail-blue-dark: #0090cc;
-  --detail-blue-soft: rgba(0, 174, 239, 0.12);
-  --detail-blue-border: rgba(0, 174, 239, 0.45);
+  --detail-blue: var(--color-detail-blue);
+  --detail-blue-dark: var(--color-detail-blue-dark);
+  --detail-blue-soft: var(--color-detail-blue-soft);
+  --detail-blue-border: var(--color-detail-blue-border);
   --detail-blue-surface: #f0f9ff;
 }
 

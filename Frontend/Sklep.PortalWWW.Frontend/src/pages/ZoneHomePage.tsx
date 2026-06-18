@@ -43,7 +43,35 @@ function buildActions(user: CurrentUser): ZoneAction[] {
     ];
   }
 
-  if (hasRole(user, "Admin") || hasRole(user, "Employee")) {
+  if (hasRole(user, "Employee")) {
+    const actions: ZoneAction[] = [
+      {
+        href: "#my-courses",
+        icon: "bi-collection-play",
+        label: "Moje kursy",
+        text: "Przejdź do kursów, które prowadzisz.",
+      },
+      {
+        href: "#shop",
+        icon: "bi-bag",
+        label: "Sklep",
+        text: "Podejrzyj publiczny katalog kursów widoczny dla klientów.",
+      },
+    ];
+
+    if (hasIntranetAccess(user)) {
+      actions.push({
+        href: INTRANET_URL,
+        icon: "bi-window-sidebar",
+        label: "Panel pracownika",
+        text: "Otwórz intranet do obsługi administracji, sprzedaży i harmonogramu.",
+      });
+    }
+
+    return actions;
+  }
+
+  if (hasRole(user, "Admin")) {
     const actions: ZoneAction[] = [
       {
         href: "#shop",
@@ -57,7 +85,7 @@ function buildActions(user: CurrentUser): ZoneAction[] {
       actions.push({
         href: INTRANET_URL,
         icon: "bi-window-sidebar",
-        label: hasRole(user, "Admin") ? "Panel admina" : "Panel pracownika",
+        label: "Panel admina",
         text: "Otwórz intranet do obsługi administracji, sprzedaży i harmonogramu.",
       });
     }

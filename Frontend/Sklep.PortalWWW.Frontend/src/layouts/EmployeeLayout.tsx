@@ -8,6 +8,7 @@ const INTRANET_URL = import.meta.env.VITE_INTRANET_URL ?? "http://localhost:8081
 function buildEmployeeNavItems(user: PortalLayoutProps["account"]): NavItem[] {
   const items: NavItem[] = [
     { key: "home", label: "Strefa Pracownika", icon: "bi-house-door", href: "#home" },
+    { key: "myCourses", label: "Moje kursy", icon: "bi-collection-play", href: "#my-courses" },
     { key: "shop", label: "Sklep", icon: "bi-bag", href: "#shop" },
     { key: "myProfile", label: "Mój profil", icon: "bi-person", href: "#my-profile" },
   ];

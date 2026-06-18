@@ -28,4 +28,5 @@ public class CourseMeeting : Rekord
     public ICollection<CourseMeeting> RescheduledMeetings { get; set; } = new List<CourseMeeting>();
     public string Topic { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    public ICollection<CourseMeetingAttendance> Attendances { get; set; } = new List<CourseMeetingAttendance>();
 }

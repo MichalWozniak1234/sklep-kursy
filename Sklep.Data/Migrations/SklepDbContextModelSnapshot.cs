@@ -980,6 +980,67 @@ namespace Sklep.Data.Migrations
                     b.ToTable("CourseMeetings");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeetingAttendance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseGroupMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseMeetingId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RecordedByLecturerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseGroupMemberId");
+
+                    b.HasIndex("RecordedByLecturerId");
+
+                    b.HasIndex("CourseMeetingId", "CourseGroupMemberId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("CourseMeetingAttendances");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.DeliveryMode", b =>
                 {
                     b.Property<int>("Id")
@@ -2881,6 +2942,33 @@ namespace Sklep.Data.Migrations
                     b.Navigation("TimeGrid");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeetingAttendance", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseGroupMember", "CourseGroupMember")
+                        .WithMany("MeetingAttendances")
+                        .HasForeignKey("CourseGroupMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseMeeting", "CourseMeeting")
+                        .WithMany("Attendances")
+                        .HasForeignKey("CourseMeetingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "RecordedByLecturer")
+                        .WithMany()
+                        .HasForeignKey("RecordedByLecturerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CourseGroupMember");
+
+                    b.Navigation("CourseMeeting");
+
+                    b.Navigation("RecordedByLecturer");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
@@ -3169,8 +3257,15 @@ namespace Sklep.Data.Migrations
                     b.Navigation("StudentGroups");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGroupMember", b =>
+                {
+                    b.Navigation("MeetingAttendances");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeeting", b =>
                 {
+                    b.Navigation("Attendances");
+
                     b.Navigation("RescheduledMeetings");
                 });
 

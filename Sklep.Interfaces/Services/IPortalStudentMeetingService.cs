@@ -1,0 +1,19 @@
+using Sklep.Models.DTO.Enrollments;
+
+namespace Sklep.Interfaces.Services;
+
+public interface IPortalStudentMeetingService
+{
+    Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int? deliveryId);
+    Task<MyEnrollmentCourseMeetingDetailDto?> GetMeetingDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int meetingId);
+    Task<MyEnrollmentCourseAttendanceStatsDto> GetAttendanceStatsForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int? deliveryId);
+}

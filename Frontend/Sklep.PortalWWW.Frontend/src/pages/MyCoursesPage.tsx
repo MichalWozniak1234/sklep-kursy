@@ -38,7 +38,7 @@ export default function MyCoursesPage() {
         ) : (
           <div className="my-course-list">
             {courses.map((course) => (
-              <MyCourseListItemRow key={course.enrollmentId} course={course} />
+              <MyCourseListItemRow key={course.courseId} course={course} />
             ))}
           </div>
         )}

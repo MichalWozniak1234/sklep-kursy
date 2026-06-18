@@ -63,33 +63,17 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 
     public async Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(string studentUserId)
     {
-        var studentProfile = await Context.StudentProfiles
-            .AsNoTracking()
-            .Where(profile =>
-                !profile.IsDeleted &&
-                (profile.UserId == studentUserId || profile.PortalCustomerUserId == studentUserId))
-            .Select(profile => new
-            {
-                profile.UserId,
-                profile.PortalCustomerUserId
-            })
-            .FirstOrDefaultAsync();
-
-        if (studentProfile is null)
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
         {
             return Array.Empty<MyEnrollmentCourseListItemDto>();
         }
-
-        var enrollmentOwnerUserIds = new[] { studentProfile.UserId, studentProfile.PortalCustomerUserId }
-            .Where(userId => !string.IsNullOrWhiteSpace(userId))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
 
         var enrollments = await Context.Enrollments
             .AsNoTracking()
             .Where(enrollment =>
                 !enrollment.IsDeleted &&
-                enrollmentOwnerUserIds.Contains(enrollment.UserId) &&
+                studentContext.OwnerUserIds.Contains(enrollment.UserId) &&
                 (enrollment.Status == EnrollmentStatus.Active ||
                  enrollment.Status == EnrollmentStatus.Completed))
             .OrderByDescending(enrollment => enrollment.ActivatedAt)
@@ -119,15 +103,91 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             })
             .ToListAsync();
 
-        return enrollments;
+        var enrolledCourseIds = enrollments
+            .Select(enrollment => enrollment.CourseId)
+            .ToHashSet();
+
+        var groupMemberships = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                (studentContext.OwnerUserIds.Contains(member.UserId) ||
+                 member.StudentProfileId == studentContext.StudentProfileId ||
+                 (member.Enrollment != null &&
+                  !member.Enrollment.IsDeleted &&
+                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+            .Select(member => new
+            {
+                member.CourseGroup!.CourseId,
+                member.EnrollmentId,
+                member.CreateDatetimeAt
+            })
+            .ToListAsync();
+
+        var groupCourseIds = groupMemberships
+            .Where(member => !enrolledCourseIds.Contains(member.CourseId))
+            .Select(member => member.CourseId)
+            .Distinct()
+            .ToList();
+
+        if (groupCourseIds.Count == 0)
+        {
+            return enrollments;
+        }
+
+        var membershipByCourseId = groupMemberships
+            .Where(member => groupCourseIds.Contains(member.CourseId))
+            .GroupBy(member => member.CourseId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(member => member.CreateDatetimeAt).First());
+
+        var groupCourses = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted && groupCourseIds.Contains(course.Id))
+            .Select(course => new MyEnrollmentCourseListItemDto
+            {
+                CourseId = course.Id,
+                Title = course.Subject != null ? course.Subject.Title : string.Empty,
+                Code = course.Code,
+                CategoryName = course.Subject != null && course.Subject.Category != null
+                    ? course.Subject.Category.Name
+                    : string.Empty,
+                ImageUrl = course.ImageUrl,
+                DurationMinutes = course.TotalDurationMinutes,
+                Status = (int)EnrollmentStatus.Active,
+                StatusLabel = "Przypisany do grupy",
+                ProgressPercentage = 0
+            })
+            .ToListAsync();
+
+        foreach (var groupCourse in groupCourses)
+        {
+            if (!membershipByCourseId.TryGetValue(groupCourse.CourseId, out var membership))
+            {
+                continue;
+            }
+
+            groupCourse.EnrollmentId = membership.EnrollmentId ?? 0;
+            groupCourse.ActivatedAt = membership.CreateDatetimeAt;
+        }
+
+        return enrollments
+            .Concat(groupCourses)
+            .OrderByDescending(course => course.ActivatedAt)
+            .ToList();
     }
 
     public async Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(
         string studentUserId,
         int courseId)
     {
-        var enrollmentOwnerUserIds = await GetEnrollmentOwnerUserIdsAsync(studentUserId);
-        if (enrollmentOwnerUserIds.Count == 0)
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
         {
             return null;
         }
@@ -137,7 +197,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             .Where(item =>
                 !item.IsDeleted &&
                 item.CourseId == courseId &&
-                enrollmentOwnerUserIds.Contains(item.UserId) &&
+                studentContext.OwnerUserIds.Contains(item.UserId) &&
                 (item.Status == EnrollmentStatus.Active || item.Status == EnrollmentStatus.Completed))
             .Select(item => new
             {
@@ -188,33 +248,156 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             })
             .FirstOrDefaultAsync();
 
-        if (enrollment?.Course is null)
+        if (enrollment?.Course is not null)
+        {
+            return new MyEnrollmentCourseDetailDto
+            {
+                EnrollmentId = enrollment.Id,
+                CourseId = enrollment.CourseId,
+                Title = enrollment.Course.SubjectTitle,
+                Code = enrollment.Course.Code,
+                SubjectTitle = enrollment.Course.SubjectTitle,
+                SemesterName = enrollment.Course.SemesterName,
+                CategoryName = enrollment.Course.CategoryName,
+                Description = enrollment.Course.SubjectDescription,
+                DurationMinutes = enrollment.Course.TotalDurationMinutes,
+                Status = (int)enrollment.Status,
+                StatusLabel = enrollment.Status == EnrollmentStatus.Completed
+                    ? "Ukończony"
+                    : enrollment.Status == EnrollmentStatus.Active
+                        ? "Aktywny"
+                        : "Nieznany",
+                ActivatedAt = enrollment.ActivatedAt,
+                ProgressPercentage = enrollment.ProgressPercentage,
+                IsCertified = enrollment.Course.IsCertified,
+                IsTranscriptAvailable = enrollment.Course.IsTranscriptAvailable,
+                Deliveries = enrollment.Course.Deliveries
+                    .Select(delivery => new MyEnrollmentCourseDeliveryDto
+                    {
+                        Id = delivery.Id,
+                        FormName = delivery.FormName,
+                        DurationMinutes = delivery.DurationMinutes,
+                        SortOrder = delivery.SortOrder,
+                        Lecturers = delivery.Lecturers
+                            .Select(lecturer => new MyEnrollmentCourseDeliveryLecturerDto
+                            {
+                                LecturerId = lecturer.LecturerId,
+                                LecturerFullName = lecturer.LecturerFullName
+                            })
+                            .ToList()
+                    })
+                    .ToList()
+            };
+        }
+
+        var hasGroupAccess = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .AnyAsync(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                member.CourseGroup.CourseId == courseId &&
+                (studentContext.OwnerUserIds.Contains(member.UserId) ||
+                 member.StudentProfileId == studentContext.StudentProfileId ||
+                 (member.Enrollment != null &&
+                  !member.Enrollment.IsDeleted &&
+                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))));
+
+        if (!hasGroupAccess)
+        {
+            return null;
+        }
+
+        var groupMembership = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                member.CourseGroup.CourseId == courseId &&
+                (studentContext.OwnerUserIds.Contains(member.UserId) ||
+                 member.StudentProfileId == studentContext.StudentProfileId ||
+                 (member.Enrollment != null &&
+                  !member.Enrollment.IsDeleted &&
+                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+            .OrderByDescending(member => member.CreateDatetimeAt)
+            .Select(member => new
+            {
+                member.EnrollmentId,
+                member.CreateDatetimeAt
+            })
+            .FirstOrDefaultAsync();
+
+        var course = await Context.Courses
+            .AsNoTracking()
+            .Where(item => !item.IsDeleted && item.Id == courseId)
+            .Select(item => new
+            {
+                item.Id,
+                item.Code,
+                item.TotalDurationMinutes,
+                item.IsCertified,
+                item.IsTranscriptAvailable,
+                SubjectTitle = item.Subject == null ? string.Empty : item.Subject.Title,
+                SubjectDescription = item.Subject == null ? string.Empty : item.Subject.Description,
+                CategoryName = item.Subject == null || item.Subject.Category == null
+                    ? string.Empty
+                    : item.Subject.Category.Name,
+                SemesterName = item.Semester == null ? string.Empty : item.Semester.Name,
+                Deliveries = item.Deliveries
+                    .Where(delivery => !delivery.IsDeleted)
+                    .OrderBy(delivery => delivery.SortOrder)
+                    .Select(delivery => new
+                    {
+                        delivery.Id,
+                        delivery.DurationMinutes,
+                        delivery.SortOrder,
+                        FormName = delivery.CourseDeliveryForm == null
+                            ? string.Empty
+                            : delivery.CourseDeliveryForm.Name,
+                        Lecturers = delivery.Lecturers
+                            .Where(lecturer => !lecturer.IsDeleted)
+                            .OrderBy(lecturer => lecturer.SortOrder)
+                            .Select(lecturer => new
+                            {
+                                lecturer.LecturerId,
+                                LecturerFullName = lecturer.Lecturer == null
+                                    ? string.Empty
+                                    : $"{lecturer.Lecturer.FirstName} {lecturer.Lecturer.LastName}".Trim()
+                            })
+                            .ToList()
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (course is null)
         {
             return null;
         }
 
         return new MyEnrollmentCourseDetailDto
         {
-            EnrollmentId = enrollment.Id,
-            CourseId = enrollment.CourseId,
-            Title = enrollment.Course.SubjectTitle,
-            Code = enrollment.Course.Code,
-            SubjectTitle = enrollment.Course.SubjectTitle,
-            SemesterName = enrollment.Course.SemesterName,
-            CategoryName = enrollment.Course.CategoryName,
-            Description = enrollment.Course.SubjectDescription,
-            DurationMinutes = enrollment.Course.TotalDurationMinutes,
-            Status = (int)enrollment.Status,
-            StatusLabel = enrollment.Status == EnrollmentStatus.Completed
-                ? "Ukończony"
-                : enrollment.Status == EnrollmentStatus.Active
-                    ? "Aktywny"
-                    : "Nieznany",
-            ActivatedAt = enrollment.ActivatedAt,
-            ProgressPercentage = enrollment.ProgressPercentage,
-            IsCertified = enrollment.Course.IsCertified,
-            IsTranscriptAvailable = enrollment.Course.IsTranscriptAvailable,
-            Deliveries = enrollment.Course.Deliveries
+            EnrollmentId = groupMembership?.EnrollmentId ?? 0,
+            CourseId = course.Id,
+            Title = course.SubjectTitle,
+            Code = course.Code,
+            SubjectTitle = course.SubjectTitle,
+            SemesterName = course.SemesterName,
+            CategoryName = course.CategoryName,
+            Description = course.SubjectDescription,
+            DurationMinutes = course.TotalDurationMinutes,
+            Status = (int)EnrollmentStatus.Active,
+            StatusLabel = "Przypisany do grupy",
+            ActivatedAt = groupMembership?.CreateDatetimeAt ?? DateTime.UtcNow,
+            ProgressPercentage = 0,
+            IsCertified = course.IsCertified,
+            IsTranscriptAvailable = course.IsTranscriptAvailable,
+            Deliveries = course.Deliveries
                 .Select(delivery => new MyEnrollmentCourseDeliveryDto
                 {
                     Id = delivery.Id,
@@ -233,7 +416,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         };
     }
 
-    private async Task<IList<string>> GetEnrollmentOwnerUserIdsAsync(string studentUserId)
+    private async Task<StudentPortalContext?> GetStudentPortalContextAsync(string studentUserId)
     {
         var studentProfile = await Context.StudentProfiles
             .AsNoTracking()
@@ -242,6 +425,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 (profile.UserId == studentUserId || profile.PortalCustomerUserId == studentUserId))
             .Select(profile => new
             {
+                profile.Id,
                 profile.UserId,
                 profile.PortalCustomerUserId
             })
@@ -249,13 +433,29 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 
         if (studentProfile is null)
         {
-            return Array.Empty<string>();
+            return null;
         }
 
-        return new[] { studentProfile.UserId, studentProfile.PortalCustomerUserId }
-            .Where(userId => !string.IsNullOrWhiteSpace(userId))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return new StudentPortalContext
+        {
+            StudentProfileId = studentProfile.Id,
+            OwnerUserIds = new[] { studentProfile.UserId, studentProfile.PortalCustomerUserId }
+                .Where(userId => !string.IsNullOrWhiteSpace(userId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList()
+        };
+    }
+
+    private async Task<IList<string>> GetEnrollmentOwnerUserIdsAsync(string studentUserId)
+    {
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        return studentContext?.OwnerUserIds ?? Array.Empty<string>();
+    }
+
+    private sealed class StudentPortalContext
+    {
+        public int StudentProfileId { get; init; }
+        public IList<string> OwnerUserIds { get; init; } = Array.Empty<string>();
     }
 
     public async Task<EnrollmentFormDto?> GetEnrollmentFormByIdAsync(int id)

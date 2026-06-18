@@ -4,6 +4,10 @@
   --color-primary-dark: #0f2744;
   --color-accent: #e91e8c;
   --color-accent-dark: #c4166f;
+  --color-detail-blue: #00aeef;
+  --color-detail-blue-dark: #0090cc;
+  --color-detail-blue-soft: rgba(0, 174, 239, 0.12);
+  --color-detail-blue-border: rgba(0, 174, 239, 0.45);
   --color-background: #f0f4f9;
   --color-surface: #ffffff;
   --color-border: #d4e2f0;

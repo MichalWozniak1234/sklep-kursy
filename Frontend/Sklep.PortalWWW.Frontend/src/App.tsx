@@ -6,7 +6,7 @@ import LoginPage from "@/features/auth/components/LoginPage";
 import RegisterPage from "@/features/auth/components/RegisterPage";
 import { authApi } from "@/features/auth/api/authApi";
 import type { AuthResponse, AuthSession, CurrentUser } from "@/features/auth/types/auth";
-import { canManageBuyerProfile, canViewEnrolledCourses } from "@/features/auth/utils/profileState";
+import { canManageBuyerProfile, canViewEmployeeCourses, canViewEnrolledCourses, canViewMyCourses } from "@/features/auth/utils/profileState";
 import {
   clearAuthSession,
   loadStoredAuthSession,
@@ -39,6 +39,12 @@ import CourseDetailPage from "@/pages/CourseDetailPage";
 import HomePage from "@/pages/HomePage";
 import MyCoursesPage from "@/pages/MyCoursesPage";
 import MyCourseDetailPage from "@/pages/MyCourseDetailPage";
+import LecturerMyCoursesPage from "@/features/lecturer-courses/pages/LecturerMyCoursesPage";
+import LecturerMyCourseDetailPage from "@/features/lecturer-courses/pages/LecturerMyCourseDetailPage";
+import LecturerCourseMeetingsPage from "@/features/lecturer-courses/pages/LecturerCourseMeetingsPage";
+import LecturerMeetingAttendancePage from "@/features/lecturer-courses/pages/LecturerMeetingAttendancePage";
+import StudentCourseMeetingsPage from "@/features/my-courses/pages/StudentCourseMeetingsPage";
+import StudentMeetingDetailPage from "@/features/my-courses/pages/StudentMeetingDetailPage";
 import ZoneHomePage from "@/pages/ZoneHomePage";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -52,6 +58,8 @@ type AppPageKey =
   | "shop"
   | "myCourses"
   | "myCourseDetail"
+  | "lecturerCourseMeetings"
+  | "lecturerMeetingAttendance"
   | "courseDetail"
   | "cart"
   | "login"
@@ -64,6 +72,8 @@ type NavSelection = "menu" | "category";
 interface AppRoute {
   page: AppPageKey;
   courseId?: number;
+  meetingId?: number;
+  deliveryId?: number;
 }
 
 const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
@@ -73,7 +83,10 @@ const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
 
 function getRouteFromHash(): AppRoute {
   const hash = window.location.hash.replace("#", "");
-  const [path] = hash.split("?");
+  const [path, queryString] = hash.split("?");
+  const queryParams = new URLSearchParams(queryString ?? "");
+  const deliveryIdParam = queryParams.get("deliveryId");
+  const deliveryId = deliveryIdParam ? Number(deliveryIdParam) : undefined;
 
   const courseDetailMatch = path.match(/^courses\/(\d+)$/);
   if (courseDetailMatch) {
@@ -98,6 +111,25 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "my-courses") {
     return { page: "myCourses" };
+  }
+
+  const lecturerMeetingAttendanceMatch = path.match(/^my-courses\/(\d+)\/meetings\/(\d+)$/);
+  if (lecturerMeetingAttendanceMatch) {
+    return {
+      page: "lecturerMeetingAttendance",
+      courseId: Number(lecturerMeetingAttendanceMatch[1]),
+      meetingId: Number(lecturerMeetingAttendanceMatch[2]),
+      deliveryId: Number.isFinite(deliveryId) ? deliveryId : undefined,
+    };
+  }
+
+  const lecturerCourseMeetingsMatch = path.match(/^my-courses\/(\d+)\/meetings$/);
+  if (lecturerCourseMeetingsMatch) {
+    return {
+      page: "lecturerCourseMeetings",
+      courseId: Number(lecturerCourseMeetingsMatch[1]),
+      deliveryId: Number.isFinite(deliveryId) ? deliveryId : undefined,
+    };
   }
 
   const myCourseDetailMatch = path.match(/^my-courses\/(\d+)$/);
@@ -174,6 +206,15 @@ function getPortalLayout(user: CurrentUser | null): ComponentType<PortalLayoutPr
   return PublicLayout;
 }
 
+function getInitialAuthSession(): AuthSession | null {
+  const storedSession = loadStoredAuthSession();
+  if (storedSession?.token) {
+    setAccessToken(storedSession.token);
+  }
+
+  return storedSession;
+}
+
 export default function App() {
   const [activeRoute, setActiveRoute] = useState<AppRoute>(getRouteFromHash);
   const [activeCategoryKey, setActiveCategoryKey] = useState("wszystkie");
@@ -186,7 +227,7 @@ export default function App() {
   const [isSubmittingRegister, setIsSubmittingRegister] = useState(false);
   const [isSubmittingBuyerProfile, setIsSubmittingBuyerProfile] = useState(false);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const [session, setSession] = useState<AuthSession | null>(getInitialAuthSession);
   const [mobileLoginParams, setMobileLoginParams] = useState<MobileLoginParams | null>(
     getMobileLoginParamsFromHash
   );
@@ -204,12 +245,16 @@ export default function App() {
 
   const activePage = activeRoute.page;
   const activeCourseId = activeRoute.courseId;
+  const activeMeetingId = activeRoute.meetingId;
+  const activeDeliveryId = activeRoute.deliveryId;
   const activeSidebarKey =
     navSelection === "category"
       ? activeCategoryKey
       : activePage === "courseDetail"
         ? "shop"
-        : activePage === "myCourseDetail"
+        : activePage === "myCourseDetail" ||
+            activePage === "lecturerCourseMeetings" ||
+            activePage === "lecturerMeetingAttendance"
           ? "myCourses"
           : activePage;
 
@@ -233,8 +278,6 @@ export default function App() {
     if (!storedSession) {
       return;
     }
-
-    setAccessToken(storedSession.token);
 
     const bootstrapSession = async () => {
       try {
@@ -357,7 +400,7 @@ export default function App() {
       window.history.replaceState(null, "", "#home");
     }
 
-    if (activePage === "myCourses" && session && !canViewEnrolledCourses(session.user)) {
+    if (activePage === "myCourses" && session && !canViewMyCourses(session.user)) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
@@ -368,7 +411,26 @@ export default function App() {
       return;
     }
 
-    if (activePage === "myCourseDetail" && session && !canViewEnrolledCourses(session.user)) {
+    if (
+      (activePage === "lecturerCourseMeetings" || activePage === "lecturerMeetingAttendance") &&
+      !session
+    ) {
+      setActiveRoute({ page: "login" });
+      window.history.replaceState(null, "", "#login");
+      return;
+    }
+
+    if (activePage === "myCourseDetail" && session && !canViewMyCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
+    }
+
+    if (
+      (activePage === "lecturerCourseMeetings" || activePage === "lecturerMeetingAttendance") &&
+      session &&
+      !canViewEmployeeCourses(session.user) &&
+      !canViewEnrolledCourses(session.user)
+    ) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
@@ -642,6 +704,17 @@ export default function App() {
     window.history.pushState(null, "", "#my-courses");
   };
 
+  const handleBackToLecturerCourse = (courseId: number) => {
+    setActiveRoute({ page: "myCourseDetail", courseId });
+    window.history.pushState(null, "", `#my-courses/${courseId}`);
+  };
+
+  const handleBackToLecturerMeetings = (courseId: number, deliveryId?: number) => {
+    const deliveryQuery = deliveryId ? `?deliveryId=${deliveryId}` : "";
+    setActiveRoute({ page: "lecturerCourseMeetings", courseId, deliveryId });
+    window.history.pushState(null, "", `#my-courses/${courseId}/meetings${deliveryQuery}`);
+  };
+
   const renderAuthPage = () => {
     if (session && !mobileLoginParams) {
       return (
@@ -736,11 +809,82 @@ export default function App() {
           return <MyCoursesPage />;
         }
 
+        if (session && canViewEmployeeCourses(session.user)) {
+          return <LecturerMyCoursesPage />;
+        }
+
         return null;
       case "myCourseDetail":
         if (session && canViewEnrolledCourses(session.user) && activeCourseId) {
           return (
             <MyCourseDetailPage courseId={activeCourseId} onBackToList={handleBackToMyCourses} />
+          );
+        }
+
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <LecturerMyCourseDetailPage
+              courseId={activeCourseId}
+              onBackToList={handleBackToMyCourses}
+            />
+          );
+        }
+
+        return null;
+      case "lecturerCourseMeetings":
+        if (session && canViewEnrolledCourses(session.user) && activeCourseId) {
+          return (
+            <StudentCourseMeetingsPage
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <LecturerCourseMeetingsPage
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        return null;
+      case "lecturerMeetingAttendance":
+        if (
+          session &&
+          canViewEnrolledCourses(session.user) &&
+          activeCourseId &&
+          activeMeetingId
+        ) {
+          return (
+            <StudentMeetingDetailPage
+              courseId={activeCourseId}
+              meetingId={activeMeetingId}
+              onBackToMeetings={() =>
+                handleBackToLecturerMeetings(activeCourseId, activeDeliveryId)
+              }
+            />
+          );
+        }
+
+        if (
+          session &&
+          canViewEmployeeCourses(session.user) &&
+          activeCourseId &&
+          activeMeetingId
+        ) {
+          return (
+            <LecturerMeetingAttendancePage
+              courseId={activeCourseId}
+              meetingId={activeMeetingId}
+              onBackToMeetings={() =>
+                handleBackToLecturerMeetings(activeCourseId, activeDeliveryId)
+              }
+            />
           );
         }
 

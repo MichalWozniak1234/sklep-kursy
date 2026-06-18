@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { myCoursesApi } from "@/features/my-courses/api/myCoursesApi";
+import { studentMeetingsApi } from "@/features/my-courses/api/studentMeetingsApi";
 import type { MyCourseDelivery, MyCourseDetail } from "@/features/my-courses/types/myCourse";
+import type { StudentCourseAttendanceStats } from "@/features/my-courses/types/studentMeeting";
 import { isRichTextEmpty } from "@/utils/richText";
 
 interface MyCourseDetailPageProps {
@@ -61,9 +63,13 @@ function getDeliveryActions(formName: string): DeliveryAction[] {
 
 export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseDetailPageProps) {
   const [course, setCourse] = useState<MyCourseDetail | null>(null);
+  const [attendanceStatsByDeliveryId, setAttendanceStatsByDeliveryId] = useState<
+    Record<number, StudentCourseAttendanceStats>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showSyllabus, setShowSyllabus] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,12 +80,39 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
 
       try {
         const data = await myCoursesApi.getMyCourseDetail(courseId);
+        if (cancelled) {
+          return;
+        }
+
+        setCourse(data);
+
+        const statsEntries = await Promise.all(
+          data.deliveries.map(async (delivery) => {
+            try {
+              const stats = await studentMeetingsApi.getAttendanceStats(courseId, delivery.id);
+              return [delivery.id, stats] as const;
+            } catch {
+              return [
+                delivery.id,
+                {
+                  meetingsCount: 0,
+                  presentCount: 0,
+                  absenceCount: 0,
+                  excusedCount: 0,
+                  unmarkedCount: 0,
+                },
+              ] as const;
+            }
+          }),
+        );
+
         if (!cancelled) {
-          setCourse(data);
+          setAttendanceStatsByDeliveryId(Object.fromEntries(statsEntries));
         }
       } catch (loadError) {
         if (!cancelled) {
           setCourse(null);
+          setAttendanceStatsByDeliveryId({});
           if (isAxiosError(loadError) && loadError.response?.status === 404) {
             setError("Nie znaleziono kursu lub nie masz do niego dostępu.");
           } else {
@@ -99,6 +132,29 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
       cancelled = true;
     };
   }, [courseId]);
+
+  useEffect(() => {
+    if (!actionMessage) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setActionMessage(null);
+    }, 2200);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [actionMessage]);
+
+  const handleActionClick = (actionLabel: string, delivery: MyCourseDelivery) => {
+    if (actionLabel === "Spotkania") {
+      window.location.hash = `#my-courses/${courseId}/meetings?deliveryId=${delivery.id}`;
+      return;
+    }
+
+    setActionMessage(`Funkcja „${actionLabel}” jest w przygotowaniu.`);
+  };
 
   if (isLoading) {
     return (
@@ -129,6 +185,13 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
 
   return (
     <div className="page-layout my-course-detail-page">
+      {actionMessage ? (
+        <div className="cart-toast" role="status">
+          <i className="bi bi-info-circle-fill" aria-hidden="true" />
+          {actionMessage}
+        </div>
+      ) : null}
+
       <nav aria-label="Breadcrumb" className="my-course-breadcrumbs">
         <a href="#home">Strona główna</a>
         <span aria-hidden="true">&gt;</span>
@@ -204,7 +267,10 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
               <p className="home-section-subtitle">Brak przypisanych form realizacji dla tego kursu.</p>
             </div>
           ) : (
-            course.deliveries.map((delivery) => (
+            course.deliveries.map((delivery) => {
+              const deliveryStats = attendanceStatsByDeliveryId[delivery.id];
+
+              return (
               <section className="my-course-delivery-card" key={delivery.id}>
                 <header className="my-course-delivery-header">
                   <h2>
@@ -219,7 +285,12 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
                     Punktacja końcowa: {progressPoints}
                   </span>
                   <span className="my-course-badge my-course-badge-dark">Zadania do oddania: 0</span>
-                  <span className="my-course-badge my-course-badge-pink">Nieobecności: 0</span>
+                  <span className="my-course-badge my-course-badge-pink">
+                    Nieobecności: {deliveryStats?.absenceCount ?? 0}
+                  </span>
+                  <span className="my-course-badge my-course-badge-dark">
+                    Spotkania: {deliveryStats?.meetingsCount ?? 0}
+                  </span>
                 </div>
 
                 <div className="my-course-delivery-body">
@@ -231,22 +302,28 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
                   </div>
 
                   <div className="my-course-delivery-actions">
-                    {getDeliveryActions(delivery.formName).map((action) => (
-                      <button
-                        className="my-course-action-btn"
-                        disabled
-                        key={`${delivery.id}-${action.label}`}
-                        title={`${action.label} (wkrótce)`}
-                        type="button"
-                      >
-                        <span>{action.label}</span>
-                        <i className={`bi ${action.icon}`} aria-hidden="true" />
-                      </button>
-                    ))}
+                    {getDeliveryActions(delivery.formName).map((action) => {
+                      const isMeetingsAction = action.label === "Spotkania";
+
+                      return (
+                        <button
+                          className="my-course-action-btn"
+                          disabled={!isMeetingsAction}
+                          key={`${delivery.id}-${action.label}`}
+                          onClick={() => handleActionClick(action.label, delivery)}
+                          title={isMeetingsAction ? action.label : `${action.label} (wkrótce)`}
+                          type="button"
+                        >
+                          <span>{action.label}</span>
+                          <i className={`bi ${action.icon}`} aria-hidden="true" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </section>
-            ))
+            );
+            })
           )}
         </div>
       </div>

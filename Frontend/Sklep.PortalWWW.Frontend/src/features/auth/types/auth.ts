@@ -13,6 +13,8 @@ export interface CurrentUser {
   hasLinkedPortalStudentAccount: boolean;
   workerId: number | null;
   hasWorkerProfile: boolean;
+  lecturerId: number | null;
+  hasLecturerProfile: boolean;
   institutionalEmail: string;
   displayName: string;
 }

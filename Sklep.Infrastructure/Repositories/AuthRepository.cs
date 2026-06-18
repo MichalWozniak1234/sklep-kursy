@@ -325,13 +325,20 @@ public class AuthRepository : IAuthRepository
                     : item.WorkerProfile.LastName,
                 WorkerInstitutionalEmail = item.WorkerProfile == null || item.WorkerProfile.IsDeleted
                     ? null
-                    : item.WorkerProfile.InstitutionalEmail
+                    : item.WorkerProfile.InstitutionalEmail,
+                LecturerId = item.WorkerProfile == null ||
+                             item.WorkerProfile.IsDeleted ||
+                             item.WorkerProfile.LecturerProfile == null ||
+                             item.WorkerProfile.LecturerProfile.IsDeleted
+                    ? null
+                    : (int?)item.WorkerProfile.LecturerProfile.Id
             })
             .FirstOrDefaultAsync();
 
         var hasOwnStudentProfile = profile?.StudentProfileId is not null;
         var hasLinkedPortalStudent = profile?.LinkedPortalStudentProfileId is not null;
         var hasWorkerProfile = profile?.WorkerId is not null;
+        var hasLecturerProfile = profile?.LecturerId is not null;
         var studentProfileId = profile?.StudentProfileId ?? profile?.LinkedPortalStudentProfileId;
         var institutionalEmail = hasOwnStudentProfile
             ? profile?.InstitutionalEmail
@@ -363,6 +370,8 @@ public class AuthRepository : IAuthRepository
             HasLinkedPortalStudentAccount = hasLinkedPortalStudent,
             WorkerId = profile?.WorkerId,
             HasWorkerProfile = hasWorkerProfile,
+            LecturerId = profile?.LecturerId,
+            HasLecturerProfile = hasLecturerProfile,
             InstitutionalEmail = institutionalEmail ?? string.Empty,
             DisplayName = displayName
         };

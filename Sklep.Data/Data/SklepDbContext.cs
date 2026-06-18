@@ -56,6 +56,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
     public DbSet<CourseDeliveryLecturer> CourseDeliveryLecturers => Set<CourseDeliveryLecturer>();
     public DbSet<CourseMeeting> CourseMeetings => Set<CourseMeeting>();
+    public DbSet<CourseMeetingAttendance> CourseMeetingAttendances => Set<CourseMeetingAttendance>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();
@@ -716,6 +717,33 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(meeting => meeting.RescheduledFromMeetingId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<CourseMeetingAttendance>()
+            .HasOne(attendance => attendance.CourseMeeting)
+            .WithMany(meeting => meeting.Attendances)
+            .HasForeignKey(attendance => attendance.CourseMeetingId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeetingAttendance>()
+            .HasOne(attendance => attendance.CourseGroupMember)
+            .WithMany(member => member.MeetingAttendances)
+            .HasForeignKey(attendance => attendance.CourseGroupMemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeetingAttendance>()
+            .HasOne(attendance => attendance.RecordedByLecturer)
+            .WithMany()
+            .HasForeignKey(attendance => attendance.RecordedByLecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseMeetingAttendance>()
+            .HasIndex(attendance => new
+            {
+                attendance.CourseMeetingId,
+                attendance.CourseGroupMemberId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<Address>()
             .HasOne(address => address.User)
             .WithMany(user => user.Addresses)
@@ -955,6 +983,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<TimeGridSemesterRange>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseMeeting>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseMeetingAttendance>(modelBuilder);
         ApplySoftDeleteQueryFilter<Enrollment>(modelBuilder);
         ApplySoftDeleteQueryFilter<Lecturer>(modelBuilder);
         ApplySoftDeleteQueryFilter<LecturerTitle>(modelBuilder);

@@ -23,3 +23,11 @@ export function isPortalStudentAccount(user: CurrentUser): boolean {
 export function canViewEnrolledCourses(user: CurrentUser): boolean {
   return isPortalStudentAccount(user);
 }
+
+export function canViewEmployeeCourses(user: CurrentUser): boolean {
+  return user.portalZone === "Employee" || user.roles.includes("Employee");
+}
+
+export function canViewMyCourses(user: CurrentUser): boolean {
+  return canViewEnrolledCourses(user) || canViewEmployeeCourses(user);
+}
