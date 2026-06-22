@@ -713,6 +713,122 @@ namespace Sklep.Data.Migrations
                     b.ToTable("CourseDeliveryLecturers");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGradeComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ComponentType")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseDeliveryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MaxPoints")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseDeliveryId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("CourseGradeComponents");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGradeEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseGradeComponentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseGroupMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("EarnedPoints")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RecordedByLecturerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseGroupMemberId");
+
+                    b.HasIndex("RecordedByLecturerId");
+
+                    b.HasIndex("CourseGradeComponentId", "CourseGroupMemberId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("CourseGradeEntries");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -1039,6 +1155,265 @@ namespace Sklep.Data.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("CourseMeetingAttendances");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AttachmentFileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AttachmentUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CourseDeliveryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxPoints")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseDeliveryId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("CourseTasks");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTaskSubmission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseGroupMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("EarnedPoints")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Feedback")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("GradedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("GradedByLecturerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsLate")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsPassed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TextContent")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseGroupMemberId");
+
+                    b.HasIndex("GradedByLecturerId");
+
+                    b.HasIndex("CourseTaskId", "CourseGroupMemberId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("CourseTaskSubmissions");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTaskSubmissionAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AttachmentFileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AttachmentUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CourseTaskSubmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseTaskSubmissionId");
+
+                    b.ToTable("CourseTaskSubmissionAttachments");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AttachmentFileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AttachmentUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("CourseDeliveryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseDeliveryId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("CourseTests");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.DeliveryMode", b =>
@@ -1687,6 +2062,46 @@ namespace Sklep.Data.Migrations
                     b.ToTable("Payments");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("IdleExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "RevokedAtUtc", "ExpiresAtUtc");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Room", b =>
                 {
                     b.Property<int>("Id")
@@ -2187,6 +2602,9 @@ namespace Sklep.Data.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("Ects")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("EditDatetimeAt")
                         .HasColumnType("datetime2");
@@ -2822,6 +3240,52 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Lecturer");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGradeComponent", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseDelivery", "CourseDelivery")
+                        .WithMany("GradeComponents")
+                        .HasForeignKey("CourseDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("CourseDelivery");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGradeEntry", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseGradeComponent", "CourseGradeComponent")
+                        .WithMany("Entries")
+                        .HasForeignKey("CourseGradeComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseGroupMember", "CourseGroupMember")
+                        .WithMany("GradeEntries")
+                        .HasForeignKey("CourseGroupMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "RecordedByLecturer")
+                        .WithMany()
+                        .HasForeignKey("RecordedByLecturerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CourseGradeComponent");
+
+                    b.Navigation("CourseGroupMember");
+
+                    b.Navigation("RecordedByLecturer");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGroup", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
@@ -2967,6 +3431,80 @@ namespace Sklep.Data.Migrations
                     b.Navigation("CourseMeeting");
 
                     b.Navigation("RecordedByLecturer");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTask", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseDelivery", "CourseDelivery")
+                        .WithMany("Tasks")
+                        .HasForeignKey("CourseDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("CourseDelivery");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTaskSubmission", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseGroupMember", "CourseGroupMember")
+                        .WithMany("TaskSubmissions")
+                        .HasForeignKey("CourseGroupMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseTask", "CourseTask")
+                        .WithMany("Submissions")
+                        .HasForeignKey("CourseTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Lecturer", "GradedByLecturer")
+                        .WithMany()
+                        .HasForeignKey("GradedByLecturerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CourseGroupMember");
+
+                    b.Navigation("CourseTask");
+
+                    b.Navigation("GradedByLecturer");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTaskSubmissionAttachment", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseTaskSubmission", "CourseTaskSubmission")
+                        .WithMany("Attachments")
+                        .HasForeignKey("CourseTaskSubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CourseTaskSubmission");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTest", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.CourseDelivery", "CourseDelivery")
+                        .WithMany("Tests")
+                        .HasForeignKey("CourseDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Sklep.Data.Data.Sklep.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("CourseDelivery");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Enrollment", b =>
@@ -3240,14 +3778,25 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseDelivery", b =>
                 {
+                    b.Navigation("GradeComponents");
+
                     b.Navigation("Lecturers");
 
                     b.Navigation("Meetings");
+
+                    b.Navigation("Tasks");
+
+                    b.Navigation("Tests");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseDeliveryForm", b =>
                 {
                     b.Navigation("CourseDeliveries");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGradeComponent", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGroup", b =>
@@ -3259,7 +3808,11 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseGroupMember", b =>
                 {
+                    b.Navigation("GradeEntries");
+
                     b.Navigation("MeetingAttendances");
+
+                    b.Navigation("TaskSubmissions");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeeting", b =>
@@ -3267,6 +3820,16 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Attendances");
 
                     b.Navigation("RescheduledMeetings");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTask", b =>
+                {
+                    b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseTaskSubmission", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.DeliveryMode", b =>

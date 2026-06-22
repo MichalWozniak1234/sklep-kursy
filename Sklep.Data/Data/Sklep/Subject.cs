@@ -11,6 +11,7 @@ public class Subject : Rekord
     public int CategoryId { get; set; }
     public Category? Category { get; set; }
     public decimal SuggestedPrice { get; set; }
+    public int? Ects { get; set; }
     public ICollection<SubjectDelivery> Deliveries { get; set; } = new List<SubjectDelivery>();
     public ICollection<Course> Courses { get; set; } = new List<Course>();
 }

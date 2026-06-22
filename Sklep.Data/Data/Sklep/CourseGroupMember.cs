@@ -20,4 +20,6 @@ public class CourseGroupMember : Rekord
     public bool ExcludedFromStudentGroupSync { get; set; }
     public bool ExcludedFromEnrollmentSync { get; set; }
     public ICollection<CourseMeetingAttendance> MeetingAttendances { get; set; } = new List<CourseMeetingAttendance>();
+    public ICollection<CourseGradeEntry> GradeEntries { get; set; } = new List<CourseGradeEntry>();
+    public ICollection<CourseTaskSubmission> TaskSubmissions { get; set; } = new List<CourseTaskSubmission>();
 }

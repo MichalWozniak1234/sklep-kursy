@@ -1,0 +1,56 @@
+using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.LecturerCourses;
+using Sklep.Models.Requests.LecturerCourses;
+
+namespace Sklep.Services.Services;
+
+public class PortalLecturerGradeService : IPortalLecturerGradeService
+{
+    private readonly IPortalLecturerGradeRepository _portalLecturerGradeRepository;
+
+    public PortalLecturerGradeService(IPortalLecturerGradeRepository portalLecturerGradeRepository)
+    {
+        _portalLecturerGradeRepository = portalLecturerGradeRepository;
+    }
+
+    public Task<IList<LecturerCourseGradeComponentDto>> GetComponentsAsync(
+        string userId,
+        int courseId,
+        int deliveryId) =>
+        _portalLecturerGradeRepository.GetComponentsAsync(userId, courseId, deliveryId);
+
+    public Task<LecturerCourseGradeComponentDto?> CreateComponentAsync(
+        string userId,
+        int courseId,
+        CreateLecturerCourseGradeComponentRequest request) =>
+        _portalLecturerGradeRepository.CreateComponentAsync(userId, courseId, request);
+
+    public Task<LecturerCourseGradeComponentDto?> UpdateComponentAsync(
+        string userId,
+        int courseId,
+        UpdateLecturerCourseGradeComponentRequest request) =>
+        _portalLecturerGradeRepository.UpdateComponentAsync(userId, courseId, request);
+
+    public Task<bool> DeleteComponentAsync(string userId, int courseId, int componentId) =>
+        _portalLecturerGradeRepository.DeleteComponentAsync(userId, courseId, componentId);
+
+    public Task<LecturerCourseGradeSheetDto?> GetGradeSheetAsync(
+        string userId,
+        int courseId,
+        int deliveryId) =>
+        _portalLecturerGradeRepository.GetGradeSheetAsync(userId, courseId, deliveryId);
+
+    public Task<LecturerCourseGradeSheetDto?> SaveGradesAsync(
+        string userId,
+        int courseId,
+        int deliveryId,
+        SaveLecturerCourseGradeRequest request) =>
+        _portalLecturerGradeRepository.SaveGradesAsync(userId, courseId, deliveryId, request);
+
+    public Task<LecturerCourseGradeStatsDto> GetGradeStatsAsync(
+        string userId,
+        int courseId,
+        int deliveryId) =>
+        _portalLecturerGradeRepository.GetGradeStatsAsync(userId, courseId, deliveryId);
+}

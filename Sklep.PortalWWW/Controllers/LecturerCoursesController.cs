@@ -9,21 +9,31 @@ using Sklep.PortalWWW.Security;
 namespace Sklep.PortalWWW.Controllers;
 
 [Authorize]
+[RequirePortalZone(PortalZoneNames.Employee)]
 [Route("api/lecturer-courses")]
 public class LecturerCoursesController : PortalBaseController
 {
     private readonly IPortalLecturerCoursesService _portalLecturerCoursesService;
     private readonly IPortalLecturerMeetingService _portalLecturerMeetingService;
-    private readonly PortalZoneContext _portalZoneContext;
+    private readonly IPortalLecturerGradeService _portalLecturerGradeService;
+    private readonly IPortalLecturerTaskService _portalLecturerTaskService;
+    private readonly IPortalLecturerTestService _portalLecturerTestService;
+    private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
 
     public LecturerCoursesController(
         IPortalLecturerCoursesService portalLecturerCoursesService,
         IPortalLecturerMeetingService portalLecturerMeetingService,
-        PortalZoneContext portalZoneContext)
+        IPortalLecturerGradeService portalLecturerGradeService,
+        IPortalLecturerTaskService portalLecturerTaskService,
+        IPortalLecturerTestService portalLecturerTestService,
+        ICourseAttachmentStorageService courseAttachmentStorageService)
     {
         _portalLecturerCoursesService = portalLecturerCoursesService;
         _portalLecturerMeetingService = portalLecturerMeetingService;
-        _portalZoneContext = portalZoneContext;
+        _portalLecturerGradeService = portalLecturerGradeService;
+        _portalLecturerTaskService = portalLecturerTaskService;
+        _portalLecturerTestService = portalLecturerTestService;
+        _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
     [HttpGet("me")]
@@ -33,16 +43,6 @@ public class LecturerCoursesController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Employee)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do listy kursów prowadzącego."
-                });
         }
 
         var courses = await _portalLecturerCoursesService.GetMyCoursesForLecturerUserAsync(userId);
@@ -56,16 +56,6 @@ public class LecturerCoursesController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Employee)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do szczegółów kursu prowadzącego."
-                });
         }
 
         var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
@@ -84,16 +74,6 @@ public class LecturerCoursesController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Employee)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do spotkań prowadzącego."
-                });
         }
 
         var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
@@ -116,16 +96,6 @@ public class LecturerCoursesController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Employee)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do obecności prowadzącego."
-                });
         }
 
         var sheet = await _portalLecturerMeetingService.GetAttendanceSheetForLecturerUserAsync(
@@ -152,16 +122,6 @@ public class LecturerCoursesController : PortalBaseController
             return Unauthorized();
         }
 
-        if (_portalZoneContext.Zone != PortalZoneNames.Employee)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do zapisu obecności prowadzącego."
-                });
-        }
-
         try
         {
             var sheet = await _portalLecturerMeetingService.SaveAttendanceForLecturerUserAsync(
@@ -184,6 +144,600 @@ public class LecturerCoursesController : PortalBaseController
                 {
                     message = exception.Message
                 });
+        }
+    }
+
+    [HttpGet("me/{courseId:int}/grades/components")]
+    public async Task<IActionResult> GetMyCourseGradeComponents(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var components = await _portalLecturerGradeService.GetComponentsAsync(userId, courseId, deliveryId);
+        return Ok(components);
+    }
+
+    [HttpPost("me/{courseId:int}/grades/components")]
+    public async Task<IActionResult> CreateMyCourseGradeComponent(
+        int courseId,
+        [FromBody] CreateLecturerCourseGradeComponentRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var component = await _portalLecturerGradeService.CreateComponentAsync(userId, courseId, request);
+            if (component is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(component);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("me/{courseId:int}/grades/components/{componentId:int}")]
+    public async Task<IActionResult> UpdateMyCourseGradeComponent(
+        int courseId,
+        int componentId,
+        [FromBody] UpdateLecturerCourseGradeComponentRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (request.Id != componentId)
+        {
+            return BadRequest(new { message = "Identyfikator komponentu w adresie i treści żądania muszą być zgodne." });
+        }
+
+        try
+        {
+            var component = await _portalLecturerGradeService.UpdateComponentAsync(userId, courseId, request);
+            if (component is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(component);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("me/{courseId:int}/grades/components/{componentId:int}")]
+    public async Task<IActionResult> DeleteMyCourseGradeComponent(int courseId, int componentId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var deleted = await _portalLecturerGradeService.DeleteComponentAsync(userId, courseId, componentId);
+        if (!deleted)
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
+
+    [HttpGet("me/{courseId:int}/grades")]
+    public async Task<IActionResult> GetMyCourseGrades(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var sheet = await _portalLecturerGradeService.GetGradeSheetAsync(userId, courseId, deliveryId);
+        if (sheet is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(sheet);
+    }
+
+    [HttpPut("me/{courseId:int}/grades")]
+    public async Task<IActionResult> SaveMyCourseGrades(
+        int courseId,
+        [FromQuery] int deliveryId,
+        [FromBody] SaveLecturerCourseGradeRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var sheet = await _portalLecturerGradeService.SaveGradesAsync(
+                userId,
+                courseId,
+                deliveryId,
+                request);
+            if (sheet is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(sheet);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("me/{courseId:int}/grade-stats")]
+    public async Task<IActionResult> GetMyCourseGradeStats(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var stats = await _portalLecturerGradeService.GetGradeStatsAsync(userId, courseId, deliveryId);
+        return Ok(stats);
+    }
+
+    [HttpGet("me/tests")]
+    public async Task<IActionResult> GetMyTests()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var tests = await _portalLecturerTestService.GetAllTestsForLecturerUserAsync(userId);
+        return Ok(tests);
+    }
+
+    [HttpGet("me/{courseId:int}/tasks")]
+    public async Task<IActionResult> GetMyCourseTasks(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var tasks = await _portalLecturerTaskService.GetTasksAsync(userId, courseId, deliveryId);
+        return Ok(tasks);
+    }
+
+    [HttpGet("me/{courseId:int}/tasks/{taskId:int}")]
+    public async Task<IActionResult> GetMyCourseTaskDetail(int courseId, int taskId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var task = await _portalLecturerTaskService.GetTaskDetailAsync(userId, courseId, taskId);
+        if (task is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(task);
+    }
+
+    [HttpPost("me/{courseId:int}/tasks")]
+    public async Task<IActionResult> CreateMyCourseTask(
+        int courseId,
+        [FromBody] CreateLecturerCourseTaskRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var task = await _portalLecturerTaskService.CreateTaskAsync(userId, courseId, request);
+            if (task is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(task);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("me/{courseId:int}/tasks/{taskId:int}")]
+    public async Task<IActionResult> UpdateMyCourseTask(
+        int courseId,
+        int taskId,
+        [FromBody] UpdateLecturerCourseTaskRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (request.Id != taskId)
+        {
+            return BadRequest(new { message = "Identyfikator zadania w adresie i treści żądania muszą być zgodne." });
+        }
+
+        try
+        {
+            var task = await _portalLecturerTaskService.UpdateTaskAsync(userId, courseId, request);
+            if (task is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(task);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("me/{courseId:int}/tasks/{taskId:int}")]
+    public async Task<IActionResult> DeleteMyCourseTask(int courseId, int taskId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var existingTask = await _portalLecturerTaskService.GetTaskDetailAsync(userId, courseId, taskId);
+        if (existingTask is null)
+        {
+            return NotFound();
+        }
+
+        await _courseAttachmentStorageService.TryDeleteAttachmentAsync(existingTask.AttachmentUrl);
+        var deleted = await _portalLecturerTaskService.DeleteTaskAsync(userId, courseId, taskId);
+        return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpPost("me/{courseId:int}/tasks/{taskId:int}/attachment")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> UploadMyCourseTaskAttachment(
+        int courseId,
+        int taskId,
+        IFormFile file)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest pusty." });
+        }
+
+        var existingTask = await _portalLecturerTaskService.GetTaskDetailAsync(userId, courseId, taskId);
+        if (existingTask is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            await _courseAttachmentStorageService.TryDeleteAttachmentAsync(existingTask.AttachmentUrl);
+            await using var stream = file.OpenReadStream();
+            var (url, fileName) = await _courseAttachmentStorageService.SaveAttachmentAsync(
+                courseId,
+                "tasks",
+                taskId,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            var task = await _portalLecturerTaskService.UpdateTaskAttachmentAsync(
+                userId,
+                courseId,
+                taskId,
+                url,
+                fileName);
+
+            return Ok(task);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("me/{courseId:int}/tasks/{taskId:int}/submissions")]
+    public async Task<IActionResult> GetMyCourseTaskSubmissions(int courseId, int taskId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var summary = await _portalLecturerTaskService.GetTaskSubmissionsAsync(userId, courseId, taskId);
+        if (summary is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(summary);
+    }
+
+    [HttpGet("me/{courseId:int}/tasks/{taskId:int}/submissions/{submissionId:int}")]
+    public async Task<IActionResult> GetMyCourseTaskSubmissionDetail(
+        int courseId,
+        int taskId,
+        int submissionId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var submission = await _portalLecturerTaskService.GetTaskSubmissionDetailAsync(
+            userId,
+            courseId,
+            taskId,
+            submissionId);
+
+        if (submission is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(submission);
+    }
+
+    [HttpPut("me/{courseId:int}/tasks/{taskId:int}/submissions/{submissionId:int}/grade")]
+    public async Task<IActionResult> GradeMyCourseTaskSubmission(
+        int courseId,
+        int taskId,
+        int submissionId,
+        [FromBody] GradeLecturerCourseTaskSubmissionRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var submission = await _portalLecturerTaskService.GradeTaskSubmissionAsync(
+                userId,
+                courseId,
+                taskId,
+                submissionId,
+                request);
+
+            if (submission is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(submission);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("me/{courseId:int}/tests")]
+    public async Task<IActionResult> GetMyCourseTests(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalLecturerCoursesService.GetMyCourseDetailForLecturerUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var tests = await _portalLecturerTestService.GetTestsForCourseAsync(userId, courseId);
+        return Ok(tests);
+    }
+
+    [HttpGet("me/{courseId:int}/tests/{testId:int}")]
+    public async Task<IActionResult> GetMyCourseTestDetail(int courseId, int testId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var test = await _portalLecturerTestService.GetTestDetailAsync(userId, courseId, testId);
+        if (test is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(test);
+    }
+
+    [HttpPost("me/{courseId:int}/tests")]
+    public async Task<IActionResult> CreateMyCourseTest(
+        int courseId,
+        [FromBody] CreateLecturerCourseTestRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var test = await _portalLecturerTestService.CreateTestAsync(userId, courseId, request);
+            if (test is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(test);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("me/{courseId:int}/tests/{testId:int}")]
+    public async Task<IActionResult> UpdateMyCourseTest(
+        int courseId,
+        int testId,
+        [FromBody] UpdateLecturerCourseTestRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (request.Id != testId)
+        {
+            return BadRequest(new { message = "Identyfikator testu w adresie i treści żądania muszą być zgodne." });
+        }
+
+        try
+        {
+            var test = await _portalLecturerTestService.UpdateTestAsync(userId, courseId, request);
+            if (test is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(test);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("me/{courseId:int}/tests/{testId:int}")]
+    public async Task<IActionResult> DeleteMyCourseTest(int courseId, int testId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var existingTest = await _portalLecturerTestService.GetTestDetailAsync(userId, courseId, testId);
+        if (existingTest is null)
+        {
+            return NotFound();
+        }
+
+        await _courseAttachmentStorageService.TryDeleteAttachmentAsync(existingTest.AttachmentUrl);
+        var deleted = await _portalLecturerTestService.DeleteTestAsync(userId, courseId, testId);
+        return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpPost("me/{courseId:int}/tests/{testId:int}/attachment")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> UploadMyCourseTestAttachment(
+        int courseId,
+        int testId,
+        IFormFile file)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest pusty." });
+        }
+
+        var existingTest = await _portalLecturerTestService.GetTestDetailAsync(userId, courseId, testId);
+        if (existingTest is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            await _courseAttachmentStorageService.TryDeleteAttachmentAsync(existingTest.AttachmentUrl);
+            await using var stream = file.OpenReadStream();
+            var (url, fileName) = await _courseAttachmentStorageService.SaveAttachmentAsync(
+                courseId,
+                "tests",
+                testId,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            var test = await _portalLecturerTestService.UpdateTestAttachmentAsync(
+                userId,
+                courseId,
+                testId,
+                url,
+                fileName);
+
+            return Ok(test);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
         }
     }
 }

@@ -17,6 +17,7 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<EmployeeEmailOptions>(configuration.GetSection(EmployeeEmailOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);

@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { myCoursesApi } from "@/features/my-courses/api/myCoursesApi";
+import { studentGradesApi } from "@/features/my-courses/api/studentGradesApi";
 import { studentMeetingsApi } from "@/features/my-courses/api/studentMeetingsApi";
+import { studentTasksApi } from "@/features/my-courses/api/studentTasksApi";
 import type { MyCourseDelivery, MyCourseDetail } from "@/features/my-courses/types/myCourse";
+import type { MyEnrollmentGradeStats } from "@/features/my-courses/types/studentGrade";
+import { formatPointValue } from "@/features/my-courses/types/studentGrade";
 import type { StudentCourseAttendanceStats } from "@/features/my-courses/types/studentMeeting";
+import {
+  StudentTaskSubmissionStatus,
+  type StudentCourseTaskListItem,
+} from "@/features/my-courses/types/studentTask";
 import { isRichTextEmpty } from "@/utils/richText";
 
 interface MyCourseDetailPageProps {
@@ -61,10 +69,28 @@ function getDeliveryActions(formName: string): DeliveryAction[] {
   return actions;
 }
 
+function formatPunktacjaKoncowa(stats: MyEnrollmentGradeStats | undefined): string {
+  if (!stats || stats.componentsCount === 0) {
+    return "—";
+  }
+
+  if (stats.totalEarned > 0 || stats.totalMax > 0) {
+    return formatPointValue(stats.totalEarned);
+  }
+
+  return "0";
+}
+
 export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseDetailPageProps) {
   const [course, setCourse] = useState<MyCourseDetail | null>(null);
   const [attendanceStatsByDeliveryId, setAttendanceStatsByDeliveryId] = useState<
     Record<number, StudentCourseAttendanceStats>
+  >({});
+  const [gradeStatsByDeliveryId, setGradeStatsByDeliveryId] = useState<
+    Record<number, MyEnrollmentGradeStats>
+  >({});
+  const [tasksByDeliveryId, setTasksByDeliveryId] = useState<
+    Record<number, StudentCourseTaskListItem[]>
   >({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,13 +132,49 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           }),
         );
 
+        const taskEntries = await Promise.all(
+          data.deliveries.map(async (delivery) => {
+            try {
+              const tasks = await studentTasksApi.getTasks(courseId, delivery.id);
+              return [delivery.id, tasks] as const;
+            } catch {
+              return [delivery.id, []] as const;
+            }
+          }),
+        );
+
+        const gradeStatsEntries = await Promise.all(
+          data.deliveries.map(async (delivery) => {
+            try {
+              const stats = await studentGradesApi.getGradeStats(courseId, delivery.id);
+              return [delivery.id, stats] as const;
+            } catch {
+              return [
+                delivery.id,
+                {
+                  componentsCount: 0,
+                  totalEarned: 0,
+                  totalMax: 0,
+                  percentage: 0,
+                  finalGrade: 0,
+                  subjectEcts: null,
+                },
+              ] as const;
+            }
+          }),
+        );
+
         if (!cancelled) {
           setAttendanceStatsByDeliveryId(Object.fromEntries(statsEntries));
+          setTasksByDeliveryId(Object.fromEntries(taskEntries));
+          setGradeStatsByDeliveryId(Object.fromEntries(gradeStatsEntries));
         }
       } catch (loadError) {
         if (!cancelled) {
           setCourse(null);
           setAttendanceStatsByDeliveryId({});
+          setTasksByDeliveryId({});
+          setGradeStatsByDeliveryId({});
           if (isAxiosError(loadError) && loadError.response?.status === 404) {
             setError("Nie znaleziono kursu lub nie masz do niego dostępu.");
           } else {
@@ -153,6 +215,11 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
       return;
     }
 
+    if (actionLabel === "Zadania") {
+      window.location.hash = `#my-courses/${courseId}/tasks?deliveryId=${delivery.id}`;
+      return;
+    }
+
     setActionMessage(`Funkcja „${actionLabel}” jest w przygotowaniu.`);
   };
 
@@ -176,7 +243,10 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
   }
 
   const hasSyllabus = !isRichTextEmpty(course.description);
-  const progressPoints = Math.round(course.progressPercentage);
+  const totalSubjectPoints = course.deliveries.reduce(
+    (sum, delivery) => sum + (gradeStatsByDeliveryId[delivery.id]?.totalEarned ?? 0),
+    0,
+  );
   const infoValues: Record<(typeof INFO_ROWS)[number]["key"], string> = {
     subject: course.subjectTitle,
     code: course.code || "—",
@@ -215,7 +285,7 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
         <hr className="my-course-detail-banner-divider" aria-hidden="true" />
         <div className="my-course-detail-banner-bottom">
           <p className="my-course-detail-points">
-            Suma punktów z przedmiotu: {progressPoints}
+            Suma punktów z przedmiotu: {formatPointValue(totalSubjectPoints)}
           </p>
         </div>
       </section>
@@ -269,6 +339,11 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           ) : (
             course.deliveries.map((delivery) => {
               const deliveryStats = attendanceStatsByDeliveryId[delivery.id];
+              const deliveryTasks = tasksByDeliveryId[delivery.id] ?? [];
+              const pendingTasksCount = deliveryTasks.filter(
+                (task) => task.submissionStatus === StudentTaskSubmissionStatus.NotSubmitted,
+              ).length;
+              const gradeStats = gradeStatsByDeliveryId[delivery.id];
 
               return (
               <section className="my-course-delivery-card" key={delivery.id}>
@@ -282,14 +357,13 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
 
                 <div className="my-course-delivery-badges">
                   <span className="my-course-badge my-course-badge-cyan">
-                    Punktacja końcowa: {progressPoints}
-                  </span>
-                  <span className="my-course-badge my-course-badge-dark">Zadania do oddania: 0</span>
-                  <span className="my-course-badge my-course-badge-pink">
-                    Nieobecności: {deliveryStats?.absenceCount ?? 0}
+                    Punktacja końcowa: {formatPunktacjaKoncowa(gradeStats)}
                   </span>
                   <span className="my-course-badge my-course-badge-dark">
-                    Spotkania: {deliveryStats?.meetingsCount ?? 0}
+                    Zadania do oddania: {pendingTasksCount}
+                  </span>
+                  <span className="my-course-badge my-course-badge-pink">
+                    Nieobecności: {deliveryStats?.absenceCount ?? 0}
                   </span>
                 </div>
 
@@ -303,15 +377,16 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
 
                   <div className="my-course-delivery-actions">
                     {getDeliveryActions(delivery.formName).map((action) => {
-                      const isMeetingsAction = action.label === "Spotkania";
+                      const isActiveAction =
+                        action.label === "Spotkania" || action.label === "Zadania";
 
                       return (
                         <button
                           className="my-course-action-btn"
-                          disabled={!isMeetingsAction}
+                          disabled={!isActiveAction}
                           key={`${delivery.id}-${action.label}`}
                           onClick={() => handleActionClick(action.label, delivery)}
-                          title={isMeetingsAction ? action.label : `${action.label} (wkrótce)`}
+                          title={isActiveAction ? action.label : `${action.label} (wkrótce)`}
                           type="button"
                         >
                           <span>{action.label}</span>

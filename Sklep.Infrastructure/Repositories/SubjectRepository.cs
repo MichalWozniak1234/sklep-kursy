@@ -89,6 +89,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                     .ToList(),
                 TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
                 SuggestedPrice = subject.SuggestedPrice,
+                Ects = subject.Ects,
                 CourseCount = subject.Courses.Count(course => !course.IsDeleted),
                 ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
             })
@@ -108,7 +109,8 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             Code = request.Code.Trim(),
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
-            CategoryId = request.CategoryId
+            CategoryId = request.CategoryId,
+            Ects = request.Ects
         };
 
         ApplyDeliveries(subject, request.Deliveries);
@@ -142,6 +144,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         subjectFromDb.Title = request.Title.Trim();
         subjectFromDb.Description = request.Description.Trim();
         subjectFromDb.CategoryId = request.CategoryId;
+        subjectFromDb.Ects = request.Ects;
         ApplyDeliveries(subjectFromDb, request.Deliveries);
         subjectFromDb.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
 

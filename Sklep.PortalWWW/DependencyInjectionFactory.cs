@@ -17,11 +17,17 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<CourseAttachmentOptions>(configuration.GetSection(CourseAttachmentOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<PortalCheckoutOptions>(configuration.GetSection(PortalCheckoutOptions.SectionName));
+        services.Configure<PortalCorsOptions>(configuration.GetSection(PortalCorsOptions.SectionName));
+        services.Configure<PortalSecurityOptions>(configuration.GetSection(PortalSecurityOptions.SectionName));
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<EmailNotificationOptions>(configuration.GetSection(EmailNotificationOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
+        services.AddSingleton<ICourseAttachmentStorageService, CourseAttachmentStorageService>();
+        services.AddScoped<ICourseAttachmentAccessService, CourseAttachmentAccessService>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<PortalZoneContext>();
@@ -41,7 +47,12 @@ public static class DependencyInjectionFactory
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
         services.AddScoped<IPortalLecturerCourseRepository, PortalLecturerCourseRepository>();
         services.AddScoped<IPortalLecturerMeetingRepository, PortalLecturerMeetingRepository>();
+        services.AddScoped<IPortalLecturerGradeRepository, PortalLecturerGradeRepository>();
         services.AddScoped<IPortalStudentMeetingRepository, PortalStudentMeetingRepository>();
+        services.AddScoped<IPortalStudentGradeRepository, PortalStudentGradeRepository>();
+        services.AddScoped<IPortalLecturerTaskRepository, PortalLecturerTaskRepository>();
+        services.AddScoped<IPortalStudentTaskRepository, PortalStudentTaskRepository>();
+        services.AddScoped<IPortalLecturerTestRepository, PortalLecturerTestRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBuyerService, BuyerService>();
@@ -51,7 +62,12 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalMyCoursesService, PortalMyCoursesService>();
         services.AddScoped<IPortalLecturerCoursesService, PortalLecturerCoursesService>();
         services.AddScoped<IPortalLecturerMeetingService, PortalLecturerMeetingService>();
+        services.AddScoped<IPortalLecturerGradeService, PortalLecturerGradeService>();
         services.AddScoped<IPortalStudentMeetingService, PortalStudentMeetingService>();
+        services.AddScoped<IPortalStudentGradeService, PortalStudentGradeService>();
+        services.AddScoped<IPortalLecturerTaskService, PortalLecturerTaskService>();
+        services.AddScoped<IPortalStudentTaskService, PortalStudentTaskService>();
+        services.AddScoped<IPortalLecturerTestService, PortalLecturerTestService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>

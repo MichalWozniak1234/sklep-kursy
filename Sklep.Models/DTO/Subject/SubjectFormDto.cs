@@ -11,6 +11,7 @@ public class SubjectFormDto
     public IList<SubjectDeliveryDto> Deliveries { get; set; } = new List<SubjectDeliveryDto>();
     public int TotalDurationMinutes { get; set; }
     public decimal SuggestedPrice { get; set; }
+    public int? Ects { get; set; }
     public int CourseCount { get; set; }
     public int ActiveCourseCount { get; set; }
 }

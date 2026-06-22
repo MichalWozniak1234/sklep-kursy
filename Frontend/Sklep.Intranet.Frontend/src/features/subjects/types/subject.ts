@@ -17,6 +17,7 @@ export interface Subject {
   deliveries: SubjectDelivery[];
   totalDurationMinutes: number;
   suggestedPrice: number;
+  ects: number | null;
   courseCount: number;
   activeCourseCount: number;
 }
@@ -54,6 +55,7 @@ export interface CreateSubjectRequest {
   title: string;
   description: string;
   categoryId: number;
+  ects: number | null;
   deliveries: CreateSubjectDeliveryRequest[];
 }
 

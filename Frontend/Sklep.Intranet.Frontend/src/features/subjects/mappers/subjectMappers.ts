@@ -17,6 +17,7 @@ interface ParsedSubjectFormState {
   code: string;
   deliveries: CreateSubjectRequest["deliveries"];
   description: string;
+  ects: number | null;
   title: string;
 }
 
@@ -55,6 +56,7 @@ export function toSubjectFormState(subject: Subject): SubjectFormState {
     description: subject.description,
     categoryId: subject.categoryId.toString(),
     categoryName: subject.categoryName,
+    ects: subject.ects?.toString() ?? "",
     deliveries: subject.deliveries.map((delivery) => createSubjectDeliveryFormState(delivery)),
     totalDurationHours: formatDurationHours(subject.totalDurationMinutes),
     courseCount: subject.courseCount.toString(),
@@ -154,8 +156,23 @@ function parseSubjectFormState(formState: SubjectFormState): ParsedSubjectFormSt
     title: formState.title.trim(),
     description: formState.description.trim(),
     categoryId: parsedCategoryId,
+    ects: parseEcts(formState.ects),
     deliveries,
   };
+}
+
+function parseEcts(rawValue: string): number | null {
+  const normalized = rawValue.trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error("Subject form state is invalid and cannot be converted into a request.");
+  }
+
+  return Math.trunc(parsed);
 }
 
 function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateSubjectRequest["deliveries"] {

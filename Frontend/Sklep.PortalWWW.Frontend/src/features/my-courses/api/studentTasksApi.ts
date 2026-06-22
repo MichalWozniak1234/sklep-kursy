@@ -1,0 +1,51 @@
+import { apiClient } from "@/api/axios";
+import type { StudentCourseTaskDetail, StudentCourseTaskListItem } from "../types/studentTask";
+
+export const studentTasksApi = {
+  async getAllTasks(): Promise<StudentCourseTaskListItem[]> {
+    const response = await apiClient.get<StudentCourseTaskListItem[]>("/enrollments/me/tasks");
+    return response.data;
+  },
+
+  async getTasks(courseId: number, deliveryId: number): Promise<StudentCourseTaskListItem[]> {
+    const response = await apiClient.get<StudentCourseTaskListItem[]>(
+      `/enrollments/me/courses/${courseId}/tasks`,
+      { params: { deliveryId } },
+    );
+    return response.data;
+  },
+
+  async getTaskDetail(courseId: number, taskId: number): Promise<StudentCourseTaskDetail> {
+    const response = await apiClient.get<StudentCourseTaskDetail>(
+      `/enrollments/me/courses/${courseId}/tasks/${taskId}`,
+    );
+    return response.data;
+  },
+
+  async submitTask(
+    courseId: number,
+    taskId: number,
+    textContent: string,
+  ): Promise<StudentCourseTaskDetail> {
+    const response = await apiClient.post<StudentCourseTaskDetail>(
+      `/enrollments/me/courses/${courseId}/tasks/${taskId}/submission`,
+      { textContent },
+    );
+    return response.data;
+  },
+
+  async uploadSubmissionAttachment(
+    courseId: number,
+    taskId: number,
+    file: File,
+  ): Promise<StudentCourseTaskDetail> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<StudentCourseTaskDetail>(
+      `/enrollments/me/courses/${courseId}/tasks/${taskId}/submission/attachment`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    return response.data;
+  },
+};

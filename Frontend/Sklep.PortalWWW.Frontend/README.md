@@ -10,7 +10,7 @@ Portal opiera się na **kilku powtarzalnych kolorach marki**. W kodzie są zdefi
 
 | Rola | Zmienna CSS | HEX | Gdzie używamy |
 |------|-------------|-----|----------------|
-| **Niebieski główny** (granat) | `--color-primary` | `#1a3a5c` | Nagłówki, tekst, przyciski, badge „ciemne”, sidebar |
+| **Niebieski główny** (granat) | `--color-primary` | `#263F67` | Nagłówki, tekst, przyciski, badge „ciemne”, sidebar |
 | **Błękit akcentowy** (Clouda) | `--color-detail-blue` | `#00aeef` | Punktacja końcowa, liczba godzin, **obecny** na liście obecności |
 | **Różowy akcentowy** | `--color-accent` | `#e91e8c` | Wyróżnienia, CTA, badge „nieobecności”, **nieobecny** na liście obecności |
 
@@ -19,7 +19,7 @@ Warianty tych kolorów (ciemniejszy / jaśniejszy / przezroczysty):
 | Zmienna | HEX / wartość | Zastosowanie |
 |---------|----------------|--------------|
 | `--color-primary-mid` | `#2d558d` | Ikony, drugorzędne elementy w granacie |
-| `--color-primary-dark` | `#0f2744` | Ciemniejsze tło, mocniejszy kontrast |
+| `--color-primary-dark` | `#263F67` | Ciemniejsze tło, mocniejszy kontrast |
 | `--color-detail-blue-dark` | `#0090cc` | Tekst na jasnym błękicie (np. aktywny przycisk obecności) |
 | `--color-detail-blue-soft` | `rgba(0, 174, 239, 0.12)` | Delikatne tło pod błękitnym obramowaniem |
 | `--color-detail-blue-border` | `rgba(0, 174, 239, 0.45)` | Obramowanie pól meta (np. „90 godz”) |
@@ -38,7 +38,7 @@ Warianty tych kolorów (ciemniejszy / jaśniejszy / przezroczysty):
 ### Mapowanie w UI (skrót)
 
 ```
-Granat (#1a3a5c)  → struktura, nawigacja, badge ciemne
+Granat (#263F67)  → struktura, nawigacja, badge ciemne
 Błękit (#00aeef)  → informacje pozytywne / punktacja / obecny
 Róż (#e91e8c)     → akcenty / nieobecny / nieobecności
 ```

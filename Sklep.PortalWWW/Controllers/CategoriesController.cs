@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
 
 namespace Sklep.PortalWWW.Controllers;
 
+[AllowAnonymous]
 public class CategoriesController : PortalBaseController
 {
     private readonly Lazy<ICategoryService> _categoryService;

@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { exchangeMobileLoginTicket, getCurrentUser } from '@/auth/api';
+import { exchangeMobileLoginTicket, getCurrentUser, logout as revokeRefreshToken, refreshAuthTokens } from '@/auth/api';
 import { createPkcePair, createState } from '@/auth/pkce';
 import type { AuthSession } from '@/auth/types';
 import { env } from '@/config/env';
@@ -119,8 +119,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
           });
         }
       } catch {
-        if (!cancelled) {
-          await persistSession(null);
+        if (!storedSession.refreshToken) {
+          if (!cancelled) {
+            await persistSession(null);
+          }
+          return;
+        }
+
+        try {
+          const refreshed = await refreshAuthTokens(storedSession.refreshToken);
+          if (!cancelled) {
+            await persistSession({
+              token: refreshed.token,
+              expiresAtUtc: refreshed.expiresAtUtc,
+              refreshToken: refreshed.refreshToken,
+              refreshExpiresAtUtc: refreshed.refreshExpiresAtUtc,
+              refreshIdleExpiresAtUtc: refreshed.refreshIdleExpiresAtUtc,
+              user: refreshed.user,
+            });
+          }
+        } catch {
+          if (!cancelled) {
+            await persistSession(null);
+          }
         }
       } finally {
         if (!cancelled) {
@@ -204,8 +225,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logout = useCallback(async () => {
     setError(null);
     setPendingLogin(null);
+
+    if (session?.refreshToken) {
+      try {
+        await revokeRefreshToken(session.refreshToken);
+      } catch {
+        // Ignore logout errors — local session is cleared anyway.
+      }
+    }
+
     await persistSession(null);
-  }, [persistSession]);
+  }, [persistSession, session]);
 
   const refreshSession = useCallback(async () => {
     if (!session) {

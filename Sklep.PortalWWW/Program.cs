@@ -1,16 +1,21 @@
 using System.Globalization;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+using Sklep.Models.Options;
 using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW
@@ -20,6 +25,7 @@ namespace Sklep.PortalWWW
         public static void Main(string[] args)
         {
             var app = BuildApplication(args);
+            ValidateProductionConfiguration(app);
             ApplyAutomaticMigrations(app);
             InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
@@ -115,14 +121,66 @@ namespace Sklep.PortalWWW
                     };
                 });
 
-            builder.Services.AddAuthorization();
+            builder.Services.AddAuthorization(options =>
+            {
+                options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .Build();
+            });
+
+            builder.Services.Configure<PortalCorsOptions>(builder.Configuration.GetSection(PortalCorsOptions.SectionName));
+            builder.Services.Configure<PortalSecurityOptions>(
+                builder.Configuration.GetSection(PortalSecurityOptions.SectionName));
+            builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.AddPolicy("auth", httpContext =>
+                {
+                    var securityOptions = httpContext.RequestServices
+                        .GetRequiredService<IOptions<PortalSecurityOptions>>()
+                        .Value;
+
+                    var partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey,
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = securityOptions.AuthPermitLimitPerWindow,
+                            Window = TimeSpan.FromMinutes(securityOptions.AuthWindowMinutes),
+                            QueueLimit = 0
+                        });
+                });
+            });
+
+            var corsOptions = builder.Configuration
+                .GetSection(PortalCorsOptions.SectionName)
+                .Get<PortalCorsOptions>() ?? new PortalCorsOptions();
+            var allowedOrigins = corsOptions.AllowedOrigins
+                .Where(origin => !string.IsNullOrWhiteSpace(origin))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+            {
+                allowedOrigins = ["http://localhost:5174"];
+            }
 
             builder.Services.AddCors(options =>
             {
-                options.AddPolicy("ReactFrontend", policy =>
+                options.AddPolicy("PortalFrontend", policy =>
                 {
+                    if (allowedOrigins.Length == 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Skonfiguruj sekcję Cors:AllowedOrigins przed uruchomieniem produkcyjnym.");
+                    }
+
                     policy
-                        .WithOrigins("http://localhost:5174")
+                        .WithOrigins(allowedOrigins)
                         .AllowAnyHeader()
                         .AllowAnyMethod();
                 });
@@ -209,11 +267,44 @@ namespace Sklep.PortalWWW
 
             UseCourseImageStaticFiles(app);
 
-            app.UseCors("ReactFrontend");
+            app.UseCors("PortalFrontend");
+            app.UseMiddleware<SecurityHeadersMiddleware>();
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseMiddleware<PortalZoneMiddleware>();
             app.UseAuthorization();
             app.MapControllers();
+        }
+
+        private static void ValidateProductionConfiguration(WebApplication app)
+        {
+            if (app.Environment.IsDevelopment())
+            {
+                return;
+            }
+
+            var jwtKey = app.Configuration["Jwt:Key"];
+            if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga silnego klucza Jwt:Key (min. 32 znaki).");
+            }
+
+            var corsOrigins = app.Configuration
+                .GetSection($"{PortalCorsOptions.SectionName}:AllowedOrigins")
+                .Get<string[]>() ?? [];
+            if (corsOrigins.All(string.IsNullOrWhiteSpace))
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga skonfigurowania Cors:AllowedOrigins.");
+            }
+
+            var webhookSecret = app.Configuration[$"{PortalSecurityOptions.SectionName}:PaymentWebhookSecret"];
+            if (string.IsNullOrWhiteSpace(webhookSecret))
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret.");
+            }
         }
 
         private static void UseCourseImageStaticFiles(WebApplication app)

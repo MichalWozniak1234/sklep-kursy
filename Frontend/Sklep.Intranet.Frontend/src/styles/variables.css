@@ -1,16 +1,16 @@
 :root {
-  --color-primary: #2d558d;
-  --color-primary-dark: #234674;
+  --color-primary: #263F67;
+  --color-primary-dark: #263F67;
   --color-success: #2e7d32;
   --color-success-dark: #246329;
   --color-background: #f9fbff;
   --color-surface: #ffffff;
   --color-border: #d7e2f0;
-  --color-text: #234674;
+  --color-text: #263F67;
   --color-text-light: #8da1bd;
   --color-row-selected: #e7f0fb;
   --color-row-hover: #f7faff;
-  --shadow-soft: 0 10px 24px rgba(35, 70, 116, 0.08);
+  --shadow-soft: 0 10px 24px rgba(38, 63, 103, 0.08);
   --font-family-base: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   --font-family-heading: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   --font-family-mono: Consolas, "Courier New", monospace;

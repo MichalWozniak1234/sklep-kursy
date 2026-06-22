@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Auth;
 
@@ -16,6 +17,7 @@ public class AuthController : PortalBaseController
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
@@ -31,6 +33,7 @@ public class AuthController : PortalBaseController
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
@@ -43,6 +46,29 @@ public class AuthController : PortalBaseController
         {
             return Unauthorized(new { message = exception.Message });
         }
+    }
+
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request)
+    {
+        try
+        {
+            var response = await _authService.RefreshTokenAsync(request);
+            return Ok(response);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Unauthorized(new { message = exception.Message });
+        }
+    }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest request)
+    {
+        await _authService.LogoutAsync(request);
+        return Ok();
     }
 
     [Authorize]
@@ -62,13 +88,6 @@ public class AuthController : PortalBaseController
         }
 
         return Ok(user);
-    }
-
-    [Authorize]
-    [HttpPost("logout")]
-    public IActionResult Logout()
-    {
-        return Ok();
     }
 
     [Authorize]

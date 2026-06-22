@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { lecturerCoursesApi } from "@/features/lecturer-courses/api/lecturerCoursesApi";
 import { lecturerMeetingsApi } from "@/features/lecturer-courses/api/lecturerMeetingsApi";
+import { lecturerTasksApi } from "@/features/lecturer-courses/api/lecturerTasksApi";
 import type { LecturerCourseDelivery, LecturerCourseDetail } from "@/features/lecturer-courses/types/lecturerCourse";
 import type { LecturerCourseMeetingListItem } from "@/features/lecturer-courses/types/lecturerMeeting";
 import { isRichTextEmpty } from "@/utils/richText";
@@ -70,6 +71,7 @@ export default function LecturerMyCourseDetailPage({
   const [meetingsByDeliveryId, setMeetingsByDeliveryId] = useState<
     Record<number, LecturerCourseMeetingListItem[]>
   >({});
+  const [taskCountByDeliveryId, setTaskCountByDeliveryId] = useState<Record<number, number>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showSyllabus, setShowSyllabus] = useState(false);
@@ -94,8 +96,20 @@ export default function LecturerMyCourseDetailPage({
             }),
           );
 
+          const taskCountPerDelivery = await Promise.all(
+            data.deliveries.map(async (delivery) => {
+              try {
+                const tasks = await lecturerTasksApi.getTasks(courseId, delivery.id);
+                return [delivery.id, tasks.length] as const;
+              } catch {
+                return [delivery.id, 0] as const;
+              }
+            }),
+          );
+
           if (!cancelled) {
             setMeetingsByDeliveryId(Object.fromEntries(meetingsPerDelivery));
+            setTaskCountByDeliveryId(Object.fromEntries(taskCountPerDelivery));
           }
         }
       } catch (loadError) {
@@ -138,6 +152,11 @@ export default function LecturerMyCourseDetailPage({
   const handleActionClick = (actionLabel: string, delivery: LecturerCourseDelivery) => {
     if (actionLabel === "Spotkania") {
       window.location.hash = `#my-courses/${courseId}/meetings?deliveryId=${delivery.id}`;
+      return;
+    }
+
+    if (actionLabel === "Zadania") {
+      window.location.hash = `#my-courses/${courseId}/tasks?deliveryId=${delivery.id}`;
       return;
     }
 
@@ -257,6 +276,7 @@ export default function LecturerMyCourseDetailPage({
           ) : (
             course.deliveries.map((delivery) => {
               const deliveryMeetings = meetingsByDeliveryId[delivery.id] ?? [];
+              const tasksCount = taskCountByDeliveryId[delivery.id] ?? 0;
 
               return (
               <section
@@ -282,6 +302,9 @@ export default function LecturerMyCourseDetailPage({
                   ) : null}
                   <span className="my-course-badge my-course-badge-pink">
                     Spotkania: {deliveryMeetings.length}
+                  </span>
+                  <span className="my-course-badge my-course-badge-cyan">
+                    Zadania: {tasksCount}
                   </span>
                 </div>
 

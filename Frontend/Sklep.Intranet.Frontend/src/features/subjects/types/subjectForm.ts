@@ -16,6 +16,7 @@ export interface SubjectFormState {
   description: string;
   categoryId: string;
   categoryName: string;
+  ects: string;
   deliveries: SubjectDeliveryFormState[];
   totalDurationHours: string;
   courseCount: string;
@@ -50,6 +51,7 @@ export const emptySubjectFormState: SubjectFormState = {
   description: "",
   categoryId: "",
   categoryName: "",
+  ects: "",
   deliveries: [],
   totalDurationHours: "0",
   courseCount: "",

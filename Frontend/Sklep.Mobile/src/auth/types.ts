@@ -21,6 +21,18 @@ export type CurrentUser = {
 export type AuthSession = {
   token: string;
   expiresAtUtc: string;
+  refreshToken: string;
+  refreshExpiresAtUtc: string;
+  refreshIdleExpiresAtUtc: string;
+  user: CurrentUser;
+};
+
+export type AuthResponse = {
+  token: string;
+  expiresAtUtc: string;
+  refreshToken: string;
+  refreshExpiresAtUtc: string;
+  refreshIdleExpiresAtUtc: string;
   user: CurrentUser;
 };
 

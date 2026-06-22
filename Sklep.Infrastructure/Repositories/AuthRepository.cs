@@ -194,6 +194,118 @@ public class AuthRepository : IAuthRepository
         return await GetCurrentUserAsync(ticket.UserId);
     }
 
+    public async Task<IssuedRefreshTokenDto> IssueRefreshTokenAsync(
+        string userId,
+        int absoluteLifetimeDays,
+        int idleTimeoutMinutes)
+    {
+        var now = DateTime.UtcNow;
+        var plainToken = CreateUrlSafeToken(48);
+        var entity = new RefreshToken
+        {
+            TokenHash = Sha256Base64Url(plainToken),
+            UserId = userId,
+            CreatedAtUtc = now,
+            ExpiresAtUtc = now.AddDays(absoluteLifetimeDays),
+            IdleExpiresAtUtc = now.AddMinutes(idleTimeoutMinutes)
+        };
+
+        _context.RefreshTokens.Add(entity);
+        await _context.SaveChangesAsync();
+
+        return new IssuedRefreshTokenDto
+        {
+            Token = plainToken,
+            ExpiresAtUtc = entity.ExpiresAtUtc,
+            IdleExpiresAtUtc = entity.IdleExpiresAtUtc
+        };
+    }
+
+    public async Task<RotatedRefreshTokenDto?> RotateRefreshTokenAsync(
+        string refreshToken,
+        int absoluteLifetimeDays,
+        int idleTimeoutMinutes)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return null;
+        }
+
+        var tokenHash = Sha256Base64Url(refreshToken.Trim());
+        var now = DateTime.UtcNow;
+        var entity = await _context.RefreshTokens
+            .FirstOrDefaultAsync(item =>
+                item.TokenHash == tokenHash &&
+                item.RevokedAtUtc == null);
+
+        if (entity is null || entity.ExpiresAtUtc < now || entity.IdleExpiresAtUtc < now)
+        {
+            return null;
+        }
+
+        entity.RevokedAtUtc = now;
+        var plainReplacement = CreateUrlSafeToken(48);
+        var replacement = new RefreshToken
+        {
+            TokenHash = Sha256Base64Url(plainReplacement),
+            UserId = entity.UserId,
+            CreatedAtUtc = now,
+            ExpiresAtUtc = entity.ExpiresAtUtc,
+            IdleExpiresAtUtc = now.AddMinutes(idleTimeoutMinutes)
+        };
+
+        _context.RefreshTokens.Add(replacement);
+        await _context.SaveChangesAsync();
+
+        return new RotatedRefreshTokenDto
+        {
+            UserId = entity.UserId,
+            Token = plainReplacement,
+            ExpiresAtUtc = replacement.ExpiresAtUtc,
+            IdleExpiresAtUtc = replacement.IdleExpiresAtUtc
+        };
+    }
+
+    public async Task RevokeRefreshTokenAsync(string refreshToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var tokenHash = Sha256Base64Url(refreshToken.Trim());
+        var entity = await _context.RefreshTokens
+            .FirstOrDefaultAsync(item => item.TokenHash == tokenHash && item.RevokedAtUtc == null);
+
+        if (entity is null)
+        {
+            return;
+        }
+
+        entity.RevokedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task RevokeAllRefreshTokensAsync(string userId)
+    {
+        var now = DateTime.UtcNow;
+        var activeTokens = await _context.RefreshTokens
+            .Where(item => item.UserId == userId && item.RevokedAtUtc == null)
+            .ToListAsync();
+
+        if (activeTokens.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAtUtc = now;
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
     public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request)
     {
         if (request.NewPassword != request.ConfirmNewPassword)
@@ -212,6 +324,7 @@ public class AuthRepository : IAuthRepository
             request.CurrentPassword,
             request.NewPassword);
         ThrowIfFailed(result);
+        await RevokeAllRefreshTokensAsync(userId);
     }
 
     private async Task<User?> FindByLogin(string login)

@@ -3,25 +3,33 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Auth;
+using Sklep.Models.Requests.Enrollments;
 using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW.Controllers;
 
 [Authorize]
+[RequirePortalZone(PortalZoneNames.Student)]
 public class EnrollmentsController : PortalBaseController
 {
     private readonly IPortalMyCoursesService _portalMyCoursesService;
     private readonly IPortalStudentMeetingService _portalStudentMeetingService;
-    private readonly PortalZoneContext _portalZoneContext;
+    private readonly IPortalStudentGradeService _portalStudentGradeService;
+    private readonly IPortalStudentTaskService _portalStudentTaskService;
+    private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
 
     public EnrollmentsController(
         IPortalMyCoursesService portalMyCoursesService,
         IPortalStudentMeetingService portalStudentMeetingService,
-        PortalZoneContext portalZoneContext)
+        IPortalStudentGradeService portalStudentGradeService,
+        IPortalStudentTaskService portalStudentTaskService,
+        ICourseAttachmentStorageService courseAttachmentStorageService)
     {
         _portalMyCoursesService = portalMyCoursesService;
         _portalStudentMeetingService = portalStudentMeetingService;
-        _portalZoneContext = portalZoneContext;
+        _portalStudentGradeService = portalStudentGradeService;
+        _portalStudentTaskService = portalStudentTaskService;
+        _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
     [HttpGet("me")]
@@ -31,16 +39,6 @@ public class EnrollmentsController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Student)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do listy kursów studenta."
-                });
         }
 
         var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(userId);
@@ -54,16 +52,6 @@ public class EnrollmentsController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Student)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do szczegółów kursu studenta."
-                });
         }
 
         var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
@@ -82,16 +70,6 @@ public class EnrollmentsController : PortalBaseController
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
-        }
-
-        if (_portalZoneContext.Zone != PortalZoneNames.Student)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do spotkań studenta."
-                });
         }
 
         var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
@@ -116,16 +94,6 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        if (_portalZoneContext.Zone != PortalZoneNames.Student)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do szczegółów spotkania studenta."
-                });
-        }
-
         var meeting = await _portalStudentMeetingService.GetMeetingDetailForStudentUserAsync(
             userId,
             courseId,
@@ -147,16 +115,6 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        if (_portalZoneContext.Zone != PortalZoneNames.Student)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    message = "Ta strefa konta nie ma dostępu do statystyk obecności studenta."
-                });
-        }
-
         var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
         if (course is null)
         {
@@ -168,5 +126,180 @@ public class EnrollmentsController : PortalBaseController
             courseId,
             deliveryId);
         return Ok(stats);
+    }
+
+    [HttpGet("me/courses/{courseId:int}/grades")]
+    public async Task<IActionResult> GetMyCourseGrades(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var grades = await _portalStudentGradeService.GetGradesForStudentUserAsync(userId, courseId, deliveryId);
+        if (grades is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(grades);
+    }
+
+    [HttpGet("me/courses/{courseId:int}/grade-stats")]
+    public async Task<IActionResult> GetMyCourseGradeStats(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var stats = await _portalStudentGradeService.GetGradeStatsForStudentUserAsync(userId, courseId, deliveryId);
+        return Ok(stats);
+    }
+
+    [HttpGet("me/tasks")]
+    public async Task<IActionResult> GetMyTasks()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var tasks = await _portalStudentTaskService.GetAllTasksForStudentUserAsync(userId);
+        return Ok(tasks);
+    }
+
+    [HttpGet("me/courses/{courseId:int}/tasks")]
+    public async Task<IActionResult> GetMyCourseTasks(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var tasks = await _portalStudentTaskService.GetTasksForStudentUserAsync(userId, courseId, deliveryId);
+        return Ok(tasks);
+    }
+
+    [HttpGet("me/courses/{courseId:int}/tasks/{taskId:int}")]
+    public async Task<IActionResult> GetMyCourseTaskDetail(int courseId, int taskId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var task = await _portalStudentTaskService.GetTaskDetailForStudentUserAsync(userId, courseId, taskId);
+        if (task is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(task);
+    }
+
+    [HttpPost("me/courses/{courseId:int}/tasks/{taskId:int}/submission")]
+    public async Task<IActionResult> SubmitMyCourseTask(
+        int courseId,
+        int taskId,
+        [FromBody] SubmitStudentCourseTaskRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var task = await _portalStudentTaskService.SubmitTaskAsync(userId, courseId, taskId, request);
+            if (task is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(task);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPost("me/courses/{courseId:int}/tasks/{taskId:int}/submission/attachment")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> UploadMyCourseTaskSubmissionAttachment(
+        int courseId,
+        int taskId,
+        IFormFile file)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest pusty." });
+        }
+
+        var existingTask = await _portalStudentTaskService.GetTaskDetailForStudentUserAsync(userId, courseId, taskId);
+        if (existingTask is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var submissionId = await _portalStudentTaskService.GetOrCreateSubmissionIdAsync(
+                userId,
+                courseId,
+                taskId);
+
+            if (submissionId is null)
+            {
+                return NotFound();
+            }
+
+            await using var stream = file.OpenReadStream();
+            var (url, fileName) = await _courseAttachmentStorageService.SaveAdditionalAttachmentAsync(
+                courseId,
+                "task-submissions",
+                submissionId.Value,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            var task = await _portalStudentTaskService.AddSubmissionAttachmentAsync(
+                userId,
+                courseId,
+                taskId,
+                url,
+                fileName);
+
+            return Ok(task);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
     }
 }

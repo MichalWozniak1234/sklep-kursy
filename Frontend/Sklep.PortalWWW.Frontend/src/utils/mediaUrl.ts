@@ -13,3 +13,7 @@ export function resolveMediaUrl(path: string | null | undefined): string | null 
 
   return `${mediaBase}${path.startsWith("/") ? path : `/${path}`}`;
 }
+
+export function isCourseAttachmentPath(path: string | null | undefined): boolean {
+  return Boolean(path && path.includes("/uploads/course-attachments/"));
+}

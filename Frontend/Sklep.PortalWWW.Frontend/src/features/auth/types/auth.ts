@@ -22,6 +22,9 @@ export interface CurrentUser {
 export interface AuthResponse {
   token: string;
   expiresAtUtc: string;
+  refreshToken: string;
+  refreshExpiresAtUtc: string;
+  refreshIdleExpiresAtUtc: string;
   user: CurrentUser;
 }
 
@@ -42,9 +45,20 @@ export interface ChangePasswordRequest {
   confirmNewPassword: string;
 }
 
+export interface RefreshTokenRequest {
+  refreshToken: string;
+}
+
+export interface LogoutRequest {
+  refreshToken: string;
+}
+
 export interface AuthSession {
   token: string;
   expiresAtUtc: string;
+  refreshToken: string;
+  refreshExpiresAtUtc: string;
+  refreshIdleExpiresAtUtc: string;
   user: CurrentUser;
 }
 

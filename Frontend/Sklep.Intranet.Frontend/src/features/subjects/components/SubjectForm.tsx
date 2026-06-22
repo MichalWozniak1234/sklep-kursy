@@ -154,6 +154,16 @@ export default function SubjectForm({
             />
           </div>
 
+          <Input
+            id="subjectEcts"
+            label="ECTS"
+            min="0"
+            onValueChange={(value) => onUpdateField("ects", value)}
+            step="1"
+            type="number"
+            value={formState.ects}
+          />
+
           <div className="subject-description-note-shell">
             <RichTextField
               disabled={isSaving}
@@ -284,6 +294,10 @@ export default function SubjectForm({
             <div className="summary-card">
               <span>Godziny</span>
               <strong>{formState.totalDurationHours || "0"}</strong>
+            </div>
+            <div className="summary-card">
+              <span>ECTS</span>
+              <strong>{formState.ects || "-"}</strong>
             </div>
             <div className="summary-card">
               <span>Liczba kursow</span>
