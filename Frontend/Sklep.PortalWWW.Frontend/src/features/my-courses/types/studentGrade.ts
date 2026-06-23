@@ -4,6 +4,7 @@ export interface MyEnrollmentGradeComponent {
   maxPoints: number;
   componentType: number;
   myEarnedPoints: number | null;
+  isFromTask: boolean;
 }
 
 export interface MyEnrollmentGradeSummary {

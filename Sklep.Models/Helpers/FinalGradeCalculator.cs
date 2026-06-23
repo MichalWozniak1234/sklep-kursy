@@ -61,4 +61,43 @@ public static class FinalGradeCalculator
 
         return (totalEarned, totalMax, percentage, finalGrade);
     }
+
+    public static string GetGradeShortLabel(decimal grade)
+    {
+        return grade switch
+        {
+            2.0m => "ndst",
+            3.0m => "dost",
+            3.5m => "+dost",
+            4.0m => "db",
+            4.5m => "+db",
+            5.0m => "bdb",
+            5.5m => "celujący",
+            _ => grade.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))
+        };
+    }
+
+    public static string GetGradeFullLabel(decimal grade)
+    {
+        return grade switch
+        {
+            2.0m => "niedostateczny",
+            3.0m => "dostateczny",
+            3.5m => "dostateczny plus",
+            4.0m => "dobry",
+            4.5m => "dobry plus",
+            5.0m => "bardzo dobry",
+            5.5m => "celujący",
+            _ => grade.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))
+        };
+    }
+
+    public static string FormatGradeDisplay(decimal grade)
+    {
+        var formattedValue = grade.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pl-PL"));
+        return $"{GetGradeShortLabel(grade)} ({formattedValue})";
+    }
+
+    public static bool IsValidFinalGrade(decimal grade) =>
+        grade is 2.0m or 3.0m or 3.5m or 4.0m or 4.5m or 5.0m or 5.5m;
 }

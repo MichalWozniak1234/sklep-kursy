@@ -3,6 +3,7 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.CourseTasks;
 using Sklep.Models.DTO.LecturerCourses;
@@ -107,6 +108,9 @@ public class PortalLecturerTaskRepository : BaseRepository, IPortalLecturerTaskR
         Context.CourseTasks.Add(task);
         await Context.SaveChangesAsync();
 
+        await CourseGradeJournalSync.EnsureComponentForTaskAsync(Context, task, userId);
+        await Context.SaveChangesAsync();
+
         return await GetTaskDetailAsync(userId, courseId, task.Id);
     }
 
@@ -143,6 +147,7 @@ public class PortalLecturerTaskRepository : BaseRepository, IPortalLecturerTaskR
 
         task.MaxPoints = request.MaxPoints;
 
+        await CourseGradeJournalSync.EnsureComponentForTaskAsync(Context, task, userId);
         await Context.SaveChangesAsync();
         return await GetTaskDetailAsync(userId, courseId, task.Id);
     }
@@ -167,6 +172,7 @@ public class PortalLecturerTaskRepository : BaseRepository, IPortalLecturerTaskR
 
         task.IsDeleted = true;
         task.DeleteDatetimeAt = DateTime.UtcNow;
+        await CourseGradeJournalSync.SoftDeleteComponentForTaskAsync(Context, taskId, userId);
         await Context.SaveChangesAsync();
         return true;
     }
@@ -363,10 +369,10 @@ public class PortalLecturerTaskRepository : BaseRepository, IPortalLecturerTaskR
         }
 
         var task = await Context.CourseTasks
-            .AsNoTracking()
-            .Where(item => !item.IsDeleted && item.Id == taskId && item.CourseId == courseId)
-            .Select(item => new { item.Id, item.MaxPoints })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(item =>
+                !item.IsDeleted &&
+                item.Id == taskId &&
+                item.CourseId == courseId);
 
         if (task is null)
         {
@@ -406,6 +412,16 @@ public class PortalLecturerTaskRepository : BaseRepository, IPortalLecturerTaskR
         submission.Feedback = request.Feedback.Trim();
         submission.GradedAt = DateTime.UtcNow;
         submission.GradedByLecturerId = lecturerId;
+
+        if (request.EarnedPoints.HasValue)
+        {
+            await CourseGradeJournalSync.SyncEntryFromTaskGradeAsync(
+                Context,
+                task,
+                submission,
+                lecturerId.Value,
+                userId);
+        }
 
         await Context.SaveChangesAsync();
         return await GetTaskSubmissionDetailAsync(userId, courseId, taskId, submissionId);

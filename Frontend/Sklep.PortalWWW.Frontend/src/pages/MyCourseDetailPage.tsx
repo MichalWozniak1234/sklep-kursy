@@ -210,6 +210,11 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
   }, [actionMessage]);
 
   const handleActionClick = (actionLabel: string, delivery: MyCourseDelivery) => {
+    if (actionLabel === "Dziennik") {
+      window.location.hash = `#my-courses/${courseId}/journal?deliveryId=${delivery.id}`;
+      return;
+    }
+
     if (actionLabel === "Spotkania") {
       window.location.hash = `#my-courses/${courseId}/meetings?deliveryId=${delivery.id}`;
       return;
@@ -378,7 +383,9 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
                   <div className="my-course-delivery-actions">
                     {getDeliveryActions(delivery.formName).map((action) => {
                       const isActiveAction =
-                        action.label === "Spotkania" || action.label === "Zadania";
+                        action.label === "Dziennik" ||
+                        action.label === "Spotkania" ||
+                        action.label === "Zadania";
 
                       return (
                         <button

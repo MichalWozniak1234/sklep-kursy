@@ -294,6 +294,72 @@ public class LecturerCoursesController : PortalBaseController
         }
     }
 
+    [HttpGet("me/{courseId:int}/journal")]
+    public async Task<IActionResult> GetMyCourseJournal(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var journal = await _portalLecturerGradeService.GetJournalForLecturerUserAsync(
+            userId,
+            courseId,
+            deliveryId);
+        if (journal is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(journal);
+    }
+
+    [HttpGet("me/{courseId:int}/final-grades")]
+    public async Task<IActionResult> GetMyCourseFinalGrades(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var sheet = await _portalLecturerGradeService.GetFinalGradeSheetAsync(userId, courseId);
+        if (sheet is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(sheet);
+    }
+
+    [HttpPut("me/{courseId:int}/final-grades")]
+    public async Task<IActionResult> SaveMyCourseFinalGrades(
+        int courseId,
+        [FromBody] SaveLecturerCourseFinalGradesRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var sheet = await _portalLecturerGradeService.SaveFinalGradesAsync(userId, courseId, request);
+            if (sheet is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(sheet);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, new { message = exception.Message });
+        }
+    }
+
     [HttpGet("me/{courseId:int}/grade-stats")]
     public async Task<IActionResult> GetMyCourseGradeStats(int courseId, [FromQuery] int deliveryId)
     {

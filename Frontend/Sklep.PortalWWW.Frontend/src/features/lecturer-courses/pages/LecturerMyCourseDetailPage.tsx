@@ -150,6 +150,11 @@ export default function LecturerMyCourseDetailPage({
   }, [actionMessage]);
 
   const handleActionClick = (actionLabel: string, delivery: LecturerCourseDelivery) => {
+    if (actionLabel === "Dziennik") {
+      window.location.hash = `#my-courses/${courseId}/journal?deliveryId=${delivery.id}`;
+      return;
+    }
+
     if (actionLabel === "Spotkania") {
       window.location.hash = `#my-courses/${courseId}/meetings?deliveryId=${delivery.id}`;
       return;
@@ -224,6 +229,17 @@ export default function LecturerMyCourseDetailPage({
           <p className="my-course-detail-points">
             Zapisanych studentów: {course.enrolledStudentsCount}
           </p>
+          {course.isMainLecturer ? (
+            <button
+              className="btn btn-primary my-course-final-grades-btn"
+              onClick={() => {
+                window.location.hash = `#my-courses/${courseId}/final-grades`;
+              }}
+              type="button"
+            >
+              Oceny końcowe kursu
+            </button>
+          ) : null}
         </div>
       </section>
 

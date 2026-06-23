@@ -8,4 +8,5 @@ public class LecturerCourseGradeComponentDto
     public decimal MaxPoints { get; set; }
     public int SortOrder { get; set; }
     public int ComponentType { get; set; }
+    public bool IsFromTask { get; set; }
 }

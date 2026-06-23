@@ -14,5 +14,7 @@ public class CourseGradeComponent : Rekord
     public decimal MaxPoints { get; set; }
     public int SortOrder { get; set; }
     public GradeComponentType ComponentType { get; set; } = GradeComponentType.Assignment;
+    public int? CourseTaskId { get; set; }
+    public CourseTask? CourseTask { get; set; }
     public ICollection<CourseGradeEntry> Entries { get; set; } = new List<CourseGradeEntry>();
 }

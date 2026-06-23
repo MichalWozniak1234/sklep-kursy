@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
+using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.Helpers;
@@ -96,7 +98,8 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
                 component.Id,
                 component.Title,
                 component.MaxPoints,
-                component.ComponentType
+                component.ComponentType,
+                component.CourseTaskId
             })
             .ToListAsync();
 
@@ -120,9 +123,26 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
                 ComponentType = (int)component.ComponentType,
                 MyEarnedPoints = entriesByComponentId.TryGetValue(component.Id, out var earned)
                     ? earned
-                    : null
+                    : null,
+                IsFromTask = component.CourseTaskId != null
             })
             .ToList();
+
+        if (courseGroupMemberId.HasValue)
+        {
+            var componentTaskIds = components.ToDictionary(
+                component => component.Id,
+                component => component.CourseTaskId);
+            var taskGrades = await CourseGradeJournalMerge.LoadGradedTaskSubmissionsAsync(
+                Context,
+                courseId,
+                deliveryId,
+                courseGroupMemberId.Value);
+            CourseGradeJournalMerge.MergeTaskGradesIntoStudentComponents(
+                componentDtos,
+                componentTaskIds,
+                taskGrades);
+        }
 
         var scorePairs = componentDtos
             .Where(component => component.MyEarnedPoints.HasValue)
@@ -168,6 +188,133 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
             FinalGrade = grades.Summary.FinalGrade,
             SubjectEcts = grades.Summary.SubjectEcts
         };
+    }
+
+    public async Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(
+        string studentUserId)
+    {
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
+        {
+            return Array.Empty<MyEnrollmentFinalGradeListItemDto>();
+        }
+
+        var enrolledCourseIds = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment =>
+                !enrollment.IsDeleted &&
+                studentContext.OwnerUserIds.Contains(enrollment.UserId) &&
+                (enrollment.Status == EnrollmentStatus.Active ||
+                 enrollment.Status == EnrollmentStatus.Completed))
+            .Select(enrollment => enrollment.CourseId)
+            .Distinct()
+            .ToListAsync();
+
+        var groupCourseIds = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                (studentContext.OwnerUserIds.Contains(member.UserId) ||
+                 member.StudentProfileId == studentContext.StudentProfileId ||
+                 (member.Enrollment != null &&
+                  !member.Enrollment.IsDeleted &&
+                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+            .Select(member => member.CourseGroup!.CourseId)
+            .Distinct()
+            .ToListAsync();
+
+        var courseIds = enrolledCourseIds
+            .Concat(groupCourseIds)
+            .Distinct()
+            .ToList();
+
+        if (courseIds.Count == 0)
+        {
+            return Array.Empty<MyEnrollmentFinalGradeListItemDto>();
+        }
+
+        var memberByCourseId = new Dictionary<int, int>();
+        foreach (var courseId in courseIds)
+        {
+            var memberId = await GetCourseGroupMemberIdAsync(studentUserId, courseId);
+            if (memberId.HasValue)
+            {
+                memberByCourseId[courseId] = memberId.Value;
+            }
+        }
+
+        var memberIds = memberByCourseId.Values.ToList();
+        var finalGradesByMemberId = memberIds.Count == 0
+            ? new Dictionary<int, CourseFinalGrade>()
+            : await Context.CourseFinalGrades
+                .AsNoTracking()
+                .Where(grade =>
+                    !grade.IsDeleted &&
+                    memberIds.Contains(grade.CourseGroupMemberId))
+                .ToDictionaryAsync(grade => grade.CourseGroupMemberId);
+
+        var courses = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted && courseIds.Contains(course.Id))
+            .Select(course => new
+            {
+                course.Id,
+                CourseTitle = course.Subject != null ? course.Subject.Title : string.Empty,
+                course.Code,
+                SemesterName = course.Semester != null ? course.Semester.Name : string.Empty,
+                SubjectEcts = course.Subject != null ? course.Subject.Ects : null,
+                MainLecturerTitleName = course.MainLecturer != null && course.MainLecturer.LecturerTitle != null
+                    ? course.MainLecturer.LecturerTitle.Name
+                    : null,
+                MainLecturerFirstName = course.MainLecturer != null ? course.MainLecturer.FirstName : null,
+                MainLecturerLastName = course.MainLecturer != null ? course.MainLecturer.LastName : null
+            })
+            .OrderByDescending(course => course.SemesterName)
+            .ThenBy(course => course.CourseTitle)
+            .ToListAsync();
+
+        return courses
+            .Select(course =>
+            {
+                CourseFinalGrade? finalGrade = null;
+                if (memberByCourseId.TryGetValue(course.Id, out var memberId))
+                {
+                    finalGradesByMemberId.TryGetValue(memberId, out finalGrade);
+                }
+
+                return new MyEnrollmentFinalGradeListItemDto
+                {
+                    CourseId = course.Id,
+                    CourseTitle = course.CourseTitle,
+                    CourseCode = course.Code,
+                    SemesterName = course.SemesterName,
+                    SubjectEcts = course.SubjectEcts,
+                    MainLecturerFullName = BuildLecturerFullName(
+                        course.MainLecturerTitleName,
+                        course.MainLecturerFirstName,
+                        course.MainLecturerLastName),
+                    FinalGradeValue = finalGrade?.FinalGradeValue,
+                    GradeLabel = finalGrade?.GradeLabel ?? string.Empty,
+                    GradeDisplay = finalGrade is null
+                        ? string.Empty
+                        : FinalGradeCalculator.FormatGradeDisplay(finalGrade.FinalGradeValue),
+                    IssuedAt = finalGrade?.IssuedAt,
+                    IsIssued = finalGrade is not null
+                };
+            })
+            .ToList();
+    }
+
+    private static string BuildLecturerFullName(string? title, string? firstName, string? lastName)
+    {
+        var parts = new[] { title, firstName, lastName }
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Select(part => part!.Trim());
+        return string.Join(" ", parts);
     }
 
     private async Task<int?> GetCourseGroupMemberIdAsync(string studentUserId, int courseId)

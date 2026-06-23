@@ -12,4 +12,5 @@ public interface IPortalStudentGradeService
         string studentUserId,
         int courseId,
         int deliveryId);
+    Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(string studentUserId);
 }

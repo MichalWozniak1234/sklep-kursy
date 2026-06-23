@@ -6,6 +6,7 @@ const STUDENT_NAV_ITEMS: NavItem[] = [
   { key: "home", label: "Strefa Studenta", icon: "bi-house-door", href: "#home" },
   { key: "myCourses", label: "Moje kursy", icon: "bi-collection-play", href: "#my-courses" },
   { key: "studentTasks", label: "Zadania", icon: "bi-pencil-square", href: "#student-tasks" },
+  { key: "studentGrades", label: "Oceny", icon: "bi-journal-check", href: "#student-grades" },
   { key: "shop", label: "Sklep", icon: "bi-bag", href: "#shop" },
   { key: "cart", label: "Mój koszyk", icon: "bi-cart3", href: "#cart" },
   { key: "myProfile", label: "Mój profil", icon: "bi-person", href: "#my-profile" },

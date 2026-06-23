@@ -22,4 +22,5 @@ public class CourseGroupMember : Rekord
     public ICollection<CourseMeetingAttendance> MeetingAttendances { get; set; } = new List<CourseMeetingAttendance>();
     public ICollection<CourseGradeEntry> GradeEntries { get; set; } = new List<CourseGradeEntry>();
     public ICollection<CourseTaskSubmission> TaskSubmissions { get; set; } = new List<CourseTaskSubmission>();
+    public ICollection<CourseFinalGrade> FinalGrades { get; set; } = new List<CourseFinalGrade>();
 }

@@ -302,6 +302,10 @@ export default function LecturerCourseGradesPage({
   }
 
   const components = sheet.components;
+  const meetingsHref =
+    resolvedDeliveryId != null
+      ? `#my-courses/${courseId}/meetings?deliveryId=${resolvedDeliveryId}`
+      : `#my-courses/${courseId}/meetings`;
 
   return (
     <div className="page-layout my-courses-page lecturer-attendance-page lecturer-grades-page">
@@ -312,9 +316,15 @@ export default function LecturerCourseGradesPage({
         </div>
       ) : null}
 
+      <nav aria-label="Breadcrumb" className="my-course-breadcrumbs">
+        <a href="#home">Strona główna</a>
+        <span aria-hidden="true">&gt;</span>
+        <span>Dziennik ocen</span>
+      </nav>
+
       <div className="page-layout-header">
         <div>
-          <h1 className="page-layout-title">Zadania i oceny</h1>
+          <h1 className="page-layout-title">Dziennik ocen</h1>
           <p className="home-section-subtitle">
             {sheet.formName} · {components.length}{" "}
             {components.length === 1 ? "element punktowy" : "elementów punktowych"}
@@ -328,6 +338,10 @@ export default function LecturerCourseGradesPage({
             <i className="bi bi-arrow-left" aria-hidden="true" />
             Powrót do kursu
           </button>
+          <a className="student-journal-meetings-link" href={meetingsHref}>
+            Zarządzaj obecnościami
+            <i className="bi bi-arrow-right" aria-hidden="true" />
+          </a>
         </div>
 
         <section className="lecturer-attendance-summary">
@@ -385,11 +399,16 @@ export default function LecturerCourseGradesPage({
                   <div>
                     <strong>{component.title}</strong>
                     <span>
+                      {component.isFromTask ? "Z zadania · " : ""}
                       {GRADE_COMPONENT_TYPE_LABELS[component.componentType]} · max{" "}
                       {formatPointValue(component.maxPoints)} pkt
                     </span>
                   </div>
                   <div className="grade-components-list-actions">
+                    {component.isFromTask ? (
+                      <span className="grade-component-task-badge">Synchronizowane z zadaniem</span>
+                    ) : (
+                      <>
                     <button
                       className="btn btn-outline"
                       disabled={isComponentSaving || isAddingComponent}
@@ -409,6 +428,8 @@ export default function LecturerCourseGradesPage({
                     >
                       Usuń
                     </button>
+                      </>
+                    )}
                   </div>
                 </li>
               ))}
@@ -449,8 +470,19 @@ export default function LecturerCourseGradesPage({
                       ) : null}
                     </td>
                     <td>{row.courseGroupName || "—"}</td>
-                    {row.entries.map((entry) => (
+                    {row.entries.map((entry) => {
+                      const componentMeta = components.find(
+                        (component) => component.id === entry.courseGradeComponentId,
+                      );
+                      const isFromTask = componentMeta?.isFromTask ?? false;
+
+                      return (
                       <td key={entry.courseGradeComponentId}>
+                        {isFromTask ? (
+                          <span className="grade-sheet-task-points">
+                            {entry.earnedPoints ?? "—"}
+                          </span>
+                        ) : (
                         <GradeEarnedInput
                           disabled={isSaving || isComponentSaving}
                           earnedPoints={entry.earnedPoints}
@@ -463,8 +495,10 @@ export default function LecturerCourseGradesPage({
                             )
                           }
                         />
+                        )}
                       </td>
-                    ))}
+                      );
+                    })}
                     <td className="grade-sheet-summary-cell">
                       <span className="grade-sheet-points-positive">
                         {formatPointsDisplay(row.summary.totalEarned, row.summary.totalMax)}

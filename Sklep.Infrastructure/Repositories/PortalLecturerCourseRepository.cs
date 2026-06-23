@@ -166,6 +166,7 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
             TeachingRoleLabel = course.MainLecturerId == lecturerId
                 ? "Prowadzący główny"
                 : "Prowadzący formy",
+            IsMainLecturer = course.MainLecturerId == lecturerId,
             Deliveries = course.Deliveries
                 .Select(delivery => new MyLecturerCourseDeliveryDto
                 {

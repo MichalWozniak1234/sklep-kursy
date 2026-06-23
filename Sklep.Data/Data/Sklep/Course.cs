@@ -35,4 +35,5 @@ public class Course : Rekord
     public ICollection<CourseGroup> CourseGroups { get; set; } = new List<CourseGroup>();
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
+    public ICollection<CourseFinalGrade> FinalGrades { get; set; } = new List<CourseFinalGrade>();
 }

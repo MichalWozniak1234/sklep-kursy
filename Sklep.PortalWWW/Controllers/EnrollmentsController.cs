@@ -165,6 +165,19 @@ public class EnrollmentsController : PortalBaseController
         return Ok(stats);
     }
 
+    [HttpGet("me/final-grades")]
+    public async Task<IActionResult> GetMyFinalGrades()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var grades = await _portalStudentGradeService.GetFinalGradesForStudentUserAsync(userId);
+        return Ok(grades);
+    }
+
     [HttpGet("me/tasks")]
     public async Task<IActionResult> GetMyTasks()
     {

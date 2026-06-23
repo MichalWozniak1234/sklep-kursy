@@ -31,4 +31,13 @@ public interface IPortalLecturerGradeService
         string userId,
         int courseId,
         int deliveryId);
+    Task<LecturerCourseFinalGradeSheetDto?> GetFinalGradeSheetAsync(string userId, int courseId);
+    Task<LecturerCourseFinalGradeSheetDto?> SaveFinalGradesAsync(
+        string userId,
+        int courseId,
+        SaveLecturerCourseFinalGradesRequest request);
+    Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
+        string userId,
+        int courseId,
+        int deliveryId);
 }

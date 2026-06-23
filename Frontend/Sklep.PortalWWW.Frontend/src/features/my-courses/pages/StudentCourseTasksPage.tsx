@@ -4,17 +4,14 @@ import StudentTaskListItemRow from "@/features/my-courses/components/StudentTask
 import { studentTasksApi } from "@/features/my-courses/api/studentTasksApi";
 import type { StudentCourseTaskListItem } from "@/features/my-courses/types/studentTask";
 
+import {
+  buildCoursePageTagLabels,
+} from "@/features/my-courses/utils/coursePageTags";
+
 interface StudentCourseTasksPageProps {
   courseId: number;
   deliveryId?: number;
   onBackToCourse: () => void;
-}
-
-function splitCourseCodeTags(courseCode: string): string[] {
-  return courseCode
-    .split(/[/,|]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
 }
 
 export default function StudentCourseTasksPage({
@@ -74,15 +71,10 @@ export default function StudentCourseTasksPage({
     };
   }, [courseId, deliveryId]);
 
-  const tagLabels = useMemo(() => {
-    const labels = new Set<string>();
-    if (formName) {
-      labels.add(formName);
-    }
-
-    splitCourseCodeTags(courseCode).forEach((part) => labels.add(part));
-    return Array.from(labels);
-  }, [courseCode, formName]);
+  const tagLabels = useMemo(
+    () => buildCoursePageTagLabels(formName, courseCode),
+    [courseCode, formName],
+  );
 
   return (
     <div className="page-layout my-courses-page course-tasks-page student-course-tasks-page">

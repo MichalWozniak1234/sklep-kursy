@@ -53,4 +53,19 @@ public class PortalLecturerGradeService : IPortalLecturerGradeService
         int courseId,
         int deliveryId) =>
         _portalLecturerGradeRepository.GetGradeStatsAsync(userId, courseId, deliveryId);
+
+    public Task<LecturerCourseFinalGradeSheetDto?> GetFinalGradeSheetAsync(string userId, int courseId) =>
+        _portalLecturerGradeRepository.GetFinalGradeSheetAsync(userId, courseId);
+
+    public Task<LecturerCourseFinalGradeSheetDto?> SaveFinalGradesAsync(
+        string userId,
+        int courseId,
+        SaveLecturerCourseFinalGradesRequest request) =>
+        _portalLecturerGradeRepository.SaveFinalGradesAsync(userId, courseId, request);
+
+    public Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
+        string userId,
+        int courseId,
+        int deliveryId) =>
+        _portalLecturerGradeRepository.GetJournalForLecturerUserAsync(userId, courseId, deliveryId);
 }

@@ -3,7 +3,9 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Repositories;
+using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.DTO.LecturerCourses;
 using Sklep.Models.Requests.LecturerCourses;
 using Sklep.Models.Helpers;
@@ -49,7 +51,8 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
                 Title = component.Title,
                 MaxPoints = component.MaxPoints,
                 SortOrder = component.SortOrder,
-                ComponentType = (int)component.ComponentType
+                ComponentType = (int)component.ComponentType,
+                IsFromTask = component.CourseTaskId != null
             })
             .ToListAsync();
     }
@@ -120,6 +123,12 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             return null;
         }
 
+        if (component.CourseTaskId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "Nie można edytować elementu powiązanego z zadaniem. Edytuj zadanie.");
+        }
+
         if (request.MaxPoints < await GetMaxEarnedForComponentAsync(component.Id))
         {
             throw new InvalidOperationException(
@@ -154,6 +163,12 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
         if (component is null)
         {
             return false;
+        }
+
+        if (component.CourseTaskId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "Nie można usunąć elementu powiązanego z zadaniem. Usuń lub edytuj zadanie.");
         }
 
         var now = DateTime.UtcNow;
@@ -229,6 +244,11 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
                          .Select(group => group.Last()))
             {
                 var component = componentById[entryRequest.CourseGradeComponentId];
+
+                if (component.CourseTaskId.HasValue)
+                {
+                    continue;
+                }
 
                 if (entryRequest.EarnedPoints is null)
                 {
@@ -310,6 +330,403 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
         };
     }
 
+    public async Task<LecturerCourseFinalGradeSheetDto?> GetFinalGradeSheetAsync(string userId, int courseId)
+    {
+        if (!await HasLecturerAccessToCourseAsync(userId, courseId))
+        {
+            return null;
+        }
+
+        return await BuildFinalGradeSheetAsync(userId, courseId);
+    }
+
+    public async Task<LecturerCourseFinalGradeSheetDto?> SaveFinalGradesAsync(
+        string userId,
+        int courseId,
+        SaveLecturerCourseFinalGradesRequest request)
+    {
+        if (!await IsMainLecturerForCourseAsync(userId, courseId))
+        {
+            throw new InvalidOperationException(
+                "Finalną ocenę kursu może wystawić wyłącznie główny prowadzący.");
+        }
+
+        var lecturerId = await GetLecturerIdByUserIdAsync(userId);
+        if (lecturerId is null)
+        {
+            return null;
+        }
+
+        var validMemberIds = await GetActiveMemberIdsForCourseAsync(courseId);
+        var now = DateTime.UtcNow;
+
+        foreach (var row in request.Rows.Where(row => validMemberIds.Contains(row.CourseGroupMemberId)))
+        {
+            var existing = await Context.CourseFinalGrades
+                .FirstOrDefaultAsync(grade =>
+                    !grade.IsDeleted &&
+                    grade.CourseId == courseId &&
+                    grade.CourseGroupMemberId == row.CourseGroupMemberId);
+
+            if (!row.FinalGradeValue.HasValue)
+            {
+                if (existing is not null)
+                {
+                    existing.IsDeleted = true;
+                    existing.DeleteDatetimeAt = now;
+                    existing.DeletedByUserId = userId;
+                }
+
+                continue;
+            }
+
+            if (!FinalGradeCalculator.IsValidFinalGrade(row.FinalGradeValue.Value))
+            {
+                throw new InvalidOperationException(
+                    $"Nieprawidłowa ocena końcowa: {row.FinalGradeValue.Value}.");
+            }
+
+            var gradeLabel = FinalGradeCalculator.GetGradeShortLabel(row.FinalGradeValue.Value);
+
+            if (existing is null)
+            {
+                Context.CourseFinalGrades.Add(new CourseFinalGrade
+                {
+                    CourseId = courseId,
+                    CourseGroupMemberId = row.CourseGroupMemberId,
+                    FinalGradeValue = row.FinalGradeValue.Value,
+                    GradeLabel = gradeLabel,
+                    IssuedAt = now,
+                    IssuedByLecturerId = lecturerId.Value,
+                    CreatedByUserId = userId
+                });
+                continue;
+            }
+
+            existing.FinalGradeValue = row.FinalGradeValue.Value;
+            existing.GradeLabel = gradeLabel;
+            existing.IssuedAt = now;
+            existing.IssuedByLecturerId = lecturerId.Value;
+            existing.EditedByUserId = userId;
+            existing.EditDatetimeAt = now;
+        }
+
+        await Context.SaveChangesAsync();
+        return await BuildFinalGradeSheetAsync(userId, courseId);
+    }
+
+    public async Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
+        string userId,
+        int courseId,
+        int deliveryId)
+    {
+        if (!await HasLecturerAccessToCourseAsync(userId, courseId) ||
+            !await DeliveryBelongsToCourseAsync(courseId, deliveryId))
+        {
+            return null;
+        }
+
+        var deliveryInfo = await Context.CourseDeliveries
+            .AsNoTracking()
+            .Where(delivery =>
+                !delivery.IsDeleted &&
+                delivery.Id == deliveryId &&
+                delivery.CourseId == courseId)
+            .Select(delivery => new
+            {
+                delivery.Id,
+                FormName = delivery.CourseDeliveryForm != null
+                    ? delivery.CourseDeliveryForm.Name
+                    : string.Empty
+            })
+            .FirstOrDefaultAsync();
+
+        if (deliveryInfo is null)
+        {
+            return null;
+        }
+
+        var members = await LoadActiveMembersAsync(courseId);
+        if (members.Count == 0)
+        {
+            return new LecturerCourseJournalDto
+            {
+                CourseId = courseId,
+                CourseDeliveryId = deliveryInfo.Id,
+                FormName = deliveryInfo.FormName
+            };
+        }
+
+        var memberIds = members.Select(member => member.Id).ToList();
+
+        var dbComponents = await Context.CourseGradeComponents
+            .AsNoTracking()
+            .Where(component =>
+                !component.IsDeleted &&
+                component.CourseId == courseId &&
+                component.CourseDeliveryId == deliveryId)
+            .OrderBy(component => component.SortOrder)
+            .Select(component => new
+            {
+                component.Id,
+                component.Title,
+                component.MaxPoints,
+                component.CourseTaskId,
+                component.SortOrder
+            })
+            .ToListAsync();
+
+        var componentIds = dbComponents.Select(component => component.Id).ToList();
+        var entries = componentIds.Count == 0
+            ? new List<CourseGradeEntry>()
+            : await Context.CourseGradeEntries
+                .AsNoTracking()
+                .Where(entry =>
+                    !entry.IsDeleted &&
+                    componentIds.Contains(entry.CourseGradeComponentId) &&
+                    memberIds.Contains(entry.CourseGroupMemberId))
+                .ToListAsync();
+
+        var entriesByMember = entries
+            .GroupBy(entry => entry.CourseGroupMemberId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        var taskGradesByMember = await CourseGradeJournalMerge.LoadGradedTaskSubmissionsByMemberAsync(
+            Context,
+            courseId,
+            deliveryId,
+            memberIds);
+
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                meeting.CourseId == courseId &&
+                meeting.CourseDeliveryId == deliveryId)
+            .OrderBy(meeting => meeting.StartAt)
+            .Select(meeting => new
+            {
+                meeting.Id,
+                meeting.StartAt
+            })
+            .ToListAsync();
+
+        var meetingIds = meetings.Select(meeting => meeting.Id).ToList();
+        var attendances = meetingIds.Count == 0
+            ? new List<CourseMeetingAttendance>()
+            : await Context.CourseMeetingAttendances
+                .AsNoTracking()
+                .Where(attendance =>
+                    !attendance.IsDeleted &&
+                    meetingIds.Contains(attendance.CourseMeetingId) &&
+                    memberIds.Contains(attendance.CourseGroupMemberId))
+                .ToListAsync();
+
+        var attendanceByMember = attendances
+            .GroupBy(attendance => attendance.CourseGroupMemberId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        var componentTaskIds = dbComponents.ToDictionary(
+            component => component.Id,
+            component => component.CourseTaskId);
+
+        var students = members
+            .Select(member =>
+            {
+                entriesByMember.TryGetValue(member.Id, out var memberEntries);
+                memberEntries ??= new List<CourseGradeEntry>();
+
+                var studentComponents = dbComponents
+                    .Select(component =>
+                    {
+                        var entry = memberEntries.FirstOrDefault(item =>
+                            item.CourseGradeComponentId == component.Id);
+                        return new MyEnrollmentGradeComponentDto
+                        {
+                            Id = component.Id,
+                            Title = component.Title,
+                            MaxPoints = component.MaxPoints,
+                            ComponentType = 0,
+                            MyEarnedPoints = entry?.EarnedPoints,
+                            IsFromTask = component.CourseTaskId != null
+                        };
+                    })
+                    .ToList();
+
+                taskGradesByMember.TryGetValue(member.Id, out var taskGrades);
+                CourseGradeJournalMerge.MergeTaskGradesIntoStudentComponents(
+                    studentComponents,
+                    componentTaskIds,
+                    taskGrades ?? Array.Empty<CourseGradeJournalMerge.TaskGradeProjection>());
+
+                var gradeItems = studentComponents
+                    .Select(component =>
+                    {
+                        var dbEntry = memberEntries.FirstOrDefault(entry =>
+                            entry.CourseGradeComponentId == component.Id);
+                        var taskGrade = component.Id < 0
+                            ? taskGrades?.FirstOrDefault(task => task.TaskId == -component.Id)
+                            : taskGrades?.FirstOrDefault(task =>
+                                componentTaskIds.TryGetValue(component.Id, out var taskId) &&
+                                taskId == task.TaskId);
+
+                        return new LecturerCourseJournalGradeItemDto
+                        {
+                            ComponentId = component.Id,
+                            Title = component.Title,
+                            MaxPoints = component.MaxPoints,
+                            EarnedPoints = component.MyEarnedPoints,
+                            RecordedAt = dbEntry?.RecordedAt ?? taskGrade?.GradedAt,
+                            IsFromTask = component.IsFromTask
+                        };
+                    })
+                    .ToList();
+
+                var totalEarned = gradeItems
+                    .Where(grade => grade.EarnedPoints.HasValue)
+                    .Sum(grade => grade.EarnedPoints!.Value);
+
+                attendanceByMember.TryGetValue(member.Id, out var memberAttendance);
+                memberAttendance ??= new List<CourseMeetingAttendance>();
+
+                var attendanceItems = meetings
+                    .Select((meeting, index) =>
+                    {
+                        var attendance = memberAttendance.FirstOrDefault(item =>
+                            item.CourseMeetingId == meeting.Id);
+                        return new LecturerCourseJournalAttendanceItemDto
+                        {
+                            MeetingId = meeting.Id,
+                            MeetingLabel = FormatMeetingLabel(index + 1, meeting.StartAt),
+                            StartAt = meeting.StartAt,
+                            Status = attendance is null ? null : (int?)attendance.Status,
+                            RecordedAt = attendance?.RecordedAt
+                        };
+                    })
+                    .ToList();
+
+                return new LecturerCourseJournalStudentRowDto
+                {
+                    CourseGroupMemberId = member.Id,
+                    StudentFullName = member.StudentFullName,
+                    InstitutionalEmail = member.InstitutionalEmail,
+                    CourseGroupName = member.CourseGroupName,
+                    TotalEarned = totalEarned,
+                    Grades = gradeItems,
+                    Attendance = attendanceItems
+                };
+            })
+            .ToList();
+
+        return new LecturerCourseJournalDto
+        {
+            CourseId = courseId,
+            CourseDeliveryId = deliveryInfo.Id,
+            FormName = deliveryInfo.FormName,
+            Students = students
+        };
+    }
+
+    private static string FormatMeetingLabel(int index, DateTime startAt)
+    {
+        return $"Zaj{index} {startAt:MM-dd}";
+    }
+
+    private async Task<LecturerCourseFinalGradeSheetDto?> BuildFinalGradeSheetAsync(string userId, int courseId)
+    {
+        var courseInfo = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted && course.Id == courseId)
+            .Select(course => new
+            {
+                course.Id,
+                CourseTitle = course.Subject != null ? course.Subject.Title : string.Empty,
+                course.Code,
+                SemesterName = course.Semester != null ? course.Semester.Name : string.Empty,
+                SubjectEcts = course.Subject != null ? course.Subject.Ects : null,
+                MainLecturerTitleName = course.MainLecturer != null && course.MainLecturer.LecturerTitle != null
+                    ? course.MainLecturer.LecturerTitle.Name
+                    : null,
+                MainLecturerFirstName = course.MainLecturer != null ? course.MainLecturer.FirstName : null,
+                MainLecturerLastName = course.MainLecturer != null ? course.MainLecturer.LastName : null,
+                course.MainLecturerId
+            })
+            .FirstOrDefaultAsync();
+
+        if (courseInfo is null)
+        {
+            return null;
+        }
+
+        var members = await LoadActiveMembersAsync(courseId);
+        var memberIds = members.Select(member => member.Id).ToList();
+        var finalGrades = memberIds.Count == 0
+            ? new Dictionary<int, CourseFinalGrade>()
+            : await Context.CourseFinalGrades
+                .AsNoTracking()
+                .Where(grade =>
+                    !grade.IsDeleted &&
+                    grade.CourseId == courseId &&
+                    memberIds.Contains(grade.CourseGroupMemberId))
+                .ToDictionaryAsync(grade => grade.CourseGroupMemberId);
+
+        var lecturerId = await GetLecturerIdByUserIdAsync(userId);
+
+        return new LecturerCourseFinalGradeSheetDto
+        {
+            CourseId = courseInfo.Id,
+            CourseTitle = courseInfo.CourseTitle,
+            CourseCode = courseInfo.Code,
+            SemesterName = courseInfo.SemesterName,
+            SubjectEcts = courseInfo.SubjectEcts,
+            MainLecturerFullName = BuildLecturerFullName(
+                courseInfo.MainLecturerTitleName,
+                courseInfo.MainLecturerFirstName,
+                courseInfo.MainLecturerLastName),
+            CanIssueFinalGrades = lecturerId.HasValue && courseInfo.MainLecturerId == lecturerId,
+            Rows = members
+                .Select(member =>
+                {
+                    finalGrades.TryGetValue(member.Id, out var finalGrade);
+                    return new LecturerCourseFinalGradeRowDto
+                    {
+                        CourseGroupMemberId = member.Id,
+                        StudentFullName = member.StudentFullName,
+                        InstitutionalEmail = member.InstitutionalEmail,
+                        CourseGroupName = member.CourseGroupName,
+                        FinalGradeValue = finalGrade?.FinalGradeValue,
+                        GradeLabel = finalGrade?.GradeLabel ?? string.Empty,
+                        IssuedAt = finalGrade?.IssuedAt
+                    };
+                })
+                .ToList()
+        };
+    }
+
+    private async Task<bool> IsMainLecturerForCourseAsync(string userId, int courseId)
+    {
+        var lecturerId = await GetLecturerIdByUserIdAsync(userId);
+        if (lecturerId is null)
+        {
+            return false;
+        }
+
+        return await Context.Courses
+            .AsNoTracking()
+            .AnyAsync(course =>
+                !course.IsDeleted &&
+                course.Id == courseId &&
+                course.MainLecturerId == lecturerId);
+    }
+
+    private static string BuildLecturerFullName(string? title, string? firstName, string? lastName)
+    {
+        var parts = new[] { title, firstName, lastName }
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Select(part => part!.Trim());
+        return string.Join(" ", parts);
+    }
+
     private async Task<LecturerCourseGradeSheetDto?> BuildGradeSheetAsync(int courseId, int deliveryId)
     {
         var deliveryInfo = await Context.CourseDeliveries
@@ -349,7 +766,8 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
                 Title = component.Title,
                 MaxPoints = component.MaxPoints,
                 SortOrder = component.SortOrder,
-                ComponentType = (int)component.ComponentType
+                ComponentType = (int)component.ComponentType,
+                IsFromTask = component.CourseTaskId != null
             })
             .ToListAsync();
         var componentIds = components.Select(component => component.Id).ToList();
@@ -498,7 +916,8 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             Title = component.Title,
             MaxPoints = component.MaxPoints,
             SortOrder = component.SortOrder,
-            ComponentType = (int)component.ComponentType
+            ComponentType = (int)component.ComponentType,
+            IsFromTask = component.CourseTaskId != null
         };
 
     private async Task<bool> DeliveryBelongsToCourseAsync(int courseId, int deliveryId) =>

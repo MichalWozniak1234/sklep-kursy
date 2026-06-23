@@ -13,6 +13,7 @@ export interface LecturerCourseGradeComponent {
   maxPoints: number;
   sortOrder: number;
   componentType: GradeComponentTypeValue;
+  isFromTask: boolean;
 }
 
 export interface LecturerCourseGradeEntryCell {

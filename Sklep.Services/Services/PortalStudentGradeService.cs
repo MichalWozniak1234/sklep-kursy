@@ -24,4 +24,8 @@ public class PortalStudentGradeService : IPortalStudentGradeService
         int courseId,
         int deliveryId) =>
         _portalStudentGradeRepository.GetGradeStatsForStudentUserAsync(studentUserId, courseId, deliveryId);
+
+    public Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(
+        string studentUserId) =>
+        _portalStudentGradeRepository.GetFinalGradesForStudentUserAsync(studentUserId);
 }

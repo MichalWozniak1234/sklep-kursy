@@ -51,7 +51,11 @@ import StudentCourseTasksPage from "@/features/my-courses/pages/StudentCourseTas
 import StudentTaskDetailPage from "@/features/my-courses/pages/StudentTaskDetailPage";
 import StudentTasksGlobalPage from "@/features/my-courses/pages/StudentTasksGlobalPage";
 import StudentCourseMeetingsPage from "@/features/my-courses/pages/StudentCourseMeetingsPage";
+import StudentCourseJournalPage from "@/features/my-courses/pages/StudentCourseJournalPage";
 import StudentMeetingDetailPage from "@/features/my-courses/pages/StudentMeetingDetailPage";
+import LecturerCourseJournalPage from "@/features/lecturer-courses/pages/LecturerCourseJournalPage";
+import LecturerCourseFinalGradesPage from "@/features/lecturer-courses/pages/LecturerCourseFinalGradesPage";
+import StudentFinalGradesPage from "@/features/my-courses/pages/StudentFinalGradesPage";
 import ZoneHomePage from "@/pages/ZoneHomePage";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -71,7 +75,10 @@ type AppPageKey =
   | "studentTaskDetail"
   | "lecturerTaskSubmissions"
   | "studentTasks"
+  | "studentGrades"
+  | "courseFinalGrades"
   | "lecturerTests"
+  | "courseJournal"
   | "courseDetail"
   | "cart"
   | "login"
@@ -145,6 +152,15 @@ function getRouteFromHash(): AppRoute {
     };
   }
 
+  const courseJournalMatch = path.match(/^my-courses\/(\d+)\/journal$/);
+  if (courseJournalMatch) {
+    return {
+      page: "courseJournal",
+      courseId: Number(courseJournalMatch[1]),
+      deliveryId: Number.isFinite(deliveryId) ? deliveryId : undefined,
+    };
+  }
+
   const lecturerTaskSubmissionsMatch = path.match(/^my-courses\/(\d+)\/tasks\/(\d+)\/submissions$/);
   if (lecturerTaskSubmissionsMatch) {
     return {
@@ -176,6 +192,18 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "student-tasks") {
     return { page: "studentTasks" };
+  }
+
+  if (path === "student-grades") {
+    return { page: "studentGrades" };
+  }
+
+  const courseFinalGradesMatch = path.match(/^my-courses\/(\d+)\/final-grades$/);
+  if (courseFinalGradesMatch) {
+    return {
+      page: "courseFinalGrades",
+      courseId: Number(courseFinalGradesMatch[1]),
+    };
   }
 
   if (path === "tests") {
@@ -298,6 +326,8 @@ export default function App() {
         : activePage === "myCourseDetail" ||
             activePage === "lecturerCourseMeetings" ||
             activePage === "lecturerMeetingAttendance" ||
+            activePage === "courseJournal" ||
+            activePage === "courseFinalGrades" ||
             activePage === "courseTasks" ||
             activePage === "studentTaskDetail" ||
             activePage === "lecturerTaskSubmissions"
@@ -459,6 +489,8 @@ export default function App() {
     if (
       (activePage === "lecturerCourseMeetings" ||
         activePage === "lecturerMeetingAttendance" ||
+        activePage === "courseJournal" ||
+        activePage === "courseFinalGrades" ||
         activePage === "courseTasks" ||
         activePage === "studentTaskDetail" ||
         activePage === "lecturerTaskSubmissions") &&
@@ -469,10 +501,15 @@ export default function App() {
       return;
     }
 
-    if ((activePage === "studentTasks" || activePage === "lecturerTests") && !session) {
+    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "lecturerTests") && !session) {
       setActiveRoute({ page: "login" });
       window.history.replaceState(null, "", "#login");
       return;
+    }
+
+    if (activePage === "studentGrades" && session && !canViewEnrolledCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
     }
 
     if (activePage === "studentTasks" && session && !canViewEnrolledCourses(session.user)) {
@@ -493,6 +530,8 @@ export default function App() {
     if (
       (activePage === "lecturerCourseMeetings" ||
         activePage === "lecturerMeetingAttendance" ||
+        activePage === "courseJournal" ||
+        activePage === "courseFinalGrades" ||
         activePage === "courseTasks" ||
         activePage === "studentTaskDetail" ||
         activePage === "lecturerTaskSubmissions") &&
@@ -1007,9 +1046,48 @@ export default function App() {
         }
 
         return null;
+      case "studentGrades":
+        if (session && canViewEnrolledCourses(session.user)) {
+          return <StudentFinalGradesPage />;
+        }
+
+        return null;
+      case "courseFinalGrades":
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <LecturerCourseFinalGradesPage
+              courseId={activeCourseId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        return null;
       case "lecturerTests":
         if (session && canViewEmployeeCourses(session.user)) {
           return <LecturerTestsPage />;
+        }
+
+        return null;
+      case "courseJournal":
+        if (session && canViewEnrolledCourses(session.user) && activeCourseId) {
+          return (
+            <StudentCourseJournalPage
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <LecturerCourseJournalPage
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
         }
 
         return null;

@@ -59,6 +59,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseMeetingAttendance> CourseMeetingAttendances => Set<CourseMeetingAttendance>();
     public DbSet<CourseGradeComponent> CourseGradeComponents => Set<CourseGradeComponent>();
     public DbSet<CourseGradeEntry> CourseGradeEntries => Set<CourseGradeEntry>();
+    public DbSet<CourseFinalGrade> CourseFinalGrades => Set<CourseFinalGrade>();
     public DbSet<CourseTask> CourseTasks => Set<CourseTask>();
     public DbSet<CourseTaskSubmission> CourseTaskSubmissions => Set<CourseTaskSubmission>();
     public DbSet<CourseTaskSubmissionAttachment> CourseTaskSubmissionAttachments =>
@@ -783,6 +784,17 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(component => component.MaxPoints)
             .HasPrecision(8, 2);
 
+        modelBuilder.Entity<CourseGradeComponent>()
+            .HasOne(component => component.CourseTask)
+            .WithMany()
+            .HasForeignKey(component => component.CourseTaskId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseGradeComponent>()
+            .HasIndex(component => component.CourseTaskId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [CourseTaskId] IS NOT NULL");
+
         modelBuilder.Entity<CourseGradeEntry>()
             .HasOne(entry => entry.CourseGradeComponent)
             .WithMany(component => component.Entries)
@@ -810,6 +822,37 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             {
                 entry.CourseGradeComponentId,
                 entry.CourseGroupMemberId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseFinalGrade>()
+            .HasOne(grade => grade.Course)
+            .WithMany(course => course.FinalGrades)
+            .HasForeignKey(grade => grade.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseFinalGrade>()
+            .HasOne(grade => grade.CourseGroupMember)
+            .WithMany(member => member.FinalGrades)
+            .HasForeignKey(grade => grade.CourseGroupMemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseFinalGrade>()
+            .HasOne(grade => grade.IssuedByLecturer)
+            .WithMany()
+            .HasForeignKey(grade => grade.IssuedByLecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseFinalGrade>()
+            .Property(grade => grade.FinalGradeValue)
+            .HasPrecision(3, 1);
+
+        modelBuilder.Entity<CourseFinalGrade>()
+            .HasIndex(grade => new
+            {
+                grade.CourseId,
+                grade.CourseGroupMemberId
             })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
@@ -1109,6 +1152,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<CourseMeetingAttendance>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseGradeComponent>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseGradeEntry>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseFinalGrade>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseTask>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseTaskSubmission>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseTaskSubmissionAttachment>(modelBuilder);
