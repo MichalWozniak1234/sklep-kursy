@@ -14,4 +14,5 @@ public class MyEnrollmentCourseListItemDto
     public DateTime ActivatedAt { get; set; }
     public decimal ProgressPercentage { get; set; }
     public int? SemesterId { get; set; }
+    public int Source { get; set; }
 }

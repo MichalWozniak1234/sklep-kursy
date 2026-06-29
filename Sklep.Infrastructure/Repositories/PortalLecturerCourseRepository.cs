@@ -3,6 +3,7 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.DTO.LecturerCourses;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -18,7 +19,9 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
 
     public PortalLecturerCourseRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<MyLecturerCourseListItemDto>> GetMyCoursesForLecturerUserAsync(string userId)
+    public async Task<IList<MyLecturerCourseListItemDto>> GetMyCoursesForLecturerUserAsync(
+        string userId,
+        int? semesterId = null)
     {
         var lecturerId = await GetLecturerIdByUserIdAsync(userId);
         if (lecturerId is null)
@@ -26,7 +29,7 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
             return Array.Empty<MyLecturerCourseListItemDto>();
         }
 
-        var courses = await Context.Courses
+        var query = Context.Courses
             .AsNoTracking()
             .Where(course =>
                 !course.IsDeleted &&
@@ -36,7 +39,14 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                      !delivery.IsDeleted &&
                      delivery.Lecturers.Any(lecturer =>
                          !lecturer.IsDeleted &&
-                         lecturer.LecturerId == lecturerId))))
+                         lecturer.LecturerId == lecturerId))));
+
+        if (semesterId.HasValue)
+        {
+            query = query.Where(course => course.SemesterId == semesterId.Value);
+        }
+
+        var courses = await query
             .OrderByDescending(course => course.StartDate)
             .Select(course => new
             {
@@ -45,6 +55,7 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                 course.TotalDurationMinutes,
                 course.ImageUrl,
                 course.MainLecturerId,
+                course.SemesterId,
                 Title = course.Subject == null ? string.Empty : course.Subject.Title,
                 CategoryName = course.Subject == null || course.Subject.Category == null
                     ? string.Empty
@@ -66,6 +77,7 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                 CategoryName = course.CategoryName,
                 ImageUrl = course.ImageUrl,
                 DurationMinutes = course.TotalDurationMinutes,
+                SemesterId = course.SemesterId,
                 SemesterName = course.SemesterName,
                 EnrolledStudentsCount = course.EnrolledStudentsCount,
                 TeachingRoleLabel = course.MainLecturerId == lecturerId
@@ -73,6 +85,59 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                     : "Prowadzący formy"
             })
             .ToList();
+    }
+
+    public async Task<LecturerCoursesContextDto> GetCoursesContextForLecturerUserAsync(string userId)
+    {
+        var lecturerId = await GetLecturerIdByUserIdAsync(userId);
+        if (lecturerId is null)
+        {
+            return new LecturerCoursesContextDto();
+        }
+
+        var semesterIds = await Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                !course.IsDeleted &&
+                !ExcludedCourseStatuses.Contains(course.Status) &&
+                course.SemesterId > 0 &&
+                (course.MainLecturerId == lecturerId ||
+                 course.Deliveries.Any(delivery =>
+                     !delivery.IsDeleted &&
+                     delivery.Lecturers.Any(lecturer =>
+                         !lecturer.IsDeleted &&
+                         lecturer.LecturerId == lecturerId))))
+            .Select(course => course.SemesterId)
+            .Distinct()
+            .ToListAsync();
+
+        if (semesterIds.Count == 0)
+        {
+            return new LecturerCoursesContextDto();
+        }
+
+        var utcNow = DateTime.UtcNow;
+        var academicSemesters = await Context.Semesters
+            .AsNoTracking()
+            .Where(semester => !semester.IsDeleted && semesterIds.Contains(semester.Id))
+            .OrderByDescending(semester => semester.StartDate)
+            .Select(semester => new MyAcademicSemesterListItemDto
+            {
+                Id = semester.Id,
+                Name = semester.Name,
+                Type = (int)semester.Type,
+                AcademicYearStart = semester.AcademicYearStart,
+                AcademicYearEnd = semester.AcademicYearEnd,
+                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow
+            })
+            .ToListAsync();
+
+        return new LecturerCoursesContextDto
+        {
+            AcademicSemesters = academicSemesters,
+            DefaultSemesterId = academicSemesters.FirstOrDefault(semester => semester.IsCurrent)?.Id
+                ?? academicSemesters.FirstOrDefault()?.Id
+        };
     }
 
     public async Task<MyLecturerCourseDetailDto?> GetMyCourseDetailForLecturerUserAsync(

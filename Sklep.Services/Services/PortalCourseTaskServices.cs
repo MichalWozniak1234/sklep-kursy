@@ -118,10 +118,14 @@ public class PortalLecturerTestService : IPortalLecturerTestService
 public class PortalStudentTaskService : IPortalStudentTaskService
 {
     private readonly IPortalStudentTaskRepository _repository;
+    private readonly IPortalStudyPlanRepository _portalStudyPlanRepository;
 
-    public PortalStudentTaskService(IPortalStudentTaskRepository repository)
+    public PortalStudentTaskService(
+        IPortalStudentTaskRepository repository,
+        IPortalStudyPlanRepository portalStudyPlanRepository)
     {
         _repository = repository;
+        _portalStudyPlanRepository = portalStudyPlanRepository;
     }
 
     public Task<IList<MyEnrollmentCourseTaskListItemDto>> GetTasksForStudentUserAsync(
@@ -138,6 +142,29 @@ public class PortalStudentTaskService : IPortalStudentTaskService
 
     public Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(string studentUserId) =>
         _repository.GetAllTasksForStudentUserAsync(studentUserId);
+
+    public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+        string studentUserId,
+        int? studyPlanId = null,
+        int? programSemesterNumber = null,
+        string? tab = null,
+        int? limit = null)
+    {
+        HashSet<int>? courseIds = null;
+        if (studyPlanId.HasValue && programSemesterNumber.HasValue)
+        {
+            courseIds = await _portalStudyPlanRepository.GetAccessibleCourseIdsForPlanAsync(
+                studentUserId,
+                studyPlanId.Value,
+                programSemesterNumber.Value);
+        }
+
+        return await _repository.GetGlobalTasksForStudentUserAsync(
+            studentUserId,
+            courseIds,
+            tab,
+            limit);
+    }
 
     public Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
         string studentUserId,

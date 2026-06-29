@@ -1,32 +1,32 @@
 import {
-  formatAcademicSemesterLabel,
-  type MyAcademicSemester,
+  formatProgramSemesterFilterLabel,
+  type MyProgramSemester,
 } from "@/features/my-courses/types/myCourseFilters";
 import type { MyStudyPlanListItem } from "@/features/study-plans/types/studentStudyPlan";
 
 interface MyCoursesFiltersProps {
-  academicSemesters: MyAcademicSemester[];
+  programSemesters: MyProgramSemester[];
   studyPlans: MyStudyPlanListItem[];
-  academicSemesterId: number | null;
+  programSemesterNumber: number | null;
   studyPlanId: number | null;
   disabled?: boolean;
-  onAcademicSemesterChange: (value: number | null) => void;
+  onProgramSemesterChange: (value: number | null) => void;
   onStudyPlanChange: (value: number | null) => void;
 }
 
 export default function MyCoursesFilters({
-  academicSemesters,
+  programSemesters,
   studyPlans,
-  academicSemesterId,
+  programSemesterNumber,
   studyPlanId,
   disabled = false,
-  onAcademicSemesterChange,
+  onProgramSemesterChange,
   onStudyPlanChange,
 }: MyCoursesFiltersProps) {
-  const showSemesterFilter = academicSemesters.length > 0;
+  const showProgramSemesterFilter = programSemesters.length > 0;
   const showStudyPlanFilter = studyPlans.length > 0;
 
-  if (!showSemesterFilter && !showStudyPlanFilter) {
+  if (!showProgramSemesterFilter && !showStudyPlanFilter) {
     return null;
   }
 
@@ -39,7 +39,7 @@ export default function MyCoursesFilters({
 
       <div className="my-courses-filters-panel__body">
         <div className="my-courses-filters-grid">
-          {showSemesterFilter ? (
+          {showProgramSemesterFilter ? (
             <label className="my-courses-filter-field">
               <span className="my-courses-filter-field__label">Wybierz semestr</span>
               <select
@@ -47,13 +47,13 @@ export default function MyCoursesFilters({
                 disabled={disabled}
                 onChange={(event) => {
                   const value = event.target.value;
-                  onAcademicSemesterChange(value ? Number(value) : null);
+                  onProgramSemesterChange(value ? Number(value) : null);
                 }}
-                value={academicSemesterId ?? ""}
+                value={programSemesterNumber ?? ""}
               >
-                {academicSemesters.map((semester) => (
-                  <option key={semester.id} value={semester.id}>
-                    {formatAcademicSemesterLabel(semester)}
+                {programSemesters.map((semester) => (
+                  <option key={semester.semesterNumber} value={semester.semesterNumber}>
+                    {formatProgramSemesterFilterLabel(semester)}
                   </option>
                 ))}
               </select>

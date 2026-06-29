@@ -24,10 +24,4 @@ public class PortalStudyPlanService : IPortalStudyPlanService
         int planId,
         int semesterNumber) =>
         _portalStudyPlanRepository.GetMyStudyPlanSemesterAsync(userId, planId, semesterNumber);
-
-    public Task<HashSet<int>> GetAccessibleCourseIdsForPlanAsync(
-        string userId,
-        int planId,
-        int? academicSemesterId) =>
-        _portalStudyPlanRepository.GetAccessibleCourseIdsForPlanAsync(userId, planId, academicSemesterId);
 }

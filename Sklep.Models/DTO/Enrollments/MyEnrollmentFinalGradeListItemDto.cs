@@ -6,6 +6,7 @@ public class MyEnrollmentFinalGradeListItemDto
     public string CourseTitle { get; set; } = string.Empty;
     public string CourseCode { get; set; } = string.Empty;
     public string SemesterName { get; set; } = string.Empty;
+    public int? ProgramSemesterNumber { get; set; }
     public int? SubjectEcts { get; set; }
     public string MainLecturerFullName { get; set; } = string.Empty;
     public decimal? FinalGradeValue { get; set; }

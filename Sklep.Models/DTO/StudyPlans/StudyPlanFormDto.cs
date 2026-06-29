@@ -23,6 +23,7 @@ public class StudyPlanFormDto
     public string Language { get; set; } = string.Empty;
     public int? StudyYearsStart { get; set; }
     public int? StudyYearsEnd { get; set; }
+    public int FirstSemesterType { get; set; } = 0;
     public int? FacultyId { get; set; }
     public string FacultyName { get; set; } = string.Empty;
     public IList<int> SpecializationIds { get; set; } = new List<int>();

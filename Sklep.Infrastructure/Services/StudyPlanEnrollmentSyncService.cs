@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
+using Sklep.Infrastructure.Helpers;
 using Sklep.Interfaces.Services;
 
 namespace Sklep.Infrastructure.Services;
@@ -167,12 +168,26 @@ public class StudyPlanEnrollmentSyncService : IStudyPlanEnrollmentSyncService
             return;
         }
 
-        var currentSemesterId = await GetCurrentAcademicSemesterIdAsync();
+        var planInfo = await _context.StudyPlans
+            .AsNoTracking()
+            .Where(plan => plan.Id == studyPlanId)
+            .Select(plan => new { plan.StudyYearsStart, plan.FirstSemesterType })
+            .FirstOrDefaultAsync();
+
+        if (planInfo?.StudyYearsStart is null)
+        {
+            return;
+        }
+
+        var academicSemesterId = await ResolveAcademicSemesterIdForPlanAsync(
+            planInfo.StudyYearsStart.Value,
+            semesterNumber,
+            planInfo.FirstSemesterType);
         var createdEnrollmentIds = new List<int>();
 
         foreach (var planItem in planItems)
         {
-            var courseId = planItem.CourseId ?? await ResolveCourseIdForSubjectAsync(planItem.SubjectId, currentSemesterId);
+            var courseId = planItem.CourseId ?? await ResolveCourseIdForSubjectAsync(planItem.SubjectId, academicSemesterId);
             if (!courseId.HasValue)
             {
                 continue;
@@ -209,6 +224,27 @@ public class StudyPlanEnrollmentSyncService : IStudyPlanEnrollmentSyncService
         {
             await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
         }
+    }
+
+    private async Task<int?> ResolveAcademicSemesterIdForPlanAsync(
+        int studyYearsStart,
+        int programSemesterNumber,
+        SemesterType firstSemesterType = SemesterType.Winter)
+    {
+        var target = StudyPlanSemesterCalendarMapper.Map(
+            studyYearsStart,
+            programSemesterNumber,
+            firstSemesterType);
+        return await _context.Semesters
+            .AsNoTracking()
+            .Where(semester =>
+                !semester.IsDeleted &&
+                semester.AcademicYearStart == target.AcademicYearStart &&
+                semester.AcademicYearEnd == target.AcademicYearEnd &&
+                semester.Type == target.Type)
+            .OrderByDescending(semester => semester.StartDate)
+            .Select(semester => (int?)semester.Id)
+            .FirstOrDefaultAsync();
     }
 
     private async Task<int?> GetCurrentAcademicSemesterIdAsync()

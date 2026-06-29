@@ -36,7 +36,11 @@ public class EnrollmentsController : PortalBaseController
     }
 
     [HttpGet("me")]
-    public async Task<IActionResult> GetMyCourses([FromQuery] int? studyPlanId, [FromQuery] int? academicSemesterId)
+    public async Task<IActionResult> GetMyCourses(
+        [FromQuery] string? source,
+        [FromQuery] int? studyPlanId,
+        [FromQuery] int? programSemesterNumber,
+        [FromQuery] int? academicSemesterId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -46,13 +50,15 @@ public class EnrollmentsController : PortalBaseController
 
         var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(
             userId,
+            source,
             studyPlanId,
+            programSemesterNumber,
             academicSemesterId);
         return Ok(courses);
     }
 
-    [HttpGet("me/academic-semesters")]
-    public async Task<IActionResult> GetMyAcademicSemesters()
+    [HttpGet("me/courses-context")]
+    public async Task<IActionResult> GetMyCoursesContext([FromQuery] int? studyPlanId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -60,8 +66,8 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var semesters = await _portalMyCoursesService.GetMyAcademicSemestersForStudentUserAsync(userId);
-        return Ok(semesters);
+        var context = await _portalMyCoursesService.GetMyCoursesContextAsync(userId, studyPlanId);
+        return Ok(context);
     }
 
     [HttpGet("me/courses/{courseId:int}")]
@@ -184,8 +190,8 @@ public class EnrollmentsController : PortalBaseController
         return Ok(stats);
     }
 
-    [HttpGet("me/final-grades")]
-    public async Task<IActionResult> GetMyFinalGrades()
+    [HttpGet("me/final-grades/plan-summary")]
+    public async Task<IActionResult> GetMyFinalGradesPlanSummary([FromQuery] int studyPlanId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -193,12 +199,46 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var grades = await _portalStudentGradeService.GetFinalGradesForStudentUserAsync(userId);
+        if (studyPlanId <= 0)
+        {
+            return BadRequest("Parametr studyPlanId jest wymagany.");
+        }
+
+        var summary = await _portalStudentGradeService.GetFinalGradesPlanSummaryForStudentUserAsync(
+            userId,
+            studyPlanId);
+        return Ok(summary);
+    }
+
+    [HttpGet("me/final-grades")]
+    public async Task<IActionResult> GetMyFinalGrades(
+        [FromQuery] int studyPlanId,
+        [FromQuery] int programSemesterNumber)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (studyPlanId <= 0 || programSemesterNumber <= 0)
+        {
+            return BadRequest("Parametry studyPlanId i programSemesterNumber są wymagane.");
+        }
+
+        var grades = await _portalStudentGradeService.GetFinalGradesForStudentUserAsync(
+            userId,
+            studyPlanId,
+            programSemesterNumber);
         return Ok(grades);
     }
 
     [HttpGet("me/tasks")]
-    public async Task<IActionResult> GetMyTasks()
+    public async Task<IActionResult> GetMyTasks(
+        [FromQuery] int? studyPlanId,
+        [FromQuery] int? programSemesterNumber,
+        [FromQuery] string? tab,
+        [FromQuery] int? limit)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -206,7 +246,12 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var tasks = await _portalStudentTaskService.GetAllTasksForStudentUserAsync(userId);
+        var tasks = await _portalStudentTaskService.GetGlobalTasksForStudentUserAsync(
+            userId,
+            studyPlanId,
+            programSemesterNumber,
+            tab,
+            limit);
         return Ok(tasks);
     }
 

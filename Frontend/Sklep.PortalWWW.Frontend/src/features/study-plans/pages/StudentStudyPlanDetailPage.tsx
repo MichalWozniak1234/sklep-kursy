@@ -115,7 +115,7 @@ export default function StudentStudyPlanDetailPage({ planId }: StudentStudyPlanD
             <i className="bi bi-arrow-left" aria-hidden="true" />
             Powrót
           </a>
-          <a className="study-plans-grades-link" href="#student-grades">
+          <a className="study-plans-grades-link" href="#student-grades/plan">
             Plan studenta (oceny)
             <i className="bi bi-arrow-right" aria-hidden="true" />
           </a>
@@ -277,7 +277,7 @@ function StudyPlanSubjectRow({ item }: { item: MyStudyPlanItem }) {
       <div className="study-plan-subject-content">
         <strong>{title}</strong>
         <span>
-          ECTS: {item.ects ?? "—"} · {item.assessmentType || "—"} · {item.language || "—"}
+          ECTS: {item.ects ?? "—"} · {item.language || "—"}
         </span>
         <span>Liczba godzin: {hours}</span>
         <span className={`study-plan-subject-status study-plan-subject-status--${item.enrollmentStatus.toLowerCase()}`}>

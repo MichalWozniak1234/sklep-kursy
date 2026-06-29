@@ -12,5 +12,11 @@ public interface IPortalStudentGradeService
         string studentUserId,
         int courseId,
         int deliveryId);
-    Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(string studentUserId);
+    Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(
+        string studentUserId,
+        int? studyPlanId = null,
+        int? programSemesterNumber = null);
+    Task<MyEnrollmentFinalGradesPlanSummaryDto?> GetFinalGradesPlanSummaryForStudentUserAsync(
+        string studentUserId,
+        int studyPlanId);
 }

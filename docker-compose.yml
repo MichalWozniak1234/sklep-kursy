@@ -18,8 +18,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       APPLY_MIGRATIONS: "false"
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:-SklepLocal123!};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
-      Jwt__Key: ${JWT_KEY:-local-docker-jwt-key-change-me-32chars-minimum}
+      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.PortalWWW
       Jwt__Audience: Sklep.Frontend
       CourseImages__StoragePath: /app/uploads/courses
@@ -48,8 +48,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:-SklepLocal123!};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
-      Jwt__Key: ${JWT_KEY:-local-docker-jwt-key-change-me-32chars-minimum}
+      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.Intranet
       Jwt__Audience: Sklep.Frontend
       CourseImages__StoragePath: /app/uploads/courses

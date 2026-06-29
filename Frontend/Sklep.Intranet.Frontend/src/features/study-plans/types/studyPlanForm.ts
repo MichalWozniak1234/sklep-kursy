@@ -14,6 +14,7 @@ export interface StudyPlanFormState {
   studyLanguageId: string;
   studyYearsStart: string;
   studyYearsEnd: string;
+  firstSemesterType: string;
   facultyId: string;
   specializationIds: string[];
   advisorWorkerId: string;
@@ -41,6 +42,7 @@ export const emptyStudyPlanFormState: StudyPlanFormState = {
   studyLanguageId: "",
   studyYearsStart: "",
   studyYearsEnd: "",
+  firstSemesterType: "0",
   facultyId: "",
   specializationIds: [],
   advisorWorkerId: "",

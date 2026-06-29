@@ -64,9 +64,17 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
     public async Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(
         string studentUserId,
         HashSet<int>? studyPlanCourseIds = null,
-        int? academicSemesterId = null)
+        int? academicSemesterId = null,
+        bool shopOnly = false)
     {
         var courses = await LoadMyCoursesForStudentUserAsync(studentUserId);
+
+        if (shopOnly)
+        {
+            courses = courses
+                .Where(course => course.Source == (int)EnrollmentSource.Purchased)
+                .ToList();
+        }
 
         if (academicSemesterId.HasValue)
         {
@@ -83,6 +91,51 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         }
 
         return courses;
+    }
+
+    public async Task<IList<MyAcademicSemesterListItemDto>> GetShopAcademicSemestersForStudentUserAsync(
+        string studentUserId)
+    {
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
+        {
+            return Array.Empty<MyAcademicSemesterListItemDto>();
+        }
+
+        var semesterIds = await Context.Enrollments
+            .AsNoTracking()
+            .Where(enrollment =>
+                !enrollment.IsDeleted &&
+                enrollment.Source == EnrollmentSource.Purchased &&
+                studentContext.OwnerUserIds.Contains(enrollment.UserId) &&
+                (enrollment.Status == EnrollmentStatus.Active ||
+                 enrollment.Status == EnrollmentStatus.Completed) &&
+                enrollment.Course != null &&
+                enrollment.Course.SemesterId > 0)
+            .Select(enrollment => enrollment.Course!.SemesterId)
+            .Distinct()
+            .ToListAsync();
+
+        if (semesterIds.Count == 0)
+        {
+            return Array.Empty<MyAcademicSemesterListItemDto>();
+        }
+
+        var utcNow = DateTime.UtcNow;
+        return await Context.Semesters
+            .AsNoTracking()
+            .Where(semester => !semester.IsDeleted && semesterIds.Contains(semester.Id))
+            .OrderByDescending(semester => semester.StartDate)
+            .Select(semester => new MyAcademicSemesterListItemDto
+            {
+                Id = semester.Id,
+                Name = semester.Name,
+                Type = (int)semester.Type,
+                AcademicYearStart = semester.AcademicYearStart,
+                AcademicYearEnd = semester.AcademicYearEnd,
+                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow
+            })
+            .ToListAsync();
     }
 
     public async Task<IList<MyAcademicSemesterListItemDto>> GetMyAcademicSemestersForStudentUserAsync(
@@ -198,7 +251,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                         : "Nieznany",
                 ActivatedAt = enrollment.ActivatedAt,
                 ProgressPercentage = enrollment.ProgressPercentage,
-                SemesterId = enrollment.Course == null ? null : enrollment.Course.SemesterId
+                SemesterId = enrollment.Course == null ? null : enrollment.Course.SemesterId,
+                Source = (int)enrollment.Source
             })
             .ToListAsync();
 
@@ -261,7 +315,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 Status = (int)EnrollmentStatus.Active,
                 StatusLabel = "Przypisany do grupy",
                 ProgressPercentage = 0,
-                SemesterId = course.SemesterId
+                SemesterId = course.SemesterId,
+                Source = (int)EnrollmentSource.StudyPlan
             })
             .ToListAsync();
 

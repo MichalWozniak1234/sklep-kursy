@@ -1,25 +1,31 @@
 import MyCourseListItemRow from "@/features/my-courses/components/MyCourseListItemRow";
 import MyCoursesFilters from "@/features/my-courses/components/MyCoursesFilters";
+import MyCoursesShopSection from "@/features/my-courses/components/MyCoursesShopSection";
 import { useMyCoursesPage } from "@/features/my-courses/hooks/useMyCoursesPage";
 
 export default function MyCoursesPage() {
   const {
-    courses,
-    academicSemesters,
+    programCourses,
+    shopCourses,
+    programSemesters,
+    shopAcademicSemesters,
     studyPlans,
     filters,
-    selectedSemesterLabel,
-    selectedStudyPlanLabel,
+    selectedPlanFieldOfStudy,
+    selectedPlanSpecializations,
     isLoading,
     isFiltersLoading,
+    isShopLoading,
     error,
-    setAcademicSemesterId,
     setStudyPlanId,
+    setProgramSemesterNumber,
+    setShopAcademicSemesterId,
   } = useMyCoursesPage();
 
-  const countLabel = courses.length === 1 ? "1 kurs" : `${courses.length} kursów`;
+  const programCountLabel =
+    programCourses.length === 1 ? "1 kurs" : `${programCourses.length} kursów`;
   const showContextBanner =
-    academicSemesters.length > 0 || studyPlans.length > 0;
+    selectedPlanFieldOfStudy.trim() || selectedPlanSpecializations.trim();
   const isBusy = isLoading || isFiltersLoading;
 
   return (
@@ -34,30 +40,32 @@ export default function MyCoursesPage() {
         <div>
           <h1 className="page-layout-title">Lista kursów</h1>
           <p className="home-section-subtitle">
-            {isBusy ? "Ładowanie kursów..." : countLabel}
+            {isBusy ? "Ładowanie kursów..." : programCountLabel}
           </p>
         </div>
       </div>
 
       <div className="page-layout-body">
         <MyCoursesFilters
-          academicSemesterId={filters.academicSemesterId}
-          academicSemesters={academicSemesters}
           disabled={isBusy}
-          onAcademicSemesterChange={setAcademicSemesterId}
+          onProgramSemesterChange={setProgramSemesterNumber}
           onStudyPlanChange={setStudyPlanId}
+          programSemesterNumber={filters.programSemesterNumber}
+          programSemesters={programSemesters}
           studyPlanId={filters.studyPlanId}
           studyPlans={studyPlans}
         />
 
         {showContextBanner ? (
           <div className="my-courses-context-banner">
-            <span>{selectedSemesterLabel}</span>
-            {studyPlans.length > 0 ? (
-              <>
-                <span aria-hidden="true">|</span>
-                <span>{selectedStudyPlanLabel}</span>
-              </>
+            {selectedPlanFieldOfStudy.trim() ? (
+              <span>Kierunek: {selectedPlanFieldOfStudy}</span>
+            ) : null}
+            {selectedPlanFieldOfStudy.trim() && selectedPlanSpecializations.trim() ? (
+              <span aria-hidden="true">|</span>
+            ) : null}
+            {selectedPlanSpecializations.trim() ? (
+              <span>Specjalność: {selectedPlanSpecializations}</span>
             ) : null}
           </div>
         ) : null}
@@ -70,20 +78,29 @@ export default function MyCoursesPage() {
           <div className="empty-state">
             <p className="home-section-subtitle">Ładowanie kursów...</p>
           </div>
-        ) : courses.length === 0 ? (
+        ) : programCourses.length === 0 ? (
           <div className="empty-state">
-            <p className="empty-state-title">Brak kursów dla wybranych filtrów</p>
+            <p className="empty-state-title">Brak kursów dla wybranego semestru</p>
             <p className="home-section-subtitle">
               Zmień semestr lub plan studiów albo poczekaj na przypisanie kursów przez uczelnię.
             </p>
           </div>
         ) : (
           <div className="my-course-list">
-            {courses.map((course) => (
+            {programCourses.map((course) => (
               <MyCourseListItemRow key={course.courseId} course={course} />
             ))}
           </div>
         )}
+
+        <MyCoursesShopSection
+          academicSemesterId={filters.shopAcademicSemesterId}
+          academicSemesters={shopAcademicSemesters}
+          courses={shopCourses}
+          disabled={isShopLoading}
+          isLoading={isShopLoading}
+          onAcademicSemesterChange={setShopAcademicSemesterId}
+        />
       </div>
     </div>
   );

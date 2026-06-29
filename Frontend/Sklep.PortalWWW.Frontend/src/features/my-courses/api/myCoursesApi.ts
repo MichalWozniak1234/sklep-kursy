@@ -1,28 +1,40 @@
 import { apiClient } from "@/api/axios";
-import type { MyAcademicSemester } from "../types/myCourseFilters";
+import type { MyCoursesContext } from "../types/myCourseFilters";
 import type { MyCourseDetail, MyCourseListItem } from "../types/myCourse";
 
 export const myCoursesApi = {
-  async getMyCourses(filters?: {
-    academicSemesterId?: number | null;
-    studyPlanId?: number | null;
-  }): Promise<MyCourseListItem[]> {
+  async getMyCoursesContext(studyPlanId?: number | null): Promise<MyCoursesContext> {
     const params: Record<string, number> = {};
-    if (filters?.academicSemesterId) {
-      params.academicSemesterId = filters.academicSemesterId;
-    }
-    if (filters?.studyPlanId) {
-      params.studyPlanId = filters.studyPlanId;
+    if (studyPlanId) {
+      params.studyPlanId = studyPlanId;
     }
 
-    const response = await apiClient.get<MyCourseListItem[]>("/enrollments/me", {
+    const response = await apiClient.get<MyCoursesContext>("/enrollments/me/courses-context", {
       params,
     });
     return response.data;
   },
 
-  async getMyAcademicSemesters(): Promise<MyAcademicSemester[]> {
-    const response = await apiClient.get<MyAcademicSemester[]>("/enrollments/me/academic-semesters");
+  async getProgramCourses(filters: {
+    studyPlanId: number;
+    programSemesterNumber: number;
+  }): Promise<MyCourseListItem[]> {
+    const response = await apiClient.get<MyCourseListItem[]>("/enrollments/me", {
+      params: {
+        studyPlanId: filters.studyPlanId,
+        programSemesterNumber: filters.programSemesterNumber,
+      },
+    });
+    return response.data;
+  },
+
+  async getShopCourses(academicSemesterId?: number | null): Promise<MyCourseListItem[]> {
+    const params: Record<string, number | string> = { source: "shop" };
+    if (academicSemesterId) {
+      params.academicSemesterId = academicSemesterId;
+    }
+
+    const response = await apiClient.get<MyCourseListItem[]>("/enrollments/me", { params });
     return response.data;
   },
 

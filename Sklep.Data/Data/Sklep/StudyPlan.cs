@@ -25,6 +25,7 @@ public class StudyPlan : Rekord
     public StudyLanguage? StudyLanguage { get; set; }
     public int? StudyYearsStart { get; set; }
     public int? StudyYearsEnd { get; set; }
+    public SemesterType FirstSemesterType { get; set; } = SemesterType.Winter;
     public int? FacultyId { get; set; }
     public Faculty? Faculty { get; set; }
     public int? AdvisorWorkerId { get; set; }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
+using Sklep.Infrastructure.Helpers;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Enrollments;
 
@@ -80,22 +81,35 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
     public async Task<HashSet<int>> GetAccessibleCourseIdsForPlanAsync(
         string userId,
         int planId,
-        int? academicSemesterId)
+        int programSemesterNumber)
     {
         if (!await HasPlanAccessAsync(userId, planId))
         {
             return new HashSet<int>();
         }
 
-        var semesterId = academicSemesterId ?? await GetCurrentAcademicSemesterIdAsync();
-        if (!semesterId.HasValue)
+        var planInfo = await Context.StudyPlans
+            .AsNoTracking()
+            .Where(plan => plan.Id == planId)
+            .Select(plan => new { plan.StudyYearsStart, plan.FirstSemesterType })
+            .FirstOrDefaultAsync();
+
+        if (planInfo?.StudyYearsStart is null)
         {
             return new HashSet<int>();
         }
 
+        var academicSemesterId = await ResolveAcademicSemesterIdAsync(
+            planInfo.StudyYearsStart.Value,
+            programSemesterNumber,
+            planInfo.FirstSemesterType);
+
         var items = await Context.StudyPlanItems
             .AsNoTracking()
-            .Where(item => item.StudyPlanSemester != null && item.StudyPlanSemester.StudyPlanId == planId)
+            .Where(item =>
+                item.StudyPlanSemester != null &&
+                item.StudyPlanSemester.StudyPlanId == planId &&
+                item.StudyPlanSemester.SemesterNumber == programSemesterNumber)
             .Select(item => new
             {
                 item.CourseId,
@@ -112,7 +126,12 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
                 continue;
             }
 
-            var resolvedCourseId = await ResolveCourseIdForSubjectAsync(item.SubjectId, semesterId);
+            if (!academicSemesterId.HasValue)
+            {
+                continue;
+            }
+
+            var resolvedCourseId = await ResolveCourseIdForSubjectAsync(item.SubjectId, academicSemesterId);
             if (resolvedCourseId.HasValue)
             {
                 courseIds.Add(resolvedCourseId.Value);
@@ -120,6 +139,132 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
         }
 
         return courseIds;
+    }
+
+    public async Task<HashSet<int>> GetAllAccessibleCourseIdsForPlanAsync(string userId, int planId)
+    {
+        var programSemesters = await GetProgramSemestersForPlanAsync(userId, planId);
+        if (programSemesters.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var courseIds = new HashSet<int>();
+        foreach (var programSemester in programSemesters)
+        {
+            var semesterCourseIds = await GetAccessibleCourseIdsForPlanAsync(
+                userId,
+                planId,
+                programSemester.SemesterNumber);
+            courseIds.UnionWith(semesterCourseIds);
+        }
+
+        return courseIds;
+    }
+
+    public async Task<IList<MyProgramSemesterListItemDto>> GetProgramSemestersForPlanAsync(string userId, int planId)
+    {
+        if (!await HasPlanAccessAsync(userId, planId))
+        {
+            return Array.Empty<MyProgramSemesterListItemDto>();
+        }
+
+        var plan = await Context.StudyPlans
+            .AsNoTracking()
+            .Where(item => item.Id == planId)
+            .Select(item => new
+            {
+                item.StudyYearsStart,
+                item.FirstSemesterType,
+                Semesters = item.Semesters
+                    .OrderBy(semester => semester.SemesterNumber)
+                    .Select(semester => new
+                    {
+                        semester.SemesterNumber,
+                        semester.Name
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (plan is null || plan.StudyYearsStart is null)
+        {
+            return Array.Empty<MyProgramSemesterListItemDto>();
+        }
+
+        var result = new List<MyProgramSemesterListItemDto>();
+        foreach (var semester in plan.Semesters)
+        {
+            var calendarTarget = StudyPlanSemesterCalendarMapper.Map(
+                plan.StudyYearsStart.Value,
+                semester.SemesterNumber,
+                plan.FirstSemesterType);
+            var academicSemesterId = await ResolveAcademicSemesterIdAsync(
+                plan.StudyYearsStart.Value,
+                semester.SemesterNumber,
+                plan.FirstSemesterType);
+            string? academicSemesterLabel = null;
+            if (academicSemesterId.HasValue)
+            {
+                academicSemesterLabel = await Context.Semesters
+                    .AsNoTracking()
+                    .Where(item => item.Id == academicSemesterId.Value)
+                    .Select(item => item.Name)
+                    .FirstOrDefaultAsync();
+            }
+
+            result.Add(new MyProgramSemesterListItemDto
+            {
+                SemesterNumber = semester.SemesterNumber,
+                Label = string.IsNullOrWhiteSpace(semester.Name)
+                    ? $"Semestr {semester.SemesterNumber}"
+                    : semester.Name!,
+                AcademicSemesterId = academicSemesterId,
+                AcademicSemesterLabel = academicSemesterLabel,
+                AcademicYearStart = calendarTarget.AcademicYearStart,
+                AcademicYearEnd = calendarTarget.AcademicYearEnd,
+                AcademicSemesterType = (int)calendarTarget.Type
+            });
+        }
+
+        return result.OrderByDescending(item => item.SemesterNumber).ToList();
+    }
+
+    public async Task<int?> GetDefaultProgramSemesterNumberAsync(string userId)
+    {
+        var studentProfile = await GetStudentProfileAsync(userId);
+        if (studentProfile is null || studentProfile.CurrentSemesterNumber <= 0)
+        {
+            return null;
+        }
+
+        return studentProfile.CurrentSemesterNumber;
+    }
+
+    public async Task<(string FieldOfStudy, string Specializations)> GetMyStudyPlanCardContextAsync(string userId, int planId)
+    {
+        if (!await HasPlanAccessAsync(userId, planId))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        var context = await Context.StudyPlans
+            .AsNoTracking()
+            .Where(plan => plan.Id == planId)
+            .Select(plan => new
+            {
+                FieldOfStudy = plan.FieldOfStudy != null ? plan.FieldOfStudy.Name : string.Empty,
+                Specializations = string.Join(
+                    ", ",
+                    plan.StudyPlanSpecializations
+                        .Where(link => link.Specialization != null)
+                        .Select(link => link.Specialization!.Name))
+            })
+            .FirstOrDefaultAsync();
+
+        return context is null
+            ? (string.Empty, string.Empty)
+            : (context.FieldOfStudy, context.Specializations);
     }
 
     public async Task<MyStudyPlanDetailDto?> GetMyStudyPlanDetailAsync(string userId, int planId)
@@ -211,7 +356,6 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
                         SubjectCode = planItem.Subject != null ? planItem.Subject.Code : string.Empty,
                         SubjectTitle = planItem.Subject != null ? planItem.Subject.Title : string.Empty,
                         planItem.CourseId,
-                        planItem.AssessmentType,
                         planItem.Language,
                         Ects = planItem.EctsOverride ?? (planItem.Subject != null ? planItem.Subject.Ects : null),
                         Hours = planItem.Hours
@@ -246,7 +390,6 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
                 Title = rawItem.SubjectTitle,
                 Code = rawItem.SubjectCode,
                 Ects = rawItem.Ects,
-                AssessmentType = rawItem.AssessmentType,
                 Language = rawItem.Language,
                 CourseId = resolvedCourseId,
                 EnrollmentStatus = ResolveEnrollmentStatus(resolvedCourseId, enrollmentCourseIds),
@@ -347,6 +490,27 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
             .ToListAsync();
 
         return courseIds.ToHashSet();
+    }
+
+    private async Task<int?> ResolveAcademicSemesterIdAsync(
+        int studyYearsStart,
+        int programSemesterNumber,
+        SemesterType firstSemesterType = SemesterType.Winter)
+    {
+        var target = StudyPlanSemesterCalendarMapper.Map(
+            studyYearsStart,
+            programSemesterNumber,
+            firstSemesterType);
+        return await Context.Semesters
+            .AsNoTracking()
+            .Where(semester =>
+                !semester.IsDeleted &&
+                semester.AcademicYearStart == target.AcademicYearStart &&
+                semester.AcademicYearEnd == target.AcademicYearEnd &&
+                semester.Type == target.Type)
+            .OrderByDescending(semester => semester.StartDate)
+            .Select(semester => (int?)semester.Id)
+            .FirstOrDefaultAsync();
     }
 
     private async Task<int?> GetCurrentAcademicSemesterIdAsync()

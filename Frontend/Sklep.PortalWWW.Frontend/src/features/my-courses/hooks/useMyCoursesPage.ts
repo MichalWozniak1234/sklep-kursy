@@ -1,27 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { myCoursesApi } from "../api/myCoursesApi";
-import { studentStudyPlanApi } from "@/features/study-plans/api/studentStudyPlanApi";
 import type { MyStudyPlanListItem } from "@/features/study-plans/types/studentStudyPlan";
 import type { MyCourseListItem } from "../types/myCourse";
 import {
-  formatAcademicSemesterLabel,
+  formatProgramSemesterFilterLabel,
   MY_COURSES_FILTERS_STORAGE_KEY,
   type MyAcademicSemester,
+  type MyCoursesContext,
   type MyCoursesFilterState,
+  type MyProgramSemester,
 } from "../types/myCourseFilters";
 
 export interface MyCoursesPageState {
-  courses: MyCourseListItem[];
-  academicSemesters: MyAcademicSemester[];
+  programCourses: MyCourseListItem[];
+  shopCourses: MyCourseListItem[];
+  programSemesters: MyProgramSemester[];
+  shopAcademicSemesters: MyAcademicSemester[];
   studyPlans: MyStudyPlanListItem[];
   filters: MyCoursesFilterState;
-  selectedSemesterLabel: string;
-  selectedStudyPlanLabel: string;
+  selectedSemesterFilterLabel: string;
+  selectedPlanFieldOfStudy: string;
+  selectedPlanSpecializations: string;
   isLoading: boolean;
   isFiltersLoading: boolean;
+  isShopLoading: boolean;
   error: string | null;
-  setAcademicSemesterId: (value: number | null) => void;
   setStudyPlanId: (value: number | null) => void;
+  setProgramSemesterNumber: (value: number | null) => void;
+  setShopAcademicSemesterId: (value: number | null) => void;
 }
 
 function readStoredFilters(): MyCoursesFilterState | null {
@@ -37,9 +43,11 @@ function readStoredFilters(): MyCoursesFilterState | null {
 
     const parsed = JSON.parse(raw) as Partial<MyCoursesFilterState>;
     return {
-      academicSemesterId:
-        typeof parsed.academicSemesterId === "number" ? parsed.academicSemesterId : null,
       studyPlanId: typeof parsed.studyPlanId === "number" ? parsed.studyPlanId : null,
+      programSemesterNumber:
+        typeof parsed.programSemesterNumber === "number" ? parsed.programSemesterNumber : null,
+      shopAcademicSemesterId:
+        typeof parsed.shopAcademicSemesterId === "number" ? parsed.shopAcademicSemesterId : null,
     };
   } catch {
     return null;
@@ -54,69 +62,87 @@ function writeStoredFilters(filters: MyCoursesFilterState) {
   window.localStorage.setItem(MY_COURSES_FILTERS_STORAGE_KEY, JSON.stringify(filters));
 }
 
-function resolveDefaultFilters(
-  academicSemesters: MyAcademicSemester[],
-  studyPlans: MyStudyPlanListItem[],
-  stored: MyCoursesFilterState | null,
-): MyCoursesFilterState {
-  const validSemesterId =
-    stored?.academicSemesterId &&
-    academicSemesters.some((semester) => semester.id === stored.academicSemesterId)
-      ? stored.academicSemesterId
-      : academicSemesters.find((semester) => semester.isCurrent)?.id ??
-        academicSemesters[0]?.id ??
+function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState | null): MyCoursesFilterState {
+  const validStudyPlanId =
+    stored?.studyPlanId && context.studyPlans.some((plan) => plan.id === stored.studyPlanId)
+      ? stored.studyPlanId
+      : context.studyPlans.find((plan) => plan.isPrimary)?.id ?? context.studyPlans[0]?.id ?? null;
+
+  const validProgramSemesterNumber =
+    stored?.programSemesterNumber &&
+    context.programSemesters.some(
+      (semester) => semester.semesterNumber === stored.programSemesterNumber,
+    )
+      ? stored.programSemesterNumber
+      : context.defaultProgramSemesterNumber ??
+        context.programSemesters[0]?.semesterNumber ??
         null;
 
-  const validStudyPlanId =
-    stored?.studyPlanId && studyPlans.some((plan) => plan.id === stored.studyPlanId)
-      ? stored.studyPlanId
-      : studyPlans.find((plan) => plan.isPrimary)?.id ?? studyPlans[0]?.id ?? null;
+  const validShopSemesterId =
+    stored?.shopAcademicSemesterId &&
+    context.shopAcademicSemesters.some((semester) => semester.id === stored.shopAcademicSemesterId)
+      ? stored.shopAcademicSemesterId
+      : context.shopAcademicSemesters.find((semester) => semester.isCurrent)?.id ??
+        context.shopAcademicSemesters[0]?.id ??
+        null;
 
   return {
-    academicSemesterId: validSemesterId,
     studyPlanId: validStudyPlanId,
+    programSemesterNumber: validProgramSemesterNumber,
+    shopAcademicSemesterId: validShopSemesterId,
   };
 }
 
 export function useMyCoursesPage(): MyCoursesPageState {
-  const [courses, setCourses] = useState<MyCourseListItem[]>([]);
-  const [academicSemesters, setAcademicSemesters] = useState<MyAcademicSemester[]>([]);
+  const [programCourses, setProgramCourses] = useState<MyCourseListItem[]>([]);
+  const [shopCourses, setShopCourses] = useState<MyCourseListItem[]>([]);
+  const [programSemesters, setProgramSemesters] = useState<MyProgramSemester[]>([]);
+  const [shopAcademicSemesters, setShopAcademicSemesters] = useState<MyAcademicSemester[]>([]);
   const [studyPlans, setStudyPlans] = useState<MyStudyPlanListItem[]>([]);
+  const [selectedPlanFieldOfStudy, setSelectedPlanFieldOfStudy] = useState("");
+  const [selectedPlanSpecializations, setSelectedPlanSpecializations] = useState("");
   const [filters, setFilters] = useState<MyCoursesFilterState>({
-    academicSemesterId: null,
     studyPlanId: null,
+    programSemesterNumber: null,
+    shopAcademicSemesterId: null,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isShopLoading, setIsShopLoading] = useState(true);
   const [isFiltersLoading, setIsFiltersLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filtersReady, setFiltersReady] = useState(false);
+  const initialStudyPlanIdRef = useRef<number | null | undefined>(undefined);
+
+  const applyContext = useCallback((context: MyCoursesContext, stored: MyCoursesFilterState | null) => {
+    setStudyPlans(context.studyPlans);
+    setProgramSemesters(context.programSemesters);
+    setShopAcademicSemesters(context.shopAcademicSemesters);
+    setSelectedPlanFieldOfStudy(context.selectedPlanFieldOfStudy ?? "");
+    setSelectedPlanSpecializations(context.selectedPlanSpecializations ?? "");
+    setFilters(resolveFilters(context, stored));
+    setFiltersReady(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadFilters() {
+    async function loadInitialContext() {
       setIsFiltersLoading(true);
       setError(null);
 
       try {
-        const [semestersData, plansData] = await Promise.all([
-          myCoursesApi.getMyAcademicSemesters(),
-          studentStudyPlanApi.getMyStudyPlans(),
-        ]);
-
-        if (cancelled) {
-          return;
+        const stored = readStoredFilters();
+        const context = await myCoursesApi.getMyCoursesContext(stored?.studyPlanId ?? null);
+        if (!cancelled) {
+          applyContext(context, stored);
+          initialStudyPlanIdRef.current = resolveFilters(context, stored).studyPlanId;
         }
-
-        setAcademicSemesters(semestersData);
-        setStudyPlans(plansData);
-        setFilters(resolveDefaultFilters(semestersData, plansData, readStoredFilters()));
-        setFiltersReady(true);
       } catch {
         if (!cancelled) {
-          setAcademicSemesters([]);
           setStudyPlans([]);
-          setFilters({ academicSemesterId: null, studyPlanId: null });
+          setProgramSemesters([]);
+          setShopAcademicSemesters([]);
+          setFilters({ studyPlanId: null, programSemesterNumber: null, shopAcademicSemesterId: null });
           setFiltersReady(true);
           setError("Nie udało się pobrać filtrów kursów.");
         }
@@ -127,12 +153,12 @@ export function useMyCoursesPage(): MyCoursesPageState {
       }
     }
 
-    void loadFilters();
+    void loadInitialContext();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyContext]);
 
   useEffect(() => {
     if (!filtersReady) {
@@ -143,29 +169,89 @@ export function useMyCoursesPage(): MyCoursesPageState {
   }, [filters, filtersReady]);
 
   useEffect(() => {
+    if (!filtersReady || !filters.studyPlanId) {
+      return;
+    }
+
+    if (initialStudyPlanIdRef.current === filters.studyPlanId) {
+      initialStudyPlanIdRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+
+    async function reloadPlanContext() {
+      setIsFiltersLoading(true);
+      try {
+        const context = await myCoursesApi.getMyCoursesContext(filters.studyPlanId);
+        if (cancelled) {
+          return;
+        }
+
+        setProgramSemesters(context.programSemesters);
+        setShopAcademicSemesters(context.shopAcademicSemesters);
+        setSelectedPlanFieldOfStudy(context.selectedPlanFieldOfStudy ?? "");
+        setSelectedPlanSpecializations(context.selectedPlanSpecializations ?? "");
+        setFilters((current) => {
+          const programSemesterNumber =
+            current.programSemesterNumber &&
+            context.programSemesters.some(
+              (semester) => semester.semesterNumber === current.programSemesterNumber,
+            )
+              ? current.programSemesterNumber
+              : context.defaultProgramSemesterNumber ??
+                context.programSemesters[0]?.semesterNumber ??
+                null;
+
+          return { ...current, programSemesterNumber };
+        });
+      } catch {
+        if (!cancelled) {
+          setError("Nie udało się pobrać semestrów planu studiów.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsFiltersLoading(false);
+        }
+      }
+    }
+
+    void reloadPlanContext();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.studyPlanId, filtersReady]);
+
+  useEffect(() => {
     if (!filtersReady) {
       return;
     }
 
     let cancelled = false;
 
-    async function loadCourses() {
+    async function loadProgramCourses() {
+      if (!filters.studyPlanId || !filters.programSemesterNumber) {
+        setProgramCourses([]);
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
 
       try {
-        const data = await myCoursesApi.getMyCourses({
-          academicSemesterId: filters.academicSemesterId,
+        const data = await myCoursesApi.getProgramCourses({
           studyPlanId: filters.studyPlanId,
+          programSemesterNumber: filters.programSemesterNumber,
         });
-
         if (!cancelled) {
-          setCourses(data);
+          setProgramCourses(data);
         }
       } catch {
         if (!cancelled) {
-          setCourses([]);
-          setError("Nie udało się pobrać listy Twoich kursów.");
+          setProgramCourses([]);
+          setError("Nie udało się pobrać kursów programu studiów.");
         }
       } finally {
         if (!cancelled) {
@@ -174,46 +260,90 @@ export function useMyCoursesPage(): MyCoursesPageState {
       }
     }
 
-    void loadCourses();
+    void loadProgramCourses();
 
     return () => {
       cancelled = true;
     };
-  }, [filters.academicSemesterId, filters.studyPlanId, filtersReady]);
+  }, [filters.programSemesterNumber, filters.studyPlanId, filtersReady]);
 
-  const setAcademicSemesterId = useCallback((value: number | null) => {
-    setFilters((current) => ({ ...current, academicSemesterId: value }));
-  }, []);
+  useEffect(() => {
+    if (!filtersReady) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadShopCourses() {
+      if (shopAcademicSemesters.length === 0) {
+        setShopCourses([]);
+        setIsShopLoading(false);
+        return;
+      }
+
+      setIsShopLoading(true);
+
+      try {
+        const data = await myCoursesApi.getShopCourses(filters.shopAcademicSemesterId);
+        if (!cancelled) {
+          setShopCourses(data);
+        }
+      } catch {
+        if (!cancelled) {
+          setShopCourses([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsShopLoading(false);
+        }
+      }
+    }
+
+    void loadShopCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.shopAcademicSemesterId, filtersReady, shopAcademicSemesters.length]);
 
   const setStudyPlanId = useCallback((value: number | null) => {
     setFilters((current) => ({ ...current, studyPlanId: value }));
   }, []);
 
-  const selectedSemesterLabel = useMemo(() => {
-    const selected = academicSemesters.find((semester) => semester.id === filters.academicSemesterId);
-    return selected ? formatAcademicSemesterLabel(selected) : "—";
-  }, [academicSemesters, filters.academicSemesterId]);
+  const setProgramSemesterNumber = useCallback((value: number | null) => {
+    setFilters((current) => ({ ...current, programSemesterNumber: value }));
+  }, []);
 
-  const selectedStudyPlanLabel = useMemo(() => {
-    const selected = studyPlans.find((plan) => plan.id === filters.studyPlanId);
-    if (!selected) {
-      return "—";
-    }
+  const setShopAcademicSemesterId = useCallback((value: number | null) => {
+    setFilters((current) => ({ ...current, shopAcademicSemesterId: value }));
+  }, []);
 
-    return selected.displayLabel?.trim() || selected.name;
-  }, [filters.studyPlanId, studyPlans]);
+  const selectedProgramSemester = useMemo(
+    () =>
+      programSemesters.find(
+        (semester) => semester.semesterNumber === filters.programSemesterNumber,
+      ) ?? null,
+    [filters.programSemesterNumber, programSemesters],
+  );
 
   return {
-    courses,
-    academicSemesters,
+    programCourses,
+    shopCourses,
+    programSemesters,
+    shopAcademicSemesters,
     studyPlans,
     filters,
-    selectedSemesterLabel,
-    selectedStudyPlanLabel,
+    selectedSemesterFilterLabel: selectedProgramSemester
+      ? formatProgramSemesterFilterLabel(selectedProgramSemester)
+      : "—",
+    selectedPlanFieldOfStudy,
+    selectedPlanSpecializations,
     isLoading,
     isFiltersLoading,
+    isShopLoading,
     error,
-    setAcademicSemesterId,
     setStudyPlanId,
+    setProgramSemesterNumber,
+    setShopAcademicSemesterId,
   };
 }

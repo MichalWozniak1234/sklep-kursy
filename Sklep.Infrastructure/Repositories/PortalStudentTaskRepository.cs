@@ -58,17 +58,36 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
     public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(
         string studentUserId)
     {
+        return await GetGlobalTasksForStudentUserAsync(studentUserId);
+    }
+
+    public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+        string studentUserId,
+        IReadOnlySet<int>? courseIds = null,
+        string? tab = null,
+        int? limit = null)
+    {
         var accessibleCourseIds = await GetAccessibleCourseIdsAsync(studentUserId);
         if (accessibleCourseIds.Count == 0)
         {
             return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
         }
 
+        HashSet<int> filteredCourseIds = accessibleCourseIds;
+        if (courseIds is { Count: > 0 })
+        {
+            filteredCourseIds = accessibleCourseIds.Intersect(courseIds).ToHashSet();
+            if (filteredCourseIds.Count == 0)
+            {
+                return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
+            }
+        }
+
         var tasks = await BuildTaskListQuery()
-            .Where(task => accessibleCourseIds.Contains(task.CourseId))
+            .Where(task => filteredCourseIds.Contains(task.CourseId))
             .ToListAsync();
         await EnrichTaskListWithSubmissionStatusAsync(studentUserId, tasks);
-        return tasks;
+        return ApplyGlobalTasksTabFilter(tasks, tab, limit);
     }
 
     public async Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
@@ -297,6 +316,7 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
             {
                 submission.CourseTaskId,
                 submission.CourseGroupMemberId,
+                submission.SubmittedAt,
                 submission.GradedAt,
                 submission.IsPassed,
                 submission.EarnedPoints
@@ -326,7 +346,49 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
                 : (int)MyEnrollmentCourseTaskSubmissionStatus.Submitted;
             task.IsPassed = submission.IsPassed;
             task.EarnedPoints = submission.EarnedPoints;
+            task.SubmittedAt = submission.SubmittedAt;
+            task.GradedAt = submission.GradedAt;
         }
+    }
+
+    private static IList<MyEnrollmentCourseTaskListItemDto> ApplyGlobalTasksTabFilter(
+        IList<MyEnrollmentCourseTaskListItemDto> tasks,
+        string? tab,
+        int? limit)
+    {
+        if (string.IsNullOrWhiteSpace(tab))
+        {
+            return tasks;
+        }
+
+        var now = DateTime.UtcNow;
+        return tab.ToLowerInvariant() switch
+        {
+            "pending" => tasks
+                .Where(task =>
+                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted ||
+                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.Submitted)
+                .OrderBy(task => task.DueDate ?? DateTime.MaxValue)
+                .ThenBy(task => task.CourseTitle)
+                .ThenBy(task => task.Title)
+                .ToList(),
+            "recent" => tasks
+                .Where(task => task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.Graded)
+                .OrderByDescending(task => task.GradedAt ?? DateTime.MinValue)
+                .ThenByDescending(task => task.SubmittedAt ?? DateTime.MinValue)
+                .Take(limit ?? 10)
+                .ToList(),
+            "incomplete" => tasks
+                .Where(task =>
+                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted &&
+                    task.DueDate.HasValue &&
+                    task.DueDate.Value < now)
+                .OrderByDescending(task => task.DueDate)
+                .ThenBy(task => task.CourseTitle)
+                .ThenBy(task => task.Title)
+                .ToList(),
+            _ => tasks
+        };
     }
 
     private async Task EnrichTaskDetailWithSubmissionAsync(

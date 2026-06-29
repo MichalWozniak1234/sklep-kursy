@@ -92,6 +92,12 @@ public interface IPortalStudentTaskRepository
 
     Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(string studentUserId);
 
+    Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+        string studentUserId,
+        IReadOnlySet<int>? courseIds = null,
+        string? tab = null,
+        int? limit = null);
+
     Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
         string studentUserId,
         int courseId,

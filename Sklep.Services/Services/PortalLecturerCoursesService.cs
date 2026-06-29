@@ -13,9 +13,16 @@ public class PortalLecturerCoursesService : IPortalLecturerCoursesService
         _portalLecturerCourseRepository = portalLecturerCourseRepository;
     }
 
-    public Task<IList<MyLecturerCourseListItemDto>> GetMyCoursesForLecturerUserAsync(string userId)
+    public Task<IList<MyLecturerCourseListItemDto>> GetMyCoursesForLecturerUserAsync(
+        string userId,
+        int? semesterId = null)
     {
-        return _portalLecturerCourseRepository.GetMyCoursesForLecturerUserAsync(userId);
+        return _portalLecturerCourseRepository.GetMyCoursesForLecturerUserAsync(userId, semesterId);
+    }
+
+    public Task<LecturerCoursesContextDto> GetCoursesContextForLecturerUserAsync(string userId)
+    {
+        return _portalLecturerCourseRepository.GetCoursesContextForLecturerUserAsync(userId);
     }
 
     public Task<MyLecturerCourseDetailDto?> GetMyCourseDetailForLecturerUserAsync(string userId, int courseId)

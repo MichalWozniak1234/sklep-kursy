@@ -36,8 +36,8 @@ public class LecturerCoursesController : PortalBaseController
         _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
-    [HttpGet("me")]
-    public async Task<IActionResult> GetMyCourses()
+    [HttpGet("me/courses-context")]
+    public async Task<IActionResult> GetMyCoursesContext()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -45,7 +45,20 @@ public class LecturerCoursesController : PortalBaseController
             return Unauthorized();
         }
 
-        var courses = await _portalLecturerCoursesService.GetMyCoursesForLecturerUserAsync(userId);
+        var context = await _portalLecturerCoursesService.GetCoursesContextForLecturerUserAsync(userId);
+        return Ok(context);
+    }
+
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMyCourses([FromQuery] int? semesterId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var courses = await _portalLecturerCoursesService.GetMyCoursesForLecturerUserAsync(userId, semesterId);
         return Ok(courses);
     }
 

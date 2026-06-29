@@ -24,6 +24,9 @@ import { studyLanguageApi } from "@/features/study-languages/api/studyLanguageAp
 import { facultyApi } from "@/features/faculties/api/facultyApi";
 import { studyTypeApi } from "@/features/study-types/api/studyTypeApi";
 import { specializationApi } from "@/features/specializations/api/specializationApi";
+import { semesterApi } from "@/features/semesters/api/semesterApi";
+import type { Semester } from "@/features/semesters/types/semester";
+import { buildCourseSemesterMismatchMessage } from "@/features/study-plans/utils/studyPlanSemesterCalendarMapper";
 import { getStudyPlansApiErrorMessage } from "@/features/study-plans/mappers/studyPlanMappers";
 import type { StudyPlan, StudyPlanItem, StudyPlanStudentAssignment } from "@/features/study-plans/types/studyPlan";
 import type { EditableStudyPlanField, StudyPlanFormState } from "@/features/study-plans/types/studyPlanForm";
@@ -84,6 +87,7 @@ export default function StudyPlanForm({
   const [studyLanguages, setStudyLanguages] = useState<{ id: number; name: string }[]>([]);
   const [faculties, setFaculties] = useState<{ id: number; name: string }[]>([]);
   const [specializations, setSpecializations] = useState<{ id: number; name: string }[]>([]);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
   const [isSpecializationModalOpen, setIsSpecializationModalOpen] = useState(false);
   const [isStudentPickerOpen, setIsStudentPickerOpen] = useState(false);
   const [isGroupLinkModalOpen, setIsGroupLinkModalOpen] = useState(false);
@@ -100,7 +104,8 @@ export default function StudyPlanForm({
       studyLanguageApi.getAllStudyLanguages(),
       facultyApi.getAllFaculties(),
       specializationApi.getAllSpecializations(),
-    ]).then(([subjectList, courseList, studentList, universityList, fieldList, modeList, typeList, languageList, facultyList, specializationList]) => {
+      semesterApi.getAllSemesters(),
+    ]).then(([subjectList, courseList, studentList, universityList, fieldList, modeList, typeList, languageList, facultyList, specializationList, semesterList]) => {
       setSubjects(subjectList);
       setCourses(courseList);
       setStudents(studentList);
@@ -111,6 +116,7 @@ export default function StudyPlanForm({
       setStudyLanguages(languageList);
       setFaculties(facultyList);
       setSpecializations(specializationList);
+      setSemesters(semesterList);
     });
   }, []);
 
@@ -210,6 +216,9 @@ export default function StudyPlanForm({
     return <div className="empty-box">Wybierz plan z listy.</div>;
   }
 
+  const studyYearsStart = Number(formState.studyYearsStart || 0);
+  const programSemesterNumber = Number(activeSemester);
+  const firstSemesterType = Number(formState.firstSemesterType || 0);
   const isShopPlan = formState.type === "2";
   const semesterCount = Math.max(Number(formState.semesterCount || 1), 1);
   const canEditExtras = Boolean(formState.id && !isLoadingDetails);
@@ -246,7 +255,6 @@ export default function StudyPlanForm({
           subjectId: item.subjectId,
           courseId: item.courseId,
           sortOrder: index + 1,
-          assessmentType: item.assessmentType || "Z",
           language: item.language || "polski",
           ectsOverride: item.ectsOverride,
           hours: item.hours.map((hour) => ({
@@ -382,7 +390,6 @@ export default function StudyPlanForm({
         courseId: null,
         courseTitle: null,
         sortOrder: current.length + 1,
-        assessmentType: "Z",
         language: "polski",
         ectsOverride: null,
         ects: null,
@@ -477,6 +484,10 @@ export default function StudyPlanForm({
               </Select>
               <Input id="studyYearsStart" label="Rok od" onValueChange={(v) => onUpdateField("studyYearsStart", v)} type="number" value={formState.studyYearsStart} />
               <Input id="studyYearsEnd" label="Rok do" onValueChange={(v) => onUpdateField("studyYearsEnd", v)} type="number" value={formState.studyYearsEnd} />
+              <Select id="firstSemesterType" label="Pierwszy semestr" onValueChange={(v) => onUpdateField("firstSemesterType", v)} value={formState.firstSemesterType}>
+                <option value="0">Zimowy</option>
+                <option value="1">Letni</option>
+              </Select>
             </div>
 
             <div className="field">
@@ -519,7 +530,23 @@ export default function StudyPlanForm({
               </Select>
             </div>
             <div className="study-plan-items-editor">
-              {draftItems.map((item, index) => (
+              {draftItems.map((item, index) => {
+                const selectedCourse = item.courseId
+                  ? courses.find((course) => course.id === item.courseId)
+                  : undefined;
+                const courseSemesterMismatch =
+                  selectedCourse && studyYearsStart > 0
+                    ? buildCourseSemesterMismatchMessage(
+                        selectedCourse.semesterId,
+                        selectedCourse.semesterName,
+                        studyYearsStart,
+                        programSemesterNumber,
+                        semesters,
+                        firstSemesterType,
+                      )
+                    : null;
+
+                return (
                 <div className="study-plan-item-row" key={`${item.id}-${index}`}>
                   <Select
                     id={`studyPlanItemSubject-${index}`}
@@ -569,19 +596,11 @@ export default function StudyPlanForm({
                       </option>
                     ))}
                   </Select>
-                  <Input
-                    id={`studyPlanItemAssessment-${index}`}
-                    label="E/Z"
-                    onValueChange={(value) => {
-                      setDraftItems((current) =>
-                        current.map((row, rowIndex) =>
-                          rowIndex === index ? { ...row, assessmentType: value } : row,
-                        ),
-                      );
-                    }}
-                    placeholder="Z"
-                    value={item.assessmentType}
-                  />
+                  {courseSemesterMismatch ? (
+                    <p className="study-plan-item-row__warning" role="status">
+                      {courseSemesterMismatch}
+                    </p>
+                  ) : null}
                   <div className="study-plan-item-row__actions">
                     <Button
                       disabled={isSavingExtras}
@@ -593,7 +612,8 @@ export default function StudyPlanForm({
                     </Button>
                   </div>
                 </div>
-              ))}
+              );
+              })}
             </div>
             <div className="entity-editor-actions">
               <Button onClick={addDraftItem} type="button" variant="secondary">

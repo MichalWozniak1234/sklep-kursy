@@ -29,7 +29,11 @@ npm install
 npm run start
 ```
 
-Plik `.env` **nie jest w repozytorium** (hasła lokalne). Szablon to `.env.example` — skopiuj go jako `.env`. Domyślne wartości wystarczą do demo.
+Plik `.env` **nie jest w repozytorium** — hasła i klucze JWT trzymasz tylko lokalnie. Szablon to `.env.example`; skopiuj go **raz na każdej maszynie** (MacBook, PC). Bez `.env` Docker Compose nie wystartuje.
+
+**macOS / Linux:** `cp .env.example .env`  
+**Windows (CMD):** `copy .env.example .env`  
+**Windows (PowerShell):** `Copy-Item .env.example .env`
 
 **Pierwszy start trwa dłużej** (pobranie obrazów, build, migracje, seed ~700 kursów). Sprawdź postęp obu API:
 
@@ -41,7 +45,37 @@ docker compose logs -f portal-api
 
 Poczekaj na `Application started` w **intranet-api** i **portal-api**, potem odśwież http://localhost:8080. Sam kontener `Up` nie wystarczy — portal-api musi w logach wystartować bez błędów DI.
 
-Na MacBooku (Terminal / iTerm) te same komendy działają identycznie.
+Na MacBooku (Terminal / iTerm) i na Windows (PowerShell / CMD) te same komendy `docker compose` działają identycznie — różni się tylko kopiowanie `.env` (patrz wyżej).
+
+### MacBook + Windows (dwie maszyny)
+
+Typowy workflow: rozwijasz na MacBooku, czasem `git pull` na PC i uruchamiasz tam aplikację z **własną lokalną bazą**.
+
+| Co | MacBook | PC (Windows) |
+|----|---------|----------------|
+| Kod | `git pull` / `git push` | `git pull` — dostajesz te same zmiany |
+| `.env` | Lokalny, poza gitem | **Osobny** plik — pull go nie nadpisuje |
+| Baza SQL | Wolumen Docker `sklep-sqlserver-data` | **Osobny** wolumen — Twoje dane z PC zostają |
+| Hasło SA | Z Twojego `.env` | Z Twojego `.env` (może być inne niż na Macu) |
+
+**Pierwszy raz na nowej maszynie:**
+
+```bash
+copy .env.example .env          # Windows CMD (w katalogu projektu)
+# lub: cp .env.example .env     # macOS / Linux
+docker compose up -d --build
+```
+
+**Po pullu na drugiej maszynie** (`.env` i baza już istnieją):
+
+```bash
+git pull
+docker compose up -d --build    # rebuild obrazów po zmianach w kodzie; baza bez zmian
+```
+
+Bazy **nie synchronizujesz przez git** — każdy komputer ma własną kopię demo z seedem albo Twoje lokalne zmiany. To zamierzone: pull aktualizuje kod, nie rusza danych.
+
+Jeśli na PC masz już `.env` z wcześniejszej wersji, dopisz brakującą zmienną (np. `MSSQL_TEST_SA_PASSWORD`) — wzór w `.env.example`.
 
 ### Adresy po starcie
 
@@ -154,16 +188,16 @@ Więcej szczegółów mobilki: `Frontend/Sklep.Mobile/README.md` i `docs/mobilka
 
 ### Baza danych
 
-Przy **pierwszym** uruchomieniu powstaje **nowa, lokalna baza demo**:
+Przy **pierwszym** uruchomieniu powstaje **nowa, lokalna baza demo** (w wolumenie Docker na tej maszynie):
 
-| Parametr | Wartość domyślna (`.env.example`) |
-|----------|-------------------------------------|
+| Parametr | Skąd wartość |
+|----------|----------------|
 | Serwer   | `localhost,1433` |
-| Baza     | `SklepDb` |
+| Baza     | `MSSQL_DATABASE` z `.env` (domyślnie `SklepDb`) |
 | Użytkownik | `sa` |
-| Hasło    | `SklepLocal123!` |
+| Hasło    | `MSSQL_SA_PASSWORD` z **Twojego** `.env` (szablon w `.env.example`) |
 
-Dane testowe (kursy, użytkownicy) tworzy seed intranetu. To **osobna baza na każdej maszynie** — nie współdzielisz jej przez git.
+Dane testowe (kursy, użytkownicy) tworzy seed intranetu. **Osobna baza na każdej maszynie** — MacBook i PC nie współdzielą danych przez git.
 
 ### Pliki compose
 
@@ -216,7 +250,7 @@ Praca bez pełnego Dockera: uruchom tylko bazę (`docker-compose-db.yml`), backe
 
 ## Test database for agent work
 
-Osobna baza do developmentu agenta — inny kontener, port i wolumen niż główny Docker.
+Osobna baza do developmentu agenta — inny kontener, port i wolumen niż główny Docker. Hasło: `MSSQL_TEST_SA_PASSWORD` z `.env`.
 
 ```text
 container: sklep-sqlserver-test
@@ -224,27 +258,27 @@ host: localhost
 port: 1434
 database: SklepDbTest
 user: sa
-password: LocalTest123!
+password: (wartość MSSQL_TEST_SA_PASSWORD z .env)
 ```
 
-Start:
+Start (wymaga `.env` w katalogu projektu):
 
 ```bash
 docker compose -f docker-compose.test.yml up -d
 ```
 
-Konfiguracja intranetu (user secrets):
+Konfiguracja intranetu (user secrets) — podstaw hasło z `.env`:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:SklepDBContext" "Server=localhost,1434;Database=SklepDbTest;User Id=sa;Password=LocalTest123!;Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true" --project ./Sklep.Intranet/Sklep.Intranet.csproj
+dotnet user-secrets set "ConnectionStrings:SklepDBContext" "Server=localhost,1434;Database=SklepDbTest;User Id=sa;Password=<MSSQL_TEST_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true" --project ./Sklep.Intranet/Sklep.Intranet.csproj
 
-dotnet user-secrets set "Jwt:Key" "local-development-jwt-key-change-me-32chars-minimum" --project ./Sklep.Intranet/Sklep.Intranet.csproj
+dotnet user-secrets set "Jwt:Key" "<JWT_KEY z .env>" --project ./Sklep.Intranet/Sklep.Intranet.csproj
 ```
 
 Portal (jeśli też z testowej bazy):
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:SklepDBContext" "Server=localhost,1434;Database=SklepDbTest;User Id=sa;Password=LocalTest123!;Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true" --project ./Sklep.PortalWWW/Sklep.PortalWWW.csproj
+dotnet user-secrets set "ConnectionStrings:SklepDBContext" "Server=localhost,1434;Database=SklepDbTest;User Id=sa;Password=<MSSQL_TEST_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true" --project ./Sklep.PortalWWW/Sklep.PortalWWW.csproj
 ```
 
 Migracje i seed:

@@ -1244,6 +1244,39 @@ button {
   opacity: 0.72;
 }
 
+.my-courses-context-banner__hint {
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+.my-courses-shop-section {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.my-courses-shop-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.my-courses-shop-section__header h2 {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+}
+
+.my-courses-filter-field--inline {
+  min-width: min(100%, 280px);
+}
+
+.my-course-list--shop {
+  margin-top: 0;
+}
+
 .my-courses-page .my-course-list {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   border-top: none;
@@ -2344,93 +2377,240 @@ select.attendance-field-input {
   margin-left: auto;
 }
 
-.student-final-grades-semester {
-  margin-bottom: var(--space-5);
+.student-final-grades-page .page-layout-body {
+  padding-top: 0;
+}
+
+.student-final-grades-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 0;
+}
+
+.student-final-grades-toolbar .my-courses-filters-panel {
+  flex: 1;
+}
+
+.student-final-grades-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  margin-top: var(--space-4);
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.student-final-grades-plan-btn:hover {
+  background: var(--color-primary-mid);
 }
 
 .student-final-grades-semester-header {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-5);
   background: var(--color-detail-blue);
   color: white;
-  border-radius: var(--radius-md);
 }
 
-.student-final-grades-semester-header h2 {
+.student-final-grades-semester-header h1 {
   margin: 0;
   font-size: var(--font-size-md);
+  font-weight: 700;
 }
 
 .student-final-grades-list {
   display: grid;
-  gap: var(--space-3);
-}
-
-.student-final-grade-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  border: 1px solid #aecde9;
+  border-top: none;
   background: var(--color-surface);
 }
 
-.student-final-grade-card-header {
-  padding: var(--space-2) var(--space-4);
-  background: #eef2f7;
-  color: var(--color-primary-dark);
+.student-final-grade-row {
+  border-bottom: 1px solid var(--color-border);
 }
 
-.student-final-grade-card-body {
+.student-final-grade-row:last-child {
+  border-bottom: none;
+}
+
+.student-final-grade-row__course-header {
+  padding: var(--space-2) var(--space-5);
+  background: #eef2f7;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-sm);
+}
+
+.student-final-grade-row__body {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: var(--space-4);
   align-items: start;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5);
 }
 
-.student-final-grade-card-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.student-final-grade-row__icon {
+  display: grid;
+  place-items: center;
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: var(--color-primary-dark);
-  color: white;
+  background: var(--color-primary);
+  color: #fff;
   font-size: 1.25rem;
 }
 
-.student-final-grade-card-details {
+.student-final-grade-row__details {
   display: grid;
-  gap: var(--space-2);
+  gap: 0.2rem;
 }
 
-.student-final-grade-card-row {
-  display: flex;
-  gap: var(--space-3);
-  align-items: baseline;
-}
-
-.student-final-grade-card-row span {
-  min-width: 5.5rem;
+.student-final-grade-row__meta {
+  margin: 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
-.student-final-grade-card-value {
+.student-final-grade-row__grade-value {
   color: var(--color-detail-blue);
 }
 
-.student-final-grade-card-code {
-  align-self: end;
+.student-final-grade-row__aside {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-3);
+  text-align: right;
+}
+
+.student-final-grade-row__status-icon {
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+}
+
+.student-final-grade-row__code {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
+.student-final-grades-gpa-card {
+  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #aecde9;
+  border-radius: var(--radius-md);
+  background: #d6e8f7;
+}
+
+.student-final-grades-gpa-card h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  color: var(--color-primary-dark);
+}
+
+.student-final-grades-gpa-card__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+}
+
+.student-final-grades-gpa-card__item {
+  display: grid;
+  gap: 0.15rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-primary-dark);
+}
+
+.student-final-grades-gpa-card__item strong {
+  font-size: var(--font-size-md);
+  color: var(--color-detail-blue);
+}
+
+.student-final-grades-plan-semester {
+  margin-bottom: var(--space-5);
+}
+
+.student-final-grades-plan-semester__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-detail-blue);
+  color: #fff;
+}
+
+.student-final-grades-plan-semester__header h2 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.student-final-grades-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #aecde9;
+  border-top: none;
+  background: var(--color-surface);
+}
+
+.student-final-grades-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.student-final-grades-table th,
+.student-final-grades-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  font-size: var(--font-size-sm);
+}
+
+.student-final-grades-table th {
+  background: #eef2f7;
+  color: var(--color-primary-dark);
+  font-weight: 700;
+}
+
+.student-final-grades-table__lecturer {
+  color: var(--color-primary-dark);
+}
+
+.student-final-grades-table__date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.student-final-grades-table__grade {
+  color: var(--color-detail-blue);
+}
+
 @media (max-width: 768px) {
-  .student-final-grade-card-body {
+  .student-final-grades-toolbar {
+    flex-direction: column;
+  }
+
+  .student-final-grades-plan-btn {
+    margin-top: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .student-final-grade-row__body {
     grid-template-columns: 1fr;
+  }
+
+  .student-final-grade-row__aside {
+    justify-items: start;
+    text-align: left;
   }
 }
 
@@ -2558,6 +2738,254 @@ select.attendance-field-input {
 
 .student-task-row__action:hover {
   background: var(--color-primary-mid);
+}
+
+.student-tasks-global-page .page-layout-body {
+  padding-top: 0;
+}
+
+.student-tasks-global-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+}
+
+.student-tasks-global-header__title {
+  margin: 0;
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.student-tasks-semester-picker {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.student-tasks-semester-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.55rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-on-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.student-tasks-semester-picker__trigger:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.student-tasks-semester-picker__trigger:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.student-tasks-semester-picker__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 220px;
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.student-tasks-semester-picker__menu button {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.student-tasks-semester-picker__menu button:hover,
+.student-tasks-semester-picker__menu button.is-selected {
+  background: var(--color-row-hover);
+}
+
+.student-tasks-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.student-tasks-tab {
+  padding: 0.9rem 1rem;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.student-tasks-tab:hover {
+  background: var(--color-primary-mid);
+}
+
+.student-tasks-tab.is-active {
+  background: var(--color-detail-blue);
+}
+
+.student-tasks-list-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid #aecde9;
+  border-top: none;
+  background: #d6e8f7;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.student-tasks-list-bar i {
+  font-size: 1.1rem;
+}
+
+.student-global-task-list {
+  display: grid;
+  border: 1px solid #aecde9;
+  border-top: none;
+  background: var(--color-surface);
+}
+
+.student-global-task-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.student-global-task-row:last-child {
+  border-bottom: none;
+}
+
+.student-global-task-row:hover,
+.student-global-task-row:focus-visible {
+  background: color-mix(in srgb, var(--color-primary) 4%, var(--color-surface));
+  outline: none;
+}
+
+.student-global-task-row__icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.student-global-task-row__icon.is-pending {
+  background: color-mix(in srgb, var(--color-primary) 18%, white);
+  color: var(--color-primary);
+}
+
+.student-global-task-row__icon.is-failed {
+  background: #c0392b;
+}
+
+.student-global-task-row__body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.student-global-task-row__title {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.student-global-task-row__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.student-global-task-row__points-value {
+  color: var(--color-detail-blue);
+  font-weight: 700;
+}
+
+.student-global-task-row__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.student-global-task-row__course {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.student-tasks-empty-state {
+  border: 1px solid #aecde9;
+  border-top: none;
+}
+
+@media (max-width: 768px) {
+  .student-tasks-global-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .student-tasks-semester-picker__menu {
+    left: 0;
+    right: 0;
+  }
+
+  .student-tasks-tab {
+    padding: 0.75rem 0.5rem;
+    font-size: 10px;
+  }
+
+  .student-global-task-row {
+    grid-template-columns: 1fr;
+  }
+
+  .student-global-task-row__icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.1rem;
+  }
+
+  .student-global-task-row__dates {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
 }
 
 .course-task-list {

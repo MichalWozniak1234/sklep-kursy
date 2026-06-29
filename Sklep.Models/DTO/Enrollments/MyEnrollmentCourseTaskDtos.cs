@@ -15,6 +15,8 @@ public class MyEnrollmentCourseTaskListItemDto
     public bool? IsPassed { get; set; }
     public decimal? EarnedPoints { get; set; }
     public decimal? MaxPoints { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? GradedAt { get; set; }
 }
 
 public class MyEnrollmentCourseTaskDetailDto

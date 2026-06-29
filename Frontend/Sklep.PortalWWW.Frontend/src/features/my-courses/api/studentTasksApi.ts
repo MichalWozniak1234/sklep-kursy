@@ -1,7 +1,27 @@
 import { apiClient } from "@/api/axios";
 import type { StudentCourseTaskDetail, StudentCourseTaskListItem } from "../types/studentTask";
 
+export type StudentGlobalTasksTab = "pending" | "recent" | "incomplete";
+
+export interface StudentGlobalTasksFilters {
+  studyPlanId: number | null;
+  programSemesterNumber: number | null;
+  tab: StudentGlobalTasksTab;
+}
+
 export const studentTasksApi = {
+  async getGlobalTasks(filters: StudentGlobalTasksFilters): Promise<StudentCourseTaskListItem[]> {
+    const response = await apiClient.get<StudentCourseTaskListItem[]>("/enrollments/me/tasks", {
+      params: {
+        studyPlanId: filters.studyPlanId ?? undefined,
+        programSemesterNumber: filters.programSemesterNumber ?? undefined,
+        tab: filters.tab,
+        limit: filters.tab === "recent" ? 10 : undefined,
+      },
+    });
+    return response.data;
+  },
+
   async getAllTasks(): Promise<StudentCourseTaskListItem[]> {
     const response = await apiClient.get<StudentCourseTaskListItem[]>("/enrollments/me/tasks");
     return response.data;

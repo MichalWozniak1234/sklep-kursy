@@ -5,6 +5,7 @@ export interface LecturerCourseListItem {
   categoryName: string;
   imageUrl: string | null;
   durationMinutes: number;
+  semesterId: number;
   semesterName: string;
   enrolledStudentsCount: number;
   teachingRoleLabel: string;

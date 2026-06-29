@@ -25,7 +25,6 @@ export interface StudyPlanItem {
   courseId: number | null;
   courseTitle: string | null;
   sortOrder: number;
-  assessmentType: string;
   language: string;
   ectsOverride: number | null;
   ects: number | null;
@@ -72,6 +71,7 @@ export interface StudyPlan extends StudyPlanListItem {
   language: string;
   studyYearsStart: number | null;
   studyYearsEnd: number | null;
+  firstSemesterType: number;
   facultyId: number | null;
   facultyName: string;
   specializationIds: number[];
@@ -98,6 +98,7 @@ export interface CreateStudyPlanRequest {
   studyLanguageId: number | null;
   studyYearsStart: number | null;
   studyYearsEnd: number | null;
+  firstSemesterType: number;
   facultyId: number | null;
   specializationIds: number[];
   advisorWorkerId: number | null;
@@ -116,7 +117,6 @@ export interface StudyPlanItemRequest {
   subjectId: number;
   courseId: number | null;
   sortOrder: number;
-  assessmentType: string;
   language: string;
   ectsOverride: number | null;
   hours: StudyPlanItemHourRequest[];

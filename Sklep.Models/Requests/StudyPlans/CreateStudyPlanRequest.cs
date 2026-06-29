@@ -16,6 +16,7 @@ public class CreateStudyPlanRequest
     public int? StudyLanguageId { get; set; }
     public int? StudyYearsStart { get; set; }
     public int? StudyYearsEnd { get; set; }
+    public int FirstSemesterType { get; set; } = 0;
     public int? FacultyId { get; set; }
     public IList<int> SpecializationIds { get; set; } = new List<int>();
     public int? AdvisorWorkerId { get; set; }

@@ -7,7 +7,6 @@ public class MyStudyPlanItemDto
     public string Title { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public int? Ects { get; set; }
-    public string AssessmentType { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
     public int? CourseId { get; set; }
     public string EnrollmentStatus { get; set; } = string.Empty;

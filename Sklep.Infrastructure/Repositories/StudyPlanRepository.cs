@@ -64,6 +64,7 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                 Language = item.StudyLanguage != null ? item.StudyLanguage.Name : string.Empty,
                 StudyYearsStart = item.StudyYearsStart,
                 StudyYearsEnd = item.StudyYearsEnd,
+                FirstSemesterType = (int)item.FirstSemesterType,
                 FacultyId = item.FacultyId,
                 FacultyName = item.Faculty != null ? item.Faculty.Name : string.Empty,
                 SpecializationIds = item.StudyPlanSpecializations
@@ -98,7 +99,6 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                                     ? planItem.Course.Subject.Title
                                     : null,
                                 SortOrder = planItem.SortOrder,
-                                AssessmentType = planItem.AssessmentType,
                                 Language = planItem.Language,
                                 EctsOverride = planItem.EctsOverride,
                                 Ects = planItem.EctsOverride ?? (planItem.Subject != null ? planItem.Subject.Ects : null),
@@ -183,6 +183,7 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
             StudyLanguageId = request.StudyLanguageId is > 0 ? request.StudyLanguageId : null,
             StudyYearsStart = request.StudyYearsStart,
             StudyYearsEnd = request.StudyYearsEnd,
+            FirstSemesterType = ParseSemesterType(request.FirstSemesterType),
             FacultyId = request.FacultyId is > 0 ? request.FacultyId : null,
             AdvisorWorkerId = request.AdvisorWorkerId is > 0 ? request.AdvisorWorkerId : null
         };
@@ -224,6 +225,7 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
         plan.StudyLanguageId = request.StudyLanguageId is > 0 ? request.StudyLanguageId : null;
         plan.StudyYearsStart = request.StudyYearsStart;
         plan.StudyYearsEnd = request.StudyYearsEnd;
+        plan.FirstSemesterType = ParseSemesterType(request.FirstSemesterType);
         plan.FacultyId = request.FacultyId is > 0 ? request.FacultyId : null;
         plan.AdvisorWorkerId = request.AdvisorWorkerId is > 0 ? request.AdvisorWorkerId : null;
 
@@ -273,7 +275,7 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                 SubjectId = itemRequest.SubjectId,
                 CourseId = itemRequest.CourseId,
                 SortOrder = itemRequest.SortOrder,
-                AssessmentType = itemRequest.AssessmentType.Trim(),
+                AssessmentType = string.Empty,
                 Language = itemRequest.Language.Trim(),
                 EctsOverride = itemRequest.EctsOverride,
                 Hours = itemRequest.Hours
@@ -482,5 +484,12 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
         return Enum.IsDefined(typeof(StudyPlanType), type)
             ? (StudyPlanType)type
             : StudyPlanType.DegreeProgram;
+    }
+
+    private static SemesterType ParseSemesterType(int type)
+    {
+        return Enum.IsDefined(typeof(SemesterType), type)
+            ? (SemesterType)type
+            : SemesterType.Winter;
     }
 }

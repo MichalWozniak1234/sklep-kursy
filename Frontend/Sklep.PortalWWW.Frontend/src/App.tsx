@@ -99,6 +99,7 @@ interface AppRoute {
   taskId?: number;
   deliveryId?: number;
   planId?: number;
+  gradesView?: "semester" | "plan";
 }
 
 const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
@@ -199,8 +200,12 @@ function getRouteFromHash(): AppRoute {
     return { page: "studentTasks" };
   }
 
+  if (path === "student-grades/plan") {
+    return { page: "studentGrades", gradesView: "plan" };
+  }
+
   if (path === "student-grades") {
-    return { page: "studentGrades" };
+    return { page: "studentGrades", gradesView: "semester" };
   }
 
   const studyPlanDetailMatch = path.match(/^study-plans\/(\d+)$/);
@@ -333,6 +338,7 @@ export default function App() {
   const activeTaskId = activeRoute.taskId;
   const activeDeliveryId = activeRoute.deliveryId;
   const activePlanId = activeRoute.planId;
+  const activeGradesView = activeRoute.gradesView ?? "semester";
   const activeSidebarKey =
     navSelection === "category"
       ? activeCategoryKey
@@ -1070,7 +1076,7 @@ export default function App() {
         return null;
       case "studentGrades":
         if (session && canViewEnrolledCourses(session.user)) {
-          return <StudentFinalGradesPage />;
+          return <StudentFinalGradesPage viewMode={activeGradesView} />;
         }
 
         return null;

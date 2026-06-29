@@ -26,7 +26,6 @@ export interface MyStudyPlanItem {
   title: string;
   code: string;
   ects: number | null;
-  assessmentType: string;
   language: string;
   courseId: number | null;
   enrollmentStatus: string;

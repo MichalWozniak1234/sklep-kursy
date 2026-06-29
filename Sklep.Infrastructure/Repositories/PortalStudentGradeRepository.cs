@@ -191,7 +191,8 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
     }
 
     public async Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(
-        string studentUserId)
+        string studentUserId,
+        IReadOnlySet<int>? courseIdsFilter = null)
     {
         var studentContext = await GetStudentPortalContextAsync(studentUserId);
         if (studentContext is null)
@@ -227,10 +228,17 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
             .Distinct()
             .ToListAsync();
 
-        var courseIds = enrolledCourseIds
-            .Concat(groupCourseIds)
-            .Distinct()
-            .ToList();
+        HashSet<int> courseIds;
+        if (courseIdsFilter is not null)
+        {
+            courseIds = courseIdsFilter.ToHashSet();
+        }
+        else
+        {
+            courseIds = enrolledCourseIds
+                .Concat(groupCourseIds)
+                .ToHashSet();
+        }
 
         if (courseIds.Count == 0)
         {

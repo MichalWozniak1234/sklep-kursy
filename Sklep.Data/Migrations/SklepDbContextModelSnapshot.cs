@@ -3011,6 +3011,9 @@ namespace Sklep.Data.Migrations
                     b.Property<int?>("StudyYearsEnd")
                         .HasColumnType("int");
 
+                    b.Property<int>("FirstSemesterType")
+                        .HasColumnType("int");
+
                     b.Property<int?>("StudyYearsStart")
                         .HasColumnType("int");
 
