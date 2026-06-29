@@ -48,6 +48,13 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseDeliveryForm> CourseDeliveryForms => Set<CourseDeliveryForm>();
     public DbSet<DeliveryMode> DeliveryModes => Set<DeliveryMode>();
+    public DbSet<University> Universities => Set<University>();
+    public DbSet<FieldOfStudy> FieldOfStudies => Set<FieldOfStudy>();
+    public DbSet<StudyLanguage> StudyLanguages => Set<StudyLanguage>();
+    public DbSet<StudyType> StudyTypes => Set<StudyType>();
+    public DbSet<Faculty> Faculties => Set<Faculty>();
+    public DbSet<Specialization> Specializations => Set<Specialization>();
+    public DbSet<StudyPlanSpecialization> StudyPlanSpecializations => Set<StudyPlanSpecialization>();
     public DbSet<ScheduleWeekType> ScheduleWeekTypes => Set<ScheduleWeekType>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<ScheduleHoliday> ScheduleHolidays => Set<ScheduleHoliday>();
@@ -84,6 +91,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseGroup> CourseGroups => Set<CourseGroup>();
     public DbSet<CourseGroupStudentGroup> CourseGroupStudentGroups => Set<CourseGroupStudentGroup>();
     public DbSet<CourseGroupMember> CourseGroupMembers => Set<CourseGroupMember>();
+    public DbSet<StudyPlan> StudyPlans => Set<StudyPlan>();
+    public DbSet<StudyPlanSemester> StudyPlanSemesters => Set<StudyPlanSemester>();
+    public DbSet<StudyPlanItem> StudyPlanItems => Set<StudyPlanItem>();
+    public DbSet<StudyPlanItemHour> StudyPlanItemHours => Set<StudyPlanItemHour>();
+    public DbSet<StudyPlanUnlockRule> StudyPlanUnlockRules => Set<StudyPlanUnlockRule>();
+    public DbSet<StudentStudyPlan> StudentStudyPlans => Set<StudentStudyPlan>();
     public DbSet<SystemParameter> SystemParameters => Set<SystemParameter>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
@@ -288,6 +301,23 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .Property(group => group.Name)
             .HasMaxLength(256);
 
+        modelBuilder.Entity<StudentGroup>()
+            .HasOne(group => group.Specialization)
+            .WithMany(specialization => specialization.StudentGroups)
+            .HasForeignKey(group => group.SpecializationId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudentGroup>()
+            .HasOne(group => group.StudyPlan)
+            .WithMany(plan => plan.StudentGroups)
+            .HasForeignKey(group => group.StudyPlanId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudentGroup>()
+            .HasIndex(group => new { group.StudyPlanId, group.FromSemesterNumber });
+
         modelBuilder.Entity<CourseGroup>()
             .Property(group => group.Name)
             .HasMaxLength(256);
@@ -414,6 +444,60 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
         modelBuilder.Entity<DeliveryMode>()
             .HasIndex(deliveryMode => deliveryMode.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<University>()
+            .Property(item => item.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<University>()
+            .HasIndex(item => item.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<FieldOfStudy>()
+            .Property(item => item.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<FieldOfStudy>()
+            .HasIndex(item => item.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudyLanguage>()
+            .Property(item => item.Name)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<StudyLanguage>()
+            .HasIndex(item => item.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudyType>()
+            .Property(item => item.Name)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<StudyType>()
+            .HasIndex(item => item.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Faculty>()
+            .Property(item => item.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<Faculty>()
+            .HasIndex(item => item.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Specialization>()
+            .Property(item => item.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<Specialization>()
+            .HasIndex(item => item.Name)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
@@ -968,7 +1052,182 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(enrollment => enrollment.OrderItem)
             .WithMany(orderItem => orderItem.Enrollments)
             .HasForeignKey(enrollment => enrollment.OrderItemId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Enrollment>()
+            .HasOne(enrollment => enrollment.StudentStudyPlan)
+            .WithMany(plan => plan.Enrollments)
+            .HasForeignKey(enrollment => enrollment.StudentStudyPlanId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlan>()
+            .Property(plan => plan.Name)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<StudyPlan>()
+            .Property(plan => plan.Code)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<StudyPlan>()
+            .Property(plan => plan.BadgeLabel)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.University)
+            .WithMany(university => university.StudyPlans)
+            .HasForeignKey(plan => plan.UniversityId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.FieldOfStudy)
+            .WithMany(field => field.StudyPlans)
+            .HasForeignKey(plan => plan.FieldOfStudyId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.DeliveryMode)
+            .WithMany(mode => mode.StudyPlans)
+            .HasForeignKey(plan => plan.DeliveryModeId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.StudyType)
+            .WithMany(studyType => studyType.StudyPlans)
+            .HasForeignKey(plan => plan.StudyTypeId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.StudyLanguage)
+            .WithMany(language => language.StudyPlans)
+            .HasForeignKey(plan => plan.StudyLanguageId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.Faculty)
+            .WithMany(faculty => faculty.StudyPlans)
+            .HasForeignKey(plan => plan.FacultyId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlan>()
+            .HasOne(plan => plan.AdvisorWorker)
+            .WithMany()
+            .HasForeignKey(plan => plan.AdvisorWorkerId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlanSemester>()
+            .HasOne(semester => semester.StudyPlan)
+            .WithMany(plan => plan.Semesters)
+            .HasForeignKey(semester => semester.StudyPlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanSemester>()
+            .HasIndex(semester => new { semester.StudyPlanId, semester.SemesterNumber })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudyPlanItem>()
+            .HasOne(item => item.StudyPlanSemester)
+            .WithMany(semester => semester.Items)
+            .HasForeignKey(item => item.StudyPlanSemesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanItem>()
+            .HasOne(item => item.Subject)
+            .WithMany()
+            .HasForeignKey(item => item.SubjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanItem>()
+            .HasOne(item => item.Course)
+            .WithMany()
+            .HasForeignKey(item => item.CourseId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudyPlanItem>()
+            .Property(item => item.AssessmentType)
+            .HasMaxLength(8);
+
+        modelBuilder.Entity<StudyPlanItem>()
+            .Property(item => item.Language)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<StudyPlanItemHour>()
+            .HasOne(hour => hour.StudyPlanItem)
+            .WithMany(item => item.Hours)
+            .HasForeignKey(hour => hour.StudyPlanItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanItemHour>()
+            .HasOne(hour => hour.CourseDeliveryForm)
+            .WithMany()
+            .HasForeignKey(hour => hour.CourseDeliveryFormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanUnlockRule>()
+            .HasOne(rule => rule.StudyPlan)
+            .WithMany(plan => plan.UnlockRules)
+            .HasForeignKey(rule => rule.StudyPlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanUnlockRule>()
+            .HasOne(rule => rule.Course)
+            .WithMany()
+            .HasForeignKey(rule => rule.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudyPlanUnlockRule>()
+            .HasIndex(rule => new { rule.StudyPlanId, rule.CourseId })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudyPlanSpecialization>()
+            .HasKey(item => new { item.StudyPlanId, item.SpecializationId });
+
+        modelBuilder.Entity<StudyPlanSpecialization>()
+            .HasOne(item => item.StudyPlan)
+            .WithMany(plan => plan.StudyPlanSpecializations)
+            .HasForeignKey(item => item.StudyPlanId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<StudyPlanSpecialization>()
+            .HasOne(item => item.Specialization)
+            .WithMany(specialization => specialization.StudyPlanSpecializations)
+            .HasForeignKey(item => item.SpecializationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudentStudyPlan>()
+            .HasOne(assignment => assignment.StudentProfile)
+            .WithMany(profile => profile.StudentStudyPlans)
+            .HasForeignKey(assignment => assignment.StudentProfileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudentStudyPlan>()
+            .HasOne(assignment => assignment.StudyPlan)
+            .WithMany(plan => plan.StudentStudyPlans)
+            .HasForeignKey(assignment => assignment.StudyPlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StudentStudyPlan>()
+            .HasOne(assignment => assignment.StudentGroup)
+            .WithMany()
+            .HasForeignKey(assignment => assignment.StudentGroupId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<StudentStudyPlan>()
+            .HasIndex(assignment => new { assignment.StudentProfileId, assignment.StudyPlanId })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         modelBuilder.Entity<CourseMeeting>()
             .HasOne(meeting => meeting.DeliveryMode)
@@ -1143,6 +1402,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryForm>(modelBuilder);
         ApplySoftDeleteQueryFilter<DeliveryMode>(modelBuilder);
+        ApplySoftDeleteQueryFilter<University>(modelBuilder);
+        ApplySoftDeleteQueryFilter<FieldOfStudy>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyLanguage>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyType>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Faculty>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Specialization>(modelBuilder);
         ApplySoftDeleteQueryFilter<Room>(modelBuilder);
         ApplySoftDeleteQueryFilter<ScheduleHoliday>(modelBuilder);
         ApplySoftDeleteQueryFilter<TimeGrid>(modelBuilder);
@@ -1173,6 +1438,12 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<CourseGroupMember>(modelBuilder);
         ApplySoftDeleteQueryFilter<Subject>(modelBuilder);
         ApplySoftDeleteQueryFilter<SubjectDelivery>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlan>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlanSemester>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlanItem>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlanItemHour>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlanUnlockRule>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudentStudyPlan>(modelBuilder);
     }
 
     private static void ApplySoftDeleteQueryFilter<TEntity>(ModelBuilder modelBuilder)

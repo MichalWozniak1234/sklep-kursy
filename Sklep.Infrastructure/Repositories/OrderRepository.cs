@@ -609,11 +609,14 @@ public class OrderRepository : BaseRepository, IOrderRepository
         var orderItemIds = activeItems.Select(item => item.Id).ToList();
         var existingEnrollments = await Context.Enrollments
             .IgnoreQueryFilters()
-            .Where(enrollment => orderItemIds.Contains(enrollment.OrderItemId))
+            .Where(enrollment =>
+                enrollment.OrderItemId != null &&
+                orderItemIds.Contains(enrollment.OrderItemId.Value))
             .ToListAsync();
 
         var existingByOrderItemId = existingEnrollments
-            .GroupBy(enrollment => enrollment.OrderItemId)
+            .Where(enrollment => enrollment.OrderItemId.HasValue)
+            .GroupBy(enrollment => enrollment.OrderItemId!.Value)
             .ToDictionary(group => group.Key, group => group.First());
 
         var touchedEnrollments = new List<Enrollment>();
@@ -642,6 +645,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 UserId = order.UserId,
                 CourseId = item.CourseId,
                 OrderItemId = item.Id,
+                Source = EnrollmentSource.Purchased,
                 Status = EnrollmentStatus.Active,
                 ActivatedAt = order.PaidAt ?? DateTime.UtcNow
             };

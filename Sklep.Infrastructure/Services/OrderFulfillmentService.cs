@@ -13,19 +13,22 @@ public class OrderFulfillmentService : IOrderFulfillmentService
     private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
     private readonly IInstitutionalAccountProvisioningService _institutionalAccountProvisioningService;
     private readonly IEmailNotificationService _emailNotificationService;
+    private readonly IStudyPlanEnrollmentSyncService _studyPlanEnrollmentSyncService;
 
     public OrderFulfillmentService(
         SklepDbContext context,
         ICustomerPromotionService customerPromotionService,
         ICourseGroupAssignmentService courseGroupAssignmentService,
         IInstitutionalAccountProvisioningService institutionalAccountProvisioningService,
-        IEmailNotificationService emailNotificationService)
+        IEmailNotificationService emailNotificationService,
+        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService)
     {
         _context = context;
         _customerPromotionService = customerPromotionService;
         _courseGroupAssignmentService = courseGroupAssignmentService;
         _institutionalAccountProvisioningService = institutionalAccountProvisioningService;
         _emailNotificationService = emailNotificationService;
+        _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
     }
 
     public async Task OnOrderPaidAsync(int orderId)
@@ -75,6 +78,7 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         foreach (var enrollmentId in enrollmentIds)
         {
             await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
+            await _studyPlanEnrollmentSyncService.UnlockShopPlansForEnrollmentAsync(enrollmentId);
         }
 
         if (promotionResult.ShouldSendCredentialsEmail &&

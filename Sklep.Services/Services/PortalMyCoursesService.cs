@@ -7,15 +7,39 @@ namespace Sklep.Services.Services;
 public class PortalMyCoursesService : IPortalMyCoursesService
 {
     private readonly IEnrollmentRepository _enrollmentRepository;
+    private readonly IPortalStudyPlanRepository _portalStudyPlanRepository;
 
-    public PortalMyCoursesService(IEnrollmentRepository enrollmentRepository)
+    public PortalMyCoursesService(
+        IEnrollmentRepository enrollmentRepository,
+        IPortalStudyPlanRepository portalStudyPlanRepository)
     {
         _enrollmentRepository = enrollmentRepository;
+        _portalStudyPlanRepository = portalStudyPlanRepository;
     }
 
-    public Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(string studentUserId)
+    public async Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(
+        string studentUserId,
+        int? studyPlanId = null,
+        int? academicSemesterId = null)
     {
-        return _enrollmentRepository.GetMyCoursesForStudentUserAsync(studentUserId);
+        HashSet<int>? studyPlanCourseIds = null;
+        if (studyPlanId.HasValue)
+        {
+            studyPlanCourseIds = await _portalStudyPlanRepository.GetAccessibleCourseIdsForPlanAsync(
+                studentUserId,
+                studyPlanId.Value,
+                academicSemesterId);
+        }
+
+        return await _enrollmentRepository.GetMyCoursesForStudentUserAsync(
+            studentUserId,
+            studyPlanCourseIds,
+            academicSemesterId);
+    }
+
+    public Task<IList<MyAcademicSemesterListItemDto>> GetMyAcademicSemestersForStudentUserAsync(string studentUserId)
+    {
+        return _enrollmentRepository.GetMyAcademicSemestersForStudentUserAsync(studentUserId);
     }
 
     public Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(

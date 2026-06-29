@@ -8,10 +8,14 @@ namespace Sklep.Services.Services;
 public class StudentService : IStudentService
 {
     private readonly IStudentRepository _studentRepository;
+    private readonly IStudyPlanEnrollmentSyncService _studyPlanEnrollmentSyncService;
 
-    public StudentService(IStudentRepository studentRepository)
+    public StudentService(
+        IStudentRepository studentRepository,
+        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService)
     {
         _studentRepository = studentRepository;
+        _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
     }
 
     public async Task<IList<StudentListItemDto>> GetStudentList()
@@ -36,7 +40,13 @@ public class StudentService : IStudentService
 
     public async Task<StudentFormDto?> UpdateStudent(UpdateStudentRequest request)
     {
-        return await _studentRepository.UpdateStudentAsync(request);
+        var student = await _studentRepository.UpdateStudentAsync(request);
+        if (student is not null)
+        {
+            await _studyPlanEnrollmentSyncService.SyncStudentPrimaryPlanAsync(student.Id);
+        }
+
+        return student;
     }
 
     public async Task DeleteStudent(int id)

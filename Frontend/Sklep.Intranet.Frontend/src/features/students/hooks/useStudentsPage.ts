@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { studentApi } from "@/features/students/api/studentApi";
+import { studyPlanApi } from "@/features/study-plans/api/studyPlanApi";
+import type { StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
 import {
   getStudentsApiErrorMessage,
   getStudentValidationResult,
@@ -40,6 +42,7 @@ export function useStudentsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [studyPlanOptions, setStudyPlanOptions] = useState<StudyPlanListItem[]>([]);
   const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
 
   const {
@@ -105,6 +108,7 @@ export function useStudentsPage() {
 
   useEffect(() => {
     void loadStudents();
+    void studyPlanApi.getAll().then(setStudyPlanOptions).catch(() => undefined);
   }, [loadStudents]);
 
   const updateField = useCallback(
@@ -244,6 +248,7 @@ export function useStudentsPage() {
     sortKey,
     statusFilter,
     studyModeFilter,
+    studyPlanOptions,
     successMessage,
     tableResetToFirstPageKey,
     updateField,

@@ -16,6 +16,7 @@ public class EnrollmentsController : PortalBaseController
     private readonly IPortalStudentMeetingService _portalStudentMeetingService;
     private readonly IPortalStudentGradeService _portalStudentGradeService;
     private readonly IPortalStudentTaskService _portalStudentTaskService;
+    private readonly IPortalStudyPlanService _portalStudyPlanService;
     private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
 
     public EnrollmentsController(
@@ -23,17 +24,19 @@ public class EnrollmentsController : PortalBaseController
         IPortalStudentMeetingService portalStudentMeetingService,
         IPortalStudentGradeService portalStudentGradeService,
         IPortalStudentTaskService portalStudentTaskService,
+        IPortalStudyPlanService portalStudyPlanService,
         ICourseAttachmentStorageService courseAttachmentStorageService)
     {
         _portalMyCoursesService = portalMyCoursesService;
         _portalStudentMeetingService = portalStudentMeetingService;
         _portalStudentGradeService = portalStudentGradeService;
         _portalStudentTaskService = portalStudentTaskService;
+        _portalStudyPlanService = portalStudyPlanService;
         _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
     [HttpGet("me")]
-    public async Task<IActionResult> GetMyCourses()
+    public async Task<IActionResult> GetMyCourses([FromQuery] int? studyPlanId, [FromQuery] int? academicSemesterId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -41,8 +44,24 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(userId);
+        var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(
+            userId,
+            studyPlanId,
+            academicSemesterId);
         return Ok(courses);
+    }
+
+    [HttpGet("me/academic-semesters")]
+    public async Task<IActionResult> GetMyAcademicSemesters()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var semesters = await _portalMyCoursesService.GetMyAcademicSemestersForStudentUserAsync(userId);
+        return Ok(semesters);
     }
 
     [HttpGet("me/courses/{courseId:int}")]
@@ -314,5 +333,54 @@ public class EnrollmentsController : PortalBaseController
         {
             return BadRequest(new { message = exception.Message });
         }
+    }
+
+    [HttpGet("me/study-plans")]
+    public async Task<IActionResult> GetMyStudyPlans()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var plans = await _portalStudyPlanService.GetMyStudyPlansAsync(userId);
+        return Ok(plans);
+    }
+
+    [HttpGet("me/study-plans/{planId:int}")]
+    public async Task<IActionResult> GetMyStudyPlanDetail(int planId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var plan = await _portalStudyPlanService.GetMyStudyPlanDetailAsync(userId, planId);
+        if (plan is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(plan);
+    }
+
+    [HttpGet("me/study-plans/{planId:int}/semesters/{semesterNumber:int}")]
+    public async Task<IActionResult> GetMyStudyPlanSemester(int planId, int semesterNumber)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var semester = await _portalStudyPlanService.GetMyStudyPlanSemesterAsync(userId, planId, semesterNumber);
+        if (semester is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(semester);
     }
 }

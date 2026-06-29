@@ -10,6 +10,7 @@ export interface MyCourseListItem {
   statusLabel: string;
   activatedAt: string;
   progressPercentage: number;
+  semesterId?: number | null;
 }
 
 export interface MyCourseDeliveryLecturer {

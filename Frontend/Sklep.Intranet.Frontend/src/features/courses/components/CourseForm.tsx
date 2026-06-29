@@ -285,7 +285,7 @@ export default function CourseForm({
             <Select
               error={validationErrors.defaultDeliveryModeId}
               id="courseDefaultDeliveryModeId"
-              label="Domyslny tryb realizacji"
+              label="Domyślny tryb realizacji"
               onValueChange={(value) => onUpdateField("defaultDeliveryModeId", value)}
               value={formState.defaultDeliveryModeId}
             >

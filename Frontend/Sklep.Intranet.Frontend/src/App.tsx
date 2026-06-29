@@ -21,6 +21,12 @@ import DepartmentsPage from "./pages/DepartmentsPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
 import CourseGroupsPage from "./pages/CourseGroupsPage";
 import DeliveryModesPage from "./pages/DeliveryModesPage";
+import UniversitiesPage from "./pages/UniversitiesPage";
+import FieldOfStudiesPage from "./pages/FieldOfStudiesPage";
+import StudyLanguagesPage from "./pages/StudyLanguagesPage";
+import StudyTypesPage from "./pages/StudyTypesPage";
+import FacultiesPage from "./pages/FacultiesPage";
+import SpecializationsPage from "./pages/SpecializationsPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
@@ -37,6 +43,7 @@ import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
 import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
+import StudyPlansPage from "./pages/StudyPlansPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
 import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
@@ -49,6 +56,12 @@ type ModulePageKey =
   | "course-groups"
   | "course-delivery-forms"
   | "delivery-modes"
+  | "universities"
+  | "field-of-studies"
+  | "study-languages"
+  | "study-types"
+  | "faculties"
+  | "specializations"
   | "categories"
   | "departments"
   | "job-positions"
@@ -65,6 +78,7 @@ type ModulePageKey =
   | "schedule-holidays"
   | "schedule"
   | "semesters"
+  | "study-plans"
   | "system-parameters";
 
 type AppPageKey = "home" | ModulePageKey;
@@ -96,8 +110,32 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     render: () => <CourseDeliveryFormsPage />,
   },
   "delivery-modes": {
-    label: "Tryby realizacji",
+    label: "Tryb realizacji",
     render: () => <DeliveryModesPage />,
+  },
+  universities: {
+    label: "Uczelnie",
+    render: () => <UniversitiesPage />,
+  },
+  "field-of-studies": {
+    label: "Kierunki",
+    render: () => <FieldOfStudiesPage />,
+  },
+  "study-languages": {
+    label: "Języki",
+    render: () => <StudyLanguagesPage />,
+  },
+  "study-types": {
+    label: "Rodzaje studiów",
+    render: () => <StudyTypesPage />,
+  },
+  faculties: {
+    label: "Wydziały",
+    render: () => <FacultiesPage />,
+  },
+  specializations: {
+    label: "Specjalności",
+    render: () => <SpecializationsPage />,
   },
   categories: {
     label: "Kategorie",
@@ -151,6 +189,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     label: "Semestry",
     render: () => <SemestersPage />,
   },
+  "study-plans": {
+    label: "Plany studiow",
+    render: () => <StudyPlansPage />,
+  },
   rooms: {
     label: "Sale",
     render: () => <RoomsPage />,
@@ -182,6 +224,12 @@ const adminModulePageKeys: ModulePageKey[] = [
   "course-groups",
   "course-delivery-forms",
   "delivery-modes",
+  "universities",
+  "field-of-studies",
+  "study-languages",
+  "study-types",
+  "faculties",
+  "specializations",
   "categories",
   "departments",
   "job-positions",
@@ -193,6 +241,7 @@ const adminModulePageKeys: ModulePageKey[] = [
   "schedule",
   "schedule-holidays",
   "semesters",
+  "study-plans",
   "system-parameters",
 ];
 
@@ -247,6 +296,12 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "course-groups" ||
       hash === "course-delivery-forms" ||
       hash === "delivery-modes" ||
+      hash === "universities" ||
+      hash === "field-of-studies" ||
+      hash === "study-languages" ||
+      hash === "study-types" ||
+      hash === "faculties" ||
+      hash === "specializations" ||
       hash === "categories" ||
       hash === "departments" ||
       hash === "job-positions" ||
@@ -263,6 +318,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "schedule-holidays" ||
       hash === "schedule" ||
       hash === "semesters" ||
+      hash === "study-plans" ||
       hash === "system-parameters") &&
     accessibleModules.has(hash)
   ) {
@@ -444,6 +500,7 @@ export default function App() {
       "lecturers",
       "enrollments",
       "schedule",
+      "study-plans",
     ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
@@ -454,6 +511,12 @@ export default function App() {
       "job-positions",
       "course-delivery-forms",
       "delivery-modes",
+      "universities",
+      "field-of-studies",
+      "study-languages",
+      "study-types",
+      "faculties",
+      "specializations",
       "lecturer-titles",
       "rooms",
       "schedule-holidays",

@@ -48,6 +48,7 @@ export default function StudentsPage() {
           onSave={() => void page.handleSave()}
           onUpdateField={page.updateField}
           selectedStudent={page.selectedStudent}
+          studyPlanOptions={page.studyPlanOptions}
           validationErrors={page.validationErrors}
         />
       }

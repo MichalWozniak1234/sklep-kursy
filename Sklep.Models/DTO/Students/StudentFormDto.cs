@@ -24,4 +24,6 @@ public class StudentFormDto
     public string StatusLabel { get; set; } = string.Empty;
     public int CurrentSemesterNumber { get; set; }
     public string Notes { get; set; } = string.Empty;
+    public int? PrimaryStudyPlanId { get; set; }
+    public string PrimaryStudyPlanName { get; set; } = string.Empty;
 }

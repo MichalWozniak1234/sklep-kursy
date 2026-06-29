@@ -3,6 +3,7 @@ import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import TextArea from "@/components/ui/TextArea";
+import type { StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
 import type { Student } from "@/features/students/types/student";
 import type {
   EditableStudentField,
@@ -18,6 +19,7 @@ interface StudentFormProps {
   onSave: () => void;
   onUpdateField: (field: EditableStudentField, value: string) => void;
   selectedStudent: Student | null;
+  studyPlanOptions: StudyPlanListItem[];
   validationErrors: Record<string, string>;
 }
 
@@ -30,6 +32,7 @@ export default function StudentForm({
   onSave,
   onUpdateField,
   selectedStudent,
+  studyPlanOptions,
   validationErrors,
 }: StudentFormProps) {
   if (!selectedStudent && !isCreating) {
@@ -203,6 +206,21 @@ export default function StudentForm({
             type="number"
             value={formState.currentSemesterNumber}
           />
+          {formState.id !== null ? (
+            <Select
+              id="studentPrimaryStudyPlan"
+              label="Plan studiów (główny)"
+              onValueChange={(value) => onUpdateField("primaryStudyPlanId", value)}
+              value={formState.primaryStudyPlanId}
+            >
+              <option value="">Brak</option>
+              {studyPlanOptions.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
         </div>
 
         <TextArea

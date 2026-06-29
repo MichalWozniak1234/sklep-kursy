@@ -27,6 +27,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<ISecurityLogService, SecurityLogService>();
+        services.AddScoped<IStudyPlanRepository, StudyPlanRepository>();
+        services.AddScoped<IStudyPlanEnrollmentSyncService, StudyPlanEnrollmentSyncService>();
         services.AddScoped<ICourseGroupAssignmentService, CourseGroupAssignmentService>();
         services.AddScoped<IStudentEmailGenerator, StudentEmailGenerator>();
         services.AddScoped<IEmployeeEmailGenerator, EmployeeEmailGenerator>();
@@ -68,6 +70,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
             new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
+        services.AddScoped<IStudyPlanService, StudyPlanService>();
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<ISystemParameterService, SystemParameterService>();
         services.AddScoped<IStudentService, StudentService>();
@@ -82,6 +85,19 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseDeliveryFormService, CourseDeliveryFormService>();
         services.AddScoped<IDeliveryModeRepository, DeliveryModeRepository>();
         services.AddScoped<IDeliveryModeService, DeliveryModeService>();
+        services.AddScoped<IUniversityRepository, UniversityRepository>();
+        services.AddScoped<IUniversityService, UniversityService>();
+        services.AddScoped<IFieldOfStudyRepository, FieldOfStudyRepository>();
+        services.AddScoped<IFieldOfStudyService, FieldOfStudyService>();
+        services.AddScoped<IStudyLanguageRepository, StudyLanguageRepository>();
+        services.AddScoped<IStudyLanguageService, StudyLanguageService>();
+        services.AddScoped<IStudyTypeRepository, StudyTypeRepository>();
+        services.AddScoped<IStudyTypeService, StudyTypeService>();
+        services.AddScoped<IFacultyRepository, FacultyRepository>();
+        services.AddScoped<IFacultyService, FacultyService>();
+        services.AddScoped<ISpecializationRepository, SpecializationRepository>();
+        services.AddScoped<ISpecializationService, SpecializationService>();
+        services.AddScoped<IStudyPlanGroupSyncService, StudyPlanGroupSyncService>();
         services.AddScoped<IScheduleWeekTypeRepository, ScheduleWeekTypeRepository>();
         services.AddScoped<IScheduleWeekTypeService, ScheduleWeekTypeService>();
         services.AddScoped<IRoomRepository, RoomRepository>();

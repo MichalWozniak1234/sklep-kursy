@@ -26,7 +26,12 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
                 CurrentSemesterNumber = group.CurrentSemesterNumber,
                 MemberCount = group.Members.Count(member => !member.IsDeleted),
                 ActiveMemberCount = group.Members.Count(member => !member.IsDeleted && member.IsActive),
-                IsActive = group.IsActive
+                IsActive = group.IsActive,
+                StudyPlanId = group.StudyPlanId,
+                StudyPlanName = group.StudyPlan != null ? group.StudyPlan.Name : string.Empty,
+                FromSemesterNumber = group.FromSemesterNumber,
+                SpecializationId = group.SpecializationId,
+                Specialization = group.Specialization != null ? group.Specialization.Name : string.Empty
             })
             .ToListAsync();
     }
@@ -43,7 +48,13 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
                 Name = item.Name,
                 IsActive = item.IsActive,
                 CurrentSemesterNumber = item.CurrentSemesterNumber,
-                Notes = item.Notes
+                Notes = item.Notes,
+                StudyPlanId = item.StudyPlanId,
+                StudyPlanName = item.StudyPlan != null ? item.StudyPlan.Name : string.Empty,
+                StudyPlanCode = item.StudyPlan != null ? item.StudyPlan.Code : string.Empty,
+                FromSemesterNumber = item.FromSemesterNumber,
+                SpecializationId = item.SpecializationId,
+                Specialization = item.Specialization != null ? item.Specialization.Name : string.Empty
             })
             .FirstOrDefaultAsync();
 
@@ -129,7 +140,10 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             Name = name,
             IsActive = request.IsActive,
             CurrentSemesterNumber = request.CurrentSemesterNumber,
-            Notes = request.Notes.Trim()
+            Notes = request.Notes.Trim(),
+            StudyPlanId = request.StudyPlanId is > 0 ? request.StudyPlanId : null,
+            FromSemesterNumber = request.FromSemesterNumber is > 0 ? request.FromSemesterNumber : null,
+            SpecializationId = request.SpecializationId is > 0 ? request.SpecializationId : null
         };
 
         Context.StudentGroups.Add(group);
@@ -164,6 +178,9 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         group.IsActive = request.IsActive;
         group.CurrentSemesterNumber = request.CurrentSemesterNumber;
         group.Notes = request.Notes.Trim();
+        group.StudyPlanId = request.StudyPlanId is > 0 ? request.StudyPlanId : null;
+        group.FromSemesterNumber = request.FromSemesterNumber is > 0 ? request.FromSemesterNumber : null;
+        group.SpecializationId = request.SpecializationId is > 0 ? request.SpecializationId : null;
 
         await SyncStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
         await Context.SaveChangesAsync();

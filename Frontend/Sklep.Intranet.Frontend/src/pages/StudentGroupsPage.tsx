@@ -51,6 +51,8 @@ export default function StudentGroupsPage() {
           onUpdateField={page.updateField}
           selectedStudentProfileId={page.selectedStudentProfileId}
           setSelectedStudentProfileId={page.setSelectedStudentProfileId}
+          studyPlanOptions={page.studyPlanOptions}
+          specializationOptions={page.specializationOptions}
           validationErrors={page.validationErrors}
         />
       }

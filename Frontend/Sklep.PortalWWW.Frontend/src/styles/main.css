@@ -795,13 +795,27 @@ button {
 .buyer-profile-input {
   width: 100%;
   min-height: 52px;
+  height: 52px;
+  box-sizing: border-box;
   padding: 0 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: #fff;
   color: var(--color-text);
   font: inherit;
+  line-height: 1.4;
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.buyer-profile-input:is(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: var(--field-control-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 12px 12px;
+  cursor: pointer;
 }
 
 .buyer-profile-input:focus {
@@ -1128,6 +1142,125 @@ button {
 
 .my-courses-page {
   gap: var(--space-5);
+}
+
+.my-courses-filters-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.my-courses-filters-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: #eef4fb;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.my-courses-filters-panel__header i {
+  color: var(--color-primary);
+}
+
+.my-courses-filters-panel__body {
+  padding: var(--space-4);
+}
+
+.my-courses-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.my-courses-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.my-courses-filter-field__label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.my-courses-filter-select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 38px;
+  height: 38px;
+  padding: var(--space-2) var(--space-3);
+  padding-right: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  background-image: var(--field-control-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 12px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.my-courses-filter-select:focus {
+  outline: none;
+  border-color: rgba(28, 186, 240, 0.65);
+  box-shadow: 0 0 0 3px rgba(28, 186, 240, 0.12);
+}
+
+.my-courses-filter-select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.my-courses-context-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(180deg, #2f4568 0%, #263f67 100%);
+  color: #fff;
+  font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.my-courses-context-banner span[aria-hidden="true"] {
+  opacity: 0.72;
+}
+
+.my-courses-page .my-course-list {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  border-top: none;
+}
+
+.my-courses-page .my-courses-context-banner + .my-course-list {
+  margin-top: 0;
+}
+
+.my-courses-page .my-courses-context-banner + .empty-state {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 720px) {
+  .my-courses-filters-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .my-course-list {
@@ -1509,13 +1642,25 @@ button {
   width: 100%;
   min-width: 0;
   min-height: 38px;
+  height: 38px;
+  box-sizing: border-box;
   padding: var(--space-2) var(--space-3);
   border: 1px solid #c8dced;
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   font-size: var(--font-size-sm);
   line-height: 1.4;
-  box-sizing: border-box;
+}
+
+select.attendance-field-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  background-image: var(--field-control-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 12px;
+  cursor: pointer;
 }
 
 .attendance-status-control {
@@ -4466,14 +4611,24 @@ button {
 
 .portal-auth-field select {
   min-height: 46px;
+  height: 46px;
+  box-sizing: border-box;
   padding: 0;
+  padding-right: 24px;
   border: 0;
   border-bottom: 2px solid #34b8f1;
   border-radius: 0;
-  background: transparent;
+  background-color: transparent;
+  background-image: var(--field-control-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  background-size: 12px 12px;
   color: var(--color-text);
   font: inherit;
   outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
 }
 
 .portal-auth-field select:focus {
@@ -4736,5 +4891,243 @@ button {
 
   .buyer-profile-field.is-wide {
     grid-column: auto;
+  }
+}
+
+.study-plans-list-header h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xl);
+  color: var(--color-primary-dark);
+}
+
+.study-plans-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.study-plans-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid #dbe7f2;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.study-plans-list-item:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 14px rgba(15, 76, 129, 0.08);
+}
+
+.study-plans-list-item__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-detail-blue) 14%, white);
+  color: var(--color-detail-blue);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.study-plans-list-item__icon--degree {
+  background: color-mix(in srgb, var(--color-primary) 14%, white);
+  color: var(--color-primary);
+}
+
+.study-plans-list-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.study-plans-list-item__content strong {
+  font-size: var(--font-size-md);
+  color: var(--color-primary-dark);
+}
+
+.study-plans-list-item__badge {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.study-plans-list-item__arrow {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.study-plans-toolbar {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.study-plans-grades-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.study-plans-grades-link:hover {
+  text-decoration: underline;
+}
+
+.study-plans-badge-static {
+  cursor: default;
+}
+
+.study-plan-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.study-plan-info-card {
+  position: sticky;
+  top: var(--space-4);
+}
+
+.study-plan-info-list {
+  padding: var(--space-4);
+}
+
+.study-plan-semesters {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.study-plan-semester-block {
+  border: 1px solid #dbe7f2;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.study-plan-semester-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.study-plan-semester-header.is-expanded {
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+}
+
+.study-plan-semester-header i:last-child {
+  margin-left: auto;
+}
+
+.study-plan-semester-body {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.study-plan-subject-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.study-plan-subject-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid #e8eef4;
+  border-radius: var(--radius-sm);
+  background: #fafcfe;
+  color: inherit;
+  text-decoration: none;
+}
+
+.study-plan-subject-row:hover {
+  border-color: var(--color-primary);
+}
+
+.study-plan-subject-row--static {
+  opacity: 0.85;
+}
+
+.study-plan-subject-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-detail-blue) 14%, white);
+  color: var(--color-detail-blue);
+  flex-shrink: 0;
+}
+
+.study-plan-subject-content {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.study-plan-subject-content strong {
+  font-size: var(--font-size-md);
+  color: var(--color-primary-dark);
+}
+
+.study-plan-subject-status {
+  font-weight: 600;
+}
+
+.study-plan-subject-status--active,
+.study-plan-subject-status--completed {
+  color: var(--color-detail-blue);
+}
+
+.study-plan-subject-status--notenrolled {
+  color: var(--color-text-muted);
+}
+
+.study-plan-subject-link-icon {
+  color: var(--color-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+@media (max-width: 900px) {
+  .study-plan-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .study-plan-info-card {
+    position: static;
   }
 }

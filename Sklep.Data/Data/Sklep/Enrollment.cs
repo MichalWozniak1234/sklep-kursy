@@ -10,8 +10,11 @@ public class Enrollment : Rekord
     public User? User { get; set; }
     public int CourseId { get; set; }
     public Course? Course { get; set; }
-    public int OrderItemId { get; set; }
+    public int? OrderItemId { get; set; }
     public OrderItem? OrderItem { get; set; }
+    public EnrollmentSource Source { get; set; } = EnrollmentSource.Purchased;
+    public int? StudentStudyPlanId { get; set; }
+    public StudentStudyPlan? StudentStudyPlan { get; set; }
     public CourseGroupMember? CourseGroupMember { get; set; }
     public EnrollmentStatus Status { get; set; } = EnrollmentStatus.Active;
     public decimal ProgressPercentage { get; set; }

@@ -7,6 +7,9 @@ export interface StudentGroupFormState {
   isActive: string;
   currentSemesterNumber: string;
   notes: string;
+  studyPlanId: string;
+  fromSemesterNumber: string;
+  specializationId: string;
 }
 
 export interface StudentGroupFiltersState {
@@ -32,6 +35,9 @@ export const emptyStudentGroupFormState: StudentGroupFormState = {
   isActive: "true",
   currentSemesterNumber: "1",
   notes: "",
+  studyPlanId: "",
+  fromSemesterNumber: "",
+  specializationId: "",
 };
 
 export const initialStudentGroupFiltersState: StudentGroupFiltersState = {

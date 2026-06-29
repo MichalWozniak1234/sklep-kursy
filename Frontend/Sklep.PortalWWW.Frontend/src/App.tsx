@@ -56,6 +56,8 @@ import StudentMeetingDetailPage from "@/features/my-courses/pages/StudentMeeting
 import LecturerCourseJournalPage from "@/features/lecturer-courses/pages/LecturerCourseJournalPage";
 import LecturerCourseFinalGradesPage from "@/features/lecturer-courses/pages/LecturerCourseFinalGradesPage";
 import StudentFinalGradesPage from "@/features/my-courses/pages/StudentFinalGradesPage";
+import StudentStudyPlansListPage from "@/features/study-plans/pages/StudentStudyPlansListPage";
+import StudentStudyPlanDetailPage from "@/features/study-plans/pages/StudentStudyPlanDetailPage";
 import ZoneHomePage from "@/pages/ZoneHomePage";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -76,6 +78,8 @@ type AppPageKey =
   | "lecturerTaskSubmissions"
   | "studentTasks"
   | "studentGrades"
+  | "studyPlans"
+  | "studyPlanDetail"
   | "courseFinalGrades"
   | "lecturerTests"
   | "courseJournal"
@@ -94,6 +98,7 @@ interface AppRoute {
   meetingId?: number;
   taskId?: number;
   deliveryId?: number;
+  planId?: number;
 }
 
 const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
@@ -196,6 +201,15 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "student-grades") {
     return { page: "studentGrades" };
+  }
+
+  const studyPlanDetailMatch = path.match(/^study-plans\/(\d+)$/);
+  if (studyPlanDetailMatch) {
+    return { page: "studyPlanDetail", planId: Number(studyPlanDetailMatch[1]) };
+  }
+
+  if (path === "study-plans") {
+    return { page: "studyPlans" };
   }
 
   const courseFinalGradesMatch = path.match(/^my-courses\/(\d+)\/final-grades$/);
@@ -318,12 +332,15 @@ export default function App() {
   const activeMeetingId = activeRoute.meetingId;
   const activeTaskId = activeRoute.taskId;
   const activeDeliveryId = activeRoute.deliveryId;
+  const activePlanId = activeRoute.planId;
   const activeSidebarKey =
     navSelection === "category"
       ? activeCategoryKey
       : activePage === "courseDetail"
         ? "shop"
-        : activePage === "myCourseDetail" ||
+        : activePage === "studyPlanDetail"
+          ? "studyPlans"
+          : activePage === "myCourseDetail" ||
             activePage === "lecturerCourseMeetings" ||
             activePage === "lecturerMeetingAttendance" ||
             activePage === "courseJournal" ||
@@ -501,13 +518,18 @@ export default function App() {
       return;
     }
 
-    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "lecturerTests") && !session) {
+    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "studyPlans" || activePage === "studyPlanDetail" || activePage === "lecturerTests") && !session) {
       setActiveRoute({ page: "login" });
       window.history.replaceState(null, "", "#login");
       return;
     }
 
     if (activePage === "studentGrades" && session && !canViewEnrolledCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
+    }
+
+    if ((activePage === "studyPlans" || activePage === "studyPlanDetail") && session && !canViewEnrolledCourses(session.user)) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
@@ -1049,6 +1071,18 @@ export default function App() {
       case "studentGrades":
         if (session && canViewEnrolledCourses(session.user)) {
           return <StudentFinalGradesPage />;
+        }
+
+        return null;
+      case "studyPlans":
+        if (session && canViewEnrolledCourses(session.user)) {
+          return <StudentStudyPlansListPage />;
+        }
+
+        return null;
+      case "studyPlanDetail":
+        if (session && canViewEnrolledCourses(session.user) && activePlanId) {
+          return <StudentStudyPlanDetailPage planId={activePlanId} />;
         }
 
         return null;

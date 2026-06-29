@@ -19,4 +19,5 @@ public class UpdateStudentRequest
     public int Status { get; set; }
     public int CurrentSemesterNumber { get; set; }
     public string Notes { get; set; } = string.Empty;
+    public int? PrimaryStudyPlanId { get; set; }
 }

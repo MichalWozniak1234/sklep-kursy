@@ -34,6 +34,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<ISecurityLogService, SecurityLogService>();
+        services.AddScoped<IStudyPlanEnrollmentSyncService, StudyPlanEnrollmentSyncService>();
         services.AddScoped<ICourseGroupAssignmentService, CourseGroupAssignmentService>();
         services.AddScoped<IStudentEmailGenerator, StudentEmailGenerator>();
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
@@ -53,6 +54,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerTaskRepository, PortalLecturerTaskRepository>();
         services.AddScoped<IPortalStudentTaskRepository, PortalStudentTaskRepository>();
         services.AddScoped<IPortalLecturerTestRepository, PortalLecturerTestRepository>();
+        services.AddScoped<IPortalStudyPlanRepository, PortalStudyPlanRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBuyerService, BuyerService>();
@@ -68,6 +70,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerTaskService, PortalLecturerTaskService>();
         services.AddScoped<IPortalStudentTaskService, PortalStudentTaskService>();
         services.AddScoped<IPortalLecturerTestService, PortalLecturerTestService>();
+        services.AddScoped<IPortalStudyPlanService, PortalStudyPlanService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>

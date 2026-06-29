@@ -111,7 +111,25 @@ public class StudentRepository : BaseRepository, IStudentRepository
             })
             .FirstOrDefaultAsync();
 
-        return student is null ? null : MapStudentFormDto(student);
+        return student is null ? null : await MapStudentFormDtoAsync(student);
+    }
+
+    private async Task<StudentFormDto> MapStudentFormDtoAsync(StudentProjection student)
+    {
+        var primaryAssignment = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .Where(assignment => assignment.StudentProfileId == student.Id && assignment.IsPrimary)
+            .Select(assignment => new
+            {
+                assignment.StudyPlanId,
+                PlanName = assignment.StudyPlan != null ? assignment.StudyPlan.Name : string.Empty
+            })
+            .FirstOrDefaultAsync();
+
+        var dto = MapStudentFormDto(student);
+        dto.PrimaryStudyPlanId = primaryAssignment?.StudyPlanId;
+        dto.PrimaryStudyPlanName = primaryAssignment?.PlanName ?? string.Empty;
+        return dto;
     }
 
     public async Task<StudentFormDto> CreateStudentAsync(CreateStudentRequest request)
@@ -217,8 +235,43 @@ public class StudentRepository : BaseRepository, IStudentRepository
         student.CurrentSemesterNumber = Math.Max(request.CurrentSemesterNumber, 1);
         student.Notes = request.Notes.Trim();
 
+        await ApplyPrimaryStudyPlanAsync(student.Id, request.PrimaryStudyPlanId);
         await Context.SaveChangesAsync();
         return await GetStudentFormByIdAsync(student.Id);
+    }
+
+    private async Task ApplyPrimaryStudyPlanAsync(int studentProfileId, int? primaryStudyPlanId)
+    {
+        var assignments = await Context.StudentStudyPlans
+            .Where(assignment => assignment.StudentProfileId == studentProfileId)
+            .ToListAsync();
+
+        foreach (var assignment in assignments)
+        {
+            assignment.IsPrimary = primaryStudyPlanId.HasValue && assignment.StudyPlanId == primaryStudyPlanId.Value;
+        }
+
+        if (!primaryStudyPlanId.HasValue)
+        {
+            return;
+        }
+
+        var existing = assignments.FirstOrDefault(assignment => assignment.StudyPlanId == primaryStudyPlanId.Value);
+        if (existing is not null)
+        {
+            existing.IsPrimary = true;
+            existing.IsDeleted = false;
+            return;
+        }
+
+        Context.StudentStudyPlans.Add(new StudentStudyPlan
+        {
+            StudentProfileId = studentProfileId,
+            StudyPlanId = primaryStudyPlanId.Value,
+            IsPrimary = true,
+            Source = StudentStudyPlanSource.Manual,
+            AssignedAt = DateTime.UtcNow
+        });
     }
 
     public async Task<bool> IsActivePortalStudentAccountAsync(string userId)

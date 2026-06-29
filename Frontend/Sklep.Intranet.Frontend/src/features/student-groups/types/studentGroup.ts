@@ -6,6 +6,11 @@ export interface StudentGroupListItem {
   memberCount: number;
   activeMemberCount: number;
   isActive: boolean;
+  studyPlanId: number | null;
+  studyPlanName: string;
+  fromSemesterNumber: number | null;
+  specializationId: number | null;
+  specialization: string;
 }
 
 export interface StudentGroupMemberListItem {
@@ -30,6 +35,12 @@ export interface StudentGroup {
   isActive: boolean;
   currentSemesterNumber: number | null;
   notes: string;
+  studyPlanId: number | null;
+  studyPlanName: string;
+  studyPlanCode: string;
+  fromSemesterNumber: number | null;
+  specializationId: number | null;
+  specialization: string;
   members: StudentGroupMemberListItem[];
 }
 
@@ -48,6 +59,9 @@ export interface CreateStudentGroupRequest {
   isActive: boolean;
   currentSemesterNumber: number | null;
   notes: string;
+  studyPlanId: number | null;
+  fromSemesterNumber: number | null;
+  specializationId: number | null;
   memberStudentProfileIds: number[];
   memberUserIds: string[];
 }

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { studentGroupApi } from "@/features/student-groups/api/studentGroupApi";
+import { studyPlanApi } from "@/features/study-plans/api/studyPlanApi";
+import { specializationApi } from "@/features/specializations/api/specializationApi";
+import type { StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
 import {
   getStudentGroupsApiErrorMessage,
   getStudentGroupValidationResult,
   toCreateStudentGroupRequest,
   toStudentGroupFormState,
+  toStudentGroupListItem,
   toUpdateStudentGroupRequest,
 } from "@/features/student-groups/mappers/studentGroupMappers";
 import type {
@@ -49,6 +53,8 @@ export function useStudentGroupsPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
+  const [studyPlanOptions, setStudyPlanOptions] = useState<StudyPlanListItem[]>([]);
+  const [specializationOptions, setSpecializationOptions] = useState<{ id: number; name: string }[]>([]);
 
   const {
     formState,
@@ -123,6 +129,12 @@ export function useStudentGroupsPage() {
 
   useEffect(() => {
     void loadGroups();
+    void Promise.all([studyPlanApi.getAll(), specializationApi.getAllSpecializations()])
+      .then(([plans, specializations]) => {
+        setStudyPlanOptions(plans);
+        setSpecializationOptions(specializations);
+      })
+      .catch(() => undefined);
   }, [loadGroups]);
 
   const updateField = useCallback(
@@ -215,31 +227,14 @@ export function useStudentGroupsPage() {
     }
 
     const saved = saveResult.data;
+    const listItem = toStudentGroupListItem(saved);
     setValidationErrors({});
-    setGroups((current) => {
-      const item: StudentGroupListItem = {
-        id: saved.id,
-        code: saved.code,
-        name: saved.name,
-        currentSemesterNumber: saved.currentSemesterNumber,
-        memberCount: saved.members.length,
-        activeMemberCount: saved.members.filter((member) => member.isActive).length,
-        isActive: saved.isActive,
-      };
-
-      return isCreatingNow
-        ? [item, ...current]
-        : current.map((group) => (group.id === item.id ? item : group));
-    });
-    selectEntity({
-      id: saved.id,
-      code: saved.code,
-      name: saved.name,
-      currentSemesterNumber: saved.currentSemesterNumber,
-      memberCount: saved.members.length,
-      activeMemberCount: saved.members.filter((member) => member.isActive).length,
-      isActive: saved.isActive,
-    });
+    setGroups((current) =>
+      isCreatingNow
+        ? [listItem, ...current]
+        : current.map((group) => (group.id === listItem.id ? listItem : group)),
+    );
+    selectEntity(listItem);
     await loadGroupDetails(saved.id);
 
     if (isCreatingNow) {
@@ -340,6 +335,8 @@ export function useStudentGroupsPage() {
     sortDirection,
     sortKey,
     successMessage,
+    studyPlanOptions,
+    specializationOptions,
     tableResetToFirstPageKey,
     updateField,
     validationErrors,

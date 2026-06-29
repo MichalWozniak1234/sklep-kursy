@@ -12,7 +12,7 @@ export default function DeliveryModesPage() {
       errorMessage={page.errorMessage}
       successMessage={page.successMessage}
       detailsTitle={page.formState.id === null ? "Nowy tryb realizacji" : "Edycja trybu realizacji"}
-      listTitle="Tryby realizacji"
+      listTitle="Tryb realizacji"
       filters={
         <DeliveryModeFilters
           isCreateDisabled={page.isSaving}

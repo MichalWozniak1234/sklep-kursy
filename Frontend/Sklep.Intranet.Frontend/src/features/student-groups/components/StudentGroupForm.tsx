@@ -3,8 +3,10 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Pagination from "@/components/common/Pagination";
+import Select from "@/components/ui/Select";
 import TextArea from "@/components/ui/TextArea";
 import StudentGroupMemberPickerModal from "@/features/student-groups/components/StudentGroupMemberPickerModal";
+import type { StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
 import type {
   StudentGroupMemberListItem,
   StudentGroupMemberPickerItem,
@@ -30,6 +32,8 @@ interface StudentGroupFormProps {
   onUpdateField: (field: EditableStudentGroupField, value: string) => void;
   selectedStudentProfileId: number | null;
   setSelectedStudentProfileId: (value: number | null) => void;
+  studyPlanOptions: StudyPlanListItem[];
+  specializationOptions: { id: number; name: string }[];
   validationErrors: Record<string, string>;
 }
 
@@ -47,6 +51,8 @@ export default function StudentGroupForm({
   onUpdateField,
   selectedStudentProfileId,
   setSelectedStudentProfileId,
+  studyPlanOptions,
+  specializationOptions,
   validationErrors,
 }: StudentGroupFormProps) {
   const [isMemberPickerOpen, setIsMemberPickerOpen] = useState(false);
@@ -166,6 +172,52 @@ export default function StudentGroupForm({
           rows={3}
           value={formState.notes}
         />
+      </section>
+
+      <section className="editor-section">
+        <div className="editor-section-heading">
+          <h3>Plan studiów</h3>
+          <p>Opcjonalne powiązanie grupy z programem nauczania.</p>
+        </div>
+
+        <div className="form-grid-2">
+          <Select
+            id="studentGroupStudyPlanId"
+            label="Plan studiów"
+            onValueChange={(value) => onUpdateField("studyPlanId", value)}
+            value={formState.studyPlanId}
+          >
+            <option value="">Brak powiązania</option>
+            {studyPlanOptions.map((plan) => (
+              <option key={plan.id} value={String(plan.id)}>
+                {plan.code} — {plan.name}
+              </option>
+            ))}
+          </Select>
+          <Input
+            error={validationErrors.fromSemesterNumber}
+            id="studentGroupFromSemesterNumber"
+            label="Od semestru"
+            min="1"
+            onValueChange={(value) => onUpdateField("fromSemesterNumber", value)}
+            type="number"
+            value={formState.fromSemesterNumber}
+          />
+        </div>
+
+        <Select
+          id="studentGroupSpecialization"
+          label="Specjalność"
+          onValueChange={(value) => onUpdateField("specializationId", value)}
+          value={formState.specializationId}
+        >
+          <option value="">— wybierz —</option>
+          {specializationOptions.map((item) => (
+            <option key={item.id} value={String(item.id)}>
+              {item.name}
+            </option>
+          ))}
+        </Select>
       </section>
 
       <section className="editor-section">

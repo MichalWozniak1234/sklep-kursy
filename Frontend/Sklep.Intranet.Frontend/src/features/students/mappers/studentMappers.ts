@@ -26,6 +26,10 @@ export function toStudentFormState(student: Student | StudentListItem): StudentF
     status: String(student.status),
     currentSemesterNumber: String(student.currentSemesterNumber),
     notes: "notes" in student ? student.notes : "",
+    primaryStudyPlanId:
+      "primaryStudyPlanId" in student && student.primaryStudyPlanId
+        ? String(student.primaryStudyPlanId)
+        : "",
   };
 }
 
@@ -76,6 +80,9 @@ export function toUpdateStudentRequest(formState: StudentFormState): UpdateStude
     status: request.status,
     currentSemesterNumber: request.currentSemesterNumber,
     notes: request.notes,
+    primaryStudyPlanId: formState.primaryStudyPlanId
+      ? Number(formState.primaryStudyPlanId)
+      : null,
   };
 }
 

@@ -17,6 +17,7 @@ export interface StudentFormState {
   status: string;
   currentSemesterNumber: string;
   notes: string;
+  primaryStudyPlanId: string;
 }
 
 export type EditableStudentField = keyof Omit<StudentFormState, "id">;
@@ -53,4 +54,5 @@ export const emptyStudentFormState: StudentFormState = {
   status: "1",
   currentSemesterNumber: "1",
   notes: "",
+  primaryStudyPlanId: "",
 };

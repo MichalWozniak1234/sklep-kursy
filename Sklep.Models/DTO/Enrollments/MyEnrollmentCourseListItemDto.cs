@@ -13,4 +13,5 @@ public class MyEnrollmentCourseListItemDto
     public string StatusLabel { get; set; } = string.Empty;
     public DateTime ActivatedAt { get; set; }
     public decimal ProgressPercentage { get; set; }
+    public int? SemesterId { get; set; }
 }

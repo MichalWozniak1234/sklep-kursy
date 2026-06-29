@@ -23,6 +23,8 @@ export interface Student extends StudentListItem {
   contactPhoneNumber: string;
   contactEmail: string;
   notes: string;
+  primaryStudyPlanId: number | null;
+  primaryStudyPlanName: string;
 }
 
 export interface StudentPickerItem {
@@ -59,4 +61,5 @@ export interface CreateStudentRequest {
 
 export interface UpdateStudentRequest extends Omit<CreateStudentRequest, "userId" | "password"> {
   id: number;
+  primaryStudyPlanId: number | null;
 }

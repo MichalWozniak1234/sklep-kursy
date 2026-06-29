@@ -1018,6 +1018,10 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.filters-grid-study-plans {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
 .field-wide {
   grid-column: span 1;
 }
@@ -1091,24 +1095,46 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   opacity: 0.7;
 }
 
-.field input,
-.field textarea,
-.field select {
+.field input:not([type="checkbox"]):not([type="radio"]),
+.field select,
+.field-trigger-button {
   width: 100%;
+  box-sizing: border-box;
+  min-height: var(--field-control-height);
+  height: var(--field-control-height);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  padding: 4px 7px;
-  min-height: 34px;
-  background: #fbfcff;
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
+  background-color: #fbfcff;
   font-size: var(--font-size-md);
   line-height: 1.35;
   color: var(--color-text);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image: var(--field-control-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+  cursor: pointer;
+}
+
 .field textarea {
+  width: 100%;
   min-height: 78px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
+  background: #fbfcff;
+  font-size: var(--font-size-md);
+  line-height: 1.35;
+  color: var(--color-text);
   resize: vertical;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .field input[type="number"],
@@ -1341,22 +1367,14 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
 }
 
 .field-trigger-button {
-  width: 100%;
   min-width: 0;
-  min-height: 34px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 4px 7px;
-  background: #fbfcff;
-  font-size: clamp(0.9rem, 0.86rem + 0.15vw, var(--font-size-md));
-  line-height: 1.25;
-  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
   text-align: left;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .field input:focus,
@@ -2298,6 +2316,17 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  align-items: end;
+}
+
+.form-grid-2 > .checkbox-field {
+  align-self: end;
+  min-height: 34px;
+  padding: 0 2px 1px;
+}
+
+.editor-section .form-grid-2 + .field {
+  margin-top: 8px;
 }
 
 .form-grid-2 > .field > input,
@@ -5079,12 +5108,16 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 40px;
-  padding: 8px 10px;
+  box-sizing: border-box;
+  min-height: var(--field-control-height);
+  height: var(--field-control-height);
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: #fbfcff;
   color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1.35;
   cursor: pointer;
 }
 
@@ -5160,11 +5193,13 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   flex: 0 0 auto;
   width: auto;
   min-width: 72px;
-  min-height: 40px;
-  padding: 8px 10px;
+  box-sizing: border-box;
+  min-height: var(--field-control-height);
+  height: var(--field-control-height);
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: #fbfcff;
   cursor: pointer;
 }
 
@@ -5231,12 +5266,16 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 38px;
-  padding: 7px 10px;
+  box-sizing: border-box;
+  min-height: var(--field-control-height);
+  height: var(--field-control-height);
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: #fbfcff;
   color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1.35;
   cursor: pointer;
   text-align: left;
 }
@@ -5335,7 +5374,7 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
 
 .time-grid-active-field {
   align-self: end;
-  min-height: 38px;
+  min-height: var(--field-control-height);
 }
 
 .time-grid-preview {
@@ -5662,4 +5701,154 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
 
 .field-has-error .category-icon-picker {
   border-color: var(--color-danger, #dc3545);
+}
+
+.editor-section-note {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.entity-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.study-plan-semester-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 280px);
+  align-items: end;
+  margin-bottom: var(--space-3);
+}
+
+.study-plan-empty-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.study-plan-assignment-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.study-plan-assignment-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border, #dbe7f2);
+  border-radius: var(--radius-sm);
+  background: #fafcfe;
+}
+
+.study-plan-student-source {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: #eef4fb;
+  color: #4a6278;
+  font-size: var(--font-size-xs, 12px);
+  font-weight: 600;
+}
+
+.study-plan-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.study-plan-tag-list__item {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: #eef4fb;
+  color: #4a6278;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.study-plan-assignment-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+  margin-top: var(--space-3);
+}
+
+.study-plan-assignment-add > .field {
+  margin: 0;
+}
+
+.study-plan-items-editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.study-plan-item-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) minmax(160px, 2fr) minmax(80px, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border, #dbe7f2);
+  border-radius: var(--radius-sm);
+  background: #fafcfe;
+}
+
+.study-plan-item-row > .field {
+  margin: 0;
+  min-width: 0;
+}
+
+.study-plan-item-row__actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding-bottom: 2px;
+}
+
+.study-plan-linked-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.study-plan-linked-groups__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border, #dbe7f2);
+  border-radius: var(--radius-sm);
+  background: #fafcfe;
+}
+
+.study-plan-linked-groups__content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.study-plan-linked-groups__item strong {
+  color: var(--color-primary-dark);
+}
+
+.study-plan-linked-groups__item span {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }

@@ -34,4 +34,5 @@ public class StudentProfile : Rekord
     public string Notes { get; set; } = string.Empty;
     public ICollection<StudentGroupMember> StudentGroupMembers { get; set; } = new List<StudentGroupMember>();
     public ICollection<CourseGroupMember> CourseGroupMembers { get; set; } = new List<CourseGroupMember>();
+    public ICollection<StudentStudyPlan> StudentStudyPlans { get; set; } = new List<StudentStudyPlan>();
 }
