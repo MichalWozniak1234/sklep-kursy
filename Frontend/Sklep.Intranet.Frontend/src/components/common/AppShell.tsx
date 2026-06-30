@@ -3,7 +3,7 @@ import cloudaLogo from "@/assets/images/CloudaLogo2.svg";
 
 export interface NavigationItem {
   key: string;
-  label: string;
+  label: ReactNode;
   href: string;
 }
 

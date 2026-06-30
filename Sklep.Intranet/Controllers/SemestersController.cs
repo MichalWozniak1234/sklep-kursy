@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Semesters;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class SemestersController : IntranetBaseController
 {
     private readonly ISemesterService _semesterService;
@@ -43,7 +43,7 @@ public class SemestersController : IntranetBaseController
         try
         {
             var semester = await _semesterService.CreateSemester(request);
-            return Ok(semester);
+            return CreatedAtAction(nameof(GetById), new { id = semester.Id }, semester);
         }
         catch (InvalidOperationException exception)
         {

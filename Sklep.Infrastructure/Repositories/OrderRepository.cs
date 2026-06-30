@@ -5,6 +5,8 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
 using Sklep.Models.Requests.Orders;
 
@@ -12,39 +14,304 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class OrderRepository : BaseRepository, IOrderRepository
 {
-    public OrderRepository(SklepDbContext context) : base(context) { }
+    private readonly ICourseGroupAssignmentService _courseGroupAssignmentService;
+    private readonly IOrderFulfillmentService _orderFulfillmentService;
 
-    public async Task<IList<OrderDto>> GetAllAsync()
+    public OrderRepository(
+        SklepDbContext context,
+        ICourseGroupAssignmentService courseGroupAssignmentService,
+        IOrderFulfillmentService orderFulfillmentService) : base(context)
+    {
+        _courseGroupAssignmentService = courseGroupAssignmentService;
+        _orderFulfillmentService = orderFulfillmentService;
+    }
+
+    public async Task<IList<OrderListItemDto>> GetOrderListAsync()
     {
         var orders = await Context.Orders
             .AsNoTracking()
-            .Include(order => order.User)
-            .Include(order => order.BuyerProfile)
-            .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
-                .ThenInclude(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
-            .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
             .OrderByDescending(order => order.OrderedAt)
+            .Select(order => new
+            {
+                order.Id,
+                order.OrderNumber,
+                order.BuyerProfileId,
+                BuyerFirstName = order.BuyerProfile == null ? null : order.BuyerProfile.FirstName,
+                BuyerMiddleName = order.BuyerProfile == null ? null : order.BuyerProfile.MiddleName,
+                BuyerLastName = order.BuyerProfile == null ? null : order.BuyerProfile.LastName,
+                BuyerContactEmail = order.BuyerProfile == null ? null : order.BuyerProfile.ContactEmail,
+                UserEmail = order.User == null ? null : order.User.Email,
+                order.Status,
+                order.Currency,
+                order.TotalAmount,
+                order.OrderedAt,
+                ItemCount = order.OrderItems.Count(item => !item.IsDeleted),
+                LatestPayment = order.Payments
+                    .Where(payment => !payment.IsDeleted)
+                    .OrderByDescending(payment => payment.Id)
+                    .Select(payment => new
+                    {
+                        payment.Provider,
+                        payment.Status
+                    })
+                    .FirstOrDefault()
+            })
             .ToListAsync();
 
-        return orders.Select(MapOrderDto).ToList();
+        return orders
+            .Select(order => new OrderListItemDto
+            {
+                Id = order.Id,
+                OrderNumber = order.OrderNumber,
+                BuyerProfileId = order.BuyerProfileId,
+                BuyerFullName = BuildBuyerFullName(
+                    order.BuyerFirstName,
+                    order.BuyerMiddleName,
+                    order.BuyerLastName),
+                BuyerEmail = order.UserEmail ?? order.BuyerContactEmail ?? string.Empty,
+                Status = (int)order.Status,
+                StatusLabel = GetOrderStatusLabel(order.Status),
+                Currency = order.Currency,
+                TotalAmount = order.TotalAmount,
+                OrderedAt = order.OrderedAt,
+                ItemCount = order.ItemCount,
+                PaymentProvider = order.LatestPayment?.Provider ?? string.Empty,
+                PaymentStatus = order.LatestPayment is null ? (int)PaymentStatus.Pending : (int)order.LatestPayment.Status,
+                PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending)
+            })
+            .ToList();
     }
 
-    public async Task<OrderDto?> GetByIdAsync(int id)
+    public async Task<OrderFormDto?> GetOrderFormByIdAsync(int id)
     {
         var order = await Context.Orders
             .AsNoTracking()
             .Where(order => order.Id == id)
-            .Include(order => order.User)
-            .Include(order => order.BuyerProfile)
-            .Include(order => order.OrderItems.Where(item => !item.IsDeleted))
-                .ThenInclude(item => item.Enrollments.Where(enrollment => !enrollment.IsDeleted))
-            .Include(order => order.Payments.Where(payment => !payment.IsDeleted))
+            .Select(order => new
+            {
+                order.Id,
+                order.OrderNumber,
+                order.UserId,
+                order.BuyerProfileId,
+                BuyerFirstName = order.BuyerProfile == null ? null : order.BuyerProfile.FirstName,
+                BuyerMiddleName = order.BuyerProfile == null ? null : order.BuyerProfile.MiddleName,
+                BuyerLastName = order.BuyerProfile == null ? null : order.BuyerProfile.LastName,
+                BuyerContactEmail = order.BuyerProfile == null ? null : order.BuyerProfile.ContactEmail,
+                UserEmail = order.User == null ? null : order.User.Email,
+                order.Status,
+                order.Currency,
+                order.SubtotalAmount,
+                order.DiscountAmount,
+                order.TotalAmount,
+                order.OrderedAt,
+                order.PaidAt,
+                PaymentCount = order.Payments.Count(payment => !payment.IsDeleted),
+                LatestPayment = order.Payments
+                    .Where(payment => !payment.IsDeleted)
+                    .OrderByDescending(payment => payment.Id)
+                    .Select(payment => new
+                    {
+                        payment.Provider,
+                        PaymentSessionId = payment.ProviderPaymentId,
+                        payment.Status
+                    })
+                    .FirstOrDefault(),
+                Items = order.OrderItems
+                    .Where(item => !item.IsDeleted)
+                    .OrderBy(item => item.Id)
+                    .Select(item => new OrderItemFormDto
+                    {
+                        Id = item.Id,
+                        CourseId = item.CourseId,
+                        CourseCode = item.CourseCodeSnapshot,
+                        CourseTitle = item.CourseTitleSnapshot,
+                        SemesterName = item.SemesterNameSnapshot,
+                        LecturerFullName = item.LecturerSnapshot,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        LineTotal = item.LineTotal,
+                        EnrollmentCount = item.Enrollments.Count(enrollment => !enrollment.IsDeleted)
+                    })
+                    .ToList()
+            })
             .FirstOrDefaultAsync();
 
-        return order is null ? null : MapOrderDto(order);
+        if (order is null)
+        {
+            return null;
+        }
+
+        return new OrderFormDto
+        {
+            Id = order.Id,
+            OrderNumber = order.OrderNumber,
+            UserId = order.UserId,
+            BuyerProfileId = order.BuyerProfileId,
+            BuyerFullName = BuildBuyerFullName(
+                order.BuyerFirstName,
+                order.BuyerMiddleName,
+                order.BuyerLastName),
+            BuyerEmail = order.UserEmail ?? order.BuyerContactEmail ?? string.Empty,
+            Status = (int)order.Status,
+            StatusLabel = GetOrderStatusLabel(order.Status),
+            Currency = order.Currency,
+            SubtotalAmount = order.SubtotalAmount,
+            DiscountAmount = order.DiscountAmount,
+            TotalAmount = order.TotalAmount,
+            OrderedAt = order.OrderedAt,
+            PaidAt = order.PaidAt,
+            PaymentCount = order.PaymentCount,
+            PaymentProvider = order.LatestPayment?.Provider ?? string.Empty,
+            PaymentSessionId = order.LatestPayment?.PaymentSessionId ?? string.Empty,
+            PaymentStatus = order.LatestPayment is null ? (int)PaymentStatus.Pending : (int)order.LatestPayment.Status,
+            PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending),
+            Items = order.Items
+        };
     }
 
-    public async Task<OrderDto> CreateAsync(CreateOrderRequest request)
+    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrderAsync(
+        int buyerProfileId,
+        int? excludedOrderId = null)
+    {
+        var buyer = await Context.BuyerProfiles
+            .AsNoTracking()
+            .Where(item => item.Id == buyerProfileId && !item.IsDeleted)
+            .Select(item => new { item.Id, item.UserId })
+            .FirstOrDefaultAsync();
+
+        if (buyer is null)
+        {
+            throw new InvalidOperationException("Wybrany kupujacy nie istnieje.");
+        }
+
+        var blockedCourseIdsFromOrdersQuery = Context.OrderItems
+            .AsNoTracking()
+            .Where(item =>
+                !item.IsDeleted &&
+                item.Order != null &&
+                !item.Order.IsDeleted &&
+                item.Order.BuyerProfileId == buyer.Id &&
+                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed));
+
+        if (excludedOrderId.HasValue)
+        {
+            blockedCourseIdsFromOrdersQuery = blockedCourseIdsFromOrdersQuery
+                .Where(item => item.OrderId != excludedOrderId.Value);
+        }
+
+        var blockedCourseIdsFromOrders = await blockedCourseIdsFromOrdersQuery
+            .Select(item => item.CourseId)
+            .ToListAsync();
+
+        var blockedCourseIdsFromEnrollmentsQuery = Context.Enrollments
+            .AsNoTracking()
+            .Where(item =>
+                !item.IsDeleted &&
+                item.UserId == buyer.UserId &&
+                (item.Status == EnrollmentStatus.Active ||
+                 item.Status == EnrollmentStatus.Completed ||
+                 item.Status == EnrollmentStatus.Blocked));
+
+        if (excludedOrderId.HasValue)
+        {
+            blockedCourseIdsFromEnrollmentsQuery = blockedCourseIdsFromEnrollmentsQuery
+                .Where(item =>
+                    item.OrderItem == null ||
+                    item.OrderItem.OrderId != excludedOrderId.Value);
+        }
+
+        var blockedCourseIdsFromEnrollments = await blockedCourseIdsFromEnrollmentsQuery
+            .Select(item => item.CourseId)
+            .ToListAsync();
+
+        var blockedCourseIds = blockedCourseIdsFromOrders
+            .Concat(blockedCourseIdsFromEnrollments)
+            .ToHashSet();
+
+        var currentOrderCourseIds = excludedOrderId.HasValue
+            ? await Context.OrderItems
+                .AsNoTracking()
+                .Where(item => item.OrderId == excludedOrderId.Value && !item.IsDeleted)
+                .Select(item => item.CourseId)
+                .ToListAsync()
+            : new List<int>();
+        var currentOrderCourseIdSet = currentOrderCourseIds.ToHashSet();
+
+        var courses = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted)
+            .OrderByDescending(course => course.Id)
+            .Select(course => new
+            {
+                course.Id,
+                course.Code,
+                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                MainLecturerTitleName = course.MainLecturer == null
+                    ? null
+                    : course.MainLecturer.LecturerTitle == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle.Name,
+                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
+                course.Price,
+                course.Capacity,
+                course.IsActive,
+                course.Status,
+                OccupiedSeats = course.OrderItems
+                    .Where(item =>
+                        !item.IsDeleted &&
+                        item.Order != null &&
+                        !item.Order.IsDeleted &&
+                        (!excludedOrderId.HasValue || item.OrderId != excludedOrderId.Value) &&
+                        (item.Order.Status == OrderStatus.Paid ||
+                         item.Order.Status == OrderStatus.Completed))
+                    .Sum(item => (int?)item.Quantity) ?? 0
+            })
+            .ToListAsync();
+
+        return courses
+            .Select(course =>
+            {
+                var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
+                var isAvailableForOrder =
+                    course.IsActive &&
+                    course.Status != CourseStatus.Archived &&
+                    course.Status != CourseStatus.Cancelled &&
+                    availableSeats > 0;
+                var isCurrentOrderCourse = currentOrderCourseIdSet.Contains(course.Id);
+
+                if (!isCurrentOrderCourse &&
+                    (!isAvailableForOrder || blockedCourseIds.Contains(course.Id)))
+                {
+                    return null;
+                }
+
+                return new CoursePickerDto
+                {
+                    Id = course.Id,
+                    Code = course.Code,
+                    SubjectCode = course.SubjectCode,
+                    SubjectTitle = course.SubjectTitle,
+                    SemesterName = course.SemesterName,
+                    MainLecturerFullName = BuildLecturerFullName(
+                        course.MainLecturerTitleName,
+                        course.MainLecturerFirstName,
+                        course.MainLecturerLastName),
+                    Price = course.Price,
+                    AvailableSeats = availableSeats,
+                    IsAvailableForOrder = isAvailableForOrder,
+                    Status = (int)course.Status,
+                    StatusLabel = GetCourseStatusLabel(course.Status)
+                };
+            })
+            .Where(course => course is not null)
+            .Select(course => course!)
+            .ToList();
+    }
+
+    public async Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -65,13 +332,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 "Rabat nie moze byc wiekszy niz suma pozycji zamowienia.");
         }
 
+        var orderNumber = await GenerateOrderNumber();
+        var currency = request.Currency.Trim().ToUpperInvariant();
         var order = new Order
         {
-            OrderNumber = await GenerateOrderNumber(),
+            OrderNumber = orderNumber,
             UserId = buyer.UserId,
             BuyerProfileId = buyer.Id,
             Status = status,
-            Currency = request.Currency.Trim().ToUpperInvariant(),
+            Currency = currency,
             SubtotalAmount = subtotalAmount,
             DiscountAmount = request.DiscountAmount,
             TotalAmount = totalAmount,
@@ -80,15 +349,21 @@ public class OrderRepository : BaseRepository, IOrderRepository
             OrderItems = preparedItems
         };
 
+        AddInitialPaymentIfRequested(order, request);
+
         Context.Orders.Add(order);
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
-        return await GetByIdAsync(order.Id)
+        return await GetOrderFormByIdAsync(order.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac zapisanego zamowienia.");
     }
 
-    public async Task<OrderDto?> UpdateAsync(UpdateOrderRequest request)
+    public async Task<OrderFormDto?> UpdateOrderAsync(UpdateOrderRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -150,12 +425,16 @@ public class OrderRepository : BaseRepository, IOrderRepository
         }
 
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
-        return await GetByIdAsync(order.Id);
+        return await GetOrderFormByIdAsync(order.Id);
     }
 
-    public async Task<OrderDto?> UpdateStatusAsync(UpdateOrderStatusRequest request)
+    public async Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request)
     {
         var status = GetValidatedOrderStatus(request.Status);
 
@@ -183,12 +462,16 @@ public class OrderRepository : BaseRepository, IOrderRepository
         order.PaidAt = request.PaidAt;
 
         await Context.SaveChangesAsync();
+
+        var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
+        await AssignCourseGroupMembersAsync(enrollmentIds);
+        await _orderFulfillmentService.OnOrderPaidAsync(order.Id);
         await transaction.CommitAsync();
 
-        return await GetByIdAsync(order.Id);
+        return await GetOrderFormByIdAsync(order.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteOrderAsync(int id)
     {
         var order = await Context.Orders
             .Include(item => item.OrderItems)
@@ -256,6 +539,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         var courses = await Context.Courses
             .Include(course => course.Subject)
             .Include(course => course.Semester)
+            .Include(course => course.DefaultDeliveryMode)
             .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
                 .ThenInclude(delivery => delivery.Lecturers.Where(item => !item.IsDeleted))
                     .ThenInclude(deliveryLecturer => deliveryLecturer.Lecturer)
@@ -297,13 +581,93 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 CourseTitleSnapshot = course.Subject.Title,
                 SemesterNameSnapshot = course.Semester.Name,
                 LecturerSnapshot = BuildLecturerSnapshot(course),
-                DeliveryModeSnapshot = course.DefaultDeliveryMode,
+                DeliveryModeSnapshot = course.DefaultDeliveryMode?.Name ?? string.Empty,
                 StartDateSnapshot = course.StartDate,
                 EndDateSnapshot = course.EndDate
             });
         }
 
         return items;
+    }
+
+    private async Task<List<int>> EnsureEnrollmentsForOrderItemsAsync(Order order)
+    {
+        if (!IsSeatOccupyingStatus(order.Status))
+        {
+            return new List<int>();
+        }
+
+        var activeItems = order.OrderItems
+            .Where(item => !item.IsDeleted)
+            .ToList();
+
+        if (activeItems.Count == 0)
+        {
+            return new List<int>();
+        }
+
+        var orderItemIds = activeItems.Select(item => item.Id).ToList();
+        var existingEnrollments = await Context.Enrollments
+            .IgnoreQueryFilters()
+            .Where(enrollment =>
+                enrollment.OrderItemId != null &&
+                orderItemIds.Contains(enrollment.OrderItemId.Value))
+            .ToListAsync();
+
+        var existingByOrderItemId = existingEnrollments
+            .Where(enrollment => enrollment.OrderItemId.HasValue)
+            .GroupBy(enrollment => enrollment.OrderItemId!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        var touchedEnrollments = new List<Enrollment>();
+
+        foreach (var item in activeItems)
+        {
+            if (existingByOrderItemId.TryGetValue(item.Id, out var existingEnrollment))
+            {
+                existingEnrollment.UserId = order.UserId;
+                existingEnrollment.CourseId = item.CourseId;
+                existingEnrollment.OrderItemId = item.Id;
+                existingEnrollment.IsDeleted = false;
+
+                if (existingEnrollment.Status is not EnrollmentStatus.Completed)
+                {
+                    existingEnrollment.Status = EnrollmentStatus.Active;
+                    existingEnrollment.ActivatedAt = order.PaidAt ?? DateTime.UtcNow;
+                }
+
+                touchedEnrollments.Add(existingEnrollment);
+                continue;
+            }
+
+            var enrollment = new Enrollment
+            {
+                UserId = order.UserId,
+                CourseId = item.CourseId,
+                OrderItemId = item.Id,
+                Source = EnrollmentSource.Purchased,
+                Status = EnrollmentStatus.Active,
+                ActivatedAt = order.PaidAt ?? DateTime.UtcNow
+            };
+
+            Context.Enrollments.Add(enrollment);
+            touchedEnrollments.Add(enrollment);
+        }
+
+        await Context.SaveChangesAsync();
+
+        return touchedEnrollments
+            .Select(enrollment => enrollment.Id)
+            .Distinct()
+            .ToList();
+    }
+
+    private async Task AssignCourseGroupMembersAsync(IEnumerable<int> enrollmentIds)
+    {
+        foreach (var enrollmentId in enrollmentIds.Where(id => id > 0).Distinct())
+        {
+            await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
+        }
     }
 
     private async Task EnsureBuyerDoesNotOwnCoursesAsync(
@@ -435,43 +799,43 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return $"{prefix}{nextNumber:D4}";
     }
 
-    private static OrderDto MapOrderDto(Order order)
-    {
-        return new OrderDto
-        {
-            Id = order.Id,
-            OrderNumber = order.OrderNumber,
-            UserId = order.UserId,
-            BuyerProfileId = order.BuyerProfileId,
-            BuyerFullName = BuildBuyerFullName(order.BuyerProfile),
-            BuyerEmail = order.User?.Email ?? order.BuyerProfile?.ContactEmail ?? string.Empty,
-            Status = (int)order.Status,
-            StatusLabel = GetOrderStatusLabel(order.Status),
-            Currency = order.Currency,
-            SubtotalAmount = order.SubtotalAmount,
-            DiscountAmount = order.DiscountAmount,
-            TotalAmount = order.TotalAmount,
-            OrderedAt = order.OrderedAt,
-            PaidAt = order.PaidAt,
-            PaymentCount = order.Payments.Count,
-            Items = order.OrderItems
-                .OrderBy(item => item.Id)
-                .Select(item => new OrderItemDto
-                {
-                    Id = item.Id,
-                    CourseId = item.CourseId,
-                    CourseCode = item.CourseCodeSnapshot,
-                    CourseTitle = item.CourseTitleSnapshot,
-                    SemesterName = item.SemesterNameSnapshot,
-                    LecturerFullName = item.LecturerSnapshot,
-                    Quantity = item.Quantity,
-                    UnitPrice = item.UnitPrice,
-                    LineTotal = item.LineTotal,
-                    EnrollmentCount = item.Enrollments.Count(enrollment => !enrollment.IsDeleted)
-                })
-                .ToList()
-        };
-    }
+    // private static OrderDto MapOrderDto(Order order)
+    // {
+    //     return new OrderDto
+    //     {
+    //         Id = order.Id,
+    //         OrderNumber = order.OrderNumber,
+    //         UserId = order.UserId,
+    //         BuyerProfileId = order.BuyerProfileId,
+    //         BuyerFullName = BuildBuyerFullName(order.BuyerProfile),
+    //         BuyerEmail = order.User?.Email ?? order.BuyerProfile?.ContactEmail ?? string.Empty,
+    //         Status = (int)order.Status,
+    //         StatusLabel = GetOrderStatusLabel(order.Status),
+    //         Currency = order.Currency,
+    //         SubtotalAmount = order.SubtotalAmount,
+    //         DiscountAmount = order.DiscountAmount,
+    //         TotalAmount = order.TotalAmount,
+    //         OrderedAt = order.OrderedAt,
+    //         PaidAt = order.PaidAt,
+    //         PaymentCount = order.Payments.Count,
+    //         Items = order.OrderItems
+    //             .OrderBy(item => item.Id)
+    //             .Select(item => new OrderItemDto
+    //             {
+    //                 Id = item.Id,
+    //                 CourseId = item.CourseId,
+    //                 CourseCode = item.CourseCodeSnapshot,
+    //                 CourseTitle = item.CourseTitleSnapshot,
+    //                 SemesterName = item.SemesterNameSnapshot,
+    //                 LecturerFullName = item.LecturerSnapshot,
+    //                 Quantity = item.Quantity,
+    //                 UnitPrice = item.UnitPrice,
+    //                 LineTotal = item.LineTotal,
+    //                 EnrollmentCount = item.Enrollments.Count(enrollment => !enrollment.IsDeleted)
+    //             })
+    //             .ToList()
+    //     };
+    // }
 
     private static void EnsureLockedEnrollmentsRemainAttached(
         Order order,
@@ -522,6 +886,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 .Select(value => value.Trim()));
     }
 
+    private static string BuildBuyerFullName(string? firstName, string? middleName, string? lastName)
+    {
+        return string.Join(
+            " ",
+            new[] { firstName, middleName, lastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+    }
+
     private static string BuildLecturerSnapshot(Course course)
     {
         var lecturers = course.Deliveries
@@ -547,6 +920,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
                     .Select(value => value!.Trim()))));
     }
 
+    private static string BuildLecturerFullName(string? title, string? firstName, string? lastName)
+    {
+        return string.Join(
+            " ",
+            new[] { title, firstName, lastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+    }
+
     private static OrderStatus GetValidatedOrderStatus(int status)
     {
         if (!Enum.IsDefined(typeof(OrderStatus), status))
@@ -555,6 +937,48 @@ public class OrderRepository : BaseRepository, IOrderRepository
         }
 
         return (OrderStatus)status;
+    }
+
+    private static PaymentStatus GetValidatedPaymentStatus(int status)
+    {
+        if (!Enum.IsDefined(typeof(PaymentStatus), status))
+        {
+            throw new InvalidOperationException("Wybrany status platnosci jest nieprawidlowy.");
+        }
+
+        return (PaymentStatus)status;
+    }
+
+    private static void AddInitialPaymentIfRequested(Order order, CreateOrderRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.InitialPaymentProvider))
+        {
+            return;
+        }
+
+        var status = request.InitialPaymentStatus.HasValue
+            ? GetValidatedPaymentStatus(request.InitialPaymentStatus.Value)
+            : IsSeatOccupyingStatus(order.Status)
+                ? PaymentStatus.Succeeded
+                : PaymentStatus.Pending;
+
+        var provider = request.InitialPaymentProvider.Trim();
+        var sessionId = string.IsNullOrWhiteSpace(request.InitialPaymentSessionId)
+            ? $"{provider}-{order.OrderNumber}".ToLowerInvariant()
+            : request.InitialPaymentSessionId.Trim();
+
+        order.Payments.Add(new Payment
+        {
+            Provider = provider,
+            ProviderPaymentId = sessionId,
+            TransactionReference = string.IsNullOrWhiteSpace(request.InitialPaymentTransactionReference)
+                ? order.OrderNumber
+                : request.InitialPaymentTransactionReference.Trim(),
+            Amount = order.TotalAmount,
+            Currency = order.Currency,
+            Status = status,
+            PaidAt = status == PaymentStatus.Succeeded ? order.PaidAt ?? DateTime.UtcNow : null
+        });
     }
 
     private static bool IsSeatOccupyingStatus(OrderStatus status)
@@ -608,6 +1032,35 @@ public class OrderRepository : BaseRepository, IOrderRepository
             OrderStatus.Cancelled => "Anulowane",
             OrderStatus.Refunded => "Zwrocone",
             OrderStatus.Completed => "Zakonczone",
+            _ => "Nieznany"
+        };
+    }
+
+    private static string GetPaymentStatusLabel(PaymentStatus status)
+    {
+        return status switch
+        {
+            PaymentStatus.Pending => "Oczekujaca",
+            PaymentStatus.Succeeded => "Oplacona",
+            PaymentStatus.Failed => "Nieudana",
+            PaymentStatus.Refunded => "Zwrocona",
+            PaymentStatus.Cancelled => "Anulowana",
+            _ => "Nieznany"
+        };
+    }
+
+    private static string GetCourseStatusLabel(CourseStatus status)
+    {
+        return status switch
+        {
+            CourseStatus.Draft => "Szkic",
+            CourseStatus.Published => "Opublikowane",
+            CourseStatus.EnrollmentOpen => "Zapisy otwarte",
+            CourseStatus.EnrollmentClosed => "Zapisy zamkniete",
+            CourseStatus.InProgress => "W trakcie",
+            CourseStatus.Completed => "Zakonczone",
+            CourseStatus.Archived => "Archiwalne",
+            CourseStatus.Cancelled => "Anulowane",
             _ => "Nieznany"
         };
     }

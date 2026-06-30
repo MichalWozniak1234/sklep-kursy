@@ -1,6 +1,7 @@
+import { useMemo } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import Select from "@/components/ui/Select";
+import MultiSelect from "@/components/ui/MultiSelect";
 import type { Category } from "@/features/categories/types/category";
 
 interface SubjectFiltersProps {
@@ -8,8 +9,8 @@ interface SubjectFiltersProps {
   isCreateDisabled?: boolean;
   onSearchTextChange: (value: string) => void;
   onCreate: () => void;
-  selectedCategoryId: string;
-  onSelectedCategoryIdChange: (value: string) => void;
+  selectedCategoryIds: string[];
+  onSelectedCategoryIdsChange: (values: string[]) => void;
   categories: Category[];
   onRefresh: () => void;
 }
@@ -19,11 +20,20 @@ export default function SubjectFilters({
   isCreateDisabled = false,
   onSearchTextChange,
   onCreate,
-  selectedCategoryId,
-  onSelectedCategoryIdChange,
+  selectedCategoryIds,
+  onSelectedCategoryIdsChange,
   categories,
   onRefresh,
 }: SubjectFiltersProps) {
+  const categoryOptions = useMemo(
+    () =>
+      categories.map((category) => ({
+        value: String(category.id),
+        label: category.name,
+      })),
+    [categories]
+  );
+
   return (
     <div className="filters-stack">
       <div className="filters-grid filters-grid-subjects">
@@ -36,19 +46,14 @@ export default function SubjectFilters({
           value={searchText}
         />
 
-        <Select
+        <MultiSelect
           id="subjectCategoryFilter"
           label="Kategoria"
-          onValueChange={onSelectedCategoryIdChange}
-          value={selectedCategoryId}
-        >
-          <option value="">Wszystkie</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </Select>
+          onChange={onSelectedCategoryIdsChange}
+          options={categoryOptions}
+          placeholder="Wszystkie"
+          selectedValues={selectedCategoryIds}
+        />
       </div>
 
       <div className="actions-row filters-actions-row">

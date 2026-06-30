@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Categories;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class CategoriesController : IntranetBaseController
 {
     private readonly Lazy<ICategoryService> _categoryService;
@@ -41,7 +41,7 @@ public class CategoriesController : IntranetBaseController
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
     {
         var category = await _categoryService.Value.CreateCategory(request);
-        return Ok(category);
+        return CreatedAtAction(nameof(GetById), new { id = category.Id }, category);
     }
 
     [Authorize(Roles = RoleNames.Admin)]

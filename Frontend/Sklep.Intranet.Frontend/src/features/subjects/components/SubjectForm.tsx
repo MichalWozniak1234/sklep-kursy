@@ -1,6 +1,6 @@
-﻿import Button from "@/components/ui/Button";
+import Button from "@/components/ui/Button";
+import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import RichTextField from "@/components/ui/RichTextField";
 import Select from "@/components/ui/Select";
 import type { Category } from "@/features/categories/types/category";
@@ -29,8 +29,8 @@ interface SubjectFormProps {
   onTabChange: (tab: SubjectTab) => void;
   onUpdateDeliveryField: (
     index: number,
-    field: "courseDeliveryFormId" | "durationHours",
-    value: string
+    field: "courseDeliveryFormId" | "durationHours" | "requiresComputerRoom",
+    value: string | boolean
   ) => void;
   onUpdateField: (field: EditableSubjectField, value: string) => void;
   selectedSubject: Subject | null;
@@ -154,10 +154,20 @@ export default function SubjectForm({
             />
           </div>
 
+          <Input
+            id="subjectEcts"
+            label="ECTS"
+            min="0"
+            onValueChange={(value) => onUpdateField("ects", value)}
+            step="1"
+            type="number"
+            value={formState.ects}
+          />
+
           <div className="subject-description-note-shell">
             <RichTextField
               disabled={isSaving}
-              emojiOptions={["📘", "🧠", "✅", "✨", "📌", "🛠️", "💡", "🎯"]}
+              emojiOptions={["📚", "🎓", "✅", "💡", "📝", "🔬", "💻", "⭐"]}
               id="subjectDescription"
               label="Opis"
               onValueChange={(value) => onUpdateField("description", value)}
@@ -249,6 +259,15 @@ export default function SubjectForm({
                     />
                   </div>
 
+                  <Checkbox
+                    checked={delivery.requiresComputerRoom}
+                    id={`subjectDeliveryRequiresComputerRoom-${index}`}
+                    label="Wymaga sali komputerowej"
+                    onCheckedChange={(checked) =>
+                      onUpdateDeliveryField(index, "requiresComputerRoom", checked)
+                    }
+                  />
+
                   <Button variant="secondary" onClick={() => onRemoveDelivery(index)}>
                     Usun pozycje
                   </Button>
@@ -277,6 +296,10 @@ export default function SubjectForm({
               <strong>{formState.totalDurationHours || "0"}</strong>
             </div>
             <div className="summary-card">
+              <span>ECTS</span>
+              <strong>{formState.ects || "-"}</strong>
+            </div>
+            <div className="summary-card">
               <span>Liczba kursow</span>
               <strong>{formState.courseCount || "0"}</strong>
             </div>
@@ -303,6 +326,7 @@ export default function SubjectForm({
                     "Forma realizacji"}
                 </span>
                 <strong>{delivery.durationHours || "0"} godz.</strong>
+                {delivery.requiresComputerRoom ? <small>Wymaga sali komputerowej</small> : null}
               </div>
             ))}
           </div>
@@ -340,7 +364,6 @@ export default function SubjectForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

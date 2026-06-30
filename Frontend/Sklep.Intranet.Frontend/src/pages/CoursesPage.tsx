@@ -16,7 +16,7 @@ export default function CoursesPage() {
       filters={
         <CourseFilters
           activeFilter={coursePage.activeFilter}
-          subjects={coursePage.subjects}
+          subjects={coursePage.subjectFilterItems}
           isCreateDisabled={coursePage.isSaving}
           onActiveFilterChange={coursePage.setActiveFilter}
           onCreate={coursePage.handleCreate}
@@ -47,14 +47,20 @@ export default function CoursesPage() {
       details={
         <CourseForm
           activeTab={coursePage.activeTab}
+          deliveryModes={coursePage.deliveryModes}
           subjects={coursePage.subjects}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
+          isUploadingImage={coursePage.isUploadingImage}
+          isDeletingImage={coursePage.isDeletingImage}
+          imageUploadError={coursePage.imageUploadError}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
+          onDeleteImage={() => void coursePage.handleDeleteImage()}
           onSave={() => void coursePage.handleSave()}
+          onUploadImage={(file) => void coursePage.handleUploadImage(file)}
           onTabChange={coursePage.setActiveTab}
           onAddDeliveryLecturer={coursePage.addDeliveryLecturer}
           onRemoveDeliveryLecturer={coursePage.removeDeliveryLecturer}

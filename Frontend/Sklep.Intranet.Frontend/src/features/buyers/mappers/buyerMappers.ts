@@ -1,6 +1,7 @@
 import axios from "axios";
 import type {
   Buyer,
+  BuyerListItem,
   CreateBuyerRequest,
   UpdateBuyerRequest,
 } from "@/features/buyers/types/buyer";
@@ -32,6 +33,22 @@ export function toBuyerFormState(buyer: Buyer): BuyerFormState {
     apartmentNumber: buyer.apartmentNumber,
     postalCode: buyer.postalCode,
     postOffice: buyer.postOffice,
+    orderCount: buyer.orderCount,
+    totalSpent: buyer.totalSpent,
+    status: buyer.status,
+  };
+}
+
+export function toBuyerListItem(buyer: Buyer): BuyerListItem {
+  return {
+    id: buyer.id,
+    userId: buyer.userId,
+    userName: buyer.userName,
+    email: buyer.email,
+    isEmailConfirmed: buyer.isEmailConfirmed,
+    isActive: buyer.isActive,
+    fullName: buyer.fullName,
+    city: buyer.city,
     orderCount: buyer.orderCount,
     totalSpent: buyer.totalSpent,
     status: buyer.status,

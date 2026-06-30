@@ -1,10 +1,22 @@
 using System.Globalization;
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
+using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Interfaces.Services;
+using Sklep.Models.Options;
+using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW
 {
@@ -13,7 +25,9 @@ namespace Sklep.PortalWWW
         public static void Main(string[] args)
         {
             var app = BuildApplication(args);
-            //InitializeSeedData(app);
+            ValidateProductionConfiguration(app);
+            ApplyAutomaticMigrations(app);
+            InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
             app.Run();
@@ -23,7 +37,6 @@ namespace Sklep.PortalWWW
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
             builder.Services.AddControllers();
             builder.Services.Configure<RequestLocalizationOptions>(options =>
             {
@@ -33,8 +46,33 @@ namespace Sklep.PortalWWW
                 options.SupportedCultures = supportedCultures;
                 options.SupportedUICultures = supportedCultures;
             });
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "Sklep.PortalWWW",
+                    Version = "v1"
+                });
+
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Wklej sam token JWT bez prefiksu Bearer."
+                });
+
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecuritySchemeReference("Bearer", document, null),
+                        []
+                    }
+                });
+            });
 
             builder.Services.AddDbContext<SklepDbContext>(options =>
                 options.UseSqlServer(
@@ -42,26 +80,160 @@ namespace Sklep.PortalWWW
                         ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                     sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
 
+            builder.Services.AddIdentityCore<User>(options =>
+                {
+                    options.User.RequireUniqueEmail = true;
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+                })
+                .AddRoles<Role>()
+                .AddEntityFrameworkStores<SklepDbContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders();
+
+            var jwtSection = builder.Configuration.GetSection("Jwt");
+            var jwtKey = GetRequiredConfigurationValue(jwtSection, "Key", "Jwt:Key");
+            var jwtIssuer = GetRequiredConfigurationValue(jwtSection, "Issuer", "Jwt:Issuer");
+            var jwtAudience = GetRequiredConfigurationValue(jwtSection, "Audience", "Jwt:Audience");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtIssuer,
+                        ValidAudience = jwtAudience,
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                        ClockSkew = TimeSpan.FromMinutes(1)
+                    };
+                });
+
+            builder.Services.AddAuthorization(options =>
+            {
+                options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .Build();
+            });
+
+            builder.Services.Configure<PortalCorsOptions>(builder.Configuration.GetSection(PortalCorsOptions.SectionName));
+            builder.Services.Configure<PortalSecurityOptions>(
+                builder.Configuration.GetSection(PortalSecurityOptions.SectionName));
+            builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.AddPolicy("auth", httpContext =>
+                {
+                    var securityOptions = httpContext.RequestServices
+                        .GetRequiredService<IOptions<PortalSecurityOptions>>()
+                        .Value;
+
+                    var partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey,
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = securityOptions.AuthPermitLimitPerWindow,
+                            Window = TimeSpan.FromMinutes(securityOptions.AuthWindowMinutes),
+                            QueueLimit = 0
+                        });
+                });
+            });
+
+            var corsOptions = builder.Configuration
+                .GetSection(PortalCorsOptions.SectionName)
+                .Get<PortalCorsOptions>() ?? new PortalCorsOptions();
+            var allowedOrigins = corsOptions.AllowedOrigins
+                .Where(origin => !string.IsNullOrWhiteSpace(origin))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+            {
+                allowedOrigins = ["http://localhost:5174"];
+            }
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("PortalFrontend", policy =>
+                {
+                    if (allowedOrigins.Length == 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Skonfiguruj sekcję Cors:AllowedOrigins przed uruchomieniem produkcyjnym.");
+                    }
+
+                    policy
+                        .WithOrigins(allowedOrigins)
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });
+
+            builder.Services.AddDataProtection();
+            DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+
             return builder.Build();
         }
 
+        private static void ApplyAutomaticMigrations(WebApplication app)
+        {
+            if (string.Equals(
+                    Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"),
+                    "false",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
 
-        //private static void InitializeSeedData(WebApplication app)
-        //{
-        //    using var scope = app.Services.CreateScope();
-        //    var services = scope.ServiceProvider;
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
 
-        //    try
-        //    {
-        //        var context = services.GetRequiredService<SklepDbContext>();
-        //        SeedData.Initialize(context);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        var logger = services.GetRequiredService<ILogger<Program>>();
-        //        logger.LogError(ex, "Error during database seeding.");
-        //    }
-        //}
+            try
+            {
+                var context = services.GetRequiredService<SklepDbContext>();
+                context.Database.Migrate();
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas migracji bazy danych.");
+            }
+        }
+
+        private static async Task InitializeIdentityData(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+
+            try
+            {
+                var userManager = services.GetRequiredService<UserManager<User>>();
+                var roleManager = services.GetRequiredService<RoleManager<Role>>();
+                await IdentitySeedData.InitializeAsync(userManager, roleManager);
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas inicjalizacji rol i uzytkownikow Identity.");
+            }
+        }
 
         private static void ConfigureEnvironment(WebApplication app)
         {
@@ -73,6 +245,12 @@ namespace Sklep.PortalWWW
             else
             {
                 app.MapOpenApi();
+                app.UseSwagger();
+
+                app.UseSwaggerUI(options =>
+                {
+                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Sklep.PortalWWW v1");
+                });
             }
         }
 
@@ -82,14 +260,78 @@ namespace Sklep.PortalWWW
 
             var runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
-            if (!runningInContainer)
+            if (!runningInContainer && !app.Environment.IsDevelopment())
             {
                 app.UseHttpsRedirection();
             }
 
-            app.UseAuthorization();
+            UseCourseImageStaticFiles(app);
 
+            app.UseCors("PortalFrontend");
+            app.UseMiddleware<SecurityHeadersMiddleware>();
+            app.UseRateLimiter();
+            app.UseAuthentication();
+            app.UseMiddleware<PortalZoneMiddleware>();
+            app.UseAuthorization();
             app.MapControllers();
+        }
+
+        private static void ValidateProductionConfiguration(WebApplication app)
+        {
+            if (app.Environment.IsDevelopment())
+            {
+                return;
+            }
+
+            var jwtKey = app.Configuration["Jwt:Key"];
+            if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga silnego klucza Jwt:Key (min. 32 znaki).");
+            }
+
+            var corsOrigins = app.Configuration
+                .GetSection($"{PortalCorsOptions.SectionName}:AllowedOrigins")
+                .Get<string[]>() ?? [];
+            if (corsOrigins.All(string.IsNullOrWhiteSpace))
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga skonfigurowania Cors:AllowedOrigins.");
+            }
+
+            var webhookSecret = app.Configuration[$"{PortalSecurityOptions.SectionName}:PaymentWebhookSecret"];
+            if (string.IsNullOrWhiteSpace(webhookSecret))
+            {
+                throw new InvalidOperationException(
+                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret.");
+            }
+        }
+
+        private static void UseCourseImageStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
+        }
+
+        private static string GetRequiredConfigurationValue(
+            IConfiguration configuration,
+            string key,
+            string displayName)
+        {
+            var value = configuration[key];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException($"Brak konfiguracji {displayName}.");
+            }
+
+            return value;
         }
     }
 }

@@ -6,6 +6,7 @@ namespace Sklep.Interfaces.Services
     public interface ICategoryService
     {
         Task<IList<CategoryDto>> GetAllCategories();
+        Task<IList<CategoryDto>> GetPublicCategories();
 
         Task<CategoryDto?> GetCategory(int id);
 

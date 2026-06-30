@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
+import { useMemo, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
@@ -12,16 +11,19 @@ import type {
   CourseTab,
   EditableCourseField,
 } from "@/features/courses/types/courseForm";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
+import { resolveMediaUrl } from "@/utils/mediaUrl";
 
 interface CourseFormProps {
   activeTab: CourseTab;
+  deliveryModes: DeliveryMode[];
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
-  lecturers: Lecturer[];
+  lecturers: LecturerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -34,9 +36,14 @@ interface CourseFormProps {
     value: string
   ) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
+  onUploadImage: (file: File) => void;
+  onDeleteImage: () => void;
+  isUploadingImage: boolean;
+  isDeletingImage: boolean;
+  imageUploadError: string | null;
   selectedCourse: Course | null;
   semesters: Semester[];
-  subjects: Subject[];
+  subjects: SubjectCourseSetupItem[];
   validationErrors: Record<string, string>;
 }
 
@@ -48,6 +55,7 @@ const tabs: { key: CourseTab; label: string }[] = [
 
 export default function CourseForm({
   activeTab,
+  deliveryModes,
   formState,
   isCreating,
   isSaving,
@@ -60,6 +68,11 @@ export default function CourseForm({
   onRemoveDeliveryLecturer,
   onUpdateDeliveryLecturerField,
   onUpdateField,
+  onUploadImage,
+  onDeleteImage,
+  isUploadingImage,
+  isDeletingImage,
+  imageUploadError,
   selectedCourse,
   semesters,
   subjects,
@@ -71,6 +84,8 @@ export default function CourseForm({
     lecturerIndex: number;
   } | null>(null);
   const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const imagePreviewUrl = resolveMediaUrl(formState.imageUrl);
   const selectedSubjectLabel = useMemo(() => {
     if (formState.subjectId) {
       const match = subjects.find((subject) => String(subject.id) === formState.subjectId);
@@ -241,8 +256,10 @@ export default function CourseForm({
           <div className="form-grid-2">
             <Input
               id="courseSuggestedPrice"
+              info='Cena wyliczona automatycznie przez algorytm na podstawie przedmiotu i form realizacji. Finalna cena kursu to wartość w polu "Cena".'
               label="Cena sugerowana"
               readOnly
+              suffix="PLN"
               value={formState.suggestedPrice || "0"}
             />
             <Input
@@ -252,6 +269,7 @@ export default function CourseForm({
               min="0"
               onValueChange={(value) => onUpdateField("price", value)}
               step="0.01"
+              suffix="PLN"
               type="number"
               value={formState.price}
             />
@@ -264,12 +282,20 @@ export default function CourseForm({
               type="number"
               value={formState.capacity}
             />
-            <Input
-              id="courseDefaultDeliveryMode"
-              label="Domyslny tryb realizacji"
-              onValueChange={(value) => onUpdateField("defaultDeliveryMode", value)}
-              value={formState.defaultDeliveryMode}
-            />
+            <Select
+              error={validationErrors.defaultDeliveryModeId}
+              id="courseDefaultDeliveryModeId"
+              label="Domyślny tryb realizacji"
+              onValueChange={(value) => onUpdateField("defaultDeliveryModeId", value)}
+              value={formState.defaultDeliveryModeId}
+            >
+              <option value="">Wybierz tryb</option>
+              {deliveryModes.map((mode) => (
+                <option key={mode.id} value={mode.id}>
+                  {mode.name}
+                </option>
+              ))}
+            </Select>
           </div>
 
           <div className="form-grid-2">
@@ -321,6 +347,59 @@ export default function CourseForm({
             label="Promowany"
             onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
           />
+
+          <div className="field">
+            <label htmlFor="courseImageUpload">Zdjecie kursu (opcjonalnie)</label>
+            {imagePreviewUrl ? (
+              <img
+                alt="Podglad zdjecia kursu"
+                className="course-image-preview"
+                src={imagePreviewUrl}
+                style={{ maxWidth: 240, maxHeight: 160, objectFit: "cover", borderRadius: 8 }}
+              />
+            ) : null}
+            {formState.id ? (
+              <>
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  id="courseImageUpload"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      onUploadImage(file);
+                    }
+                    event.target.value = "";
+                  }}
+                  ref={imageInputRef}
+                  type="file"
+                />
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <Button
+                    disabled={isSaving || isUploadingImage || isDeletingImage}
+                    onClick={() => imageInputRef.current?.click()}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
+                  </Button>
+                  {imagePreviewUrl ? (
+                    <Button
+                      disabled={isSaving || isUploadingImage || isDeletingImage}
+                      onClick={onDeleteImage}
+                      type="button"
+                      variant="danger"
+                    >
+                      {isDeletingImage ? "Usuwanie..." : "Usun zdjecie"}
+                    </Button>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <p className="home-section-subtitle">Zapisz kurs, aby dodac zdjecie.</p>
+            )}
+            {imageUploadError ? <span className="field-error">{imageUploadError}</span> : null}
+          </div>
         </section>
       ) : null}
 
@@ -382,6 +461,7 @@ export default function CourseForm({
                     <Input
                       id={`courseDeliveryDuration-${index}`}
                       label="Liczba godzin"
+                      numeric
                       readOnly
                       value={delivery.durationHours || "0"}
                     />
@@ -557,7 +637,6 @@ export default function CourseForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

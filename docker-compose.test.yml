@@ -7,7 +7,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: "Developer"
-      MSSQL_SA_PASSWORD: "${MSSQL_TEST_SA_PASSWORD:-LocalTest123!}"
+      MSSQL_SA_PASSWORD: "${MSSQL_TEST_SA_PASSWORD:?Ustaw MSSQL_TEST_SA_PASSWORD w pliku .env}"
     ports:
       - "1434:1433"
     volumes:

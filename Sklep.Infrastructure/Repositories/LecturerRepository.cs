@@ -11,15 +11,17 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
 {
     public LecturerRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<LecturerDto>> GetAllAsync()
+    public async Task<IList<LecturerListItemDto>> GetLecturerListAsync()
     {
         return await Context.Lecturers
             .AsNoTracking()
-            .OrderBy(lecturer => lecturer.LastName)
-            .ThenBy(lecturer => lecturer.FirstName)
-            .Select(lecturer => new LecturerDto
+            .Select(lecturer => new LecturerListItemDto
             {
                 Id = lecturer.Id,
+                WorkerId = lecturer.WorkerId,
+                WorkerFullName = lecturer.Worker != null
+                    ? BuildFullName(lecturer.Worker.FirstName, lecturer.Worker.LastName)
+                    : string.Empty,
                 LecturerTitleId = lecturer.LecturerTitleId,
                 LecturerTitleName = lecturer.LecturerTitle != null
                     ? lecturer.LecturerTitle.Name
@@ -28,7 +30,6 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
                 LastName = lecturer.LastName,
                 Email = lecturer.Email,
                 PhoneNumber = lecturer.PhoneNumber,
-                Biography = lecturer.Biography,
                 FullName = BuildLecturerFullName(
                     lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
                     lecturer.FirstName,
@@ -37,14 +38,38 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .ToListAsync();
     }
 
-    public async Task<LecturerDto?> GetByIdAsync(int id)
+    public async Task<IList<LecturerPickerDto>> GetLecturerPickerItemsAsync()
+    {
+        return await Context.Lecturers
+            .AsNoTracking()
+            .OrderBy(lecturer => lecturer.LastName)
+            .ThenBy(lecturer => lecturer.FirstName)
+            .Select(lecturer => new LecturerPickerDto
+            {
+                Id = lecturer.Id,
+                LecturerTitleName = lecturer.LecturerTitle != null
+                    ? lecturer.LecturerTitle.Name
+                    : string.Empty,
+                FullName = BuildLecturerFullName(
+                    lecturer.LecturerTitle != null ? lecturer.LecturerTitle.Name : string.Empty,
+                    lecturer.FirstName,
+                    lecturer.LastName)
+            })
+            .ToListAsync();
+    }
+
+    public async Task<LecturerFormDto?> GetLecturerFormByIdAsync(int id)
     {
         return await Context.Lecturers
             .AsNoTracking()
             .Where(lecturer => lecturer.Id == id)
-            .Select(lecturer => new LecturerDto
+            .Select(lecturer => new LecturerFormDto
             {
                 Id = lecturer.Id,
+                WorkerId = lecturer.WorkerId,
+                WorkerFullName = lecturer.Worker != null
+                    ? BuildFullName(lecturer.Worker.FirstName, lecturer.Worker.LastName)
+                    : string.Empty,
                 LecturerTitleId = lecturer.LecturerTitleId,
                 LecturerTitleName = lecturer.LecturerTitle != null
                     ? lecturer.LecturerTitle.Name
@@ -62,12 +87,14 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task<LecturerDto> CreateAsync(CreateLecturerRequest request)
+    public async Task<LecturerFormDto> CreateLecturerAsync(CreateLecturerRequest request)
     {
         await EnsureLecturerTitleExists(request.LecturerTitleId);
+        await EnsureWorkerLinkValid(request.WorkerId, null);
 
         var lecturer = new Data.Data.Sklep.Lecturer
         {
+            WorkerId = request.WorkerId,
             LecturerTitleId = request.LecturerTitleId,
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),
@@ -76,14 +103,16 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             Biography = request.Biography.Trim()
         };
 
+        await ApplyWorkerSync(lecturer, request.WorkerId);
+
         Context.Lecturers.Add(lecturer);
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(lecturer.Id)
+        return await GetLecturerFormByIdAsync(lecturer.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego prowadzacego.");
     }
 
-    public async Task<LecturerDto?> UpdateAsync(UpdateLecturerRequest request)
+    public async Task<LecturerFormDto?> UpdateLecturerAsync(UpdateLecturerRequest request)
     {
         var lecturerFromDb = await Context.Lecturers
             .FirstOrDefaultAsync(lecturer => lecturer.Id == request.Id);
@@ -94,7 +123,9 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         }
 
         await EnsureLecturerTitleExists(request.LecturerTitleId);
+        await EnsureWorkerLinkValid(request.WorkerId, request.Id);
 
+        lecturerFromDb.WorkerId = request.WorkerId;
         lecturerFromDb.LecturerTitleId = request.LecturerTitleId;
         lecturerFromDb.FirstName = request.FirstName.Trim();
         lecturerFromDb.LastName = request.LastName.Trim();
@@ -102,12 +133,14 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         lecturerFromDb.PhoneNumber = request.PhoneNumber.Trim();
         lecturerFromDb.Biography = request.Biography.Trim();
 
+        await ApplyWorkerSync(lecturerFromDb, request.WorkerId);
+
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(lecturerFromDb.Id);
+        return await GetLecturerFormByIdAsync(lecturerFromDb.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteLecturerAsync(int id)
     {
         var lecturer = await Context.Lecturers
             .FirstOrDefaultAsync(item => item.Id == id);
@@ -173,6 +206,56 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
         }
     }
 
+    private async Task EnsureWorkerLinkValid(int? workerId, int? lecturerId)
+    {
+        if (!workerId.HasValue)
+        {
+            return;
+        }
+
+        var worker = await Context.Workers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == workerId.Value && !item.IsDeleted);
+
+        if (worker is null)
+        {
+            throw new InvalidOperationException("Wybrany pracownik nie istnieje.");
+        }
+
+        var isLinkedToOtherLecturer = await Context.Lecturers
+            .AnyAsync(lecturer =>
+                lecturer.WorkerId == workerId.Value &&
+                lecturer.Id != lecturerId &&
+                !lecturer.IsDeleted);
+
+        if (isLinkedToOtherLecturer)
+        {
+            throw new InvalidOperationException("Ten pracownik jest juz powiazany z innym prowadzącym.");
+        }
+    }
+
+    private async Task ApplyWorkerSync(Data.Data.Sklep.Lecturer lecturer, int? workerId)
+    {
+        if (!workerId.HasValue)
+        {
+            return;
+        }
+
+        var worker = await Context.Workers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == workerId.Value && !item.IsDeleted);
+
+        if (worker is null)
+        {
+            return;
+        }
+
+        lecturer.FirstName = worker.FirstName;
+        lecturer.LastName = worker.LastName;
+        lecturer.Email = worker.ContactEmail;
+        lecturer.PhoneNumber = worker.ContactPhone;
+    }
+
     private static string BuildLecturerFullName(string? titleName, string? firstName, string? lastName)
     {
         return string.Join(
@@ -180,5 +263,14 @@ public class LecturerRepository : BaseRepository, ILecturerRepository
             new[] { titleName, firstName, lastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim()));
+    }
+
+    private static string BuildFullName(string firstName, string lastName)
+    {
+        return string.Join(
+            " ",
+            new[] { firstName, lastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim()));
     }
 }

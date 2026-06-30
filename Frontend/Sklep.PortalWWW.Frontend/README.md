@@ -1,73 +1,63 @@
-# React + TypeScript + Vite
+# Sklep.PortalWWW.Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend portalu WWW (React + TypeScript + Vite).
 
-Currently, two official plugins are available:
+## Paleta kolorów
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Portal opiera się na **kilku powtarzalnych kolorach marki**. W kodzie są zdefiniowane jako zmienne CSS w `src/styles/variables.css` — nowe elementy UI powinny z nich korzystać, zamiast dodawać kolejne odcienie.
 
-## React Compiler
+### Kolory marki (3 główne)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Rola | Zmienna CSS | HEX | Gdzie używamy |
+|------|-------------|-----|----------------|
+| **Niebieski główny** (granat) | `--color-primary` | `#263F67` | Nagłówki, tekst, przyciski, badge „ciemne”, sidebar |
+| **Błękit akcentowy** (Clouda) | `--color-detail-blue` | `#00aeef` | Punktacja końcowa, liczba godzin, **obecny** na liście obecności |
+| **Różowy akcentowy** | `--color-accent` | `#e91e8c` | Wyróżnienia, CTA, badge „nieobecności”, **nieobecny** na liście obecności |
 
-## Expanding the ESLint configuration
+Warianty tych kolorów (ciemniejszy / jaśniejszy / przezroczysty):
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Zmienna | HEX / wartość | Zastosowanie |
+|---------|----------------|--------------|
+| `--color-primary-mid` | `#2d558d` | Ikony, drugorzędne elementy w granacie |
+| `--color-primary-dark` | `#263F67` | Ciemniejsze tło, mocniejszy kontrast |
+| `--color-detail-blue-dark` | `#0090cc` | Tekst na jasnym błękicie (np. aktywny przycisk obecności) |
+| `--color-detail-blue-soft` | `rgba(0, 174, 239, 0.12)` | Delikatne tło pod błękitnym obramowaniem |
+| `--color-detail-blue-border` | `rgba(0, 174, 239, 0.45)` | Obramowanie pól meta (np. „90 godz”) |
+| `--color-accent-dark` | `#c4166f` | Hover / gradient na różowym |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Neutralne (tło i struktura)
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+| Zmienna | HEX | Zastosowanie |
+|---------|-----|--------------|
+| `--color-background` | `#f0f4f9` | Tło strony |
+| `--color-surface` | `#ffffff` | Karty, panele |
+| `--color-border` | `#d4e2f0` | Obramowania, linie |
+| `--color-text-muted` | `#7a8fa8` | Tekst pomocniczy, status „nieoznaczono” |
+| `--color-row-hover` | `#e6f0fb` | Hover wierszy list |
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Mapowanie w UI (skrót)
+
+```
+Granat (#263F67)  → struktura, nawigacja, badge ciemne
+Błękit (#00aeef)  → informacje pozytywne / punktacja / obecny
+Róż (#e91e8c)     → akcenty / nieobecny / nieobecności
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Klasy pomocnicze w `src/styles/main.css`:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- `.my-course-badge-cyan` → `--color-detail-blue`
+- `.my-course-badge-dark` → `--color-primary`
+- `.my-course-badge-pink` → `--color-accent`
+- `.student-attendance-badge-present` → `--color-detail-blue`
+- `.student-attendance-badge-absent` → `--color-accent`
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Uruchomienie
+
+```bash
+npm install
+npm run dev
+```
+
+```bash
+npm run build
 ```

@@ -15,4 +15,7 @@ public class CourseDelivery : Rekord
     public int SortOrder { get; set; }
     public ICollection<CourseDeliveryLecturer> Lecturers { get; set; } = new List<CourseDeliveryLecturer>();
     public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
+    public ICollection<CourseGradeComponent> GradeComponents { get; set; } = new List<CourseGradeComponent>();
+    public ICollection<CourseTask> Tasks { get; set; } = new List<CourseTask>();
+    public ICollection<CourseTest> Tests { get; set; } = new List<CourseTest>();
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAdminFeedback } from "./AdminFeedbackContext";
 
 const DISMISS_DELAY_MS = 8000;
@@ -9,6 +10,10 @@ export default function FormStatusMessage() {
   const currentType = errorMessage ? "error" : "success";
   const messageKey = `${currentType}:${currentMessage}`;
   const [dismissedMessageKey, setDismissedMessageKey] = useState("");
+
+  useEffect(() => {
+    setDismissedMessageKey("");
+  }, [messageKey]);
 
   useEffect(() => {
     if (!currentMessage) {
@@ -26,16 +31,35 @@ export default function FormStatusMessage() {
     return () => window.clearTimeout(timeoutId);
   }, [currentMessage, messageKey]);
 
+  const handleDismiss = () => {
+    setDismissedMessageKey(messageKey);
+  };
+
   if (!currentMessage || dismissedMessageKey === messageKey) {
     return null;
   }
 
-  return (
-    <div
-      className={`form-status-message form-status-message-${currentType}`}
-      role={currentType === "error" ? "alert" : "status"}
-    >
-      {currentMessage}
-    </div>
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
+    <div className="form-status-toast-container" aria-live="polite">
+      <div
+        className={`form-status-message form-status-message-${currentType}`}
+        role={currentType === "error" ? "alert" : "status"}
+      >
+        <button
+          aria-label="Zamknij komunikat"
+          className="form-status-message-close"
+          onClick={handleDismiss}
+          type="button"
+        >
+          ×
+        </button>
+        <span className="form-status-message-text">{currentMessage}</span>
+      </div>
+    </div>,
+    document.body,
   );
 }

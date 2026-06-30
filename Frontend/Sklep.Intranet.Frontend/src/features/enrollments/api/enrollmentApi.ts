@@ -1,13 +1,17 @@
-import type { Enrollment, UpdateEnrollmentStatusRequest } from "@/features/enrollments/types/enrollment";
+import type {
+  Enrollment,
+  EnrollmentListItem,
+  UpdateEnrollmentStatusRequest,
+} from "@/features/enrollments/types/enrollment";
 import { apiClient } from "@/api/axios";
 
 export const enrollmentApi = {
-  async getAllEnrollments(): Promise<Enrollment[]> {
-    const response = await apiClient.get<Enrollment[]>("/enrollments");
+  async getEnrollmentList(): Promise<EnrollmentListItem[]> {
+    const response = await apiClient.get<EnrollmentListItem[]>("/enrollments");
     return response.data;
   },
 
-  async getEnrollmentById(enrollmentId: number): Promise<Enrollment> {
+  async getEnrollmentFormById(enrollmentId: number): Promise<Enrollment> {
     const response = await apiClient.get<Enrollment>(`/enrollments/${enrollmentId}`);
     return response.data;
   },

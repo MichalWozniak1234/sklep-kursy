@@ -5,7 +5,15 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface IEnrollmentRepository
 {
-    Task<IList<EnrollmentDto>> GetAllAsync();
-    Task<EnrollmentDto?> GetByIdAsync(int id);
+    Task<IList<EnrollmentListItemDto>> GetEnrollmentListAsync();
+    Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(
+        string studentUserId,
+        HashSet<int>? studyPlanCourseIds = null,
+        int? academicSemesterId = null,
+        bool shopOnly = false);
+    Task<IList<MyAcademicSemesterListItemDto>> GetShopAcademicSemestersForStudentUserAsync(string studentUserId);
+    Task<IList<MyAcademicSemesterListItemDto>> GetMyAcademicSemestersForStudentUserAsync(string studentUserId);
+    Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(string studentUserId, int courseId);
+    Task<EnrollmentFormDto?> GetEnrollmentFormByIdAsync(int id);
     Task UpdateStatusAsync(UpdateEnrollmentStatusRequest request);
 }

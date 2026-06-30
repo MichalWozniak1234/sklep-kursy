@@ -5,7 +5,7 @@ using Sklep.Interfaces.Services;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class OrderItemsController : IntranetBaseController
 {
     private readonly IOrderItemService _orderItemService;

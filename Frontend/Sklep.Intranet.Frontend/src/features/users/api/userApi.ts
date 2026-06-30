@@ -4,18 +4,19 @@ import type {
   UpdateUserRequest,
   UpdateUserRolesRequest,
   User,
+  UserListItem,
 } from "@/features/users/types/user";
 import { apiClient } from "@/api/axios";
 
 export const userApi = {
-  async getAllUsers(includeDeleted = false): Promise<User[]> {
-    const response = await apiClient.get<User[]>("/users", {
+  async getUserList(includeDeleted = false): Promise<UserListItem[]> {
+    const response = await apiClient.get<UserListItem[]>("/users", {
       params: { includeDeleted },
     });
     return response.data;
   },
 
-  async getUserById(userId: string): Promise<User> {
+  async getUserFormById(userId: string): Promise<User> {
     const response = await apiClient.get<User>(`/users/${userId}`);
     return response.data;
   },

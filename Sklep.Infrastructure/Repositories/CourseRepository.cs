@@ -13,24 +13,299 @@ public class CourseRepository : BaseRepository, ICourseRepository
 {
     public CourseRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<CourseDto>> GetAllAsync()
+    public async Task<IList<CourseListItemDto>> GetCourseListAsync()
     {
-        var courses = await GetBaseQuery()
+        var courses = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted)
             .OrderByDescending(course => course.Id)
+            .Select(course => new
+            {
+                course.Id,
+                course.SubjectId,
+                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                course.SemesterId,
+                course.Code,
+                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                MainLecturerTitleName = course.MainLecturer == null
+                    ? null
+                    : course.MainLecturer.LecturerTitle == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle.Name,
+                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
+                course.IsPromoted,
+                course.Price,
+                course.IsActive,
+                course.Status
+            })
             .ToListAsync();
 
-        return courses.Select(MapCourseDto).ToList();
+        return courses
+            .Select(course => new CourseListItemDto
+                {
+                    Id = course.Id,
+                    SubjectId = course.SubjectId,
+                    SubjectCode = course.SubjectCode,
+                    SubjectTitle = course.SubjectTitle,
+                    SemesterId = course.SemesterId,
+                    Code = course.Code,
+                    SemesterName = course.SemesterName,
+                    MainLecturerFullName = BuildLecturerFullName(
+                        course.MainLecturerTitleName,
+                        course.MainLecturerFirstName,
+                        course.MainLecturerLastName),
+                    IsPromoted = course.IsPromoted,
+                    Price = course.Price,
+                    IsActive = course.IsActive,
+                    Status = (int)course.Status,
+                    StatusLabel = GetCourseStatusLabel(course.Status)
+                })
+            .ToList();
     }
 
-    public async Task<CourseDto?> GetByIdAsync(int id)
+    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsAsync()
     {
-        var course = await GetBaseQuery()
-            .FirstOrDefaultAsync(item => item.Id == id);
+        var courses = await Context.Courses
+            .AsNoTracking()
+            .Where(course => !course.IsDeleted)
+            .OrderByDescending(course => course.Id)
+            .Select(course => new
+            {
+                course.Id,
+                course.Code,
+                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                MainLecturerTitleName = course.MainLecturer == null
+                    ? null
+                    : course.MainLecturer.LecturerTitle == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle.Name,
+                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
+                course.Price,
+                course.Capacity,
+                course.IsActive,
+                course.Status,
+                OccupiedSeats = course.OrderItems
+                    .Where(item =>
+                        !item.IsDeleted &&
+                        item.Order != null &&
+                        !item.Order.IsDeleted &&
+                        (item.Order.Status == OrderStatus.Paid ||
+                         item.Order.Status == OrderStatus.Completed))
+                    .Sum(item => (int?)item.Quantity) ?? 0
+            })
+            .ToListAsync();
 
-        return course is null ? null : MapCourseDto(course);
+        return courses
+            .Select(course =>
+            {
+                var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
+                var isAvailableForOrder =
+                    course.IsActive &&
+                    course.Status != CourseStatus.Archived &&
+                    course.Status != CourseStatus.Cancelled &&
+                    availableSeats > 0;
+
+                return new CoursePickerDto
+                {
+                    Id = course.Id,
+                    Code = course.Code,
+                    SubjectCode = course.SubjectCode,
+                    SubjectTitle = course.SubjectTitle,
+                    SemesterName = course.SemesterName,
+                    MainLecturerFullName = BuildLecturerFullName(
+                        course.MainLecturerTitleName,
+                        course.MainLecturerFirstName,
+                        course.MainLecturerLastName),
+                    Price = course.Price,
+                    AvailableSeats = availableSeats,
+                    IsAvailableForOrder = isAvailableForOrder,
+                    Status = (int)course.Status,
+                    StatusLabel = GetCourseStatusLabel(course.Status)
+                };
+            })
+            .ToList();
     }
 
-    public async Task<CourseDto> CreateAsync(CreateCourseRequest request)
+    public async Task<CourseFormDto?> GetCourseFormByIdAsync(int id)
+    {
+        var course = await Context.Courses
+            .AsNoTracking()
+            .Where(course => course.Id == id && !course.IsDeleted)
+            .Select(course => new
+            {
+                course.Id,
+                course.SubjectId,
+                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                course.SemesterId,
+                course.Code,
+                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                course.MainLecturerId,
+                MainLecturerTitleName = course.MainLecturer == null
+                    ? null
+                    : course.MainLecturer.LecturerTitle == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle.Name,
+                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
+                course.IsPromoted,
+                course.Price,
+                course.Capacity,
+                course.EnrollmentStartAt,
+                course.EnrollmentEndAt,
+                course.DefaultDeliveryModeId,
+                DefaultDeliveryModeName = course.DefaultDeliveryMode == null
+                    ? string.Empty
+                    : course.DefaultDeliveryMode.Name,
+                course.DefaultLocation,
+                course.ImageUrl,
+                course.StartDate,
+                course.EndDate,
+                course.IsActive,
+                course.Status,
+                course.IsCertified,
+                course.IsTranscriptAvailable,
+                course.IsSubsidized,
+                course.TotalDurationMinutes,
+                MeetingCount = course.Meetings.Count(item => !item.IsDeleted),
+                OrderItemCount = course.OrderItems.Count(item => !item.IsDeleted),
+                EnrollmentCount = course.Enrollments.Count(item => !item.IsDeleted),
+                OccupiedSeats = course.OrderItems
+                    .Where(item =>
+                        !item.IsDeleted &&
+                        item.Order != null &&
+                        !item.Order.IsDeleted &&
+                        (item.Order.Status == OrderStatus.Paid ||
+                         item.Order.Status == OrderStatus.Completed))
+                    .Sum(item => (int?)item.Quantity) ?? 0
+            })
+            .FirstOrDefaultAsync();
+
+        if (course is null)
+        {
+            return null;
+        }
+
+        var deliveries = await Context.CourseDeliveries
+            .AsNoTracking()
+            .Where(delivery => delivery.CourseId == course.Id && !delivery.IsDeleted)
+            .OrderBy(delivery => delivery.SortOrder)
+            .Select(delivery => new CourseDeliveryDto
+            {
+                Id = delivery.Id,
+                SubjectDeliveryId = delivery.SubjectDeliveryId,
+                CourseDeliveryFormId = delivery.CourseDeliveryFormId,
+                CourseDeliveryFormName = delivery.CourseDeliveryForm == null
+                    ? string.Empty
+                    : delivery.CourseDeliveryForm.Name,
+                Lecturers = new List<CourseDeliveryLecturerDto>(),
+                DurationMinutes = delivery.DurationMinutes,
+                SortOrder = delivery.SortOrder
+            })
+            .ToListAsync();
+
+        var deliveryIds = deliveries.Select(delivery => delivery.Id).ToList();
+
+        if (deliveryIds.Count > 0)
+        {
+            var deliveryLecturers = await Context.CourseDeliveryLecturers
+                .AsNoTracking()
+                .Where(lecturer => deliveryIds.Contains(lecturer.CourseDeliveryId) && !lecturer.IsDeleted)
+                .OrderBy(lecturer => lecturer.SortOrder)
+                .Select(lecturer => new
+                {
+                    lecturer.CourseDeliveryId,
+                    Lecturer = new CourseDeliveryLecturerDto
+                    {
+                        Id = lecturer.Id,
+                        LecturerId = lecturer.LecturerId,
+                        SortOrder = lecturer.SortOrder
+                    },
+                    LecturerTitleName = lecturer.Lecturer == null
+                        ? null
+                        : lecturer.Lecturer.LecturerTitle == null
+                            ? null
+                            : lecturer.Lecturer.LecturerTitle.Name,
+                    LecturerFirstName = lecturer.Lecturer == null ? null : lecturer.Lecturer.FirstName,
+                    LecturerLastName = lecturer.Lecturer == null ? null : lecturer.Lecturer.LastName
+                })
+                .ToListAsync();
+
+            var lecturersByDeliveryId = deliveryLecturers
+                .GroupBy(item => item.CourseDeliveryId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .Select(item =>
+                        {
+                            item.Lecturer.LecturerFullName = BuildLecturerFullName(
+                                item.LecturerTitleName,
+                                item.LecturerFirstName,
+                                item.LecturerLastName);
+
+                            return item.Lecturer;
+                        })
+                        .ToList());
+
+            foreach (var delivery in deliveries)
+            {
+                if (lecturersByDeliveryId.TryGetValue(delivery.Id, out var lecturers))
+                {
+                    delivery.Lecturers = lecturers;
+                }
+            }
+        }
+
+        var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
+
+        return new CourseFormDto
+        {
+            Id = course.Id,
+            SubjectId = course.SubjectId,
+            SubjectCode = course.SubjectCode,
+            SubjectTitle = course.SubjectTitle,
+            SemesterId = course.SemesterId,
+            Code = course.Code,
+            SemesterName = course.SemesterName,
+            MainLecturerId = course.MainLecturerId,
+            MainLecturerFullName = BuildLecturerFullName(
+                course.MainLecturerTitleName,
+                course.MainLecturerFirstName,
+                course.MainLecturerLastName),
+            IsPromoted = course.IsPromoted,
+            Price = course.Price,
+            Capacity = course.Capacity,
+            EnrollmentStartAt = course.EnrollmentStartAt,
+            EnrollmentEndAt = course.EnrollmentEndAt,
+            DefaultDeliveryModeId = course.DefaultDeliveryModeId,
+            DefaultDeliveryModeName = course.DefaultDeliveryModeName,
+            DefaultLocation = course.DefaultLocation,
+            ImageUrl = course.ImageUrl,
+            StartDate = course.StartDate,
+            EndDate = course.EndDate,
+            IsActive = course.IsActive,
+            Status = (int)course.Status,
+            StatusLabel = GetCourseStatusLabel(course.Status),
+            IsCertified = course.IsCertified,
+            IsTranscriptAvailable = course.IsTranscriptAvailable,
+            IsSubsidized = course.IsSubsidized,
+            TotalDurationMinutes = course.TotalDurationMinutes,
+            Deliveries = deliveries,
+            MeetingCount = course.MeetingCount,
+            OrderItemCount = course.OrderItemCount,
+            EnrollmentCount = course.EnrollmentCount,
+            OccupiedSeats = course.OccupiedSeats,
+            AvailableSeats = availableSeats,
+            IsSoldOut = availableSeats <= 0
+        };
+    }
+
+    public async Task<CourseFormDto> CreateCourseAsync(CreateCourseRequest request)
     {
         var subjectDeliveries = await ValidateRequest(request);
 
@@ -53,7 +328,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             IsTranscriptAvailable = request.IsTranscriptAvailable,
             IsSubsidized = request.IsSubsidized,
             DefaultLocation = request.DefaultLocation.Trim(),
-            DefaultDeliveryMode = request.DefaultDeliveryMode.Trim()
+            DefaultDeliveryModeId = request.DefaultDeliveryModeId,
+            ImageUrl = NormalizeImageUrl(request.ImageUrl)
         };
 
         CreateDeliveriesFromSubject(course, request.Deliveries, subjectDeliveries);
@@ -62,11 +338,11 @@ public class CourseRepository : BaseRepository, ICourseRepository
         Context.Courses.Add(course);
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(course.Id)
+        return await GetCourseFormByIdAsync(course.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego kursu.");
     }
 
-    public async Task<CourseDto?> UpdateAsync(UpdateCourseRequest request)
+    public async Task<CourseFormDto?> UpdateCourseAsync(UpdateCourseRequest request)
     {
         var course = await Context.Courses
             .Include(item => item.Deliveries)
@@ -101,7 +377,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
         course.IsTranscriptAvailable = request.IsTranscriptAvailable;
         course.IsSubsidized = request.IsSubsidized;
         course.DefaultLocation = request.DefaultLocation.Trim();
-        course.DefaultDeliveryMode = request.DefaultDeliveryMode.Trim();
+        course.DefaultDeliveryModeId = request.DefaultDeliveryModeId;
+        course.ImageUrl = NormalizeImageUrl(request.ImageUrl);
 
         if (subjectChanged)
         {
@@ -118,10 +395,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(course.Id);
+        return await GetCourseFormByIdAsync(course.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteCourseAsync(int id)
     {
         var course = await Context.Courses
             .Include(item => item.OrderItems)
@@ -167,26 +444,169 @@ public class CourseRepository : BaseRepository, ICourseRepository
         await Context.SaveChangesAsync();
     }
 
-    private IQueryable<Course> GetBaseQuery()
+    public async Task<bool> IsCodeUniqueAsync(string code, int? excludeCourseId)
     {
-        return Context.Courses
+        var trimmedCode = code.Trim();
+
+        if (string.IsNullOrEmpty(trimmedCode))
+        {
+            return true;
+        }
+
+        var exists = await Context.Courses
+            .AnyAsync(item =>
+                item.Code == trimmedCode &&
+                !item.IsDeleted &&
+                (!excludeCourseId.HasValue || item.Id != excludeCourseId.Value));
+
+        return !exists;
+    }
+
+    public async Task<IList<PublicCourseListItemDto>> GetPublicCourseListAsync(
+        int? categoryId,
+        bool? promoted,
+        string? search)
+    {
+        var query = Context.Courses
             .AsNoTracking()
-            .Include(course => course.Subject)
-            .Include(course => course.Semester)
-            .Include(course => course.MainLecturer)
-                .ThenInclude(lecturer => lecturer!.LecturerTitle)
-            .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
-                .ThenInclude(delivery => delivery.SubjectDelivery)
-            .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
-                .ThenInclude(delivery => delivery.CourseDeliveryForm)
-            .Include(course => course.Deliveries.Where(item => !item.IsDeleted))
-                .ThenInclude(delivery => delivery.Lecturers.Where(item => !item.IsDeleted))
-                    .ThenInclude(deliveryLecturer => deliveryLecturer.Lecturer)
-                        .ThenInclude(lecturer => lecturer!.LecturerTitle)
-            .Include(course => course.Meetings.Where(item => !item.IsDeleted))
-            .Include(course => course.OrderItems.Where(item => !item.IsDeleted))
-                .ThenInclude(orderItem => orderItem.Order)
-            .Include(course => course.Enrollments.Where(item => !item.IsDeleted));
+            .Where(course =>
+                !course.IsDeleted &&
+                course.IsActive &&
+                (course.Status == CourseStatus.Published ||
+                 course.Status == CourseStatus.EnrollmentOpen) &&
+                course.Subject != null &&
+                Context.Categories.Any(category =>
+                    category.Id == course.Subject!.CategoryId &&
+                    !category.IsDeleted &&
+                    category.IsVisibleOnPortal));
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(course =>
+                course.Subject != null &&
+                course.Subject.CategoryId == categoryId.Value);
+        }
+
+        if (promoted == true)
+        {
+            query = query.Where(course => course.IsPromoted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim().ToLower();
+            query = query.Where(course =>
+                (course.Subject != null &&
+                 course.Subject.Title.ToLower().Contains(normalizedSearch)) ||
+                (course.Subject != null &&
+                 course.Subject.Category != null &&
+                 course.Subject.Category.Name.ToLower().Contains(normalizedSearch)));
+        }
+
+        return await query
+            .OrderByDescending(course => course.IsPromoted)
+            .ThenByDescending(course => course.Id)
+            .Select(course => new PublicCourseListItemDto
+            {
+                Id = course.Id,
+                Title = course.Subject == null ? string.Empty : course.Subject.Title,
+                CategoryId = course.Subject == null ? 0 : course.Subject.CategoryId,
+                CategoryName = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Name,
+                Price = course.Price,
+                DurationMinutes = course.TotalDurationMinutes,
+                ImageUrl = course.ImageUrl,
+                IsPromoted = course.IsPromoted
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)
+    {
+        var course = await Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                course.Id == id &&
+                !course.IsDeleted &&
+                course.IsActive &&
+                (course.Status == CourseStatus.Published ||
+                 course.Status == CourseStatus.EnrollmentOpen) &&
+                course.Subject != null &&
+                Context.Categories.Any(category =>
+                    category.Id == course.Subject!.CategoryId &&
+                    !category.IsDeleted &&
+                    category.IsVisibleOnPortal))
+            .Select(course => new
+            {
+                course.Id,
+                Title = course.Subject == null ? string.Empty : course.Subject.Title,
+                Description = course.Subject == null ? string.Empty : course.Subject.Description,
+                CategoryId = course.Subject == null ? 0 : course.Subject.CategoryId,
+                CategoryName = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Name,
+                CategoryIcon = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Icon,
+                course.Price,
+                DurationMinutes = course.TotalDurationMinutes,
+                course.ImageUrl,
+                course.IsPromoted,
+                course.Code,
+                course.Status,
+                course.StartDate,
+                course.EndDate,
+                course.EnrollmentStartAt,
+                course.EnrollmentEndAt,
+                course.IsCertified,
+                course.IsTranscriptAvailable,
+                course.IsSubsidized
+            })
+            .FirstOrDefaultAsync();
+
+        if (course is null)
+        {
+            return null;
+        }
+
+        return new PublicCourseDetailDto
+        {
+            Id = course.Id,
+            Title = course.Title,
+            Description = course.Description,
+            CategoryId = course.CategoryId,
+            CategoryName = course.CategoryName,
+            CategoryIcon = course.CategoryIcon,
+            Price = course.Price,
+            DurationMinutes = course.DurationMinutes,
+            ImageUrl = course.ImageUrl,
+            IsPromoted = course.IsPromoted,
+            Code = course.Code,
+            StatusLabel = GetCourseStatusLabel(course.Status),
+            StartDate = course.StartDate,
+            EndDate = course.EndDate,
+            EnrollmentStartAt = course.EnrollmentStartAt,
+            EnrollmentEndAt = course.EnrollmentEndAt,
+            IsCertified = course.IsCertified,
+            IsTranscriptAvailable = course.IsTranscriptAvailable,
+            IsSubsidized = course.IsSubsidized
+        };
+    }
+
+    public async Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl)
+    {
+        var course = await Context.Courses
+            .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted);
+
+        if (course is null)
+        {
+            return false;
+        }
+
+        course.ImageUrl = imageUrl;
+        await Context.SaveChangesAsync();
+        return true;
     }
 
     private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)
@@ -226,6 +646,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Data rozpoczecia nie moze byc pozniejsza niz data zakonczenia.");
         }
 
+        NormalizeImageUrl(request.ImageUrl);
+
         if (request.EnrollmentStartAt.HasValue &&
             request.EnrollmentEndAt.HasValue &&
             request.EnrollmentStartAt > request.EnrollmentEndAt)
@@ -233,14 +655,14 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Okno zapisow jest nieprawidlowe.");
         }
 
-        if (request.Deliveries.Count == 0)
-        {
-            throw new InvalidOperationException("Przypisz prowadzacych do wszystkich form realizacji przedmiotu.");
-        }
-
         if (request.Deliveries.Any(item => item.SubjectDeliveryId <= 0))
         {
             throw new InvalidOperationException("Jedna z form realizacji kursu jest nieprawidlowa.");
+        }
+
+        if (!request.DefaultDeliveryModeId.HasValue || request.DefaultDeliveryModeId.Value <= 0)
+        {
+            throw new InvalidOperationException("Domyslny tryb realizacji jest wymagany.");
         }
 
         if (!await Context.Subjects.AnyAsync(item => item.Id == request.SubjectId && !item.IsDeleted))
@@ -253,16 +675,16 @@ public class CourseRepository : BaseRepository, ICourseRepository
             throw new InvalidOperationException("Wybrany semestr nie istnieje.");
         }
 
-        if (!request.MainLecturerId.HasValue || request.MainLecturerId.Value <= 0)
+        if (!await Context.DeliveryModes.AnyAsync(item =>
+                item.Id == request.DefaultDeliveryModeId.Value && !item.IsDeleted))
         {
-            throw new InvalidOperationException("Prowadzacy glowny jest wymagany.");
+            throw new InvalidOperationException("Wybrany domyslny tryb realizacji nie istnieje.");
         }
 
         if (request.Deliveries.Any(item =>
-                item.Lecturers.Count == 0 ||
                 item.Lecturers.Any(lecturer => lecturer.LecturerId <= 0)))
         {
-            throw new InvalidOperationException("Kazda forma realizacji kursu musi miec przypisanego prowadzacego.");
+            throw new InvalidOperationException("Jeden z przypisanych prowadzacych jest nieprawidlowy.");
         }
 
         var lecturerIds = request.Deliveries
@@ -288,12 +710,15 @@ public class CourseRepository : BaseRepository, ICourseRepository
             }
         }
 
-        var mainLecturerExists = await Context.Lecturers
-            .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
-
-        if (!mainLecturerExists)
+        if (request.MainLecturerId.HasValue && request.MainLecturerId.Value > 0)
         {
-            throw new InvalidOperationException("Wybrany prowadzacy glowny nie istnieje.");
+            var mainLecturerExists = await Context.Lecturers
+                .AnyAsync(item => item.Id == request.MainLecturerId.Value && !item.IsDeleted);
+
+            if (!mainLecturerExists)
+            {
+                throw new InvalidOperationException("Wybrany prowadzacy glowny nie istnieje.");
+            }
         }
 
         var subjectDeliveries = await Context.SubjectDeliveries
@@ -301,12 +726,10 @@ public class CourseRepository : BaseRepository, ICourseRepository
             .OrderBy(item => item.SortOrder)
             .ToListAsync();
 
-        if (subjectDeliveries.Count == 0)
+        if (request.Deliveries.Count > 0)
         {
-            throw new InvalidOperationException("Wybrany przedmiot nie ma zdefiniowanych form realizacji.");
+            ValidateRequestedDeliveries(request, existingCourse, subjectDeliveries);
         }
-
-        ValidateRequestedDeliveries(request, existingCourse, subjectDeliveries);
 
         var courseCode = request.Code.Trim();
         var codeExists = await Context.Courses
@@ -489,73 +912,101 @@ public class CourseRepository : BaseRepository, ICourseRepository
         }
     }
 
-    private static CourseDto MapCourseDto(Course course)
-    {
-        var occupiedSeats = course.OrderItems
-            .Where(item =>
-                item.Order != null &&
-                !item.Order.IsDeleted &&
-                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed))
-            .Sum(item => item.Quantity);
-        var availableSeats = Math.Max(course.Capacity - occupiedSeats, 0);
+    //private static CourseDto MapCourseDto(Course course)
+    //{
+    //    var occupiedSeats = course.OrderItems
+    //        .Where(item =>
+    //            item.Order != null &&
+    //            !item.Order.IsDeleted &&
+    //            (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed))
+    //        .Sum(item => item.Quantity);
+    //    var availableSeats = Math.Max(course.Capacity - occupiedSeats, 0);
 
-        return new CourseDto
+    //    return new CourseDto
+    //    {
+    //        Id = course.Id,
+    //        SubjectId = course.SubjectId,
+    //        SubjectCode = course.Subject?.Code ?? string.Empty,
+    //        SubjectTitle = course.Subject?.Title ?? string.Empty,
+    //        SemesterId = course.SemesterId,
+    //        Code = course.Code,
+    //        SemesterName = course.Semester?.Name ?? string.Empty,
+    //        MainLecturerId = course.MainLecturerId,
+    //        MainLecturerFullName = BuildLecturerFullName(course.MainLecturer),
+    //        IsPromoted = course.IsPromoted,
+    //        Price = course.Price,
+    //        Capacity = course.Capacity,
+    //        EnrollmentStartAt = course.EnrollmentStartAt,
+    //        EnrollmentEndAt = course.EnrollmentEndAt,
+    //        DefaultDeliveryMode = course.DefaultDeliveryMode,
+    //        DefaultLocation = course.DefaultLocation,
+    //        StartDate = course.StartDate,
+    //        EndDate = course.EndDate,
+    //        IsActive = course.IsActive,
+    //        Status = (int)course.Status,
+    //        StatusLabel = GetCourseStatusLabel(course.Status),
+    //        IsCertified = course.IsCertified,
+    //        IsTranscriptAvailable = course.IsTranscriptAvailable,
+    //        IsSubsidized = course.IsSubsidized,
+    //        TotalDurationMinutes = course.TotalDurationMinutes,
+    //        Deliveries = course.Deliveries
+    //            .OrderBy(item => item.SortOrder)
+    //            .Select(item => new CourseDeliveryDto
+    //            {
+    //                Id = item.Id,
+    //                SubjectDeliveryId = item.SubjectDeliveryId,
+    //                CourseDeliveryFormId = item.CourseDeliveryFormId,
+    //                CourseDeliveryFormName = item.CourseDeliveryForm?.Name ?? string.Empty,
+    //                Lecturers = item.Lecturers
+    //                    .Where(lecturer => !lecturer.IsDeleted)
+    //                    .OrderBy(lecturer => lecturer.SortOrder)
+    //                    .Select(lecturer => new CourseDeliveryLecturerDto
+    //                    {
+    //                        Id = lecturer.Id,
+    //                        LecturerId = lecturer.LecturerId,
+    //                        LecturerFullName = BuildLecturerFullName(lecturer.Lecturer),
+    //                        SortOrder = lecturer.SortOrder
+    //                    })
+    //                    .ToList(),
+    //                DurationMinutes = item.DurationMinutes,
+    //                SortOrder = item.SortOrder
+    //            })
+    //            .ToList(),
+    //        MeetingCount = course.Meetings.Count,
+    //        OrderItemCount = course.OrderItems.Count,
+    //        EnrollmentCount = course.Enrollments.Count,
+    //        OccupiedSeats = occupiedSeats,
+    //        AvailableSeats = availableSeats,
+    //        IsSoldOut = availableSeats <= 0
+    //    };
+    //}
+
+    private static string? NormalizeImageUrl(string? imageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(imageUrl))
         {
-            Id = course.Id,
-            SubjectId = course.SubjectId,
-            SubjectCode = course.Subject?.Code ?? string.Empty,
-            SubjectTitle = course.Subject?.Title ?? string.Empty,
-            SemesterId = course.SemesterId,
-            Code = course.Code,
-            SemesterName = course.Semester?.Name ?? string.Empty,
-            MainLecturerId = course.MainLecturerId,
-            MainLecturerFullName = BuildLecturerFullName(course.MainLecturer),
-            IsPromoted = course.IsPromoted,
-            Price = course.Price,
-            Capacity = course.Capacity,
-            EnrollmentStartAt = course.EnrollmentStartAt,
-            EnrollmentEndAt = course.EnrollmentEndAt,
-            DefaultDeliveryMode = course.DefaultDeliveryMode,
-            DefaultLocation = course.DefaultLocation,
-            StartDate = course.StartDate,
-            EndDate = course.EndDate,
-            IsActive = course.IsActive,
-            Status = (int)course.Status,
-            StatusLabel = GetCourseStatusLabel(course.Status),
-            IsCertified = course.IsCertified,
-            IsTranscriptAvailable = course.IsTranscriptAvailable,
-            IsSubsidized = course.IsSubsidized,
-            TotalDurationMinutes = course.TotalDurationMinutes,
-            Deliveries = course.Deliveries
-                .OrderBy(item => item.SortOrder)
-                .Select(item => new CourseDeliveryDto
-                {
-                    Id = item.Id,
-                    SubjectDeliveryId = item.SubjectDeliveryId,
-                    CourseDeliveryFormId = item.CourseDeliveryFormId,
-                    CourseDeliveryFormName = item.CourseDeliveryForm?.Name ?? string.Empty,
-                    Lecturers = item.Lecturers
-                        .Where(lecturer => !lecturer.IsDeleted)
-                        .OrderBy(lecturer => lecturer.SortOrder)
-                        .Select(lecturer => new CourseDeliveryLecturerDto
-                        {
-                            Id = lecturer.Id,
-                            LecturerId = lecturer.LecturerId,
-                            LecturerFullName = BuildLecturerFullName(lecturer.Lecturer),
-                            SortOrder = lecturer.SortOrder
-                        })
-                        .ToList(),
-                    DurationMinutes = item.DurationMinutes,
-                    SortOrder = item.SortOrder
-                })
-                .ToList(),
-            MeetingCount = course.Meetings.Count,
-            OrderItemCount = course.OrderItems.Count,
-            EnrollmentCount = course.Enrollments.Count,
-            OccupiedSeats = occupiedSeats,
-            AvailableSeats = availableSeats,
-            IsSoldOut = availableSeats <= 0
-        };
+            return null;
+        }
+
+        var trimmed = imageUrl.Trim();
+
+        if (trimmed.StartsWith("/uploads/courses/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (trimmed.Contains("..", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Adres URL zdjecia jest nieprawidlowy.");
+            }
+
+            return trimmed;
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException("Adres URL zdjecia jest nieprawidlowy.");
+        }
+
+        return trimmed;
     }
 
     private static string BuildLecturerFullName(Lecturer? lecturer)
@@ -568,6 +1019,15 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return string.Join(
             " ",
             new[] { lecturer.LecturerTitle?.Name, lecturer.FirstName, lecturer.LastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+    }
+
+    private static string BuildLecturerFullName(string? title, string? firstName, string? lastName)
+    {
+        return string.Join(
+            " ",
+            new[] { title, firstName, lastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim()));
     }

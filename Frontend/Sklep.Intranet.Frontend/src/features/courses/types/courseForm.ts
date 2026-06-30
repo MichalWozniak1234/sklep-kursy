@@ -34,12 +34,16 @@ export interface CourseFormState {
   isEnrollmentEndManuallyChanged: boolean;
   startDate: string;
   endDate: string;
+  isStartDateManuallyChanged: boolean;
+  isEndDateManuallyChanged: boolean;
   isCertified: string;
   isTranscriptAvailable: string;
   isSubsidized: string;
   totalDurationHours: string;
   defaultLocation: string;
-  defaultDeliveryMode: string;
+  imageUrl: string;
+  defaultDeliveryModeId: string;
+  defaultDeliveryModeName: string;
   deliveries: CourseDeliveryFormState[];
   subjectDisplayName: string;
   semesterName: string;
@@ -66,7 +70,6 @@ export type CourseSortKey =
   | "mainLecturerFullName"
   | "isPromoted"
   | "price"
-  | "startDate"
   | "isActive";
 
 export type CourseSortDirection = SortDirection;
@@ -87,6 +90,8 @@ export type EditableCourseField = Exclude<
   | "isPriceManuallyChanged"
   | "isEnrollmentStartManuallyChanged"
   | "isEnrollmentEndManuallyChanged"
+  | "isStartDateManuallyChanged"
+  | "isEndDateManuallyChanged"
 >;
 
 export const emptyCourseFormState: CourseFormState = {
@@ -108,12 +113,16 @@ export const emptyCourseFormState: CourseFormState = {
   isEnrollmentEndManuallyChanged: false,
   startDate: "",
   endDate: "",
+  isStartDateManuallyChanged: false,
+  isEndDateManuallyChanged: false,
   isCertified: "false",
   isTranscriptAvailable: "false",
   isSubsidized: "false",
   totalDurationHours: "0",
   defaultLocation: "",
-  defaultDeliveryMode: "",
+  imageUrl: "",
+  defaultDeliveryModeId: "",
+  defaultDeliveryModeName: "",
   deliveries: [],
   subjectDisplayName: "",
   semesterName: "",

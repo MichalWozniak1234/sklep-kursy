@@ -1,0 +1,56 @@
+export interface WorkerFormState {
+  id: number | null;
+  firstName: string;
+  lastName: string;
+  contactEmail: string;
+  contactPhone: string;
+  departmentId: string;
+  jobPositionId: string;
+  status: string;
+  employeeNumber: string;
+  notes: string;
+  institutionalEmail: string;
+  hasPortalAccount: boolean;
+}
+
+export interface WorkerFiltersState {
+  searchText: string;
+  firstNameText: string;
+  lastNameText: string;
+  departmentId: string;
+}
+
+export type WorkerSortKey =
+  | "id"
+  | "firstName"
+  | "lastName"
+  | "contactEmail"
+  | "departmentName"
+  | "jobPositionName"
+  | "fullName";
+export type WorkerSortDirection = "asc" | "desc";
+export type EditableWorkerField = Exclude<keyof WorkerFormState, "id" | "institutionalEmail" | "hasPortalAccount">;
+
+export const emptyWorkerFormState: WorkerFormState = {
+  id: null,
+  firstName: "",
+  lastName: "",
+  contactEmail: "",
+  contactPhone: "",
+  departmentId: "",
+  jobPositionId: "",
+  status: "0",
+  employeeNumber: "",
+  notes: "",
+  institutionalEmail: "",
+  hasPortalAccount: false,
+};
+
+export const initialWorkerFiltersState: WorkerFiltersState = {
+  searchText: "",
+  firstNameText: "",
+  lastNameText: "",
+  departmentId: "",
+};
+
+export const numericWorkerSortKeys: WorkerSortKey[] = ["id"];

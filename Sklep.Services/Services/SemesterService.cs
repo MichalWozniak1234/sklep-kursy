@@ -56,7 +56,7 @@ public class SemesterService : ISemesterService
         if (await _semesterRepository.HasActiveCoursesAsync(id))
         {
             throw new InvalidOperationException(
-                "Nie moĹĽna usunÄ…Ä‡ semestru, ktĂłry ma przypisane kursy.");
+                "Nie można usunąć semestru, który ma przypisane kursy.");
         }
 
         await _semesterRepository.SoftDeleteAsync(id);

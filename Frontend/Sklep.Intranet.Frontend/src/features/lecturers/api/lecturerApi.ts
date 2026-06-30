@@ -1,17 +1,24 @@
 import type {
   CreateLecturerRequest,
   Lecturer,
+  LecturerListItem,
+  LecturerPickerItem,
   UpdateLecturerRequest,
 } from "@/features/lecturers/types/lecturer";
 import { apiClient } from "@/api/axios";
 
 export const lecturerApi = {
-  async getAllLecturers(): Promise<Lecturer[]> {
-    const response = await apiClient.get<Lecturer[]>("/lecturers");
+  async getLecturerList(): Promise<LecturerListItem[]> {
+    const response = await apiClient.get<LecturerListItem[]>("/lecturers");
     return response.data;
   },
 
-  async getLecturerById(lecturerId: number): Promise<Lecturer> {
+  async getLecturerPickerItems(): Promise<LecturerPickerItem[]> {
+    const response = await apiClient.get<LecturerPickerItem[]>("/lecturers/picker");
+    return response.data;
+  },
+
+  async getLecturerFormById(lecturerId: number): Promise<Lecturer> {
     const response = await apiClient.get<Lecturer>(`/lecturers/${lecturerId}`);
     return response.data;
   },

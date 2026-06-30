@@ -12,31 +12,17 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
 {
     public SubjectRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<SubjectDto>> GetAllAsync()
+    public async Task<IList<SubjectListItemDto>> GetSubjectListAsync()
     {
         return await Context.Subjects
             .AsNoTracking()
-            .Select(subject => new SubjectDto
+            .Select(subject => new SubjectListItemDto
             {
                 Id = subject.Id,
                 Code = subject.Code,
                 Title = subject.Title,
-                Description = subject.Description,
                 CategoryId = subject.CategoryId,
                 CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
-                Deliveries = subject.Deliveries
-                    .OrderBy(delivery => delivery.SortOrder)
-                    .Select(delivery => new SubjectDeliveryDto
-                    {
-                        Id = delivery.Id,
-                        CourseDeliveryFormId = delivery.CourseDeliveryFormId,
-                        CourseDeliveryFormName = delivery.CourseDeliveryForm != null
-                            ? delivery.CourseDeliveryForm.Name
-                            : string.Empty,
-                        DurationMinutes = delivery.DurationMinutes,
-                        SortOrder = delivery.SortOrder
-                    })
-                    .ToList(),
                 TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
                 SuggestedPrice = subject.SuggestedPrice,
                 CourseCount = subject.Courses.Count(course => !course.IsDeleted),
@@ -45,12 +31,41 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             .ToListAsync();
     }
 
-    public async Task<SubjectDto?> GetByIdAsync(int id)
+    public async Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync()
+    {
+        return await Context.Subjects
+            .AsNoTracking()
+            .OrderBy(subject => subject.Code)
+            .Select(subject => new SubjectCourseSetupDto
+            {
+                Id = subject.Id,
+                Code = subject.Code,
+                Title = subject.Title,
+                SuggestedPrice = subject.SuggestedPrice,
+                Deliveries = subject.Deliveries
+                    .OrderBy(delivery => delivery.SortOrder)
+                    .Select(delivery => new SubjectDeliveryDto
+                    {
+                        Id = delivery.Id,
+                        CourseDeliveryFormId = delivery.CourseDeliveryFormId,
+                        CourseDeliveryFormName = delivery.CourseDeliveryForm != null
+                            ? delivery.CourseDeliveryForm.Name
+                            : string.Empty,
+                        DurationMinutes = delivery.DurationMinutes,
+                        RequiresComputerRoom = delivery.RequiresComputerRoom,
+                        SortOrder = delivery.SortOrder
+                    })
+                    .ToList()
+            })
+            .ToListAsync();
+    }
+
+    public async Task<SubjectFormDto?> GetSubjectFormByIdAsync(int id)
     {
         return await Context.Subjects
             .AsNoTracking()
             .Where(subject => subject.Id == id)
-            .Select(subject => new SubjectDto
+            .Select(subject => new SubjectFormDto
             {
                 Id = subject.Id,
                 Code = subject.Code,
@@ -68,18 +83,20 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                             ? delivery.CourseDeliveryForm.Name
                             : string.Empty,
                         DurationMinutes = delivery.DurationMinutes,
+                        RequiresComputerRoom = delivery.RequiresComputerRoom,
                         SortOrder = delivery.SortOrder
                     })
                     .ToList(),
                 TotalDurationMinutes = subject.Deliveries.Sum(delivery => delivery.DurationMinutes),
                 SuggestedPrice = subject.SuggestedPrice,
+                Ects = subject.Ects,
                 CourseCount = subject.Courses.Count(course => !course.IsDeleted),
                 ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
             })
             .FirstOrDefaultAsync();
     }
 
-    public async Task<SubjectDto> CreateAsync(CreateSubjectRequest request)
+    public async Task<SubjectFormDto> CreateSubjectAsync(CreateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -92,7 +109,8 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             Code = request.Code.Trim(),
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
-            CategoryId = request.CategoryId
+            CategoryId = request.CategoryId,
+            Ects = request.Ects
         };
 
         ApplyDeliveries(subject, request.Deliveries);
@@ -100,11 +118,11 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         Context.Subjects.Add(subject);
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(subject.Id)
+        return await GetSubjectFormByIdAsync(subject.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego przedmiotu.");
     }
 
-    public async Task<SubjectDto?> UpdateAsync(UpdateSubjectRequest request)
+    public async Task<SubjectFormDto?> UpdateSubjectAsync(UpdateSubjectRequest request)
     {
         await ValidateRequestAsync(
             request.Code,
@@ -126,15 +144,16 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         subjectFromDb.Title = request.Title.Trim();
         subjectFromDb.Description = request.Description.Trim();
         subjectFromDb.CategoryId = request.CategoryId;
+        subjectFromDb.Ects = request.Ects;
         ApplyDeliveries(subjectFromDb, request.Deliveries);
         subjectFromDb.SuggestedPrice = await CalculateSuggestedPriceAsync(request.Deliveries);
 
         await Context.SaveChangesAsync();
 
-        return await GetByIdAsync(subjectFromDb.Id);
+        return await GetSubjectFormByIdAsync(subjectFromDb.Id);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteSubjectAsync(int id)
     {
         var subject = await Context.Subjects
             .FirstOrDefaultAsync(item => item.Id == id);
@@ -272,6 +291,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                 delivery.Id,
                 delivery.CourseDeliveryFormId,
                 delivery.DurationMinutes,
+                delivery.RequiresComputerRoom,
                 SortOrder = index + 1
             })
             .ToList();
@@ -285,6 +305,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             {
                 existingDelivery.CourseDeliveryFormId = delivery.CourseDeliveryFormId;
                 existingDelivery.DurationMinutes = delivery.DurationMinutes;
+                existingDelivery.RequiresComputerRoom = delivery.RequiresComputerRoom;
                 existingDelivery.SortOrder = delivery.SortOrder;
                 existingDelivery.IsDeleted = false;
                 retainedDeliveryIds.Add(existingDelivery.Id);
@@ -295,6 +316,7 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             {
                 CourseDeliveryFormId = delivery.CourseDeliveryFormId,
                 DurationMinutes = delivery.DurationMinutes,
+                RequiresComputerRoom = delivery.RequiresComputerRoom,
                 SortOrder = delivery.SortOrder
             });
         }

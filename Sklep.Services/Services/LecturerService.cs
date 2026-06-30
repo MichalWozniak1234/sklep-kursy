@@ -19,31 +19,36 @@ public class LecturerService : ILecturerService
         _lecturerRepository = lecturerRepository;
     }
 
-    public async Task<IList<LecturerDto>> GetAllLecturers()
+    public async Task<IList<LecturerListItemDto>> GetLecturerList()
     {
-        return await _lecturerRepository.GetAllAsync();
+        return await _lecturerRepository.GetLecturerListAsync();
     }
 
-    public async Task<LecturerDto?> GetLecturer(int id)
+    public async Task<IList<LecturerPickerDto>> GetLecturerPickerItems()
     {
-        return await _lecturerRepository.GetByIdAsync(id);
+        return await _lecturerRepository.GetLecturerPickerItemsAsync();
     }
 
-    public async Task<LecturerDto> CreateLecturer(CreateLecturerRequest request)
+    public async Task<LecturerFormDto?> GetLecturerForm(int id)
+    {
+        return await _lecturerRepository.GetLecturerFormByIdAsync(id);
+    }
+
+    public async Task<LecturerFormDto> CreateLecturer(CreateLecturerRequest request)
     {
         ValidateContactData(request.Email, request.PhoneNumber);
-        return await _lecturerRepository.CreateAsync(request);
+        return await _lecturerRepository.CreateLecturerAsync(request);
     }
 
-    public async Task<LecturerDto?> UpdateLecturer(UpdateLecturerRequest request)
+    public async Task<LecturerFormDto?> UpdateLecturer(UpdateLecturerRequest request)
     {
         ValidateContactData(request.Email, request.PhoneNumber);
-        return await _lecturerRepository.UpdateAsync(request);
+        return await _lecturerRepository.UpdateLecturerAsync(request);
     }
 
     public async Task DeleteLecturer(int id)
     {
-        await _lecturerRepository.DeleteAsync(id);
+        await _lecturerRepository.DeleteLecturerAsync(id);
     }
 
     private static void ValidateContactData(string? email, string? phoneNumber)

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 
 interface OrderBuyerPickerModalProps {
-  buyers: Buyer[];
+  buyers: BuyerPickerItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectBuyerId: (value: string) => void;

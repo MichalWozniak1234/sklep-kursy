@@ -27,9 +27,13 @@ public class Course : Rekord
     public bool IsSubsidized { get; set; }
     public int TotalDurationMinutes { get; set; }
     public string DefaultLocation { get; set; } = string.Empty;
-    public string DefaultDeliveryMode { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public int? DefaultDeliveryModeId { get; set; }
+    public DeliveryMode? DefaultDeliveryMode { get; set; }
     public ICollection<CourseDelivery> Deliveries { get; set; } = new List<CourseDelivery>();
     public ICollection<CourseMeeting> Meetings { get; set; } = new List<CourseMeeting>();
+    public ICollection<CourseGroup> CourseGroups { get; set; } = new List<CourseGroup>();
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
+    public ICollection<CourseFinalGrade> FinalGrades { get; set; } = new List<CourseFinalGrade>();
 }

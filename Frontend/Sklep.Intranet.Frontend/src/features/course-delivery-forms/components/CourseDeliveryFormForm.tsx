@@ -1,5 +1,4 @@
 import Button from "@/components/ui/Button";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Input from "@/components/ui/Input";
 import type { CourseDeliveryFormFormState } from "@/features/course-delivery-forms/types/courseDeliveryFormForm";
 
@@ -45,6 +44,7 @@ export default function CourseDeliveryFormForm({
         min="0"
         onValueChange={(value) => onUpdateField("hourlyRate", value)}
         step="0.01"
+        suffix="PLN"
         type="number"
         value={formState.hourlyRate}
       />
@@ -62,7 +62,6 @@ export default function CourseDeliveryFormForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

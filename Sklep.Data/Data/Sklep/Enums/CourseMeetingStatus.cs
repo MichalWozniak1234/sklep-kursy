@@ -4,6 +4,7 @@ namespace Sklep.Data.Data.Sklep.Enums
     {
         Scheduled = 0,
         Cancelled = 1,
-        Completed = 2
+        Completed = 2,
+        Rescheduled = 3
     }
 }

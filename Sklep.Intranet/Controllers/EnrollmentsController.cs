@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class EnrollmentsController : IntranetBaseController
 {
     private readonly IEnrollmentService _enrollmentService;
@@ -17,16 +17,16 @@ public class EnrollmentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetEnrollmentList()
     {
-        var enrollments = await _enrollmentService.GetAllEnrollments();
+        var enrollments = await _enrollmentService.GetEnrollmentList();
         return Ok(enrollments);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetEnrollmentForm(int id)
     {
-        var enrollment = await _enrollmentService.GetEnrollment(id);
+        var enrollment = await _enrollmentService.GetEnrollmentForm(id);
         if (enrollment is null)
         {
             return NotFound();

@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
 import {
   formatCourseOptionLabel,
-  type Course,
+  type CoursePickerItem,
 } from "@/features/courses/types/course";
 import OrderBuyerPickerModal from "@/features/orders/components/OrderBuyerPickerModal";
 import OrderCoursePickerModal from "@/features/orders/components/OrderCoursePickerModal";
@@ -20,9 +19,8 @@ import {
 import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
-  alreadyPurchasedCourseIds: number[];
-  buyers: Buyer[];
-  courses: Course[];
+  buyers: BuyerPickerItem[];
+  courses: CoursePickerItem[];
   formState: OrderFormState;
   isCreating: boolean;
   canEnableEditMode: boolean;
@@ -53,7 +51,6 @@ interface OrderFormProps {
 }
 
 export default function OrderForm({
-  alreadyPurchasedCourseIds,
   buyers,
   canEnableEditMode,
   courses,
@@ -105,19 +102,18 @@ export default function OrderForm({
     activeCourseItemIndex === null ? "" : formState.items[activeCourseItemIndex]?.courseId ?? "";
   const blockedCourseIdsForActiveIndex = useMemo(() => {
     if (activeCourseItemIndex === null) {
-      return alreadyPurchasedCourseIds;
+      return [];
     }
 
     return Array.from(
-      new Set([
-        ...alreadyPurchasedCourseIds,
-        ...formState.items
+      new Set(
+        formState.items
           .filter((_, index) => index !== activeCourseItemIndex)
           .map((item) => Number(item.courseId))
-          .filter((courseId) => !Number.isNaN(courseId) && courseId > 0),
-      ])
+          .filter((courseId) => !Number.isNaN(courseId) && courseId > 0)
+      )
     );
-  }, [activeCourseItemIndex, alreadyPurchasedCourseIds, formState.items]);
+  }, [activeCourseItemIndex, formState.items]);
   const summary = useMemo(() => {
     const normalizedCurrency = formState.currency.trim().toUpperCase() || "PLN";
     const parsedDiscountAmount = Number(formState.discountAmount);
@@ -255,8 +251,10 @@ export default function OrderForm({
       <Input
         error={validationErrors.discountAmount}
         id="discountAmount"
+        inputMode="decimal"
         label="Rabat"
         onValueChange={(value) => onUpdateField("discountAmount", value)}
+        suffix="PLN"
         value={formState.discountAmount}
         disabled={isReadOnly}
       />
@@ -312,7 +310,7 @@ export default function OrderForm({
           })}
           {hasNoItems ? <div className="empty-box">Brak pozycji. Dodaj kurs do zamowienia.</div> : null}
           <div className="actions-row actions-row-end">
-            <Button onClick={onAddItem} disabled={!canEditItems}>
+            <Button onClick={onAddItem} disabled={!canEditItems || !formState.buyerProfileId}>
               Dodaj pozycje
             </Button>
           </div>
@@ -382,7 +380,6 @@ export default function OrderForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
 
       {isBuyerModalOpen ? (
         <OrderBuyerPickerModal

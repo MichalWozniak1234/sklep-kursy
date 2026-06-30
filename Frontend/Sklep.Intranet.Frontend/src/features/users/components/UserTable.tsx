@@ -4,7 +4,7 @@ import {
   textColumn,
 } from "@/components/common/entityTableColumns";
 import { getUserStatusLabel } from "@/features/users/mappers/userMappers";
-import type { User } from "@/features/users/types/user";
+import type { UserListItem } from "@/features/users/types/user";
 import type {
   UserSortDirection,
   UserSortKey,
@@ -13,33 +13,33 @@ import { formatDateTime } from "@/utils/format";
 
 interface UserTableProps {
   isLoading: boolean;
-  onSelectUser: (user: User) => void;
+  onSelectUser: (user: UserListItem) => void;
   onSortChange: (sortKey: UserSortKey) => void;
   resetToFirstPageKey: number;
   selectedUserId: string | null;
   sortDirection: UserSortDirection;
   sortKey: UserSortKey;
-  users: User[];
+  users: UserListItem[];
 }
 
 const sortableColumns = [
-  sortableColumn<User, UserSortKey>("id", "Id", (user) => user.id),
-  sortableColumn<User, UserSortKey>("userName", "Login", (user) => user.userName),
-  sortableColumn<User, UserSortKey>("email", "E-mail", (user) => user.email),
-  sortableColumn<User, UserSortKey>("rolesLabel", "Role", (user) => user.rolesLabel),
-  sortableColumn<User, UserSortKey>(
+  sortableColumn<UserListItem, UserSortKey>("id", "Id", (user) => user.id),
+  sortableColumn<UserListItem, UserSortKey>("userName", "Login", (user) => user.userName),
+  sortableColumn<UserListItem, UserSortKey>("email", "E-mail", (user) => user.email),
+  sortableColumn<UserListItem, UserSortKey>("rolesLabel", "Role", (user) => user.rolesLabel),
+  sortableColumn<UserListItem, UserSortKey>(
     "emailConfirmationLabel",
     "Potwierdzenie",
     (user) => user.emailConfirmationLabel
   ),
-  sortableColumn<User, UserSortKey>("status", "Status", (user) => getUserStatusLabel(user)),
-  sortableColumn<User, UserSortKey>("createDatetimeAt", "Utworzono", (user) =>
+  sortableColumn<UserListItem, UserSortKey>("status", "Status", (user) => getUserStatusLabel(user)),
+  sortableColumn<UserListItem, UserSortKey>("createDatetimeAt", "Utworzono", (user) =>
     formatDateTime(user.createDatetimeAt)
   ),
-  textColumn<User, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
+  textColumn<UserListItem, UserSortKey>("lastLoginAt", "Ostatnie logowanie", (user) =>
     formatDateTime(user.lastLoginAt)
   ),
-  textColumn<User, UserSortKey>("buyerProfile", "Profil kupującego", (user) =>
+  textColumn<UserListItem, UserSortKey>("buyerProfile", "Profil kupujacego", (user) =>
     user.hasBuyerProfile ? user.buyerProfileFullName || "Tak" : "Nie"
   ),
 ];

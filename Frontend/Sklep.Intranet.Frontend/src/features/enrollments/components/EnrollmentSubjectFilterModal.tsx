@@ -1,10 +1,10 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 
 interface EnrollmentSubjectFilterModalProps {
-  subjects: Subject[];
+  subjects: SubjectListItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectSubjectId: (value: string) => void;

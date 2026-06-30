@@ -1,15 +1,15 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Buyer } from "@/features/buyers/types/buyer";
+import type { BuyerListItem } from "@/features/buyers/types/buyer";
 import type {
   BuyerSortDirection,
   BuyerSortKey,
 } from "@/features/buyers/types/buyerForm";
 
 interface BuyerTableProps {
-  buyers: Buyer[];
+  buyers: BuyerListItem[];
   isLoading: boolean;
-  onSelectBuyer: (buyer: Buyer) => void;
+  onSelectBuyer: (buyer: BuyerListItem) => void;
   onSortChange: (sortKey: BuyerSortKey) => void;
   resetToFirstPageKey: number;
   selectedBuyerId: number | null;
@@ -18,12 +18,12 @@ interface BuyerTableProps {
 }
 
 const sortableColumns = [
-  sortableColumn<Buyer, BuyerSortKey>("id", "Id", (buyer) => buyer.id),
-  sortableColumn<Buyer, BuyerSortKey>("fullName", "Kupujący", (buyer) => buyer.fullName),
-  sortableColumn<Buyer, BuyerSortKey>("email", "E-mail", (buyer) => buyer.email),
-  sortableColumn<Buyer, BuyerSortKey>("city", "Miasto", (buyer) => buyer.city || "-"),
-  sortableColumn<Buyer, BuyerSortKey>("status", "Status", (buyer) => buyer.status),
-  sortableColumn<Buyer, BuyerSortKey>("orderCount", "Zamówienia", (buyer) => buyer.orderCount),
+  sortableColumn<BuyerListItem, BuyerSortKey>("id", "Id", (buyer) => buyer.id),
+  sortableColumn<BuyerListItem, BuyerSortKey>("fullName", "Kupujacy", (buyer) => buyer.fullName),
+  sortableColumn<BuyerListItem, BuyerSortKey>("email", "E-mail", (buyer) => buyer.email),
+  sortableColumn<BuyerListItem, BuyerSortKey>("city", "Miasto", (buyer) => buyer.city || "-"),
+  sortableColumn<BuyerListItem, BuyerSortKey>("status", "Status", (buyer) => buyer.status),
+  sortableColumn<BuyerListItem, BuyerSortKey>("orderCount", "Zamowienia", (buyer) => buyer.orderCount),
 ];
 
 export default function BuyerTable({

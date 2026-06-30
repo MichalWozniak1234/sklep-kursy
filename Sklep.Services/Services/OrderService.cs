@@ -1,5 +1,6 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
 using Sklep.Models.Requests.Orders;
 
@@ -14,33 +15,40 @@ public class OrderService : IOrderService
         _orderRepository = orderRepository;
     }
 
-    public async Task<IList<OrderDto>> GetAllOrders()
+    public async Task<IList<OrderListItemDto>> GetOrderListAsync()
     {
-        return await _orderRepository.GetAllAsync();
+        return await _orderRepository.GetOrderListAsync();
     }
 
-    public async Task<OrderDto?> GetOrder(int id)
+    public async Task<OrderFormDto?> GetOrderFormByIdAsync(int id)
     {
-        return await _orderRepository.GetByIdAsync(id);
+        return await _orderRepository.GetOrderFormByIdAsync(id);
     }
 
-    public async Task<OrderDto> CreateOrder(CreateOrderRequest request)
+    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrder(
+        int buyerProfileId,
+        int? excludedOrderId = null)
     {
-        return await _orderRepository.CreateAsync(request);
+        return await _orderRepository.GetCoursePickerItemsForOrderAsync(buyerProfileId, excludedOrderId);
     }
 
-    public async Task<OrderDto?> UpdateOrder(UpdateOrderRequest request)
+    public async Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request)
     {
-        return await _orderRepository.UpdateAsync(request);
+        return await _orderRepository.CreateOrderAsync(request);
     }
 
-    public async Task<OrderDto?> UpdateOrderStatus(UpdateOrderStatusRequest request)
+    public async Task<OrderFormDto?> UpdateOrderAsync(UpdateOrderRequest request)
     {
-        return await _orderRepository.UpdateStatusAsync(request);
+        return await _orderRepository.UpdateOrderAsync(request);
     }
 
-    public async Task DeleteOrder(int id)
+    public async Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request)
     {
-        await _orderRepository.DeleteAsync(id);
+        return await _orderRepository.UpdateOrderStatusAsync(request);
+    }
+
+    public async Task DeleteOrderAsync(int id)
+    {
+        await _orderRepository.DeleteOrderAsync(id);
     }
 }

@@ -1,10 +1,16 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import { formatCourseOptionLabel, type Course } from "@/features/courses/types/course";
+import {
+  formatCourseOptionLabel,
+  type CourseListItem,
+  type CoursePickerItem,
+} from "@/features/courses/types/course";
+
+type CourseFilterOption = CourseListItem | CoursePickerItem;
 
 interface CourseFilterModalProps {
-  courses: Course[];
+  courses: CourseFilterOption[];
   isOpen: boolean;
   onClose: () => void;
   onSelectCourseId: (value: string) => void;
@@ -46,6 +52,14 @@ export default function CourseFilterModal({
     handleClose();
   };
 
+  const getCourseMeta = (course: CourseFilterOption) => {
+    if ("availableSeats" in course) {
+      return `Status: ${course.statusLabel} | Wolne miejsca: ${course.availableSeats}`;
+    }
+
+    return `Status: ${course.statusLabel}`;
+  };
+
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={title}>
       <div className="course-filter-modal">
@@ -77,9 +91,7 @@ export default function CourseFilterModal({
               type="button"
             >
               <span className="course-filter-option-title">{formatCourseOptionLabel(course)}</span>
-              <span className="course-filter-option-meta">
-                Status: {course.statusLabel} | Zapisy: {course.enrollmentCount} | Pozycje: {course.orderItemCount}
-              </span>
+              <span className="course-filter-option-meta">{getCourseMeta(course)}</span>
             </button>
           ))}
 

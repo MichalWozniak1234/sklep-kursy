@@ -30,3 +30,14 @@ README.md
 **/*.bacpac
 **/*.bak
 **/*.sql
+
+# Frontend build output and local caches
+Frontend/**/dist
+Frontend/**/.vite
+
+# Local uploads and dev outbox (runtime volumes in Docker)
+Uploads/**
+!Uploads/Courses/.gitkeep
+Sklep.PortalWWW/App_Data/**
+!Sklep.PortalWWW/App_Data/.gitkeep
+Sklep.Intranet/App_Data/**

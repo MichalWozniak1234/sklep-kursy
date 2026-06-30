@@ -7,12 +7,13 @@ import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 import type { Category } from "@/features/categories/types/category";
-import type { Subject } from "@/features/subjects/types/subject";
+import type { Subject, SubjectListItem } from "@/features/subjects/types/subject";
 import {
   createEmptySubjectDeliveryFormState,
   getSubjectsApiErrorMessage,
   getSubjectValidationResult,
   toSubjectFormState,
+  toSubjectListItem,
   toCreateSubjectRequest,
   toUpdateSubjectRequest,
 } from "@/features/subjects/mappers/subjectMappers";
@@ -27,7 +28,10 @@ import {
   type EditableSubjectField,
 } from "@/features/subjects/types/subjectForm";
 
-const subjectSortComparators: Record<SubjectSortKey, (left: Subject, right: Subject) => number> = {
+const subjectSortComparators: Record<
+  SubjectSortKey,
+  (left: SubjectListItem, right: SubjectListItem) => number
+> = {
   id: (left, right) => left.id - right.id,
   code: (left, right) => left.code.localeCompare(right.code),
   title: (left, right) => left.title.localeCompare(right.title),
@@ -52,13 +56,14 @@ function formatTotalDurationHours(deliveries: SubjectFormState["deliveries"]) {
 }
 
 export function useSubjectsPage() {
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subjects, setSubjects] = useState<SubjectListItem[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [courseDeliveryForms, setCourseDeliveryForms] = useState<CourseDeliveryForm[]>([]);
   const [activeTab, setActiveTab] = useState<SubjectTab>("details");
   const [searchText, setSearchText] = useState(initialSubjectFiltersState.searchText);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(
-    initialSubjectFiltersState.selectedCategoryId
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
+    initialSubjectFiltersState.selectedCategoryIds
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -69,12 +74,10 @@ export function useSubjectsPage() {
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Subject, SubjectFormState, number>({
     emptyFormState: emptySubjectFormState,
     getId: (subject) => subject.id,
@@ -120,7 +123,7 @@ export function useSubjectsPage() {
   }, [validationErrors]);
 
   const filterSubject = useCallback(
-    (subject: Subject) => {
+    (subject: SubjectListItem) => {
       const haystack = [
         subject.code,
         subject.title,
@@ -131,10 +134,11 @@ export function useSubjectsPage() {
 
       const matchesText = haystack.includes(searchText.toLowerCase());
       const matchesCategory =
-        !selectedCategoryId || subject.categoryId === Number(selectedCategoryId);
+        selectedCategoryIds.length === 0 ||
+        selectedCategoryIds.includes(String(subject.categoryId));
       return matchesText && matchesCategory;
     },
-    [searchText, selectedCategoryId]
+    [searchText, selectedCategoryIds]
   );
 
   const {
@@ -143,7 +147,7 @@ export function useSubjectsPage() {
     sortKey,
     handleSortChange,
     setSort,
-  } = useSortableList<Subject, SubjectSortKey>({
+  } = useSortableList<SubjectListItem, SubjectSortKey>({
     compareMap: subjectSortComparators,
     filterItem: filterSubject,
     initialSortDirection: "desc",
@@ -157,9 +161,8 @@ export function useSubjectsPage() {
     setErrorMessage("");
 
     try {
-      const data = await subjectApi.getAllSubjects();
+      const data = await subjectApi.getSubjectList();
       setSubjects(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading subjects:", error);
@@ -168,7 +171,7 @@ export function useSubjectsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, []);
 
   const loadReferenceData = useCallback(async () => {
     const [categoriesResult, deliveryFormsResult] = await Promise.allSettled([
@@ -253,14 +256,18 @@ export function useSubjectsPage() {
   );
 
   const updateDeliveryField = useCallback(
-    (index: number, field: "courseDeliveryFormId" | "durationHours", value: string) => {
+    (
+      index: number,
+      field: "courseDeliveryFormId" | "durationHours" | "requiresComputerRoom",
+      value: string | boolean
+    ) => {
       setFormState((current) => {
         const deliveries = current.deliveries.map((delivery, currentIndex) =>
           currentIndex === index
             ? {
                 ...delivery,
                 [field]: value,
-                ...(field === "courseDeliveryFormId"
+                ...(field === "courseDeliveryFormId" && typeof value === "string"
                   ? {
                       courseDeliveryFormName:
                         courseDeliveryForms.find((form) => String(form.id) === value)?.name ?? "",
@@ -285,12 +292,18 @@ export function useSubjectsPage() {
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    restoreFormState(subjects);
-  }, [restoreFormState, subjects]);
+    if (selectedSubject) {
+      selectEntity(selectedSubject);
+      return;
+    }
+
+    resetSelection();
+  }, [resetSelection, selectEntity, selectedSubject]);
 
   const handleCreate = useCallback(() => {
     setActiveTab("details");
     setValidationErrors({});
+    setSelectedSubject(null);
     resetSelection(true);
   }, [resetSelection]);
 
@@ -328,9 +341,12 @@ export function useSubjectsPage() {
     setValidationErrors({});
     setSubjects((currentSubjects) =>
       isNewSubject
-        ? [savedSubject, ...currentSubjects.filter((subject) => subject.id !== savedSubject.id)]
+        ? [
+            toSubjectListItem(savedSubject),
+            ...currentSubjects.filter((subject) => subject.id !== savedSubject.id),
+          ]
         : currentSubjects.map((subject) =>
-            subject.id === savedSubject.id ? savedSubject : subject
+            subject.id === savedSubject.id ? toSubjectListItem(savedSubject) : subject
           )
     );
 
@@ -339,19 +355,27 @@ export function useSubjectsPage() {
       setTableResetToFirstPageKey((current) => current + 1);
     }
 
+    setSelectedSubject(savedSubject);
     selectEntity(savedSubject);
   }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleSelectSubject = useCallback(
-    (subject: Subject) => {
+    async (subject: SubjectListItem) => {
       setActiveTab("details");
       setValidationErrors({});
-      selectEntity(subject);
+      setErrorMessage("");
+
+      try {
+        const subjectDetails = await subjectApi.getSubjectFormById(subject.id);
+        setSelectedSubject(subjectDetails);
+        selectEntity(subjectDetails);
+      } catch (error) {
+        console.error("Error while loading subject details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow przedmiotu z API.");
+      }
     },
     [selectEntity]
   );
-
-  const selectedSubject = subjects.find((subject) => subject.id === selectedId) ?? null;
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -372,9 +396,11 @@ export function useSubjectsPage() {
     });
 
     if (wasDeleted) {
+      setSelectedSubject(null);
+      resetSelection();
       await loadSubjects();
     }
-  }, [executeCrudAction, formState.id, loadSubjects]);
+  }, [executeCrudAction, formState.id, loadSubjects, resetSelection]);
 
   return {
     activeTab,
@@ -396,12 +422,12 @@ export function useSubjectsPage() {
     onSelectSubject: handleSelectSubject,
     removeDelivery,
     searchText,
-    selectedCategoryId,
+    selectedCategoryIds,
     selectedSubject,
     selectedSubjectId: selectedId,
     setActiveTab,
     setSearchText,
-    setSelectedCategoryId,
+    setSelectedCategoryIds,
     sortDirection,
     sortKey,
     tableResetToFirstPageKey,

@@ -47,6 +47,7 @@ export default function LecturersPage() {
           isCreating={lecturerPage.isCreating}
           isSaving={lecturerPage.isSaving}
           lecturerTitles={lecturerPage.lecturerTitles}
+          workers={lecturerPage.workers}
           onCancel={lecturerPage.handleCancel}
           onDelete={() => void lecturerPage.handleDelete()}
           onSave={() => void lecturerPage.handleSave()}

@@ -5,13 +5,13 @@ namespace Sklep.Interfaces.Services
 {
     public interface IUserService
     {
-        Task<IList<UserDto>> GetAllUsers(bool includeDeleted = false);
-        Task<UserDto?> GetUser(string id);
+        Task<IList<UserListItemDto>> GetUserList(bool includeDeleted = false);
+        Task<UserFormDto?> GetUserForm(string id);
         Task<IList<string>> GetAvailableRoles();
         Task<UserRolesDto?> GetUserRoles(string id);
-        Task<UserDto> CreateUser(CreateUserRequest request);
-        Task<UserDto?> UpdateUser(UpdateUserRequest request);
-        Task<UserDto?> UpdateUserRoles(UpdateUserRolesRequest request);
+        Task<UserFormDto> CreateUser(CreateUserRequest request);
+        Task<UserFormDto?> UpdateUser(UpdateUserRequest request);
+        Task<UserFormDto?> UpdateUserRoles(UpdateUserRolesRequest request);
         Task SetPassword(SetUserPasswordRequest request);
         Task ActivateUser(string id);
         Task DeactivateUser(string id);

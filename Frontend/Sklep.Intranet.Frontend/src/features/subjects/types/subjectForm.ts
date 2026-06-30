@@ -4,6 +4,7 @@ export interface SubjectDeliveryFormState {
   id: number | null;
   courseDeliveryFormId: string;
   durationHours: string;
+  requiresComputerRoom: boolean;
   sortOrder: number;
   courseDeliveryFormName: string;
 }
@@ -15,6 +16,7 @@ export interface SubjectFormState {
   description: string;
   categoryId: string;
   categoryName: string;
+  ects: string;
   deliveries: SubjectDeliveryFormState[];
   totalDurationHours: string;
   courseCount: string;
@@ -23,7 +25,7 @@ export interface SubjectFormState {
 
 export interface SubjectFiltersState {
   searchText: string;
-  selectedCategoryId: string;
+  selectedCategoryIds: string[];
 }
 
 export type SubjectSortKey =
@@ -49,6 +51,7 @@ export const emptySubjectFormState: SubjectFormState = {
   description: "",
   categoryId: "",
   categoryName: "",
+  ects: "",
   deliveries: [],
   totalDurationHours: "0",
   courseCount: "",
@@ -57,7 +60,7 @@ export const emptySubjectFormState: SubjectFormState = {
 
 export const initialSubjectFiltersState: SubjectFiltersState = {
   searchText: "",
-  selectedCategoryId: "",
+  selectedCategoryIds: [],
 };
 
 export const numericSubjectSortKeys: readonly SubjectSortKey[] = [

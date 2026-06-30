@@ -41,7 +41,6 @@ export default function OrdersPage() {
       }
       details={
         <OrderForm
-          alreadyPurchasedCourseIds={orderPage.alreadyPurchasedCourseIds}
           buyers={orderPage.buyers}
           canEnableEditMode={orderPage.canEnableEditMode}
           courses={orderPage.courses}

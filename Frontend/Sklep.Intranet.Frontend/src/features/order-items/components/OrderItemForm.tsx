@@ -1,12 +1,12 @@
 import Input from "@/components/ui/Input";
-import type { Course } from "@/features/courses/types/course";
+import type { CoursePickerItem } from "@/features/courses/types/course";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
-import type { Order } from "@/features/orders/types/order";
+import type { OrderListItem } from "@/features/orders/types/order";
 import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
-  selectedCourse: Course | null;
-  selectedOrder: Order | null;
+  selectedCourse: CoursePickerItem | null;
+  selectedOrder: OrderListItem | null;
   selectedOrderItem: OrderItem | null;
 }
 
@@ -31,10 +31,11 @@ export default function OrderItemForm({
       <Input label="Prowadzacy" readOnly value={selectedOrderItem.lecturerFullName || "-"} />
 
       <div className="form-grid-2">
-        <Input label="Ilosc" readOnly value={selectedOrderItem.quantity.toString()} />
+        <Input label="Ilosc" numeric readOnly value={selectedOrderItem.quantity.toString()} />
         <Input
           label="Cena jednostkowa"
           readOnly
+          suffix="PLN"
           value={formatMoney(selectedOrderItem.unitPrice)}
         />
       </div>
@@ -43,10 +44,12 @@ export default function OrderItemForm({
         <Input
           label="Wartosc pozycji"
           readOnly
+          suffix="PLN"
           value={formatMoney(selectedOrderItem.lineTotal)}
         />
         <Input
           label="Liczba zapisow"
+          numeric
           readOnly
           value={selectedOrderItem.enrollmentCount.toString()}
         />
@@ -56,7 +59,12 @@ export default function OrderItemForm({
         <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
       ) : null}
       {selectedCourse ? (
-        <Input label="Aktualna cena kursu" readOnly value={formatMoney(selectedCourse.price)} />
+        <Input
+          label="Aktualna cena kursu"
+          readOnly
+          suffix="PLN"
+          value={formatMoney(selectedCourse.price)}
+        />
       ) : null}
     </div>
   );

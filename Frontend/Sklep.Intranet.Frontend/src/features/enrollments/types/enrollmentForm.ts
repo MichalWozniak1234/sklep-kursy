@@ -19,8 +19,7 @@ export type EnrollmentSortKey =
   | "subjectCode"
   | "subjectTitle"
   | "semesterName"
-  | "statusLabel"
-  | "progressPercentage";
+  | "statusLabel";
 
 export type EnrollmentSortDirection = "asc" | "desc";
 export type EditableEnrollmentStatusField = keyof EnrollmentStatusFormState;
@@ -40,10 +39,7 @@ export const initialEnrollmentFiltersState: EnrollmentFiltersState = {
   semesterFilter: "",
 };
 
-export const numericEnrollmentSortKeys: EnrollmentSortKey[] = [
-  "id",
-  "progressPercentage",
-];
+export const numericEnrollmentSortKeys: EnrollmentSortKey[] = ["id"];
 
 export const enrollmentStatusOptions = [
   { value: "0", label: "Aktywny" },

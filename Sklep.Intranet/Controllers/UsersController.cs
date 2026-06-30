@@ -17,9 +17,9 @@ public class UsersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] bool includeDeleted = false)
+    public async Task<IActionResult> GetUserList([FromQuery] bool includeDeleted = false)
     {
-        var users = await _userService.GetAllUsers(includeDeleted);
+        var users = await _userService.GetUserList(includeDeleted);
         return Ok(users);
     }
 
@@ -31,9 +31,9 @@ public class UsersController : IntranetBaseController
     }
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
+    public async Task<IActionResult> GetUserForm(string id)
     {
-        var user = await _userService.GetUser(id);
+        var user = await _userService.GetUserForm(id);
         if (user is null)
         {
             return NotFound();
@@ -60,7 +60,7 @@ public class UsersController : IntranetBaseController
         try
         {
             var user = await _userService.CreateUser(request);
-            return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
+            return CreatedAtAction(nameof(GetUserForm), new { id = user.Id }, user);
         }
         catch (InvalidOperationException exception)
         {

@@ -21,6 +21,17 @@ namespace Sklep.Models.Requests.Orders
 
         public DateTime? PaidAt { get; set; }
 
+        [StringLength(64)]
+        public string? InitialPaymentProvider { get; set; }
+
+        [StringLength(128)]
+        public string? InitialPaymentSessionId { get; set; }
+
+        [StringLength(128)]
+        public string? InitialPaymentTransactionReference { get; set; }
+
+        public int? InitialPaymentStatus { get; set; }
+
         [MinLength(1)]
         public IList<OrderItemRequest> Items { get; set; } = new List<OrderItemRequest>();
     }

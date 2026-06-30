@@ -1,6 +1,6 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Payment } from "@/features/payments/types/payment";
+import type { PaymentListItem } from "@/features/payments/types/payment";
 import type {
   PaymentSortDirection,
   PaymentSortKey,
@@ -9,27 +9,27 @@ import { formatMoney } from "@/utils/format";
 
 interface PaymentTableProps {
   isLoading: boolean;
-  onSelectPayment: (payment: Payment) => void;
+  onSelectPayment: (payment: PaymentListItem) => void;
   onSortChange: (sortKey: PaymentSortKey) => void;
-  payments: Payment[];
+  payments: PaymentListItem[];
   selectedPaymentId: number | null;
   sortDirection: PaymentSortDirection;
   sortKey: PaymentSortKey;
 }
 
 const sortableColumns = [
-  sortableColumn<Payment, PaymentSortKey>("id", "Id", (payment) => payment.id),
-  sortableColumn<Payment, PaymentSortKey>("orderNumber", "Zamówienie", (payment) =>
+  sortableColumn<PaymentListItem, PaymentSortKey>("id", "Id", (payment) => payment.id),
+  sortableColumn<PaymentListItem, PaymentSortKey>("orderNumber", "Zamowienie", (payment) =>
     payment.orderNumber
   ),
-  sortableColumn<Payment, PaymentSortKey>("buyerFullName", "Kupujący", (payment) =>
+  sortableColumn<PaymentListItem, PaymentSortKey>("buyerFullName", "Kupujacy", (payment) =>
     payment.buyerFullName
   ),
-  sortableColumn<Payment, PaymentSortKey>("provider", "Provider", (payment) => payment.provider),
-  sortableColumn<Payment, PaymentSortKey>("statusLabel", "Status", (payment) =>
+  sortableColumn<PaymentListItem, PaymentSortKey>("provider", "Provider", (payment) => payment.provider),
+  sortableColumn<PaymentListItem, PaymentSortKey>("statusLabel", "Status", (payment) =>
     payment.statusLabel
   ),
-  sortableColumn<Payment, PaymentSortKey>("amount", "Kwota", (payment) =>
+  sortableColumn<PaymentListItem, PaymentSortKey>("amount", "Kwota", (payment) =>
     formatMoney(payment.amount, payment.currency)
   ),
 ];

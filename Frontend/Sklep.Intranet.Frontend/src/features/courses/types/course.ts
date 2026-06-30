@@ -30,8 +30,10 @@ export interface Course {
   capacity: number;
   enrollmentStartAt: string | null;
   enrollmentEndAt: string | null;
-  defaultDeliveryMode: string;
+  defaultDeliveryModeId: number | null;
+  defaultDeliveryModeName: string;
   defaultLocation: string;
+  imageUrl: string | null;
   startDate: string;
   endDate: string;
   isActive: boolean;
@@ -48,6 +50,36 @@ export interface Course {
   occupiedSeats: number;
   availableSeats: number;
   isSoldOut: boolean;
+}
+
+export interface CourseListItem {
+  id: number;
+  subjectId: number;
+  subjectCode: string;
+  subjectTitle: string;
+  semesterId: number;
+  code: string;
+  semesterName: string;
+  mainLecturerFullName: string;
+  isPromoted: boolean;
+  price: number;
+  isActive: boolean;
+  status: number;
+  statusLabel: string;
+}
+
+export interface CoursePickerItem {
+  id: number;
+  code: string;
+  subjectCode: string;
+  subjectTitle: string;
+  semesterName: string;
+  mainLecturerFullName: string;
+  price: number;
+  availableSeats: number;
+  isAvailableForOrder: boolean;
+  status: number;
+  statusLabel: string;
 }
 
 export interface CreateCourseDeliveryRequest {
@@ -80,7 +112,8 @@ export interface CreateCourseRequest {
   isTranscriptAvailable: boolean;
   isSubsidized: boolean;
   defaultLocation: string;
-  defaultDeliveryMode: string;
+  imageUrl?: string | null;
+  defaultDeliveryModeId: number | null;
   deliveries: CreateCourseDeliveryRequest[];
 }
 
@@ -88,13 +121,16 @@ export interface UpdateCourseRequest extends CreateCourseRequest {
   id: number;
 }
 
-const unavailableCourseStatuses = new Set([5, 7]);
-
-export function isCourseAvailableForOrder(course: Course) {
-  return course.isActive && !unavailableCourseStatuses.has(course.status) && !course.isSoldOut;
+export function isCourseAvailableForOrder(course: CoursePickerItem) {
+  return course.isAvailableForOrder;
 }
 
-export function formatCourseOptionLabel(course: Course) {
+export function formatCourseOptionLabel(
+  course: Pick<
+    CourseListItem | CoursePickerItem,
+    "code" | "subjectCode" | "subjectTitle" | "semesterName" | "mainLecturerFullName"
+  >
+) {
   const details = [course.code, course.semesterName, course.mainLecturerFullName].filter(Boolean);
   return `${course.subjectCode} - ${course.subjectTitle}${details.length > 0 ? ` | ${details.join(" | ")}` : ""}`;
 }

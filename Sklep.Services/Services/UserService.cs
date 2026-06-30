@@ -14,14 +14,14 @@ public class UserService : IUserService
         _userRepository = userRepository;
     }
 
-    public async Task<IList<UserDto>> GetAllUsers(bool includeDeleted = false)
+    public async Task<IList<UserListItemDto>> GetUserList(bool includeDeleted = false)
     {
-        return await _userRepository.GetAllAsync(includeDeleted);
+        return await _userRepository.GetUserListAsync(includeDeleted);
     }
 
-    public async Task<UserDto?> GetUser(string id)
+    public async Task<UserFormDto?> GetUserForm(string id)
     {
-        return await _userRepository.GetByIdAsync(id);
+        return await _userRepository.GetUserFormByIdAsync(id);
     }
 
     public async Task<IList<string>> GetAvailableRoles()
@@ -34,19 +34,19 @@ public class UserService : IUserService
         return await _userRepository.GetRolesAsync(id);
     }
 
-    public async Task<UserDto> CreateUser(CreateUserRequest request)
+    public async Task<UserFormDto> CreateUser(CreateUserRequest request)
     {
-        return await _userRepository.CreateAsync(request);
+        return await _userRepository.CreateUserAsync(request);
     }
 
-    public async Task<UserDto?> UpdateUser(UpdateUserRequest request)
+    public async Task<UserFormDto?> UpdateUser(UpdateUserRequest request)
     {
-        return await _userRepository.UpdateAsync(request);
+        return await _userRepository.UpdateUserAsync(request);
     }
 
-    public async Task<UserDto?> UpdateUserRoles(UpdateUserRolesRequest request)
+    public async Task<UserFormDto?> UpdateUserRoles(UpdateUserRolesRequest request)
     {
-        return await _userRepository.UpdateRolesAsync(request);
+        return await _userRepository.UpdateUserRolesAsync(request);
     }
 
     public async Task SetPassword(SetUserPasswordRequest request)

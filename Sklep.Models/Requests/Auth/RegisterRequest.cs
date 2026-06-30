@@ -4,7 +4,6 @@ namespace Sklep.Models.Requests.Auth
 {
     public class RegisterRequest
     {
-        [Required]
         [StringLength(100)]
         public string UserName { get; set; } = string.Empty;
 

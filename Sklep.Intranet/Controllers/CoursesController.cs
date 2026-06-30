@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Course;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class CoursesController : IntranetBaseController
 {
     private readonly Lazy<ICourseService> _courseService;
@@ -17,16 +17,30 @@ public class CoursesController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetCourseList()
     {
-        var courses = await _courseService.Value.GetAllCourses();
+        var courses = await _courseService.Value.GetCourseListAsync();
         return Ok(courses);
     }
 
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetCoursePickerItems()
     {
-        var course = await _courseService.Value.GetCourse(id);
+        var courses = await _courseService.Value.GetCoursePickerItemsAsync();
+        return Ok(courses);
+    }
+
+    [HttpGet("check-code")]
+    public async Task<IActionResult> CheckCodeUnique([FromQuery] string code, [FromQuery] int? excludeId)
+    {
+        var isUnique = await _courseService.Value.IsCodeUniqueAsync(code, excludeId);
+        return Ok(new { isUnique });
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetCourseFormById(int id)
+    {
+        var course = await _courseService.Value.GetCourseFormByIdAsync(id);
 
         if (course is null)
         {
@@ -38,12 +52,12 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateCourseRequest request)
+    public async Task<IActionResult> CreateCourse([FromBody] CreateCourseRequest request)
     {
         try
         {
-            var course = await _courseService.Value.CreateCourse(request);
-            return CreatedAtAction(nameof(GetById), new { id = course.Id }, course);
+            var course = await _courseService.Value.CreateCourseAsync(request);
+            return CreatedAtAction(nameof(GetCourseFormById), new { id = course.Id }, course);
         }
         catch (InvalidOperationException exception)
         {
@@ -53,7 +67,7 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateCourseRequest request)
+    public async Task<IActionResult> UpdateCourse(int id, [FromBody] UpdateCourseRequest request)
     {
         if (id != request.Id)
         {
@@ -62,7 +76,7 @@ public class CoursesController : IntranetBaseController
 
         try
         {
-            var course = await _courseService.Value.UpdateCourse(request);
+            var course = await _courseService.Value.UpdateCourseAsync(request);
 
             if (course is null)
             {
@@ -79,16 +93,62 @@ public class CoursesController : IntranetBaseController
 
     [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> DeleteCourse(int id)
     {
         try
         {
-            await _courseService.Value.DeleteCourse(id);
+            await _courseService.Value.DeleteCourseAsync(id);
             return Ok();
         }
         catch (InvalidOperationException exception)
         {
             return Conflict(new { message = exception.Message });
         }
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("{id:int}/image")]
+    [RequestSizeLimit(5_242_880)]
+    public async Task<IActionResult> UploadImage(int id, IFormFile file)
+    {
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest wymagany." });
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var course = await _courseService.Value.UploadCourseImageAsync(
+                id,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpDelete("{id:int}/image")]
+    public async Task<IActionResult> DeleteImage(int id)
+    {
+        var course = await _courseService.Value.DeleteCourseImageAsync(id);
+
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(course);
     }
 }

@@ -25,42 +25,85 @@ public class UserRepository : BaseRepository, IUserRepository
         _roleManager = roleManager;
     }
 
-    public async Task<IList<UserDto>> GetAllAsync(bool includeDeleted = false)
+    public async Task<IList<UserListItemDto>> GetUserListAsync(bool includeDeleted = false)
     {
         var users = await Context.Users
             .AsNoTracking()
             .IgnoreQueryFilters()
             .Where(user => includeDeleted || !user.IsDeleted)
-            .Include(user => user.BuyerProfile)
             .OrderBy(user => user.UserName)
+            .Select(user => new UserProjection
+            {
+                Id = user.Id,
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                IsEmailConfirmed = user.EmailConfirmed,
+                IsActive = user.IsActive,
+                IsDeleted = user.IsDeleted,
+                LastLoginAt = user.LastLoginAt,
+                CreateDatetimeAt = user.CreateDatetimeAt,
+                BuyerProfileId = user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
+                    ? user.BuyerProfile.Id
+                    : null,
+                HasBuyerProfile = user.BuyerProfile != null && !user.BuyerProfile.IsDeleted,
+                BuyerProfileFirstName = user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
+                    ? user.BuyerProfile.FirstName
+                    : string.Empty,
+                BuyerProfileMiddleName = user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
+                    ? user.BuyerProfile.MiddleName
+                    : string.Empty,
+                BuyerProfileLastName = user.BuyerProfile != null && !user.BuyerProfile.IsDeleted
+                    ? user.BuyerProfile.LastName
+                    : string.Empty
+            })
             .ToListAsync();
 
-        var result = new List<UserDto>(users.Count);
+        var rolesByUserId = await GetRolesByUserIdsAsync(users.Select(user => user.Id).ToList());
 
-        foreach (var user in users)
-        {
-            var roles = await _userManager.GetRolesAsync(user);
-            result.Add(MapUserDto(user, roles));
-        }
-
-        return result;
+        return users
+            .Select(user => MapUserListItemDto(user, GetRolesForUser(rolesByUserId, user.Id)))
+            .ToList();
     }
 
-    public async Task<UserDto?> GetByIdAsync(string id)
+    public async Task<UserFormDto?> GetUserFormByIdAsync(string id)
     {
         var user = await Context.Users
             .AsNoTracking()
             .IgnoreQueryFilters()
-            .Include(item => item.BuyerProfile)
-            .FirstOrDefaultAsync(item => item.Id == id);
+            .Where(item => item.Id == id)
+            .Select(item => new UserProjection
+            {
+                Id = item.Id,
+                UserName = item.UserName ?? string.Empty,
+                Email = item.Email ?? string.Empty,
+                IsEmailConfirmed = item.EmailConfirmed,
+                IsActive = item.IsActive,
+                IsDeleted = item.IsDeleted,
+                LastLoginAt = item.LastLoginAt,
+                CreateDatetimeAt = item.CreateDatetimeAt,
+                BuyerProfileId = item.BuyerProfile != null && !item.BuyerProfile.IsDeleted
+                    ? item.BuyerProfile.Id
+                    : null,
+                HasBuyerProfile = item.BuyerProfile != null && !item.BuyerProfile.IsDeleted,
+                BuyerProfileFirstName = item.BuyerProfile != null && !item.BuyerProfile.IsDeleted
+                    ? item.BuyerProfile.FirstName
+                    : string.Empty,
+                BuyerProfileMiddleName = item.BuyerProfile != null && !item.BuyerProfile.IsDeleted
+                    ? item.BuyerProfile.MiddleName
+                    : string.Empty,
+                BuyerProfileLastName = item.BuyerProfile != null && !item.BuyerProfile.IsDeleted
+                    ? item.BuyerProfile.LastName
+                    : string.Empty
+            })
+            .FirstOrDefaultAsync();
 
         if (user is null)
         {
             return null;
         }
 
-        var roles = await _userManager.GetRolesAsync(user);
-        return MapUserDto(user, roles);
+        var rolesByUserId = await GetRolesByUserIdsAsync([user.Id]);
+        return MapUserFormDto(user, GetRolesForUser(rolesByUserId, user.Id));
     }
 
     public async Task<IList<string>> GetAvailableRolesAsync()
@@ -78,25 +121,32 @@ public class UserRepository : BaseRepository, IUserRepository
         var user = await Context.Users
             .AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(item => item.Id == id);
+            .Where(item => item.Id == id)
+            .Select(item => new
+            {
+                item.Id,
+                UserName = item.UserName ?? string.Empty,
+                Email = item.Email ?? string.Empty
+            })
+            .FirstOrDefaultAsync();
 
         if (user is null)
         {
             return null;
         }
 
-        var roles = await _userManager.GetRolesAsync(user);
+        var rolesByUserId = await GetRolesByUserIdsAsync([user.Id]);
 
         return new UserRolesDto
         {
             Id = user.Id,
-            UserName = user.UserName ?? string.Empty,
-            Email = user.Email ?? string.Empty,
-            Roles = roles.OrderBy(role => role).ToList()
+            UserName = user.UserName,
+            Email = user.Email,
+            Roles = GetRolesForUser(rolesByUserId, user.Id)
         };
     }
 
-    public async Task<UserDto> CreateAsync(CreateUserRequest request)
+    public async Task<UserFormDto> CreateUserAsync(CreateUserRequest request)
     {
         var user = new User
         {
@@ -110,11 +160,11 @@ public class UserRepository : BaseRepository, IUserRepository
         var result = await _userManager.CreateAsync(user, request.Password);
         ThrowIfFailed(result);
 
-        return await GetByIdAsync(user.Id)
+        return await GetUserFormByIdAsync(user.Id)
             ?? throw new InvalidOperationException("Nie udalo sie pobrac utworzonego uzytkownika.");
     }
 
-    public async Task<UserDto?> UpdateAsync(UpdateUserRequest request)
+    public async Task<UserFormDto?> UpdateUserAsync(UpdateUserRequest request)
     {
         var user = await Context.Users
             .IgnoreQueryFilters()
@@ -132,10 +182,10 @@ public class UserRepository : BaseRepository, IUserRepository
         var result = await _userManager.UpdateAsync(user);
         ThrowIfFailed(result);
 
-        return await GetByIdAsync(user.Id);
+        return await GetUserFormByIdAsync(user.Id);
     }
 
-    public async Task<UserDto?> UpdateRolesAsync(UpdateUserRolesRequest request)
+    public async Task<UserFormDto?> UpdateUserRolesAsync(UpdateUserRolesRequest request)
     {
         var user = await Context.Users
             .IgnoreQueryFilters()
@@ -182,7 +232,7 @@ public class UserRepository : BaseRepository, IUserRepository
             ThrowIfFailed(addResult);
         }
 
-        return await GetByIdAsync(user.Id);
+        return await GetUserFormByIdAsync(user.Id);
     }
 
     public async Task SetPasswordAsync(SetUserPasswordRequest request)
@@ -295,6 +345,45 @@ public class UserRepository : BaseRepository, IUserRepository
         await _userManager.UpdateAsync(user);
     }
 
+    private async Task<Dictionary<string, List<string>>> GetRolesByUserIdsAsync(IList<string> userIds)
+    {
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<string, List<string>>();
+        }
+
+        var roles = await Context.UserRoles
+            .AsNoTracking()
+            .Join(
+                Context.Roles.IgnoreQueryFilters().AsNoTracking().Where(role => !role.IsDeleted),
+                userRole => userRole.RoleId,
+                role => role.Id,
+                (userRole, role) => new
+                {
+                    userRole.UserId,
+                    RoleName = role.Name ?? string.Empty
+                })
+            .Where(item => userIds.Contains(item.UserId) && item.RoleName != string.Empty)
+            .ToListAsync();
+
+        return roles
+            .GroupBy(item => item.UserId)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .Select(item => item.RoleName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(role => role)
+                    .ToList());
+    }
+
+    private static List<string> GetRolesForUser(
+        IReadOnlyDictionary<string, List<string>> rolesByUserId,
+        string userId)
+    {
+        return rolesByUserId.TryGetValue(userId, out var roles) ? roles : [];
+    }
+
     private static void ThrowIfFailed(IdentityResult result)
     {
         if (result.Succeeded)
@@ -306,52 +395,119 @@ public class UserRepository : BaseRepository, IUserRepository
         throw new InvalidOperationException(message);
     }
 
-    private static UserDto MapUserDto(User user, IList<string> roles)
+    private static UserListItemDto MapUserListItemDto(UserProjection user, IList<string> roles)
     {
-        var orderedRoles = roles.OrderBy(role => role).ToList();
-
-        return new UserDto
+        return new UserListItemDto
         {
             Id = user.Id,
-            UserName = user.UserName ?? string.Empty,
-            Email = user.Email ?? string.Empty,
-            Roles = orderedRoles,
-            RolesLabel = orderedRoles.Count == 0 ? "Brak ról" : string.Join(", ", orderedRoles),
-            IsEmailConfirmed = user.EmailConfirmed,
-            EmailConfirmationLabel = user.EmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
+            UserName = user.UserName,
+            Email = user.Email,
+            RolesLabel = GetRolesLabel(roles),
+            IsEmailConfirmed = user.IsEmailConfirmed,
+            EmailConfirmationLabel = user.IsEmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
             IsActive = user.IsActive,
             ActiveLabel = user.IsActive ? "Aktywny" : "Nieaktywny",
             IsDeleted = user.IsDeleted,
-            StatusLabel = GetStatusLabel(user),
+            StatusLabel = GetStatusLabel(user.IsDeleted, user.IsActive),
             LastLoginAt = user.LastLoginAt,
             CreateDatetimeAt = user.CreateDatetimeAt,
-            BuyerProfileId = user.BuyerProfile?.Id,
-            HasBuyerProfile = user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted,
-            BuyerProfileFullName = BuildBuyerProfileFullName(user.BuyerProfile)
+            BuyerProfileId = user.BuyerProfileId,
+            HasBuyerProfile = user.HasBuyerProfile,
+            BuyerProfileFullName = BuildBuyerProfileFullName(user)
         };
     }
 
-    private static string GetStatusLabel(User user)
+    private static UserFormDto MapUserFormDto(UserProjection user, IList<string> roles)
     {
-        if (user.IsDeleted)
+        return new UserFormDto
+        {
+            Id = user.Id,
+            UserName = user.UserName,
+            Email = user.Email,
+            Roles = roles,
+            RolesLabel = GetRolesLabel(roles),
+            IsEmailConfirmed = user.IsEmailConfirmed,
+            EmailConfirmationLabel = user.IsEmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
+            IsActive = user.IsActive,
+            ActiveLabel = user.IsActive ? "Aktywny" : "Nieaktywny",
+            IsDeleted = user.IsDeleted,
+            StatusLabel = GetStatusLabel(user.IsDeleted, user.IsActive),
+            LastLoginAt = user.LastLoginAt,
+            CreateDatetimeAt = user.CreateDatetimeAt,
+            BuyerProfileId = user.BuyerProfileId,
+            HasBuyerProfile = user.HasBuyerProfile,
+            BuyerProfileFullName = BuildBuyerProfileFullName(user)
+        };
+    }
+
+    // private static UserDto MapUserDto(User user, IList<string> roles)
+    // {
+    //     var orderedRoles = roles.OrderBy(role => role).ToList();
+    //
+    //     return new UserDto
+    //     {
+    //         Id = user.Id,
+    //         UserName = user.UserName ?? string.Empty,
+    //         Email = user.Email ?? string.Empty,
+    //         Roles = orderedRoles,
+    //         RolesLabel = orderedRoles.Count == 0 ? "Brak ról" : string.Join(", ", orderedRoles),
+    //         IsEmailConfirmed = user.EmailConfirmed,
+    //         EmailConfirmationLabel = user.EmailConfirmed ? "Potwierdzony" : "Niepotwierdzony",
+    //         IsActive = user.IsActive,
+    //         ActiveLabel = user.IsActive ? "Aktywny" : "Nieaktywny",
+    //         IsDeleted = user.IsDeleted,
+    //         StatusLabel = GetStatusLabel(user),
+    //         LastLoginAt = user.LastLoginAt,
+    //         CreateDatetimeAt = user.CreateDatetimeAt,
+    //         BuyerProfileId = user.BuyerProfile?.Id,
+    //         HasBuyerProfile = user.BuyerProfile is not null && !user.BuyerProfile.IsDeleted,
+    //         BuyerProfileFullName = BuildBuyerProfileFullName(user.BuyerProfile)
+    //     };
+    // }
+
+    private static string GetRolesLabel(IList<string> roles)
+    {
+        return roles.Count == 0 ? "Brak ról" : string.Join(", ", roles);
+    }
+
+    private static string GetStatusLabel(bool isDeleted, bool isActive)
+    {
+        if (isDeleted)
         {
             return "Usunięty";
         }
 
-        return user.IsActive ? "Aktywny" : "Nieaktywny";
+        return isActive ? "Aktywny" : "Nieaktywny";
     }
 
-    private static string BuildBuyerProfileFullName(BuyerProfile? buyerProfile)
+    private static string BuildBuyerProfileFullName(UserProjection user)
     {
-        if (buyerProfile is null || buyerProfile.IsDeleted)
+        if (!user.HasBuyerProfile)
         {
             return string.Empty;
         }
 
         return string.Join(
             " ",
-            new[] { buyerProfile.FirstName, buyerProfile.MiddleName, buyerProfile.LastName }
+            new[] { user.BuyerProfileFirstName, user.BuyerProfileMiddleName, user.BuyerProfileLastName }
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value.Trim()));
+    }
+
+    private sealed class UserProjection
+    {
+        public string Id { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool IsEmailConfirmed { get; set; }
+        public bool IsActive { get; set; }
+        public bool IsDeleted { get; set; }
+        public DateTime? LastLoginAt { get; set; }
+        public DateTime CreateDatetimeAt { get; set; }
+        public int? BuyerProfileId { get; set; }
+        public bool HasBuyerProfile { get; set; }
+        public string BuyerProfileFirstName { get; set; } = string.Empty;
+        public string BuyerProfileMiddleName { get; set; } = string.Empty;
+        public string BuyerProfileLastName { get; set; } = string.Empty;
     }
 }

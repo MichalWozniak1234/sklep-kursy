@@ -6,7 +6,7 @@ using Sklep.Models.Requests.Subject;
 
 namespace Sklep.Intranet.Controllers;
 
-[Authorize(Roles = RoleNames.Backoffice)]
+[Authorize(Roles = RoleNames.IntranetAccessRoles)]
 public class SubjectsController : IntranetBaseController
 {
     private readonly ISubjectService _subjectService;
@@ -17,16 +17,23 @@ public class SubjectsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetSubjectList()
     {
-        var subjects = await _subjectService.GetAllSubjects();
+        var subjects = await _subjectService.GetSubjectListAsync();
+        return Ok(subjects);
+    }
+
+    [HttpGet("course-setup")]
+    public async Task<IActionResult> GetSubjectCourseSetupItems()
+    {
+        var subjects = await _subjectService.GetSubjectCourseSetupItemsAsync();
         return Ok(subjects);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetSubjectFormById(int id)
     {
-        var subject = await _subjectService.GetSubject(id);
+        var subject = await _subjectService.GetSubjectFormByIdAsync(id);
 
         if (subject is null)
         {
@@ -42,8 +49,8 @@ public class SubjectsController : IntranetBaseController
     {
         try
         {
-            var subject = await _subjectService.CreateSubject(request);
-            return CreatedAtAction(nameof(GetById), new { id = subject.Id }, subject);
+            var subject = await _subjectService.CreateSubjectAsync(request);
+            return CreatedAtAction(nameof(GetSubjectFormById), new { id = subject.Id }, subject);
         }
         catch (InvalidOperationException exception)
         {
@@ -62,7 +69,7 @@ public class SubjectsController : IntranetBaseController
 
         try
         {
-            var subject = await _subjectService.UpdateSubject(request);
+            var subject = await _subjectService.UpdateSubjectAsync(request);
 
             if (subject is null)
             {
@@ -83,7 +90,7 @@ public class SubjectsController : IntranetBaseController
     {
         try
         {
-            await _subjectService.DeleteSubject(id);
+            await _subjectService.DeleteSubjectAsync(id);
             return Ok();
         }
         catch (InvalidOperationException exception)

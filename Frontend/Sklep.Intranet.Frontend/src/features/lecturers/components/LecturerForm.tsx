@@ -1,9 +1,9 @@
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import RichTextField from "@/components/ui/RichTextField";
 import Select from "@/components/ui/Select";
 import type { LecturerTitle } from "@/features/lecturer-titles/types/lecturerTitle";
+import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
 import type {
   EditableLecturerField,
   LecturerFormState,
@@ -14,6 +14,7 @@ interface LecturerFormProps {
   isCreating: boolean;
   isSaving: boolean;
   lecturerTitles: LecturerTitle[];
+  workers: WorkerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -26,6 +27,7 @@ export default function LecturerForm({
   isCreating,
   isSaving,
   lecturerTitles,
+  workers,
   onCancel,
   onDelete,
   onSave,
@@ -36,8 +38,24 @@ export default function LecturerForm({
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
 
+  const isLinkedToWorker = formState.workerId.trim().length > 0;
+
   return (
     <div className="details-form">
+      <Select
+        id="lecturerWorkerId"
+        label="Powiazany pracownik"
+        onValueChange={(value) => onUpdateField("workerId", value)}
+        value={formState.workerId}
+      >
+        <option value="">Brak powiazania</option>
+        {workers.map((worker) => (
+          <option key={worker.id} value={worker.id}>
+            {worker.fullName} ({worker.departmentName})
+          </option>
+        ))}
+      </Select>
+
       <Select
         id="lecturerTitleId"
         label="Tytul"
@@ -57,6 +75,7 @@ export default function LecturerForm({
         id="firstName"
         label="Imie"
         onValueChange={(value) => onUpdateField("firstName", value)}
+        readOnly={isLinkedToWorker}
         value={formState.firstName}
       />
 
@@ -65,14 +84,16 @@ export default function LecturerForm({
         id="lastName"
         label="Nazwisko"
         onValueChange={(value) => onUpdateField("lastName", value)}
+        readOnly={isLinkedToWorker}
         value={formState.lastName}
       />
 
       <Input
         error={validationErrors.email}
         id="lecturerEmail"
-        label="E-mail"
+        label="Mail kontaktowy"
         onValueChange={(value) => onUpdateField("email", value)}
+        readOnly={isLinkedToWorker}
         type="email"
         value={formState.email}
       />
@@ -82,6 +103,7 @@ export default function LecturerForm({
         id="lecturerPhoneNumber"
         label="Telefon"
         onValueChange={(value) => onUpdateField("phoneNumber", value)}
+        readOnly={isLinkedToWorker}
         value={formState.phoneNumber}
       />
 
@@ -109,7 +131,6 @@ export default function LecturerForm({
           </Button>
         ) : null}
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

@@ -2,11 +2,11 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
-import { formatCourseOptionLabel, type Course } from "@/features/courses/types/course";
+import { formatCourseOptionLabel, type CoursePickerItem } from "@/features/courses/types/course";
 
 interface OrderItemFiltersProps {
   courseId: string;
-  courses: Course[];
+  courses: CoursePickerItem[];
   onCourseIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;

@@ -8,6 +8,7 @@ import {
   getUsersApiErrorMessage,
   toCreateUserRequest,
   toSetUserPasswordRequest,
+  toUserListItem,
   toUpdateUserRequest,
   toUserFormState,
 } from "@/features/users/mappers/userMappers";
@@ -20,12 +21,12 @@ import {
   type UserSortKey,
   type UserTab,
 } from "@/features/users/types/userForm";
-import type { User } from "@/features/users/types/user";
+import type { User, UserListItem } from "@/features/users/types/user";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
 
-const userSortComparators: Record<UserSortKey, (left: User, right: User) => number> = {
+const userSortComparators: Record<UserSortKey, (left: UserListItem, right: UserListItem) => number> = {
   id: (left, right) => left.id.localeCompare(right.id),
   userName: (left, right) => left.userName.localeCompare(right.userName),
   email: (left, right) => left.email.localeCompare(right.email),
@@ -38,7 +39,8 @@ const userSortComparators: Record<UserSortKey, (left: User, right: User) => numb
 };
 
 export function useUsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<UserListItem[]>([]);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<UserTab>("account");
   const [searchText, setSearchText] = useState(initialUserFiltersState.searchText);
@@ -62,11 +64,9 @@ export function useUsersPage() {
     formState,
     isCreating,
     resetSelection,
-    restoreFormState,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<User, UserFormState, string>({
     emptyFormState: emptyUserFormState,
     getId: (user) => user.id,
@@ -81,7 +81,7 @@ export function useUsersPage() {
     useCrudActions(setErrorMessage);
 
   const filterUser = useCallback(
-    (user: User) => {
+    (user: UserListItem) => {
       const haystack = [
         user.userName,
         user.email,
@@ -118,7 +118,7 @@ export function useUsersPage() {
     sortKey,
     handleSortChange,
     setSort,
-  } = useSortableList<User, UserSortKey>({
+  } = useSortableList<UserListItem, UserSortKey>({
     compareMap: userSortComparators,
     filterItem: filterUser,
     initialSortDirection: "desc",
@@ -132,9 +132,8 @@ export function useUsersPage() {
     setErrorMessage("");
 
     try {
-      const data = await userApi.getAllUsers(includeDeleted);
+      const data = await userApi.getUserList(includeDeleted);
       setUsers(data);
-      syncSelection(data);
       return data;
     } catch (error) {
       console.error("Error while loading users:", error);
@@ -143,7 +142,7 @@ export function useUsersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [includeDeleted, syncSelection]);
+  }, [includeDeleted]);
 
   const loadAvailableRoles = useCallback(async () => {
     try {
@@ -185,10 +184,19 @@ export function useUsersPage() {
   );
 
   const handleSelectUser = useCallback(
-    (user: User) => {
+    async (user: UserListItem) => {
       setActiveTab("account");
       setValidationErrors({});
-      selectEntity(user);
+      setErrorMessage("");
+
+      try {
+        const userDetails = await userApi.getUserFormById(user.id);
+        setSelectedUser(userDetails);
+        selectEntity(userDetails);
+      } catch (error) {
+        console.error("Error while loading user details:", error);
+        setErrorMessage("Nie udalo sie pobrac szczegolow uzytkownika z API.");
+      }
     },
     [selectEntity]
   );
@@ -196,13 +204,19 @@ export function useUsersPage() {
   const handleCreate = useCallback(() => {
     setActiveTab("account");
     setValidationErrors({});
+    setSelectedUser(null);
     resetSelection(true);
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    restoreFormState(users);
-  }, [restoreFormState, users]);
+    if (selectedUser) {
+      selectEntity(selectedUser);
+      return;
+    }
+
+    resetSelection();
+  }, [resetSelection, selectEntity, selectedUser]);
 
   const handleSave = useCallback(async () => {
     const validationResult =
@@ -270,10 +284,11 @@ export function useUsersPage() {
     }
 
     setValidationErrors({});
+    const userListItem = toUserListItem(userToStore);
     setUsers((currentUsers) =>
       isNewUser
-        ? [userToStore, ...currentUsers.filter((user) => user.id !== userToStore.id)]
-        : currentUsers.map((user) => (user.id === userToStore.id ? userToStore : user))
+        ? [userListItem, ...currentUsers.filter((user) => user.id !== userToStore.id)]
+        : currentUsers.map((user) => (user.id === userToStore.id ? userListItem : user))
     );
 
     if (isNewUser) {
@@ -281,6 +296,7 @@ export function useUsersPage() {
       setTableResetToFirstPageKey((current) => current + 1);
     }
 
+    setSelectedUser(userToStore);
     selectEntity(userToStore);
   }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
 
@@ -325,10 +341,20 @@ export function useUsersPage() {
       });
 
       if (wasSaved) {
-        await loadUsers();
+        const refreshedUsers = await loadUsers();
+
+        if (formState.id !== null && refreshedUsers.some((user) => user.id === formState.id)) {
+          const userDetails = await userApi.getUserFormById(formState.id);
+          setSelectedUser(userDetails);
+          selectEntity(userDetails);
+          return;
+        }
+
+        setSelectedUser(null);
+        resetSelection();
       }
     },
-    [executeCrudAction, loadUsers]
+    [executeCrudAction, formState.id, loadUsers, resetSelection, selectEntity]
   );
 
   const handleActivate = useCallback(async () => {
@@ -396,8 +422,6 @@ export function useUsersPage() {
       "Nie udało się przywrócić użtkownika."
     );
   }, [executeUserAction, formState.id]);
-
-  const selectedUser = users.find((user) => user.id === selectedId) ?? null;
 
   return {
     activeTab,

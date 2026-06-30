@@ -1,0 +1,11 @@
+Do: wozniak.michal.2004@gmail.com
+Login studencki (portal / Teams / Office): mwozniak@student.clouda.pl
+Hasło tymczasowe: keN8qwtniXRk
+Email rejestracyjny (konto Customer): wozniak.michal.2004@gmail.com
+Kursy: TestPrzedmiotHarmonogramtest1
+Uwaga: Konto w Microsoft 365 zostanie utworzone po uruchomieniu integracji z Azure AD. Zachowaj login i hasło tymczasowe.
+
+Utworzono osobne konto studenckie powiązane z Twoim kontem Customer.
+Zaloguj się do portalu mailem studenckim (mwozniak@student.clouda.pl) i hasłem tymczasowym z tej wiadomości.
+Na konto Customer (wozniak.michal.2004@gmail.com) logujesz się dotychczasowym hasłem — służy do zakupów i faktur.
+Mail studencki służy też do Microsoft Teams i pakietu Office.

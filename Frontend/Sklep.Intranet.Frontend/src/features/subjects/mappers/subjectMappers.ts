@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
   Subject,
   SubjectDelivery,
+  SubjectListItem,
   CreateSubjectRequest,
   UpdateSubjectRequest,
 } from "@/features/subjects/types/subject";
@@ -16,6 +17,7 @@ interface ParsedSubjectFormState {
   code: string;
   deliveries: CreateSubjectRequest["deliveries"];
   description: string;
+  ects: number | null;
   title: string;
 }
 
@@ -26,6 +28,7 @@ export function createEmptySubjectDeliveryFormState(sortOrder: number): SubjectD
     id: null,
     courseDeliveryFormId: "",
     durationHours: "",
+    requiresComputerRoom: false,
     sortOrder,
     courseDeliveryFormName: "",
   };
@@ -39,6 +42,7 @@ export function createSubjectDeliveryFormState(
     id: delivery.id,
     courseDeliveryFormId: delivery.courseDeliveryFormId.toString(),
     durationHours: formatDurationHours(delivery.durationMinutes),
+    requiresComputerRoom: delivery.requiresComputerRoom,
     sortOrder,
     courseDeliveryFormName: delivery.courseDeliveryFormName,
   };
@@ -52,10 +56,25 @@ export function toSubjectFormState(subject: Subject): SubjectFormState {
     description: subject.description,
     categoryId: subject.categoryId.toString(),
     categoryName: subject.categoryName,
+    ects: subject.ects?.toString() ?? "",
     deliveries: subject.deliveries.map((delivery) => createSubjectDeliveryFormState(delivery)),
     totalDurationHours: formatDurationHours(subject.totalDurationMinutes),
     courseCount: subject.courseCount.toString(),
     activeCourseCount: subject.activeCourseCount.toString(),
+  };
+}
+
+export function toSubjectListItem(subject: Subject): SubjectListItem {
+  return {
+    id: subject.id,
+    code: subject.code,
+    title: subject.title,
+    categoryId: subject.categoryId,
+    categoryName: subject.categoryName,
+    totalDurationMinutes: subject.totalDurationMinutes,
+    suggestedPrice: subject.suggestedPrice,
+    courseCount: subject.courseCount,
+    activeCourseCount: subject.activeCourseCount,
   };
 }
 
@@ -137,8 +156,23 @@ function parseSubjectFormState(formState: SubjectFormState): ParsedSubjectFormSt
     title: formState.title.trim(),
     description: formState.description.trim(),
     categoryId: parsedCategoryId,
+    ects: parseEcts(formState.ects),
     deliveries,
   };
+}
+
+function parseEcts(rawValue: string): number | null {
+  const normalized = rawValue.trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error("Subject form state is invalid and cannot be converted into a request.");
+  }
+
+  return Math.trunc(parsed);
 }
 
 function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateSubjectRequest["deliveries"] {
@@ -146,6 +180,7 @@ function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateS
     id: delivery.id ?? undefined,
     courseDeliveryFormId: Number(delivery.courseDeliveryFormId),
     durationMinutes: Math.round(Number(delivery.durationHours.replace(",", ".")) * 60),
+    requiresComputerRoom: delivery.requiresComputerRoom,
     sortOrder: index + 1,
   }));
 }

@@ -4,10 +4,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Identity;
+using Sklep.Intranet.Hosting;
+using Sklep.Interfaces.Services;
 
 namespace Sklep.Intranet;
 
@@ -32,6 +36,32 @@ public class Program
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi();
+        builder.Services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new OpenApiInfo
+            {
+                Title = "Sklep.Intranet",
+                Version = "v1"
+            });
+
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "Wklej sam token JWT bez prefiksu Bearer."
+            });
+
+            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                {
+                    new OpenApiSecuritySchemeReference("Bearer", document, null),
+                    []
+                }
+            });
+        });
         builder.Services.Configure<RequestLocalizationOptions>(options =>
         {
             var supportedCultures = new[] { new CultureInfo("pl-PL") };
@@ -46,6 +76,19 @@ public class Program
                 builder.Configuration.GetConnectionString("SklepDBContext")
                     ?? throw new InvalidOperationException("Nie znaleziono connection stringa 'SklepDBContext'."),
                 sqlOptions => sqlOptions.MigrationsAssembly("Sklep.Data")));
+
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services
+                .AddMiniProfiler(options =>
+                {
+                    options.RouteBasePath = "/mini-profiler-resources";
+                    options.EnableServerTimingHeader = true;
+                    options.ResultsAuthorize = _ => true;
+                    options.ResultsListAuthorize = _ => true;
+                })
+                .AddEntityFramework();
+        }
 
         builder.Services.AddIdentityCore<User>(options =>
             {
@@ -100,11 +143,15 @@ public class Program
                 policy
                     .WithOrigins("http://localhost:5173", "http://localhost:5174")
                     .AllowAnyHeader()
-                    .AllowAnyMethod();
+                    .AllowAnyMethod()
+                    .WithExposedHeaders("X-MiniProfiler-Ids", "Server-Timing");
             });
         });
 
+        builder.Services.AddDataProtection();
         DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
+
+        builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();
 
         return builder.Build();
     }
@@ -135,6 +182,7 @@ public class Program
         {
             var context = services.GetRequiredService<SklepDbContext>();
             SeedData.Initialize(context);
+            WorkerDictionarySeedData.Initialize(context);
         }
         catch (Exception ex)
         {
@@ -188,10 +236,11 @@ public class Program
         else
         {
             app.MapOpenApi();
+            app.UseSwagger();
 
             app.UseSwaggerUI(options =>
             {
-                options.SwaggerEndpoint("/openapi/v1.json", "Sklep.Intranet v1");
+                options.SwaggerEndpoint("/swagger/v1/swagger.json", "Sklep.Intranet v1");
             });
         }
     }
@@ -207,11 +256,31 @@ public class Program
             app.UseHttpsRedirection();
         }
 
+        UseCourseImageStaticFiles(app);
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseMiniProfiler();
+        }
+
         app.UseCors("ReactFrontend");
 
         app.UseAuthentication();
         app.UseAuthorization();
 
         app.MapControllers();
+    }
+
+    private static void UseCourseImageStaticFiles(WebApplication app)
+    {
+        var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+        var storagePath = storageService.GetStorageRootPath();
+        Directory.CreateDirectory(storagePath);
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(storagePath),
+            RequestPath = storageService.PublicPath
+        });
     }
 }

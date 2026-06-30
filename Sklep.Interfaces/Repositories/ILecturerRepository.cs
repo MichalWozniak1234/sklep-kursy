@@ -5,9 +5,10 @@ namespace Sklep.Interfaces.Repositories;
 
 public interface ILecturerRepository
 {
-    Task<IList<LecturerDto>> GetAllAsync();
-    Task<LecturerDto?> GetByIdAsync(int id);
-    Task<LecturerDto> CreateAsync(CreateLecturerRequest request);
-    Task<LecturerDto?> UpdateAsync(UpdateLecturerRequest request);
-    Task DeleteAsync(int id);
+    Task<IList<LecturerListItemDto>> GetLecturerListAsync();
+    Task<IList<LecturerPickerDto>> GetLecturerPickerItemsAsync();
+    Task<LecturerFormDto?> GetLecturerFormByIdAsync(int id);
+    Task<LecturerFormDto> CreateLecturerAsync(CreateLecturerRequest request);
+    Task<LecturerFormDto?> UpdateLecturerAsync(UpdateLecturerRequest request);
+    Task DeleteLecturerAsync(int id);
 }

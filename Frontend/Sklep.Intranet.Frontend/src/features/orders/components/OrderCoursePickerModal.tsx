@@ -4,12 +4,12 @@ import Input from "@/components/ui/Input";
 import {
   formatCourseOptionLabel,
   isCourseAvailableForOrder,
-  type Course,
+  type CoursePickerItem,
 } from "@/features/courses/types/course";
 
 interface OrderCoursePickerModalProps {
   blockedCourseIds: number[];
-  courses: Course[];
+  courses: CoursePickerItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectCourseId: (value: string) => void;
@@ -100,7 +100,7 @@ export default function OrderCoursePickerModal({
         <div className="course-filter-modal-list">
           {filteredCourses.map((course) => {
             const isSelected = selectedCourseId === String(course.id);
-            const availabilityLabel = course.isSoldOut
+            const availabilityLabel = course.availableSeats <= 0
               ? "Brak miejsc"
               : `Wolne miejsca: ${course.availableSeats}`;
             const selectedLabel =

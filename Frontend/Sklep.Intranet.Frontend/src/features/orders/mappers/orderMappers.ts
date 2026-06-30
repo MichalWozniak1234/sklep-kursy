@@ -1,8 +1,9 @@
 import axios from "axios";
-import type { Course } from "@/features/courses/types/course";
+import type { CoursePickerItem } from "@/features/courses/types/course";
 import type {
   CreateOrderRequest,
   Order,
+  OrderListItem,
   OrderItemRequest,
   UpdateOrderRequest,
 } from "@/features/orders/types/order";
@@ -25,6 +26,22 @@ export function toOrderFormState(order: Order): OrderFormState {
       enrollmentCount: item.enrollmentCount,
       sourceOrderItemId: item.id,
     })),
+  };
+}
+
+export function toOrderListItem(order: Order): OrderListItem {
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    buyerProfileId: order.buyerProfileId,
+    buyerFullName: order.buyerFullName,
+    buyerEmail: order.buyerEmail,
+    status: order.status,
+    statusLabel: order.statusLabel,
+    currency: order.currency,
+    totalAmount: order.totalAmount,
+    orderedAt: order.orderedAt,
+    itemCount: order.items.length,
   };
 }
 
@@ -125,6 +142,6 @@ export function getOrdersApiErrorMessage(error: unknown, fallbackMessage: string
   return fallbackMessage;
 }
 
-export function findCourseById(courses: Course[], courseId: string) {
+export function findCourseById(courses: CoursePickerItem[], courseId: string) {
   return courses.find((course) => course.id === Number(courseId)) ?? null;
 }

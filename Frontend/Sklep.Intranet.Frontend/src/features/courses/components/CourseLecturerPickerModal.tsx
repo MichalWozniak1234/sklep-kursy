@@ -1,10 +1,10 @@
 import { useState } from "react";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
-import type { Lecturer } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 
 interface CourseLecturerPickerModalProps {
-  lecturers: Lecturer[];
+  lecturers: LecturerPickerItem[];
   isOpen: boolean;
   onClose: () => void;
   onSelectLecturerId: (value: string) => void;

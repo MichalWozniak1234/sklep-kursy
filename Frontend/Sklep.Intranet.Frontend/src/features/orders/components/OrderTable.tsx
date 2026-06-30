@@ -1,6 +1,6 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
-import type { Order } from "@/features/orders/types/order";
+import type { OrderListItem } from "@/features/orders/types/order";
 import type {
   OrderSortDirection,
   OrderSortKey,
@@ -9,9 +9,9 @@ import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface OrderTableProps {
   isLoading: boolean;
-  onSelectOrder: (order: Order) => void;
+  onSelectOrder: (order: OrderListItem) => void;
   onSortChange: (sortKey: OrderSortKey) => void;
-  orders: Order[];
+  orders: OrderListItem[];
   resetToFirstPageKey: number;
   selectedOrderId: number | null;
   sortDirection: OrderSortDirection;
@@ -19,14 +19,14 @@ interface OrderTableProps {
 }
 
 const sortableColumns = [
-  sortableColumn<Order, OrderSortKey>("id", "Id", (order) => order.id),
-  sortableColumn<Order, OrderSortKey>("orderNumber", "Numer", (order) => order.orderNumber),
-  sortableColumn<Order, OrderSortKey>("buyerFullName", "Kupujący", (order) => order.buyerFullName),
-  sortableColumn<Order, OrderSortKey>("statusLabel", "Status", (order) => order.statusLabel),
-  sortableColumn<Order, OrderSortKey>("orderedAt", "Data", (order) =>
+  sortableColumn<OrderListItem, OrderSortKey>("id", "Id", (order) => order.id),
+  sortableColumn<OrderListItem, OrderSortKey>("orderNumber", "Numer", (order) => order.orderNumber),
+  sortableColumn<OrderListItem, OrderSortKey>("buyerFullName", "Kupujacy", (order) => order.buyerFullName),
+  sortableColumn<OrderListItem, OrderSortKey>("statusLabel", "Status", (order) => order.statusLabel),
+  sortableColumn<OrderListItem, OrderSortKey>("orderedAt", "Data", (order) =>
     formatDateTime(order.orderedAt)
   ),
-  sortableColumn<Order, OrderSortKey>("totalAmount", "Kwota", (order) =>
+  sortableColumn<OrderListItem, OrderSortKey>("totalAmount", "Kwota", (order) =>
     formatMoney(order.totalAmount, order.currency)
   ),
 ];

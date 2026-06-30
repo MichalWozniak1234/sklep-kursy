@@ -1,5 +1,5 @@
 import EntityTable from "@/components/common/EntityTable";
-import { sortableColumn } from "@/components/common/entityTableColumns";
+import { sortableColumn, textColumn } from "@/components/common/entityTableColumns";
 import type { Category } from "@/features/categories/types/category";
 import type {
   CategorySortDirection,
@@ -20,6 +20,17 @@ interface CategoryTableProps {
 const sortableColumns = [
   sortableColumn<Category, CategorySortKey>("id", "Id", (category) => category.id),
   sortableColumn<Category, CategorySortKey>("name", "Nazwa", (category) => category.name),
+  textColumn<Category, CategorySortKey>("icon", "Ikona", (category) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+      <i className={`bi ${category.icon || "bi-tag"}`} aria-hidden="true" />
+      {category.icon || "bi-tag"}
+    </span>
+  )),
+  textColumn<Category, CategorySortKey>(
+    "visible",
+    "Sklep",
+    (category) => (category.isVisibleOnPortal ? "Tak" : "Nie")
+  ),
 ];
 
 export default function CategoryTable({

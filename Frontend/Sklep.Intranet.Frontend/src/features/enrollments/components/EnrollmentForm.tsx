@@ -1,4 +1,3 @@
-import FormStatusMessage from "@/components/common/FormStatusMessage";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
@@ -97,7 +96,6 @@ export default function EnrollmentForm({
           {isUpdatingStatus ? "Zmiana statusu..." : "Zmien status"}
         </Button>
       </div>
-      <FormStatusMessage />
     </div>
   );
 }

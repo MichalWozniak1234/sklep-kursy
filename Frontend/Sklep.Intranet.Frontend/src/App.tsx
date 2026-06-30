@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell, {
   type NavigationGroup,
@@ -17,40 +17,74 @@ import {
 } from "@/features/auth/utils/authStorage";
 import BuyersPage from "./pages/BuyersPage";
 import CategoriesPage from "./pages/CategoriesPage";
+import DepartmentsPage from "./pages/DepartmentsPage";
 import CourseDeliveryFormsPage from "./pages/CourseDeliveryFormsPage";
+import CourseGroupsPage from "./pages/CourseGroupsPage";
+import DeliveryModesPage from "./pages/DeliveryModesPage";
+import UniversitiesPage from "./pages/UniversitiesPage";
+import FieldOfStudiesPage from "./pages/FieldOfStudiesPage";
+import StudyLanguagesPage from "./pages/StudyLanguagesPage";
+import StudyTypesPage from "./pages/StudyTypesPage";
+import FacultiesPage from "./pages/FacultiesPage";
+import SpecializationsPage from "./pages/SpecializationsPage";
 import CoursesPage from "./pages/CoursesPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
+import JobPositionsPage from "./pages/JobPositionsPage";
 import LecturersPage from "./pages/LecturersPage";
 import LecturerTitlesPage from "./pages/LecturerTitlesPage";
 import OrderItemsPage from "./pages/OrderItemsPage";
 import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import RoomsPage from "./pages/RoomsPage";
+import ScheduleHolidaysPage from "./pages/ScheduleHolidaysPage";
+import SchedulePage from "./pages/SchedulePage";
 import SemestersPage from "./pages/SemestersPage";
+import StudentGroupsPage from "./pages/StudentGroupsPage";
+import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
+import StudyPlansPage from "./pages/StudyPlansPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
+import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
 
 type ModulePageKey =
   | "subjects"
   | "courses"
+  | "students"
+  | "student-groups"
+  | "course-groups"
   | "course-delivery-forms"
+  | "delivery-modes"
+  | "universities"
+  | "field-of-studies"
+  | "study-languages"
+  | "study-types"
+  | "faculties"
+  | "specializations"
   | "categories"
+  | "departments"
+  | "job-positions"
   | "lecturer-titles"
   | "lecturers"
+  | "workers"
   | "buyers"
   | "users"
   | "orders"
   | "order-items"
   | "payments"
   | "enrollments"
+  | "rooms"
+  | "schedule-holidays"
+  | "schedule"
   | "semesters"
+  | "study-plans"
   | "system-parameters";
 
 type AppPageKey = "home" | ModulePageKey;
 type AuthStatus = "bootstrapping" | "anonymous" | "authenticated" | "forbidden";
 
-const modulePages: Record<ModulePageKey, { label: string; render: () => ReactElement }> = {
+const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => ReactElement }> = {
   subjects: {
     label: "Przedmioty",
     render: () => <SubjectsPage />,
@@ -59,13 +93,61 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     label: "Kursy",
     render: () => <CoursesPage />,
   },
+  students: {
+    label: "Studenci",
+    render: () => <StudentsPage />,
+  },
+  "student-groups": {
+    label: "Grupy studentow",
+    render: () => <StudentGroupsPage />,
+  },
+  "course-groups": {
+    label: "Grupy kursow",
+    render: () => <CourseGroupsPage />,
+  },
   "course-delivery-forms": {
     label: "Formy realizacji",
     render: () => <CourseDeliveryFormsPage />,
   },
+  "delivery-modes": {
+    label: "Tryb realizacji",
+    render: () => <DeliveryModesPage />,
+  },
+  universities: {
+    label: "Uczelnie",
+    render: () => <UniversitiesPage />,
+  },
+  "field-of-studies": {
+    label: "Kierunki",
+    render: () => <FieldOfStudiesPage />,
+  },
+  "study-languages": {
+    label: "Języki",
+    render: () => <StudyLanguagesPage />,
+  },
+  "study-types": {
+    label: "Rodzaje studiów",
+    render: () => <StudyTypesPage />,
+  },
+  faculties: {
+    label: "Wydziały",
+    render: () => <FacultiesPage />,
+  },
+  specializations: {
+    label: "Specjalności",
+    render: () => <SpecializationsPage />,
+  },
   categories: {
     label: "Kategorie",
     render: () => <CategoriesPage />,
+  },
+  departments: {
+    label: "Dzialy",
+    render: () => <DepartmentsPage />,
+  },
+  "job-positions": {
+    label: "Funkcje",
+    render: () => <JobPositionsPage />,
   },
   "lecturer-titles": {
     label: "Tytuly prowadzacych",
@@ -74,6 +156,10 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
   lecturers: {
     label: "Prowadzacy",
     render: () => <LecturersPage />,
+  },
+  workers: {
+    label: "Pracownicy",
+    render: () => <WorkersPage />,
   },
   buyers: {
     label: "Kupujacy",
@@ -103,6 +189,27 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
     label: "Semestry",
     render: () => <SemestersPage />,
   },
+  "study-plans": {
+    label: "Plany studiow",
+    render: () => <StudyPlansPage />,
+  },
+  rooms: {
+    label: "Sale",
+    render: () => <RoomsPage />,
+  },
+  "schedule-holidays": {
+    label: "Dni wolne",
+    render: () => <ScheduleHolidaysPage />,
+  },
+  schedule: {
+    label: (
+      <span className="app-nav-item-label-with-icon">
+        <span>Harmonogram</span>
+        <i className="bi bi-calendar3 schedule-bi" aria-hidden />
+      </span>
+    ),
+    render: () => <SchedulePage />,
+  },
   "system-parameters": {
     label: "Parametry systemu",
     render: () => <SystemParametersPage />,
@@ -112,12 +219,29 @@ const modulePages: Record<ModulePageKey, { label: string; render: () => ReactEle
 const adminModulePageKeys: ModulePageKey[] = [
   "subjects",
   "courses",
+  "students",
+  "student-groups",
+  "course-groups",
   "course-delivery-forms",
+  "delivery-modes",
+  "universities",
+  "field-of-studies",
+  "study-languages",
+  "study-types",
+  "faculties",
+  "specializations",
   "categories",
+  "departments",
+  "job-positions",
   "lecturer-titles",
   "lecturers",
+  "workers",
   "users",
+  "rooms",
+  "schedule",
+  "schedule-holidays",
   "semesters",
+  "study-plans",
   "system-parameters",
 ];
 
@@ -150,7 +274,7 @@ function getAccessibleModuleKeys(user: CurrentUser | null): ModulePageKey[] {
     return [...adminModulePageKeys, ...employeeModulePageKeys];
   }
 
-  if (hasRole(user, "Employee")) {
+  if (hasRole(user, "BackofficeOperator")) {
     return employeeModulePageKeys;
   }
 
@@ -167,17 +291,34 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   if (
     (hash === "subjects" ||
       hash === "courses" ||
+      hash === "students" ||
+      hash === "student-groups" ||
+      hash === "course-groups" ||
       hash === "course-delivery-forms" ||
+      hash === "delivery-modes" ||
+      hash === "universities" ||
+      hash === "field-of-studies" ||
+      hash === "study-languages" ||
+      hash === "study-types" ||
+      hash === "faculties" ||
+      hash === "specializations" ||
       hash === "categories" ||
+      hash === "departments" ||
+      hash === "job-positions" ||
       hash === "lecturer-titles" ||
       hash === "lecturers" ||
+      hash === "workers" ||
       hash === "buyers" ||
       hash === "users" ||
       hash === "orders" ||
       hash === "order-items" ||
       hash === "payments" ||
       hash === "enrollments" ||
+      hash === "rooms" ||
+      hash === "schedule-holidays" ||
+      hash === "schedule" ||
       hash === "semesters" ||
+      hash === "study-plans" ||
       hash === "system-parameters") &&
     accessibleModules.has(hash)
   ) {
@@ -349,14 +490,36 @@ export default function App() {
       });
     };
 
-    addGroup("program", "Program", ["subjects", "courses", "lecturers", "enrollments"]);
+    addGroup("hr", "HR", ["workers"]);
+    addGroup("program", "Program", [
+      "subjects",
+      "courses",
+      "students",
+      "student-groups",
+      "course-groups",
+      "lecturers",
+      "enrollments",
+      "schedule",
+      "study-plans",
+    ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
     addGroup("settings", "Ustawienia", ["system-parameters"]);
     addGroup("dictionaries", "Slowniki", [
       "categories",
+      "departments",
+      "job-positions",
       "course-delivery-forms",
+      "delivery-modes",
+      "universities",
+      "field-of-studies",
+      "study-languages",
+      "study-types",
+      "faculties",
+      "specializations",
       "lecturer-titles",
+      "rooms",
+      "schedule-holidays",
       "semesters",
     ]);
 
@@ -427,7 +590,7 @@ export default function App() {
     );
 
   return (
-    <AppShell
+      <AppShell
       activeKey={activePage}
       breadcrumbs={breadcrumbs}
       currentUserName={currentUser.userName}

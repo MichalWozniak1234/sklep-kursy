@@ -1,17 +1,24 @@
 import { apiClient } from "@/api/axios";
 import type {
   Course,
+  CourseListItem,
+  CoursePickerItem,
   CreateCourseRequest,
   UpdateCourseRequest,
 } from "@/features/courses/types/course";
 
 export const courseApi = {
-  async getAllCourses(): Promise<Course[]> {
-    const response = await apiClient.get<Course[]>("/courses");
+  async getCourseList(): Promise<CourseListItem[]> {
+    const response = await apiClient.get<CourseListItem[]>("/courses");
     return response.data;
   },
 
-  async getCourseById(courseId: number): Promise<Course> {
+  async getCoursePickerItems(): Promise<CoursePickerItem[]> {
+    const response = await apiClient.get<CoursePickerItem[]>("/courses/picker");
+    return response.data;
+  },
+
+  async getCourseFormById(courseId: number): Promise<Course> {
     const response = await apiClient.get<Course>(`/courses/${courseId}`);
     return response.data;
   },
@@ -28,5 +35,26 @@ export const courseApi = {
 
   async deleteCourse(courseId: number): Promise<void> {
     await apiClient.delete(`/courses/${courseId}`);
+  },
+
+  async checkCodeUnique(code: string, excludeId?: number | null): Promise<boolean> {
+    const params: Record<string, string> = { code };
+    if (excludeId) {
+      params.excludeId = excludeId.toString();
+    }
+    const response = await apiClient.get<{ isUnique: boolean }>("/courses/check-code", { params });
+    return response.data.isUnique;
+  },
+
+  async uploadCourseImage(courseId: number, file: File): Promise<Course> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<Course>(`/courses/${courseId}/image`, formData);
+    return response.data;
+  },
+
+  async deleteCourseImage(courseId: number): Promise<Course> {
+    const response = await apiClient.delete<Course>(`/courses/${courseId}/image`);
+    return response.data;
   },
 };

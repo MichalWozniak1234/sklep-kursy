@@ -1,0 +1,9 @@
+Do: wozniak.michal.2004@gmail.com
+Login studencki (Teams / Office): dfronta@student.clouda.pl
+Hasło tymczasowe: BtM3gYMQyiVq
+Logowanie do portalu kursów: wozniak.michal.2004@gmail.com
+Kursy: TestPrzedmiotHarmonogramtest1
+Uwaga: Konto w Microsoft 365 zostanie utworzone po uruchomieniu integracji z Azure AD. Zachowaj login i hasło tymczasowe.
+
+Użyj loginu studenckiego i hasła tymczasowego do Teams / pakietu Office.
+Do portalu logujesz się nadal adresem rejestracyjnym i dotychczasowym hasłem.
