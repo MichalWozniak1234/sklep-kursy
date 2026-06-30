@@ -99,6 +99,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
                 SemesterId = normalized.SemesterId,
                 StartDate = rangeRequest.StartDate,
                 EndDate = rangeRequest.EndDate,
+                IncludedDates = NormalizeIncludedDates(rangeRequest.IncludedDates),
                 Name = null,
                 Priority = 0,
                 IsActive = rangeRequest.IsActive,
@@ -129,6 +130,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
                             SemesterId = normalized.SemesterId,
                             StartDate = rangeRequest.StartDate,
                             EndDate = rangeRequest.EndDate,
+                            IncludedDates = NormalizeIncludedDates(rangeRequest.IncludedDates),
                             Name = null,
                             Priority = 0,
                             IsActive = rangeRequest.IsActive,
@@ -318,6 +320,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
                 {
                     StartDate = range.StartDate,
                     EndDate = range.EndDate,
+                    IncludedDates = NormalizeIncludedDates(range.IncludedDates),
                     ChildTimeGridName = string.IsNullOrWhiteSpace(range.ChildTimeGridName)
                         ? null
                         : range.ChildTimeGridName.Trim(),
@@ -441,6 +444,12 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
             {
                 throw new InvalidOperationException("Zakres siatki czasowej musi miescic sie w granicach semestru.");
             }
+
+            ValidateIncludedDates(
+                NormalizeIncludedDates(range.IncludedDates),
+                range.StartDate,
+                range.EndDate,
+                request.AllowedDays);
         }
 
         ValidateNoOverlappingRanges(request.Ranges.Select(range => (range.StartDate, range.EndDate)).ToList(), null);
@@ -486,6 +495,68 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
     private static string NormalizeCsv(string value) =>
         string.Join(", ", value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
+    private static string NormalizeIncludedDates(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var parsed = value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(item => DateOnly.TryParseExact(item, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date
+                : (DateOnly?)null)
+            .Where(date => date.HasValue)
+            .Select(date => date!.Value)
+            .Distinct()
+            .OrderBy(date => date)
+            .Select(date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+        return string.Join(", ", parsed);
+    }
+
+    private static HashSet<DateOnly> ParseDateSet(string value) =>
+        value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(item => DateOnly.TryParseExact(item, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date
+                : (DateOnly?)null)
+            .Where(date => date.HasValue)
+            .Select(date => date!.Value)
+            .ToHashSet();
+
+    private static void ValidateIncludedDates(
+        string includedDates,
+        DateOnly startDate,
+        DateOnly endDate,
+        string allowedDays)
+    {
+        if (string.IsNullOrWhiteSpace(includedDates))
+        {
+            return;
+        }
+
+        var allowedDaySet = ParseDaySet(allowedDays);
+        foreach (var token in includedDates.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!DateOnly.TryParseExact(token, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                throw new InvalidOperationException($"Wybrany dzien '{token}' ma nieprawidlowy format. Uzyj RRRR-MM-DD.");
+            }
+
+            if (date < startDate || date > endDate)
+            {
+                throw new InvalidOperationException($"Wybrany dzien {date:yyyy-MM-dd} musi miescic sie w zakresie {startDate:yyyy-MM-dd} - {endDate:yyyy-MM-dd}.");
+            }
+
+            var dayNumber = ToBusinessDayNumber(date.DayOfWeek);
+            if (allowedDaySet.Count > 0 && !allowedDaySet.Contains(dayNumber))
+            {
+                throw new InvalidOperationException($"Wybrany dzien {date:yyyy-MM-dd} nie pasuje do dozwolonych dni tygodnia siatki.");
+            }
+        }
+    }
+
     private static void Apply(TimeGrid item, CreateTimeGridRequest request)
     {
         item.ParentTimeGridId = request.ParentTimeGridId;
@@ -514,6 +585,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
             SemesterName = range.Semester != null ? range.Semester.Name : string.Empty,
             StartDate = range.StartDate,
             EndDate = range.EndDate,
+            IncludedDates = range.IncludedDates ?? string.Empty,
             Name = range.Name ?? string.Empty,
             Priority = range.Priority,
             IsActive = range.IsActive,
@@ -576,6 +648,21 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
             .ToList();
 
         ValidateNoOverlappingRanges(ranges, "Zakresy dat w jednej siatce nie moga sie nakladac.");
+
+        var timeGrid = await Context.TimeGrids
+            .AsNoTracking()
+            .FirstOrDefaultAsync(grid => grid.Id == request.TimeGridId);
+
+        if (timeGrid is null)
+        {
+            throw new InvalidOperationException("Nie znaleziono siatki czasowej dla zakresu.");
+        }
+
+        ValidateIncludedDates(
+            NormalizeIncludedDates(request.IncludedDates),
+            request.StartDate,
+            request.EndDate,
+            timeGrid.AllowedDays);
     }
 
     private static void ValidateNoOverlappingRanges(IList<(DateOnly StartDate, DateOnly EndDate)> ranges, string? message)
@@ -596,6 +683,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         range.SemesterId = request.SemesterId;
         range.StartDate = request.StartDate;
         range.EndDate = request.EndDate;
+        range.IncludedDates = NormalizeIncludedDates(request.IncludedDates);
         range.Name = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim();
         range.Priority = request.Priority;
         range.IsActive = request.IsActive;
@@ -714,10 +802,16 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
 
         foreach (var range in ranges)
         {
+            var includedDateSet = ParseDateSet(range.IncludedDates);
             for (var date = range.StartDate; date <= range.EndDate; date = date.AddDays(1))
             {
                 var dayNumber = ToBusinessDayNumber(date.DayOfWeek);
                 if (daySet.Count > 0 && !daySet.Contains(dayNumber))
+                {
+                    continue;
+                }
+
+                if (includedDateSet.Count > 0 && !includedDateSet.Contains(date))
                 {
                     continue;
                 }

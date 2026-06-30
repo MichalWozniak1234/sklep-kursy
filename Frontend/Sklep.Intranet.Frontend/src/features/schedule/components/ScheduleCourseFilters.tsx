@@ -9,8 +9,10 @@ interface ScheduleCourseFiltersProps {
   onDeliveryModeChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
+  onShowOnlyUnscheduledChange: (value: boolean) => void;
   selectedDeliveryModeId: string;
   searchText: string;
+  showOnlyUnscheduled: boolean;
 }
 
 export default function ScheduleCourseFilters({
@@ -19,8 +21,10 @@ export default function ScheduleCourseFilters({
   onDeliveryModeChange,
   onRefresh,
   onSearchTextChange,
+  onShowOnlyUnscheduledChange,
   selectedDeliveryModeId,
   searchText,
+  showOnlyUnscheduled,
 }: ScheduleCourseFiltersProps) {
   return (
     <div className="filters-stack">
@@ -54,6 +58,14 @@ export default function ScheduleCourseFilters({
           <Button disabled={isRefreshDisabled} onClick={onRefresh} type="button">
             Odswiez
           </Button>
+          <label className="checkbox-field schedule-course-unscheduled-filter">
+            <input
+              checked={showOnlyUnscheduled}
+              onChange={(event) => onShowOnlyUnscheduledChange(event.target.checked)}
+              type="checkbox"
+            />
+            <span>Pokaz nie ułożone</span>
+          </label>
         </div>
       </div>
     </div>

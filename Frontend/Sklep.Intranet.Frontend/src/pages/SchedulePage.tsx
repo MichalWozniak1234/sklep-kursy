@@ -398,6 +398,14 @@ export default function SchedulePage() {
                     ) : (
                       <div className="schedule-week-nav schedule-week-nav--toolbar">
                         <Button
+                          disabled={p.isLoading || !selectedSemester}
+                          onClick={() => p.goFullSemester()}
+                          type="button"
+                          variant="secondary"
+                        >
+                          Cały semestr
+                        </Button>
+                        <Button
                           className="schedule-range-trigger"
                           disabled={p.isLoading}
                           onClick={() => setIsDateRangeModalOpen(true)}
@@ -431,6 +439,7 @@ export default function SchedulePage() {
                   />
                 ) : (
                   <ScheduleGridView
+                    axis={p.scheduleGridAxis}
                     columns={p.scheduleGridColumns}
                     editMode={p.editMode}
                     isLoading={p.isLoading}
@@ -463,8 +472,10 @@ export default function SchedulePage() {
                       onDeliveryModeChange={p.setFilterDeliveryModeId}
                       onRefresh={() => void p.loadCourseList()}
                       onSearchTextChange={p.setCourseSearchText}
+                      onShowOnlyUnscheduledChange={p.setShowOnlyUnscheduledCourses}
                       searchText={p.courseSearchText}
                       selectedDeliveryModeId={p.filterDeliveryModeId}
+                      showOnlyUnscheduled={p.showOnlyUnscheduledCourses}
                     />
                   </Panel>
 
@@ -500,60 +511,77 @@ export default function SchedulePage() {
                           p.courseList.find((c) => c.id === p.selectedCourseId)?.code ?? ""
                         }`}
                       >
-                        <div className="schedule-actions">
-                          {!p.editMode ? (
-                            <Button
-                              disabled={p.isLoading}
-                              onClick={() => p.startEdit()}
-                              type="button"
-                              variant="primary"
-                            >
-                              Wejdz w tryb edycji
-                            </Button>
-                          ) : (
-                            <>
+                        <div className="schedule-course-actions-toolbar">
+                          <div className="schedule-actions">
+                            {!p.editMode ? (
                               <Button
                                 disabled={p.isLoading}
-                                onClick={() => void handleAddMeeting()}
-                                type="button"
-                                variant="success"
-                              >
-                                Dodaj spotkanie
-                              </Button>
-                              <Button
-                                disabled={p.isLoading}
-                                onClick={() => void p.generateCoursePreview()}
-                                type="button"
-                                variant="secondary"
-                              >
-                                Generuj spotkania
-                              </Button>
-                              <Button
-                                disabled={p.isLoading}
-                                onClick={() => void p.handlePreview()}
-                                type="button"
-                                variant="secondary"
-                              >
-                                Sprawdz konflikty
-                              </Button>
-                              <Button
-                                disabled={p.isLoading}
-                                onClick={() => void p.handleSave()}
+                                onClick={() => p.startEdit()}
                                 type="button"
                                 variant="primary"
                               >
-                                Zapisz
+                                Wejdz w tryb edycji
                               </Button>
-                              <Button
-                                disabled={p.isLoading}
-                                onClick={() => p.cancelEdit()}
-                                type="button"
-                                variant="danger"
-                              >
-                                Anuluj edycje
-                              </Button>
-                            </>
-                          )}
+                            ) : (
+                              <>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => void handleAddMeeting()}
+                                  type="button"
+                                  variant="success"
+                                >
+                                  Dodaj spotkanie
+                                </Button>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => void p.generateCoursePreview()}
+                                  type="button"
+                                  variant="secondary"
+                                >
+                                  Generuj spotkania
+                                </Button>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => void p.handlePreview()}
+                                  type="button"
+                                  variant="secondary"
+                                >
+                                  Sprawdz konflikty
+                                </Button>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => void p.handleSave()}
+                                  type="button"
+                                  variant="primary"
+                                >
+                                  Zapisz
+                                </Button>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => p.cancelEdit()}
+                                  type="button"
+                                  variant="danger"
+                                >
+                                  Anuluj edycje
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                          {p.missingDeliveryHours.length > 0 ? (
+                            <div
+                              className={[
+                                "schedule-missing-hours-total",
+                                p.totalMissingDeliveryHours > 0
+                                  ? "schedule-missing-hours-total--alert"
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            >
+                              <span>Brakujace godziny ogolem:</span>
+                              <strong>{p.totalMissingDeliveryHours}</strong>
+                            </div>
+                          ) : null}
                         </div>
                         <div className="schedule-course-meeting-filter">
                           <div className="field">
@@ -575,7 +603,15 @@ export default function SchedulePage() {
                         {p.missingDeliveryHours.length > 0 ? (
                           <div className="schedule-missing-hours">
                             {p.missingDeliveryHours.map((item) => (
-                              <div className="schedule-missing-hours-item" key={item.id}>
+                              <div
+                                className={[
+                                  "schedule-missing-hours-item",
+                                  item.missingHours > 0 ? "schedule-missing-hours-item--alert" : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" ")}
+                                key={item.id}
+                              >
                                 <span>Liczba brakujacych godzin {item.name}:</span>
                                 <strong>{item.missingHours}</strong>
                               </div>

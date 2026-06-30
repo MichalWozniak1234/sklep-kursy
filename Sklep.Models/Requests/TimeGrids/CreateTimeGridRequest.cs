@@ -23,6 +23,7 @@ public class CreateTimeGridInitialRangeRequest
 {
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public string IncludedDates { get; set; } = string.Empty;
     public string? ChildTimeGridName { get; set; }
     public bool IsActive { get; set; } = true;
 }

@@ -39,7 +39,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
 
     public async Task<IList<ScheduleCourseListItemDto>> GetCoursesBySemesterAsync(int semesterId)
     {
-        return await Context.Courses
+        var courses = await Context.Courses
             .AsNoTracking()
             .Where(c => c.SemesterId == semesterId)
             .OrderBy(c => c.Code)
@@ -51,9 +51,52 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 SemesterId = c.SemesterId,
                 SemesterName = c.Semester != null ? c.Semester.Name : string.Empty,
                 DeliveryModeId = c.DefaultDeliveryModeId,
-                DeliveryModeName = c.DefaultDeliveryMode != null ? c.DefaultDeliveryMode.Name : string.Empty
+                DeliveryModeName = c.DefaultDeliveryMode != null ? c.DefaultDeliveryMode.Name : string.Empty,
+                HasMissingHours = false,
             })
             .ToListAsync();
+
+        if (courses.Count == 0)
+        {
+            return courses;
+        }
+
+        var courseIds = courses.Select(c => c.Id).ToList();
+
+        var deliveries = await Context.CourseDeliveries
+            .AsNoTracking()
+            .Where(d => courseIds.Contains(d.CourseId))
+            .Select(d => new { d.CourseId, d.Id, d.DurationMinutes })
+            .ToListAsync();
+
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(m => courseIds.Contains(m.CourseId))
+            .Select(m => new { m.CourseDeliveryId, m.StartAt, m.EndAt })
+            .ToListAsync();
+
+        var plannedMinutesByDelivery = meetings
+            .GroupBy(m => m.CourseDeliveryId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Sum(m => (int)Math.Max(0, (m.EndAt - m.StartAt).TotalMinutes)));
+
+        var missingHoursByCourse = deliveries
+            .GroupBy(d => d.CourseId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Any(delivery =>
+                {
+                    var plannedMinutes = plannedMinutesByDelivery.GetValueOrDefault(delivery.Id, 0);
+                    return delivery.DurationMinutes > plannedMinutes;
+                }));
+
+        foreach (var course in courses)
+        {
+            course.HasMissingHours = missingHoursByCourse.GetValueOrDefault(course.Id, false);
+        }
+
+        return courses;
     }
 
     public Task<IList<ScheduleMeetingDto>> GetMeetingsForWeekAsync(

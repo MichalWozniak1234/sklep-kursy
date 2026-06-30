@@ -7,7 +7,15 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
+import TimeGridRangeDatesPicker from "@/features/time-grids/components/TimeGridRangeDatesPicker";
 import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
+import {
+  buildCandidateDates,
+  joinDateCsv,
+  resolveIncludedDates,
+  splitDateCsv,
+  syncIncludedDatesForCandidates,
+} from "@/features/time-grids/utils/timeGridRangeDates";
 import type {
   CreateTimeGridRequest,
   TimeGrid,
@@ -19,6 +27,14 @@ type DraftDateRange = {
   startDate: string;
   endDate: string;
   childTimeGridName: string;
+  includedDates: string[];
+};
+
+const emptyDraftDateRange: DraftDateRange = {
+  startDate: "",
+  endDate: "",
+  childTimeGridName: "",
+  includedDates: [],
 };
 
 const dayOptions = [
@@ -56,11 +72,37 @@ const emptyFormState: TimeGridFormState = {
   isActive: true,
 };
 
-const emptyDraftDateRange: DraftDateRange = {
-  startDate: "",
-  endDate: "",
-  childTimeGridName: "",
-};
+function formatIncludedDatesSummary(
+  includedDates: string,
+  startDate: string,
+  endDate: string,
+  allowedDays: string[]
+): string {
+  const candidates = buildCandidateDates(startDate, endDate, allowedDays);
+  const resolved = resolveIncludedDates(splitDateCsv(includedDates), candidates);
+
+  if (resolved.length === 0) {
+    return "Brak dni";
+  }
+
+  if (resolved.length === candidates.length) {
+    return `Wszystkie (${resolved.length})`;
+  }
+
+  return `${resolved.length} z ${candidates.length}`;
+}
+
+function resolveRangeIncludedDates(
+  includedDates: string[],
+  startDate: string,
+  endDate: string,
+  allowedDays: string[]
+): string[] {
+  return resolveIncludedDates(
+    includedDates,
+    buildCandidateDates(startDate, endDate, allowedDays)
+  );
+}
 
 function splitCsv(value: string): string[] {
   return value
@@ -120,6 +162,9 @@ function toRequest(
     ranges: draftRanges.map((range) => ({
       startDate: range.startDate,
       endDate: range.endDate,
+      includedDates: joinDateCsv(
+        resolveRangeIncludedDates(range.includedDates, range.startDate, range.endDate, form.allowedDays)
+      ),
       childTimeGridName: range.childTimeGridName.trim() ? range.childTimeGridName.trim() : null,
       isActive: true,
     })),
@@ -272,6 +317,7 @@ export default function ScheduleTimeGridView({
     name: "",
     priority: "0",
     isActive: true,
+    includedDates: [] as string[],
   });
 
   const selectedGrid = useMemo(
@@ -413,8 +459,11 @@ export default function ScheduleTimeGridView({
       name: "",
       priority: "0",
       isActive: true,
+      includedDates: [],
     });
   };
+
+  const isSubGrid = form.scopeType !== "Base";
 
   const selectGrid = (grid: TimeGrid) => {
     setSelectedId(grid.id);
@@ -454,6 +503,32 @@ export default function ScheduleTimeGridView({
       const nextDays = current.allowedDays.includes(value)
         ? current.allowedDays.filter((day) => day !== value)
         : [...current.allowedDays, value];
+
+      setDraftRanges((drafts) =>
+        drafts.map((range) => ({
+          ...range,
+          includedDates: syncIncludedDatesForCandidates(
+            range.includedDates,
+            range.startDate,
+            range.endDate,
+            range.startDate,
+            range.endDate,
+            nextDays
+          ),
+        }))
+      );
+      setRangeForm((currentRangeForm) => ({
+        ...currentRangeForm,
+        includedDates: syncIncludedDatesForCandidates(
+          currentRangeForm.includedDates,
+          currentRangeForm.startDate,
+          currentRangeForm.endDate,
+          currentRangeForm.startDate,
+          currentRangeForm.endDate,
+          nextDays
+        ),
+      }));
+
       return { ...current, allowedDays: nextDays };
     });
   };
@@ -464,8 +539,30 @@ export default function ScheduleTimeGridView({
     value: DraftDateRange[TField]
   ) => {
     setDraftRanges((current) =>
+      current.map((range, rangeIndex) => {
+        if (rangeIndex !== index) {
+          return range;
+        }
+
+        return { ...range, [field]: value };
+      })
+    );
+  };
+
+  const updateDraftRangeDates = (
+    index: number,
+    value: { startDate: string; endDate: string; includedDates: string[] }
+  ) => {
+    setDraftRanges((current) =>
       current.map((range, rangeIndex) =>
-        rangeIndex === index ? { ...range, [field]: value } : range
+        rangeIndex === index
+          ? {
+              ...range,
+              startDate: value.startDate,
+              endDate: value.endDate,
+              includedDates: value.includedDates,
+            }
+          : range
       )
     );
   };
@@ -502,11 +599,21 @@ export default function ScheduleTimeGridView({
     setMessage("");
     try {
       const sourceRanges = await timeGridApi.getTimeGridRanges(grid.id, semesterNum);
-      const copiedRanges = sourceRanges.map((range) => ({
-        startDate: toDateOnly(range.startDate),
-        endDate: toDateOnly(range.endDate),
-        childTimeGridName: "",
-      }));
+      const copiedRanges = sourceRanges.map((range) => {
+        const startDate = toDateOnly(range.startDate);
+        const endDate = toDateOnly(range.endDate);
+        return {
+          startDate,
+          endDate,
+          childTimeGridName: "",
+          includedDates: resolveRangeIncludedDates(
+            splitDateCsv(range.includedDates),
+            startDate,
+            endDate,
+            form.allowedDays
+          ),
+        };
+      });
 
       if (copiedRanges.length === 0) {
         setError("Wybrana siatka nie ma zakresow dat do skopiowania.");
@@ -514,7 +621,11 @@ export default function ScheduleTimeGridView({
       }
 
       const existingDraftRanges = draftRanges.filter(
-        (range) => range.startDate || range.endDate || range.childTimeGridName.trim()
+        (range) =>
+          range.startDate ||
+          range.endDate ||
+          range.childTimeGridName.trim() ||
+          range.includedDates.length > 0
       );
       const nextRanges = [...existingDraftRanges, ...copiedRanges];
       const validation = validateDraftRanges(nextRanges, currentSemesterBounds, form.name);
@@ -610,13 +721,21 @@ export default function ScheduleTimeGridView({
   const toDateInputValue = toDateOnly;
 
   const beginEditRange = (range: TimeGridSemesterRangeDto) => {
+    const startDate = toDateInputValue(range.startDate);
+    const endDate = toDateInputValue(range.endDate);
     setEditingRangeId(range.id);
     setRangeForm({
-      startDate: toDateInputValue(range.startDate),
-      endDate: toDateInputValue(range.endDate),
+      startDate,
+      endDate,
       name: range.name ?? "",
       priority: String(range.priority),
       isActive: range.isActive,
+      includedDates: resolveRangeIncludedDates(
+        splitDateCsv(range.includedDates),
+        startDate,
+        endDate,
+        form.allowedDays
+      ),
     });
   };
 
@@ -663,6 +782,14 @@ export default function ScheduleTimeGridView({
         semesterId: semesterNum,
         startDate: rangeForm.startDate,
         endDate: rangeForm.endDate,
+        includedDates: joinDateCsv(
+          resolveRangeIncludedDates(
+            rangeForm.includedDates,
+            rangeForm.startDate,
+            rangeForm.endDate,
+            form.allowedDays
+          )
+        ),
         name: rangeForm.name.trim() ? rangeForm.name.trim() : null,
         priority: Number(rangeForm.priority) || 0,
         isActive: rangeForm.isActive,
@@ -816,7 +943,31 @@ export default function ScheduleTimeGridView({
           </div>
 
           {!form.id ? (
-            <Panel title="Zakresy dat">
+            <>
+              <div className="time-grid-form-section">
+                <div className="field">
+                  <span>Dozwolone dni</span>
+                  <div className="time-grid-day-picker">
+                    {dayOptions.map((day) => (
+                      <label
+                        className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
+                        key={day.value}
+                      >
+                        <input
+                          checked={form.allowedDays.includes(day.value)}
+                          className="time-grid-day-native-input"
+                          onChange={() => toggleDay(day.value)}
+                          type="checkbox"
+                        />
+                        <span className="time-grid-day-check" aria-hidden="true" />
+                        <span className="time-grid-day-label">{day.short}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <Panel title="Zakresy dat">
               <div className="time-grid-range-copy-row">
                 <p className="time-grid-ranges-hint">
                   Dodaj zakresy obowiazywania tej siatki w aktualnym semestrze. Zakresy nie moga
@@ -844,76 +995,80 @@ export default function ScheduleTimeGridView({
               ) : null}
               <div className="time-grid-draft-ranges">
                 {draftRanges.map((range, index) => (
-                  <div className="time-grid-draft-range-row" key={index}>
-                    <Input
-                      id={`draftRangeStart${index}`}
-                      label="Data od"
-                      max={currentSemesterBounds?.endDate}
-                      min={currentSemesterBounds?.startDate}
-                      onValueChange={(value) => updateDraftRange(index, "startDate", value)}
-                      type="date"
-                      value={range.startDate}
-                    />
-                    <Input
-                      id={`draftRangeEnd${index}`}
-                      label="Data do"
-                      max={currentSemesterBounds?.endDate}
-                      min={currentSemesterBounds?.startDate}
-                      onValueChange={(value) => updateDraftRange(index, "endDate", value)}
-                      type="date"
-                      value={range.endDate}
-                    />
-                    <Input
-                      id={`draftRangeChildName${index}`}
-                      label="Nazwa opcjonalnie jeśli chcesz dodać nową siatkę"
-                      onValueChange={(value) => updateDraftRange(index, "childTimeGridName", value)}
-                      value={range.childTimeGridName}
-                    />
-                    <div className="time-grid-draft-range-actions">
-                      <Button
-                        disabled={isLoading}
-                        onClick={addDraftRange}
-                        type="button"
-                        variant="secondary"
-                      >
-                        +
-                      </Button>
-                      <Button
-                        disabled={isLoading || draftRanges.length === 1}
-                        onClick={() => removeDraftRange(index)}
-                        type="button"
-                        variant="danger"
-                      >
-                        -
-                      </Button>
+                  <div className="time-grid-draft-range-block" key={index}>
+                    <div className="time-grid-draft-range-row">
+                      <Input
+                        id={`draftRangeChildName${index}`}
+                        label="Nazwa opcjonalnie jeśli chcesz dodać nową siatkę"
+                        onValueChange={(value) => updateDraftRange(index, "childTimeGridName", value)}
+                        value={range.childTimeGridName}
+                      />
+                      <div className="time-grid-draft-range-actions">
+                        <Button
+                          disabled={isLoading}
+                          onClick={addDraftRange}
+                          type="button"
+                          variant="secondary"
+                        >
+                          +
+                        </Button>
+                        <Button
+                          disabled={isLoading || draftRanges.length === 1}
+                          onClick={() => removeDraftRange(index)}
+                          type="button"
+                          variant="danger"
+                        >
+                          -
+                        </Button>
+                      </div>
                     </div>
+                    <TimeGridRangeDatesPicker
+                      allowedDays={form.allowedDays}
+                      bounds={
+                        currentSemesterBounds
+                          ? {
+                              minDate: currentSemesterBounds.startDate,
+                              maxDate: currentSemesterBounds.endDate,
+                            }
+                          : null
+                      }
+                      disabled={isLoading}
+                      endDate={range.endDate}
+                      includedDates={range.includedDates}
+                      onChange={(value) => updateDraftRangeDates(index, value)}
+                      showSubGridHint={isSubGrid || !!range.childTimeGridName.trim()}
+                      startDate={range.startDate}
+                    />
                   </div>
                 ))}
               </div>
             </Panel>
+            </>
           ) : null}
 
           <div className="time-grid-form-section">
-            <div className="field">
-              <span>Dozwolone dni</span>
-              <div className="time-grid-day-picker">
-                {dayOptions.map((day) => (
-                  <label
-                    className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
-                    key={day.value}
-                  >
-                    <input
-                      checked={form.allowedDays.includes(day.value)}
-                      className="time-grid-day-native-input"
-                      onChange={() => toggleDay(day.value)}
-                      type="checkbox"
-                    />
-                    <span className="time-grid-day-check" aria-hidden="true" />
-                    <span className="time-grid-day-label">{day.short}</span>
-                  </label>
-                ))}
+            {form.id ? (
+              <div className="field">
+                <span>Dozwolone dni</span>
+                <div className="time-grid-day-picker">
+                  {dayOptions.map((day) => (
+                    <label
+                      className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
+                      key={day.value}
+                    >
+                      <input
+                        checked={form.allowedDays.includes(day.value)}
+                        className="time-grid-day-native-input"
+                        onChange={() => toggleDay(day.value)}
+                        type="checkbox"
+                      />
+                      <span className="time-grid-day-check" aria-hidden="true" />
+                      <span className="time-grid-day-label">{day.short}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div className="form-grid-2">
               <Input
@@ -1011,6 +1166,7 @@ export default function ScheduleTimeGridView({
                         <tr>
                           <th>Od</th>
                           <th>Do</th>
+                          <th>Wybrane dni</th>
                           <th>Nazwa</th>
                           <th>Aktywny</th>
                           <th />
@@ -1019,7 +1175,7 @@ export default function ScheduleTimeGridView({
                       <tbody>
                         {semesterRanges.length === 0 ? (
                           <tr>
-                            <td colSpan={5}>
+                            <td colSpan={6}>
                               Brak zakresow dat dla tej siatki w wybranym semestrze.
                             </td>
                           </tr>
@@ -1028,6 +1184,14 @@ export default function ScheduleTimeGridView({
                             <tr key={range.id}>
                               <td>{toDateInputValue(range.startDate)}</td>
                               <td>{toDateInputValue(range.endDate)}</td>
+                              <td>
+                                {formatIncludedDatesSummary(
+                                  range.includedDates,
+                                  toDateInputValue(range.startDate),
+                                  toDateInputValue(range.endDate),
+                                  form.allowedDays
+                                )}
+                              </td>
                               <td>{range.name || "-"}</td>
                               <td>{range.isActive ? "Tak" : "Nie"}</td>
                               <td>
@@ -1056,25 +1220,31 @@ export default function ScheduleTimeGridView({
                   )}
 
                   <div className="time-grid-range-edit-form">
+                  <TimeGridRangeDatesPicker
+                    allowedDays={form.allowedDays}
+                    bounds={
+                      selectedRangeSemesterBounds
+                        ? {
+                            minDate: selectedRangeSemesterBounds.startDate,
+                            maxDate: selectedRangeSemesterBounds.endDate,
+                          }
+                        : null
+                    }
+                    disabled={isLoading}
+                    endDate={rangeForm.endDate}
+                    includedDates={rangeForm.includedDates}
+                    onChange={(value) =>
+                      setRangeForm((current) => ({
+                        ...current,
+                        startDate: value.startDate,
+                        endDate: value.endDate,
+                        includedDates: value.includedDates,
+                      }))
+                    }
+                    showSubGridHint={isSubGrid}
+                    startDate={rangeForm.startDate}
+                  />
                   <div className="time-grid-draft-range-row time-grid-existing-range-editor">
-                    <Input
-                      id="rangeStart"
-                      label="Data od"
-                      max={selectedRangeSemesterBounds?.endDate}
-                      min={selectedRangeSemesterBounds?.startDate}
-                      onValueChange={(value) => setRangeForm((current) => ({ ...current, startDate: value }))}
-                      type="date"
-                      value={rangeForm.startDate}
-                    />
-                    <Input
-                      id="rangeEnd"
-                      label="Data do"
-                      max={selectedRangeSemesterBounds?.endDate}
-                      min={selectedRangeSemesterBounds?.startDate}
-                      onValueChange={(value) => setRangeForm((current) => ({ ...current, endDate: value }))}
-                      type="date"
-                      value={rangeForm.endDate}
-                    />
                     <div className="time-grid-draft-range-actions">
                       <Button
                         disabled={isLoading}
@@ -1082,7 +1252,7 @@ export default function ScheduleTimeGridView({
                         type="button"
                         variant="primary"
                       >
-                        {editingRangeId !== null ? "Zapisz" : "+"}
+                        {editingRangeId !== null ? "Zapisz zakres" : "Dodaj zakres"}
                       </Button>
                       {editingRangeId !== null ? (
                         <Button
@@ -1091,7 +1261,7 @@ export default function ScheduleTimeGridView({
                           type="button"
                           variant="secondary"
                         >
-                          -
+                          Anuluj
                         </Button>
                       ) : null}
                     </div>

@@ -33,6 +33,7 @@ import {
 } from "@/features/schedule/utils/scheduleSaveMapper";
 import {
   getDefaultViewRangeForSemester,
+  getFullSemesterViewRange,
   normalizeViewRange,
   shiftViewRange,
 } from "@/features/schedule/utils/scheduleDateRange";
@@ -62,8 +63,15 @@ import {
   mergeCalendarColumns,
 } from "@/features/schedule/utils/mergeTimeGridCalendars";
 import {
+  buildScheduleGridAxis,
+  getDefaultScheduleGridHours,
+  parseScheduleGridHour,
+} from "@/features/schedule/utils/scheduleGridConfig";
+import {
   getDefaultSemesterId,
 } from "@/features/schedule/utils/scheduleSemesterDefaults";
+import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
+import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useSortableList } from "@/hooks/useSortableList";
 
 export type ScheduleCourseSortKey = "id" | "code" | "subjectTitle" | "deliveryModeName";
@@ -282,6 +290,7 @@ export function useSchedulePage() {
   const [lecturers, setLecturers] = useState<LecturerListItem[]>([]);
   const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
   const [timeGrids, setTimeGrids] = useState<TimeGrid[]>([]);
+  const [scheduleGridHours, setScheduleGridHours] = useState(getDefaultScheduleGridHours);
 
   const [weekData, setWeekData] = useState<ScheduleWeekResponseDto | null>(null);
   const [semesterGridState, setSemesterGridState] = useState<{
@@ -307,6 +316,7 @@ export function useSchedulePage() {
   const [filterTimeGridIds, setFilterTimeGridIds] = useState<string[]>([]);
   const [filterDeliveryModeId, setFilterDeliveryModeId] = useState("");
   const [courseSearchText, setCourseSearchText] = useState("");
+  const [showOnlyUnscheduledCourses, setShowOnlyUnscheduledCourses] = useState(false);
   const [courseMeetingFormFilter, setCourseMeetingFormFilter] = useState("");
 
   const [editMode, setEditMode] = useState(false);
@@ -433,7 +443,17 @@ export function useSchedulePage() {
   );
 
   const loadReferenceData = useCallback(async () => {
-    const [semRes, studentGroupRes, studentRes, roomRes, lecRes, dmRes, timeGridRes] = await Promise.allSettled([
+    const [
+      semRes,
+      studentGroupRes,
+      studentRes,
+      roomRes,
+      lecRes,
+      dmRes,
+      timeGridRes,
+      gridHourStartRes,
+      gridHourEndRes,
+    ] = await Promise.allSettled([
       semesterApi.getAllSemesters(),
       studentGroupApi.getStudentGroupList(),
       studentApi.getStudentPickerItems(),
@@ -441,6 +461,8 @@ export function useSchedulePage() {
       lecturerApi.getLecturerList(),
       deliveryModeApi.getAllDeliveryModes(),
       timeGridApi.getAllTimeGrids(hasSemester ? semesterIdNum : null),
+      systemParameterApi.getSystemParameterByKey(SystemParameterKeys.scheduleGridHourStart),
+      systemParameterApi.getSystemParameterByKey(SystemParameterKeys.scheduleGridHourEnd),
     ]);
 
     if (semRes.status === "fulfilled") {
@@ -464,6 +486,17 @@ export function useSchedulePage() {
     if (timeGridRes.status === "fulfilled") {
       setTimeGrids(timeGridRes.value.filter((grid) => grid.isActive));
     }
+
+    const defaults = getDefaultScheduleGridHours();
+    let hourStart = defaults.hourStart;
+    let hourEnd = defaults.hourEnd;
+    if (gridHourStartRes.status === "fulfilled") {
+      hourStart = parseScheduleGridHour(gridHourStartRes.value.value, hourStart);
+    }
+    if (gridHourEndRes.status === "fulfilled") {
+      hourEnd = parseScheduleGridHour(gridHourEndRes.value.value, hourEnd);
+    }
+    setScheduleGridHours({ hourStart, hourEnd });
   }, [hasSemester, semesterIdNum]);
 
   useEffect(() => {
@@ -868,6 +901,11 @@ export function useSchedulePage() {
     return "Week";
   }, [filterTimeGridIds, mode]);
 
+  const scheduleGridAxis = useMemo(
+    () => buildScheduleGridAxis(scheduleGridHours.hourStart, scheduleGridHours.hourEnd),
+    [scheduleGridHours.hourEnd, scheduleGridHours.hourStart]
+  );
+
   const scheduleGridColumns = useMemo((): ScheduleGridColumn[] => {
     if (gridRangeMode === "TimeGridSemester" && semesterGridState?.calendar.columns.length) {
       return mapTimeGridCalendarToGridColumns(semesterGridState.calendar.columns);
@@ -1098,6 +1136,11 @@ export function useSchedulePage() {
     });
   }, [courseDeliveryOptions, courseRowsForDisplay]);
 
+  const totalMissingDeliveryHours = useMemo(
+    () => missingDeliveryHours.reduce((sum, item) => sum + item.missingHours, 0),
+    [missingDeliveryHours]
+  );
+
   const filterScheduleCourse = useCallback(
     (c: ScheduleCourseListItemDto) => {
       const q = courseSearchText.trim().toLocaleLowerCase("pl-PL");
@@ -1107,9 +1150,10 @@ export function useSchedulePage() {
       const matchesText = !q || code.includes(q) || title.includes(q) || deliveryMode.includes(q);
       const matchesDeliveryMode =
         !filterDeliveryModeId || c.deliveryModeId === Number(filterDeliveryModeId);
-      return matchesText && matchesDeliveryMode;
+      const matchesUnscheduled = !showOnlyUnscheduledCourses || c.hasMissingHours;
+      return matchesText && matchesDeliveryMode && matchesUnscheduled;
     },
-    [courseSearchText, filterDeliveryModeId]
+    [courseSearchText, filterDeliveryModeId, showOnlyUnscheduledCourses]
   );
 
   const {
@@ -1803,6 +1847,7 @@ export function useSchedulePage() {
         skipNextMainScheduleAutoLoadRef.current = true;
       } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
         await loadCourseMeetings();
+        await loadCourseList();
       }
       discardEdit();
       setValidation(result);
@@ -1828,6 +1873,7 @@ export function useSchedulePage() {
     discardEdit,
     draftRows,
     loadCourseMeetings,
+    loadCourseList,
     refreshMainSchedule,
     mode,
     selectedCourseId,
@@ -1857,6 +1903,13 @@ export function useSchedulePage() {
     }
     const from = startOfLocalWeekMonday();
     setViewRangeState(normalizeViewRange(from, addDaysUtc(from, 6)));
+  }, [semesterId, semesters]);
+
+  const goFullSemester = useCallback(() => {
+    const sem = semesters.find((s) => String(s.id) === semesterId);
+    if (sem) {
+      setViewRangeState(getFullSemesterViewRange(sem));
+    }
   }, [semesterId, semesters]);
 
   const applyCourseSelectionToRow = useCallback(
@@ -2104,6 +2157,7 @@ export function useSchedulePage() {
     weekData,
     gridRangeMode,
     scheduleGridColumns,
+    scheduleGridAxis,
     semesterGridSummary,
     courseMeetings,
     courseDeliveryOptions,
@@ -2132,6 +2186,8 @@ export function useSchedulePage() {
     setFilterDeliveryModeId,
     courseSearchText,
     setCourseSearchText,
+    showOnlyUnscheduledCourses,
+    setShowOnlyUnscheduledCourses,
     courseMeetingFormFilter,
     setCourseMeetingFormFilter,
     filteredCourseList,
@@ -2146,6 +2202,7 @@ export function useSchedulePage() {
     courseRowsForDisplay,
     filteredCourseMeetingRows,
     missingDeliveryHours,
+    totalMissingDeliveryHours,
     hasSemester,
     selectCourseForDetail,
     loadViewRange,
@@ -2168,6 +2225,7 @@ export function useSchedulePage() {
     goPrevRange,
     goNextRange,
     goCurrentWeek,
+    goFullSemester,
     clearMessages,
     applyRowMetaFromLists,
     applyCourseSelectionToRow,

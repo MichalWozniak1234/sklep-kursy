@@ -52,6 +52,12 @@ export function getDefaultViewRangeForSemester(semester: Semester): { from: Date
   return normalizeViewRange(weekStart, weekEnd);
 }
 
+export function getFullSemesterViewRange(semester: Semester): { from: Date; to: Date } {
+  const from = parseDateOnlyKey(semester.startDate.slice(0, 10));
+  const to = parseDateOnlyKey(semester.endDate.slice(0, 10));
+  return normalizeViewRange(from, to);
+}
+
 export function getSemesterDateBounds(semester: Semester | null | undefined): {
   minDate: string;
   maxDate: string;

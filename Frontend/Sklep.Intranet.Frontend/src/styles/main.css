@@ -2435,6 +2435,32 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   background: linear-gradient(180deg, #edf4fb 0%, #dde9f7 100%);
 }
 
+.admin-table tbody tr.schedule-course-missing-hours td {
+  background: #fff5fa;
+  color: #9d174d;
+}
+
+.admin-table tbody tr.schedule-course-missing-hours td:first-child {
+  box-shadow: inset 4px 0 0 #e8328a;
+}
+
+.admin-table tbody tr.schedule-course-missing-hours:hover td {
+  background: #ffe8f3;
+}
+
+.admin-table tbody tr.schedule-course-missing-hours.selected-row td {
+  background: linear-gradient(180deg, #fff0f7 0%, #ffe4f0 100%);
+  color: #9d174d;
+}
+
+.admin-table tbody tr.schedule-course-missing-hours.selected-row td:first-child {
+  box-shadow: inset 4px 0 0 #e8328a;
+}
+
+.admin-table tbody tr.schedule-course-missing-hours.selected-row:hover td {
+  background: linear-gradient(180deg, #ffe8f3 0%, #ffd6ea 100%);
+}
+
 .admin-table tbody tr.member-row-added td,
 .admin-table tbody tr.member-row-added:hover td {
   background: #e8f8ee;
@@ -2592,6 +2618,26 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.schedule-course-unscheduled-filter {
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 2px;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.checkbox-field.schedule-course-unscheduled-filter input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+}
+
+.schedule-course-unscheduled-filter span {
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .btn {
@@ -3953,6 +3999,19 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   margin-bottom: var(--space-3);
 }
 
+.schedule-course-actions-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.schedule-course-actions-toolbar .schedule-actions {
+  margin-bottom: 0;
+}
+
 .schedule-status-legend {
   display: flex;
   flex-wrap: wrap;
@@ -4432,6 +4491,43 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   white-space: nowrap;
 }
 
+.schedule-missing-hours-item--alert {
+  border-color: #f5b8d6;
+  background: #fff5fa;
+}
+
+.schedule-missing-hours-item--alert strong {
+  color: #e8328a;
+}
+
+.schedule-missing-hours-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fafbff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-missing-hours-total strong {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.schedule-missing-hours-total--alert {
+  border-color: #f5b8d6;
+  background: #fff5fa;
+}
+
+.schedule-missing-hours-total--alert strong {
+  color: #e8328a;
+}
+
 .schedule-course-meeting-table {
   width: 100%;
   min-width: 960px;
@@ -4536,6 +4632,49 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.schedule-list-table thead th:first-child {
+  text-align: center;
+}
+
+.schedule-list-table tr.schedule-day-group-separator td {
+  padding: 0;
+  height: 2px;
+  line-height: 0;
+  border: 0;
+  border-top: 2px solid #233f68;
+  background: #233f68;
+}
+
+.schedule-list-table tr.schedule-day-group-separator + tr td {
+  border-top: 0;
+}
+
+.schedule-list-table tbody td.schedule-day-group-date {
+  position: relative;
+  width: 1%;
+  min-width: 7.5rem;
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #f8fafc;
+  border-right: 1px solid #c6d4e6;
+}
+
+.schedule-day-group-date__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+}
+
+.schedule-list-table tbody tr:hover td.schedule-day-group-date {
+  background: #eef4fb;
 }
 
 .schedule-course-list tbody tr.schedule-course-row {
@@ -5540,6 +5679,258 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   margin-top: var(--space-3);
 }
 
+.time-grid-draft-range-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.time-grid-range-dates-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-grid-range-dates-picker__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.time-grid-range-dates-picker__header > span {
+  font-weight: 700;
+}
+
+.time-grid-range-dates-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time-grid-range-dates-picker__actions button {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfcff;
+  padding: 5px 9px;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.time-grid-range-dates-picker__hint {
+  margin: 0;
+  color: var(--color-text-muted, #667085);
+  font-size: 0.88rem;
+}
+
+.time-grid-range-dates-picker__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.time-grid-range-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfcff;
+}
+
+.time-grid-range-summary-card span {
+  font-size: 0.78rem;
+  color: var(--color-text-muted, #667085);
+}
+
+.time-grid-range-summary-card strong {
+  font-size: 0.95rem;
+}
+
+.time-grid-range-summary-card--accent {
+  border-color: rgba(47, 111, 176, 0.35);
+  background: #eef6ff;
+}
+
+.time-grid-range-calendar {
+  max-width: 320px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.time-grid-range-calendar__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.time-grid-range-calendar__toolbar .btn {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+.time-grid-range-calendar__title {
+  font-size: 0.92rem;
+}
+
+.time-grid-range-calendar__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.time-grid-range-calendar__weekdays span {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted, #667085);
+}
+
+.time-grid-range-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.time-grid-range-calendar__day {
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.time-grid-range-calendar__day:hover:not(:disabled) {
+  background: #f3f7ff;
+}
+
+.time-grid-range-calendar__day.is-outside {
+  color: #98a2b3;
+}
+
+.time-grid-range-calendar__day.is-disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.time-grid-range-calendar__day.is-in-range {
+  background: rgba(47, 111, 176, 0.12);
+}
+
+.time-grid-range-calendar__day.is-range-start,
+.time-grid-range-calendar__day.is-range-end {
+  background: var(--color-primary, #2f6fb0);
+  color: #fff;
+  font-weight: 700;
+}
+
+.time-grid-range-calendar__day.is-range-start {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+.time-grid-range-calendar__day.is-range-end {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.time-grid-range-calendar__day.is-range-start.is-range-end {
+  border-radius: 6px;
+}
+
+.time-grid-range-calendar__day.is-candidate:not(.is-range-start):not(.is-range-end) {
+  box-shadow: inset 0 0 0 1px rgba(47, 111, 176, 0.35);
+}
+
+.time-grid-range-calendar__day.is-selected-day:not(.is-range-start):not(.is-range-end) {
+  background: #dbeafe;
+  font-weight: 700;
+}
+
+.time-grid-included-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-grid-included-dates__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.time-grid-included-dates__header > span {
+  font-weight: 700;
+}
+
+.time-grid-included-dates__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time-grid-included-dates__actions button {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfcff;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.time-grid-included-dates__hint,
+.time-grid-included-dates__summary {
+  margin: 0;
+  color: var(--color-text-muted, #667085);
+  font-size: 0.92rem;
+}
+
+.time-grid-included-dates__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 2px;
+}
+
+.time-grid-included-date-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--field-control-height);
+  padding: var(--field-control-padding-y) var(--field-control-padding-x);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfcff;
+  cursor: pointer;
+}
+
+.time-grid-included-date-label {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.time-grid-included-date-option.is-selected {
+  border-color: var(--color-primary);
+  background: #eef6ff;
+  color: var(--color-primary-dark);
+}
+
 .time-grid-range-copy-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5550,17 +5941,14 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
 
 .time-grid-draft-range-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(180px, 1fr) auto;
+  grid-template-columns: minmax(180px, 1fr) auto;
   gap: 10px;
   align-items: end;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: #fff;
 }
 
 .time-grid-draft-range-row.time-grid-existing-range-editor {
-  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) auto;
+  grid-template-columns: auto;
+  justify-content: flex-start;
 }
 
 .time-grid-draft-range-actions {

@@ -8,6 +8,7 @@ const PAGE_SIZE = 40;
 interface EntityTableProps<TItem, TSortKey extends string> {
   columns: EntityTableColumn<TItem, TSortKey>[];
   emptyMessage?: string;
+  getRowClassName?: (item: TItem) => string | undefined;
   getRowId: (item: TItem) => number | string;
   isLoading: boolean;
   items: TItem[];
@@ -22,6 +23,7 @@ interface EntityTableProps<TItem, TSortKey extends string> {
 export default function EntityTable<TItem, TSortKey extends string>({
   columns,
   emptyMessage = "Ładowanie...",
+  getRowClassName,
   getRowId,
   isLoading,
   items,
@@ -94,7 +96,9 @@ export default function EntityTable<TItem, TSortKey extends string>({
             return (
               <tr
                 key={rowId}
-                className={selectedRowId === rowId ? "selected-row" : ""}
+                className={[selectedRowId === rowId ? "selected-row" : "", getRowClassName?.(item)]
+                  .filter(Boolean)
+                  .join(" ")}
                 onClick={() => onSelectRow(item)}
               >
                 {columns.map((column) => (

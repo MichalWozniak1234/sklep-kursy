@@ -123,6 +123,7 @@ export interface ScheduleCourseListItemDto {
   semesterName: string;
   deliveryModeId: number | null;
   deliveryModeName: string;
+  hasMissingHours: boolean;
 }
 
 export interface ScheduleMeetingSaveItemDto {

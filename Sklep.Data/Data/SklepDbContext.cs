@@ -390,6 +390,10 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasMaxLength(256);
 
         modelBuilder.Entity<TimeGridSemesterRange>()
+            .Property(range => range.IncludedDates)
+            .HasMaxLength(4000);
+
+        modelBuilder.Entity<TimeGridSemesterRange>()
             .HasIndex(range => new
             {
                 range.TimeGridId,

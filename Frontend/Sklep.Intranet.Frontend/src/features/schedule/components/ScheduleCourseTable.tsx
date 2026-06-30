@@ -44,6 +44,9 @@ export default function ScheduleCourseTable({
     <EntityTable
       columns={tableColumns}
       emptyMessage="Ladowanie kursow..."
+      getRowClassName={(course) =>
+        course.hasMissingHours ? "schedule-course-missing-hours" : undefined
+      }
       getRowId={(course) => course.id}
       isLoading={isLoading}
       items={courses}

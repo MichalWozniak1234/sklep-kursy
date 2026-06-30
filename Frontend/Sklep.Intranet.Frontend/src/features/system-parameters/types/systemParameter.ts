@@ -11,6 +11,8 @@ export type SystemParameterValueType =
 
 export const SystemParameterKeys = {
   defaultCourseCapacity: "DefaultCourseCapacity",
+  scheduleGridHourStart: "ScheduleGridHourStart",
+  scheduleGridHourEnd: "ScheduleGridHourEnd",
 } as const;
 
 export interface SystemParameter {
