@@ -1,3 +1,5 @@
+export const EXPLICIT_EMPTY_INCLUDED_DATES = "__none__";
+
 export function splitDateCsv(value: string): string[] {
   return value
     .split(",")
@@ -7,6 +9,46 @@ export function splitDateCsv(value: string): string[] {
 
 export function joinDateCsv(values: string[]): string {
   return [...values].sort((left, right) => left.localeCompare(right)).join(", ");
+}
+
+export function isExplicitEmptyIncludedDates(dates: string[]): boolean {
+  return dates.length === 1 && dates[0] === EXPLICIT_EMPTY_INCLUDED_DATES;
+}
+
+export function isStoredExplicitEmptyIncludedDates(stored: string): boolean {
+  return stored.trim() === EXPLICIT_EMPTY_INCLUDED_DATES;
+}
+
+export function markExplicitEmptyIncludedDates(): string[] {
+  return [EXPLICIT_EMPTY_INCLUDED_DATES];
+}
+
+export function fromStoredIncludedDates(stored: string): string[] {
+  if (isStoredExplicitEmptyIncludedDates(stored)) {
+    return markExplicitEmptyIncludedDates();
+  }
+
+  return splitDateCsv(stored);
+}
+
+export function toStoredIncludedDates(
+  raw: string[],
+  resolved: string[],
+  candidates: string[]
+): string {
+  if (isExplicitEmptyIncludedDates(raw)) {
+    return EXPLICIT_EMPTY_INCLUDED_DATES;
+  }
+
+  if (resolved.length === 0) {
+    return "";
+  }
+
+  if (resolved.length === candidates.length && candidates.length > 0) {
+    return "";
+  }
+
+  return joinDateCsv(resolved);
 }
 
 function parseDateOnlyKey(key: string): Date {
@@ -54,6 +96,10 @@ export function resolveIncludedDates(includedDates: string[], candidates: string
     return [];
   }
 
+  if (isExplicitEmptyIncludedDates(includedDates)) {
+    return [];
+  }
+
   if (includedDates.length === 0) {
     return [...candidates];
   }
@@ -71,6 +117,10 @@ export function syncIncludedDatesForCandidates(
   nextEnd: string,
   allowedDays: string[]
 ): string[] {
+  if (isExplicitEmptyIncludedDates(includedDates)) {
+    return markExplicitEmptyIncludedDates();
+  }
+
   const nextCandidates = buildCandidateDates(nextStart, nextEnd, allowedDays);
   if (nextCandidates.length === 0) {
     return [];

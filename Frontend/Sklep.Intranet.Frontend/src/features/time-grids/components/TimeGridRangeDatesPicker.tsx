@@ -3,6 +3,7 @@ import Button from "@/components/ui/Button";
 import {
   buildCandidateDates,
   formatDateOnlyLabel,
+  markExplicitEmptyIncludedDates,
   normalizeDateRange,
   parseDateOnlyKeyPublic,
   resolveIncludedDates,
@@ -162,7 +163,7 @@ export default function TimeGridRangeDatesPicker({
     if (disabled || candidateDates.length === 0) {
       return;
     }
-    applyRange(draftRange.startDate, draftRange.endDate, []);
+    applyRange(draftRange.startDate, draftRange.endDate, markExplicitEmptyIncludedDates());
   };
 
   return (

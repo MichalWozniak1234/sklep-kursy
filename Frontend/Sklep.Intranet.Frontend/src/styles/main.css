@@ -5389,6 +5389,38 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   gap: 8px;
 }
 
+.time-grid-day-picker__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.time-grid-day-picker__header > span {
+  font-weight: 700;
+}
+
+.time-grid-day-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time-grid-day-picker__actions button {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfcff;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.time-grid-day-picker__actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .time-grid-day-option {
   position: relative;
   display: inline-flex;

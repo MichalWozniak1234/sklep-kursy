@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.TimeGrids;
 using Sklep.Models.Requests.TimeGrids;
+using Sklep.Models.TimeGrids;
 
 namespace Sklep.Infrastructure.Repositories;
 
@@ -495,26 +496,8 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
     private static string NormalizeCsv(string value) =>
         string.Join(", ", value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-    private static string NormalizeIncludedDates(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var parsed = value
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(item => DateOnly.TryParseExact(item, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-                ? date
-                : (DateOnly?)null)
-            .Where(date => date.HasValue)
-            .Select(date => date!.Value)
-            .Distinct()
-            .OrderBy(date => date)
-            .Select(date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-
-        return string.Join(", ", parsed);
-    }
+    private static string NormalizeIncludedDates(string value) =>
+        TimeGridIncludedDatesRules.NormalizeIncludedDates(value);
 
     private static HashSet<DateOnly> ParseDateSet(string value) =>
         value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -531,7 +514,7 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
         DateOnly endDate,
         string allowedDays)
     {
-        if (string.IsNullOrWhiteSpace(includedDates))
+        if (string.IsNullOrWhiteSpace(includedDates) || TimeGridIncludedDatesRules.IsExplicitEmptyIncludedDates(includedDates))
         {
             return;
         }
@@ -802,20 +785,14 @@ public class TimeGridRepository : BaseRepository, ITimeGridRepository
 
         foreach (var range in ranges)
         {
-            var includedDateSet = ParseDateSet(range.IncludedDates);
             for (var date = range.StartDate; date <= range.EndDate; date = date.AddDays(1))
             {
+                if (!TimeGridIncludedDatesRules.ShouldIncludeDateInRange(range.IncludedDates, date, daySet))
+                {
+                    continue;
+                }
+
                 var dayNumber = ToBusinessDayNumber(date.DayOfWeek);
-                if (daySet.Count > 0 && !daySet.Contains(dayNumber))
-                {
-                    continue;
-                }
-
-                if (includedDateSet.Count > 0 && !includedDateSet.Contains(date))
-                {
-                    continue;
-                }
-
                 columns.Add(new TimeGridCalendarColumnDto
                 {
                     Date = date,

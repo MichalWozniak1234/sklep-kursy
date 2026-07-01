@@ -7,14 +7,16 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
+import TimeGridAllowedDaysPicker from "@/features/time-grids/components/TimeGridAllowedDaysPicker";
 import TimeGridRangeDatesPicker from "@/features/time-grids/components/TimeGridRangeDatesPicker";
 import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
 import {
   buildCandidateDates,
-  joinDateCsv,
+  fromStoredIncludedDates,
+  isStoredExplicitEmptyIncludedDates,
   resolveIncludedDates,
-  splitDateCsv,
   syncIncludedDatesForCandidates,
+  toStoredIncludedDates,
 } from "@/features/time-grids/utils/timeGridRangeDates";
 import type {
   CreateTimeGridRequest,
@@ -78,8 +80,12 @@ function formatIncludedDatesSummary(
   endDate: string,
   allowedDays: string[]
 ): string {
+  if (isStoredExplicitEmptyIncludedDates(includedDates)) {
+    return "Brak dni";
+  }
+
   const candidates = buildCandidateDates(startDate, endDate, allowedDays);
-  const resolved = resolveIncludedDates(splitDateCsv(includedDates), candidates);
+  const resolved = resolveIncludedDates(fromStoredIncludedDates(includedDates), candidates);
 
   if (resolved.length === 0) {
     return "Brak dni";
@@ -159,15 +165,23 @@ function toRequest(
     audienceGroup: "",
     priority: 0,
     isActive: form.isActive,
-    ranges: draftRanges.map((range) => ({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      includedDates: joinDateCsv(
-        resolveRangeIncludedDates(range.includedDates, range.startDate, range.endDate, form.allowedDays)
-      ),
-      childTimeGridName: range.childTimeGridName.trim() ? range.childTimeGridName.trim() : null,
-      isActive: true,
-    })),
+    ranges: draftRanges.map((range) => {
+      const candidates = buildCandidateDates(range.startDate, range.endDate, form.allowedDays);
+      const resolved = resolveRangeIncludedDates(
+        range.includedDates,
+        range.startDate,
+        range.endDate,
+        form.allowedDays
+      );
+
+      return {
+        startDate: range.startDate,
+        endDate: range.endDate,
+        includedDates: toStoredIncludedDates(range.includedDates, resolved, candidates),
+        childTimeGridName: range.childTimeGridName.trim() ? range.childTimeGridName.trim() : null,
+        isActive: true,
+      };
+    }),
   };
 }
 
@@ -496,12 +510,8 @@ export default function ScheduleTimeGridView({
     });
   };
 
-  const toggleDay = (value: string) => {
+  const setAllowedDays = (nextDays: string[]) => {
     setForm((current) => {
-      const nextDays = current.allowedDays.includes(value)
-        ? current.allowedDays.filter((day) => day !== value)
-        : [...current.allowedDays, value];
-
       setDraftRanges((drafts) =>
         drafts.map((range) => ({
           ...range,
@@ -604,12 +614,7 @@ export default function ScheduleTimeGridView({
           startDate,
           endDate,
           childTimeGridName: "",
-          includedDates: resolveRangeIncludedDates(
-            splitDateCsv(range.includedDates),
-            startDate,
-            endDate,
-            form.allowedDays
-          ),
+          includedDates: fromStoredIncludedDates(range.includedDates),
         };
       });
 
@@ -728,12 +733,7 @@ export default function ScheduleTimeGridView({
       name: range.name ?? "",
       priority: String(range.priority),
       isActive: range.isActive,
-      includedDates: resolveRangeIncludedDates(
-        splitDateCsv(range.includedDates),
-        startDate,
-        endDate,
-        form.allowedDays
-      ),
+      includedDates: fromStoredIncludedDates(range.includedDates),
     });
   };
 
@@ -775,19 +775,23 @@ export default function ScheduleTimeGridView({
     setError("");
     setMessage("");
     try {
+      const candidates = buildCandidateDates(
+        rangeForm.startDate,
+        rangeForm.endDate,
+        form.allowedDays
+      );
+      const resolved = resolveRangeIncludedDates(
+        rangeForm.includedDates,
+        rangeForm.startDate,
+        rangeForm.endDate,
+        form.allowedDays
+      );
       const payload = {
         timeGridId: form.id,
         semesterId: semesterNum,
         startDate: rangeForm.startDate,
         endDate: rangeForm.endDate,
-        includedDates: joinDateCsv(
-          resolveRangeIncludedDates(
-            rangeForm.includedDates,
-            rangeForm.startDate,
-            rangeForm.endDate,
-            form.allowedDays
-          )
-        ),
+        includedDates: toStoredIncludedDates(rangeForm.includedDates, resolved, candidates),
         name: rangeForm.name.trim() ? rangeForm.name.trim() : null,
         priority: Number(rangeForm.priority) || 0,
         isActive: rangeForm.isActive,
@@ -943,26 +947,11 @@ export default function ScheduleTimeGridView({
           {!form.id ? (
             <>
               <div className="time-grid-form-section">
-                <div className="field">
-                  <span>Dozwolone dni</span>
-                  <div className="time-grid-day-picker">
-                    {dayOptions.map((day) => (
-                      <label
-                        className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
-                        key={day.value}
-                      >
-                        <input
-                          checked={form.allowedDays.includes(day.value)}
-                          className="time-grid-day-native-input"
-                          onChange={() => toggleDay(day.value)}
-                          type="checkbox"
-                        />
-                        <span className="time-grid-day-check" aria-hidden="true" />
-                        <span className="time-grid-day-label">{day.short}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                <TimeGridAllowedDaysPicker
+                  allowedDays={form.allowedDays}
+                  disabled={isLoading}
+                  onChange={setAllowedDays}
+                />
               </div>
 
               <Panel title="Zakresy dat">
@@ -1045,26 +1034,11 @@ export default function ScheduleTimeGridView({
 
           <div className="time-grid-form-section">
             {form.id ? (
-              <div className="field">
-                <span>Dozwolone dni</span>
-                <div className="time-grid-day-picker">
-                  {dayOptions.map((day) => (
-                    <label
-                      className={`time-grid-day-option${form.allowedDays.includes(day.value) ? " is-selected" : ""}`}
-                      key={day.value}
-                    >
-                      <input
-                        checked={form.allowedDays.includes(day.value)}
-                        className="time-grid-day-native-input"
-                        onChange={() => toggleDay(day.value)}
-                        type="checkbox"
-                      />
-                      <span className="time-grid-day-check" aria-hidden="true" />
-                      <span className="time-grid-day-label">{day.short}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <TimeGridAllowedDaysPicker
+                allowedDays={form.allowedDays}
+                disabled={isLoading}
+                onChange={setAllowedDays}
+              />
             ) : null}
 
             <div className="form-grid-2">
