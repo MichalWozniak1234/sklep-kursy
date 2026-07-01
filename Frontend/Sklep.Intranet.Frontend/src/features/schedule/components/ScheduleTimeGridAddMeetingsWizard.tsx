@@ -119,10 +119,13 @@ function buildPlannerOverlapDraftRows(
 
 interface ScheduleTimeGridAddMeetingsWizardProps {
   axis: ScheduleGridAxis;
-  course: ScheduleCourseListItemDto;
+  course?: ScheduleCourseListItemDto | null;
+  coursePickerMode?: "fixed" | "selectable";
+  courses?: ScheduleCourseListItemDto[];
   createDraftKey: () => string;
   deliveryModes: DeliveryMode[];
   draftRows: ScheduleDraftRow[];
+  initialTimeGridId?: number;
   isOpen: boolean;
   lecturers: LecturerListItem[];
   onClose: () => void;
@@ -175,10 +178,13 @@ function WizardSection({
 
 export default function ScheduleTimeGridAddMeetingsWizard({
   axis,
-  course,
+  course = null,
+  coursePickerMode = "fixed",
+  courses = [],
   createDraftKey,
   deliveryModes,
   draftRows,
+  initialTimeGridId = 0,
   isOpen,
   lecturers,
   onClose,
@@ -187,6 +193,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   semesterId,
   timeGrids,
 }: ScheduleTimeGridAddMeetingsWizardProps) {
+  const isCourseSelectable = coursePickerMode === "selectable";
+  const [selectedCourseId, setSelectedCourseId] = useState(0);
   const [courseForm, setCourseForm] = useState<Course | null>(null);
   const [courseDeliveryId, setCourseDeliveryId] = useState<number>(0);
   const [timeGridId, setTimeGridId] = useState<number>(0);
@@ -215,6 +223,13 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   const [isBulkLecturerPickerOpen, setIsBulkLecturerPickerOpen] = useState(false);
   const availabilityRequestRef = useRef(0);
 
+  const effectiveCourse = useMemo(() => {
+    if (isCourseSelectable) {
+      return courses.find((item) => item.id === selectedCourseId) ?? null;
+    }
+    return course;
+  }, [course, courses, isCourseSelectable, selectedCourseId]);
+
   const activeTimeGrids = useMemo(
     () => timeGrids.filter((grid) => grid.isActive && grid.semesterId === semesterId),
     [semesterId, timeGrids]
@@ -238,10 +253,10 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     [preferredEndMinutes, preferredStartMinutes]
   );
 
-  const deliveryModeId = course.deliveryModeId ?? deliveryModes[0]?.id ?? 0;
+  const deliveryModeId = effectiveCourse?.deliveryModeId ?? deliveryModes[0]?.id ?? 0;
   const deliveryModeName =
     deliveryModes.find((mode) => mode.id === deliveryModeId)?.name ??
-    course.deliveryModeName ??
+    effectiveCourse?.deliveryModeName ??
     "";
 
   const normalizedSelectedDates = useMemo(
@@ -251,6 +266,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
 
   useEffect(() => {
     if (!isOpen) {
+      setSelectedCourseId(0);
       setTimeGridId(0);
       setCalendar(null);
       setSelectedDates([]);
@@ -265,6 +281,24 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       setUnlockedBlockKeys(new Set());
       setIsBulkLecturerPickerOpen(false);
       setLoadError("");
+      setCourseForm(null);
+      setCourseDeliveryId(0);
+      return;
+    }
+
+    if (isCourseSelectable && initialTimeGridId > 0) {
+      setTimeGridId(initialTimeGridId);
+    }
+  }, [initialTimeGridId, isCourseSelectable, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    if (!effectiveCourse) {
+      setCourseForm(null);
+      setCourseDeliveryId(0);
       return;
     }
 
@@ -273,7 +307,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     setLoadError("");
 
     void courseApi
-      .getCourseFormById(course.id)
+      .getCourseFormById(effectiveCourse.id)
       .then((loaded) => {
         if (cancelled) {
           return;
@@ -298,7 +332,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     return () => {
       cancelled = true;
     };
-  }, [course.id, isOpen, lecturers]);
+  }, [effectiveCourse?.id, isOpen, lecturers]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -426,14 +460,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   ]);
 
   useEffect(() => {
-    if (!isOpen || normalizedSelectedDates.length === 0 || courseDeliveryId <= 0) {
+    if (!isOpen || normalizedSelectedDates.length === 0 || courseDeliveryId <= 0 || !effectiveCourse) {
       setAvailabilityByKey(new Map());
       return;
     }
 
     const request = buildWizardAvailabilityRequest({
       semesterId,
-      courseId: course.id,
+      courseId: effectiveCourse.id,
       courseDeliveryId,
       roomId: 0,
       lecturerId: bulkLecturerId,
@@ -481,9 +515,9 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   }, [
     availabilityDayPlans,
     bulkLecturerId,
-    course.id,
     courseDeliveryId,
     draftRows,
+    effectiveCourse?.id,
     isOpen,
     normalizedSelectedDates,
     preferredEndMinutes,
@@ -719,7 +753,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   );
 
   const canConfirm =
-    Boolean(selectedDelivery && calendar && courseDeliveryId > 0 && durationMinutes > 0) &&
+    Boolean(effectiveCourse && selectedDelivery && calendar && courseDeliveryId > 0 && durationMinutes > 0) &&
     normalizedSelectedDates.length > 0 &&
     totalPlannedMeetings > 0 &&
     allEntriesHaveRooms &&
@@ -728,13 +762,13 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     !isLoadingAvailability;
 
   const handleConfirm = () => {
-    if (!canConfirm || !selectedDelivery || !calendar) {
+    if (!canConfirm || !selectedDelivery || !calendar || !effectiveCourse) {
       return;
     }
 
     const rows = buildDraftRowsFromTimeGridPlan(
       {
-        course,
+        course: effectiveCourse,
         courseDelivery: selectedDelivery,
         deliveryModeId,
         deliveryModeName,
@@ -797,12 +831,16 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   }, [normalizedSelectedDates, pendingBlockRoomPick]);
 
   const pendingRoomPickerDraftRows = useMemo(() => {
+    if (!effectiveCourse) {
+      return draftRows;
+    }
+
     const plannerRows = buildPlannerOverlapDraftRows(
       assignmentMode === "perDay" ? dayPlans : effectiveDayPlans,
-      course.id
+      effectiveCourse.id
     );
     return [...draftRows, ...plannerRows];
-  }, [assignmentMode, course.id, dayPlans, draftRows, effectiveDayPlans]);
+  }, [assignmentMode, dayPlans, draftRows, effectiveDayPlans, effectiveCourse]);
 
   const pendingRoomPickerSelectedId = useMemo(() => {
     if (!pendingBlockRoomPick || pendingBlockRoomPick.kind !== "bulk") {
@@ -812,13 +850,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   }, [bulkBlockRooms, pendingBlockRoomPick]);
 
   const plannerOverlapDraftRows = useMemo(
-    () => buildPlannerOverlapDraftRows(dayPlans, course.id),
-    [course.id, dayPlans]
+    () => (effectiveCourse ? buildPlannerOverlapDraftRows(dayPlans, effectiveCourse.id) : []),
+    [dayPlans, effectiveCourse]
   );
 
   const bulkPlannerOverlapDraftRows = useMemo(
-    () => buildPlannerOverlapDraftRows(effectiveDayPlans, course.id),
-    [course.id, effectiveDayPlans]
+    () =>
+      effectiveCourse ? buildPlannerOverlapDraftRows(effectiveDayPlans, effectiveCourse.id) : [],
+    [effectiveCourse, effectiveDayPlans]
   );
 
   const bulkPlannedMeetingsCount =
@@ -873,18 +912,38 @@ export default function ScheduleTimeGridAddMeetingsWizard({
           <WizardSection title="Kurs i forma realizacji">
             <div className="schedule-wizard__panel">
               <div className="field">
-                <label>Kurs</label>
-                <input
-                  disabled
-                  readOnly
-                  type="text"
-                  value={`${course.code} — ${course.subjectTitle}`}
-                />
+                <label htmlFor="wizardCourse">Kurs</label>
+                {isCourseSelectable ? (
+                  <select
+                    id="wizardCourse"
+                    onChange={(event) => setSelectedCourseId(Number(event.target.value))}
+                    value={selectedCourseId}
+                  >
+                    <option value={0}>Wybierz kurs</option>
+                    {courses.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.code} — {item.subjectTitle}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    disabled
+                    id="wizardCourse"
+                    readOnly
+                    type="text"
+                    value={
+                      effectiveCourse
+                        ? `${effectiveCourse.code} — ${effectiveCourse.subjectTitle}`
+                        : ""
+                    }
+                  />
+                )}
               </div>
               <div className="field">
                 <label htmlFor="wizardDelivery">Forma realizacji</label>
                 <select
-                  disabled={isLoadingCourse || !courseForm}
+                  disabled={isLoadingCourse || !courseForm || !effectiveCourse}
                   id="wizardDelivery"
                   onChange={(event) => setCourseDeliveryId(Number(event.target.value))}
                   value={courseDeliveryId}
@@ -899,11 +958,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
             </div>
           </WizardSection>
 
-          <WizardSection title="Siatka czasowa">
+          <WizardSection disabled={!effectiveCourse} title="Siatka czasowa">
             <div className="schedule-wizard__panel">
               <div className="field">
                 <label htmlFor="wizardTimeGrid">Siatka</label>
                 <select
+                  disabled={!effectiveCourse}
                   id="wizardTimeGrid"
                   onChange={(event) => setTimeGridId(Number(event.target.value))}
                   value={timeGridId}
@@ -936,6 +996,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                 onChange={(dates) => setSelectedDates(normalizeDateOnlyKeys(dates))}
                 selectedDates={normalizedSelectedDates}
               />
+            ) : !effectiveCourse ? (
+              <div className="schedule-wizard__hint">Wybierz kurs, aby zobaczyc dostepne dni.</div>
             ) : (
               <div className="schedule-wizard__hint">Wybierz siatke, aby zobaczyc dostepne dni.</div>
             )}

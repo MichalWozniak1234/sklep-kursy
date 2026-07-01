@@ -364,7 +364,7 @@ export default function SchedulePage() {
                       <>
                         <Button
                           disabled={p.isLoading}
-                          onClick={() => void handleAddMeeting()}
+                          onClick={() => setIsTimeGridWizardOpen(true)}
                           type="button"
                           variant="success"
                         >
@@ -692,13 +692,18 @@ export default function SchedulePage() {
           timeGrids={p.timeGrids}
         />
 
-        {selectedCourse ? (
+        {p.hasSemester ? (
           <ScheduleTimeGridAddMeetingsWizard
             axis={p.scheduleGridAxis}
-            course={selectedCourse}
+            course={isCoursesScheduleMode(p.mode) ? selectedCourse : null}
+            coursePickerMode={isCoursesScheduleMode(p.mode) ? "fixed" : "selectable"}
+            courses={p.courseList}
             createDraftKey={p.createWizardDraftKey}
             deliveryModes={p.deliveryModes}
             draftRows={p.draftRows}
+            initialTimeGridId={
+              p.filterTimeGridIds.length === 1 ? Number(p.filterTimeGridIds[0]) : 0
+            }
             isOpen={isTimeGridWizardOpen}
             lecturers={p.lecturers}
             onClose={() => setIsTimeGridWizardOpen(false)}
