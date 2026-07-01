@@ -13,6 +13,8 @@ import type {
   ScheduleSaveRequest,
   ScheduleValidationResultDto,
   ScheduleWeekResponseDto,
+  ScheduleWizardBlockAvailabilityRequest,
+  ScheduleWizardBlockAvailabilityResponseDto,
 } from "@/features/schedule/types/schedule";
 
 function appendIntArray(params: URLSearchParams, key: string, values: number[] | undefined) {
@@ -159,6 +161,16 @@ export const scheduleApi = {
   async previewConflicts(request: ScheduleSaveRequest): Promise<ScheduleValidationResultDto> {
     const response = await apiClient.post<ScheduleValidationResultDto>(
       "/schedule/conflicts/preview",
+      request
+    );
+    return response.data;
+  },
+
+  async evaluateWizardBlockAvailability(
+    request: ScheduleWizardBlockAvailabilityRequest
+  ): Promise<ScheduleWizardBlockAvailabilityResponseDto> {
+    const response = await apiClient.post<ScheduleWizardBlockAvailabilityResponseDto>(
+      "/schedule/wizard/block-availability",
       request
     );
     return response.data;

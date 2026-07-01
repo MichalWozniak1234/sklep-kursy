@@ -132,6 +132,14 @@ public class ScheduleController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("wizard/block-availability")]
+    public async Task<IActionResult> EvaluateWizardBlockAvailability(
+        [FromBody] ScheduleWizardBlockAvailabilityRequest request)
+    {
+        var result = await _scheduleService.EvaluateWizardBlockAvailabilityAsync(request);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("save")]
     public async Task<IActionResult> Save([FromBody] ScheduleSaveRequest request)
     {

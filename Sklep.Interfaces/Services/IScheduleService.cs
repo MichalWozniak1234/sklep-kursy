@@ -46,4 +46,7 @@ public interface IScheduleService
     Task<ScheduleValidationResultDto> PreviewConflictsAsync(ScheduleSaveRequest request);
 
     Task<ScheduleValidationResultDto> SaveAsync(ScheduleSaveRequest request);
+
+    Task<ScheduleWizardBlockAvailabilityResponseDto?> EvaluateWizardBlockAvailabilityAsync(
+        ScheduleWizardBlockAvailabilityRequest request);
 }

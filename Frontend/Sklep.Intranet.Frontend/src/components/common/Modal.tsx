@@ -2,12 +2,21 @@ import { useEffect, type ReactNode } from "react";
 
 interface ModalProps {
   children: ReactNode;
+  dialogClassName?: string;
   isOpen: boolean;
+  nested?: boolean;
   onClose: () => void;
   title: string;
 }
 
-export default function Modal({ children, isOpen, onClose, title }: ModalProps) {
+export default function Modal({
+  children,
+  dialogClassName,
+  isOpen,
+  nested = false,
+  onClose,
+  title,
+}: ModalProps) {
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -31,11 +40,14 @@ export default function Modal({ children, isOpen, onClose, title }: ModalProps) 
   return (
     <div
       aria-modal="true"
-      className="modal-backdrop"
+      className={["modal-backdrop", nested ? "modal-backdrop--nested" : ""].filter(Boolean).join(" ")}
       onClick={onClose}
       role="dialog"
     >
-      <div className="modal-dialog" onClick={(event) => event.stopPropagation()}>
+      <div
+        className={["modal-dialog", dialogClassName].filter(Boolean).join(" ")}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
           <button

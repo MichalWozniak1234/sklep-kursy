@@ -48,9 +48,18 @@ export default function Input({
   );
 
   const input = suffix ? (
-    <span className="input-suffix-wrapper">
+    <span
+      className={[
+        "input-suffix-wrapper",
+        error ? "input-suffix-wrapper-error" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {baseInput}
-      <span className="input-suffix">{suffix}</span>
+      <span className="input-suffix" aria-hidden="true">
+        {suffix}
+      </span>
     </span>
   ) : (
     baseInput

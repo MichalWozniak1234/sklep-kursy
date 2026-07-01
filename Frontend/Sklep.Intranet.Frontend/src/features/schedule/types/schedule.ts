@@ -168,6 +168,62 @@ export interface ScheduleValidationResultDto {
   warnings: ScheduleWarningItemDto[];
 }
 
+export interface ScheduleWizardPlannedSlotDto {
+  key: string;
+  dateKey: string;
+  startMinutes: number;
+  endMinutes: number;
+  roomId: number;
+  lecturerId: number;
+  courseId: number;
+  courseDeliveryId: number;
+}
+
+export interface ScheduleWizardBlockSlotDto {
+  key: string;
+  dateKey: string;
+  startMinutes: number;
+  endMinutes: number;
+  roomId?: number | null;
+  lecturerId?: number | null;
+}
+
+export interface ScheduleWizardBlockAvailabilityRequest {
+  semesterId: number;
+  courseId: number;
+  courseDeliveryId: number;
+  roomId: number;
+  lecturerId: number;
+  timeGridId?: number | null;
+  alreadyPlanned: ScheduleWizardPlannedSlotDto[];
+  slots: ScheduleWizardBlockSlotDto[];
+}
+
+export interface ScheduleWizardBlockAvailabilityResultDto {
+  key: string;
+  available: boolean;
+  blockingReasons: ScheduleConflictItemDto[];
+}
+
+export interface ScheduleWizardBlockAvailabilityResponseDto {
+  results: ScheduleWizardBlockAvailabilityResultDto[];
+}
+
+export interface WizardBlockAvailabilityState {
+  available: boolean;
+  blockingReasons: ScheduleConflictItemDto[];
+  label: string;
+}
+
+export type WizardBlockLockKind = "free" | "prerequisite" | "conflict" | "loading";
+
+export interface WizardBlockLockState {
+  kind: WizardBlockLockKind;
+  label: string;
+  blockingReasons: ScheduleConflictItemDto[];
+  detail: string;
+}
+
 export type ScheduleMode = "grid" | "list" | "courses" | "time-grids";
 
 export function isMainScheduleMode(mode: ScheduleMode): boolean {

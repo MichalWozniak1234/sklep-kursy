@@ -463,8 +463,6 @@ export default function ScheduleTimeGridView({
     });
   };
 
-  const isSubGrid = form.scopeType !== "Base";
-
   const selectGrid = (grid: TimeGrid) => {
     setSelectedId(grid.id);
     setForm(toFormState(grid));
@@ -1036,7 +1034,6 @@ export default function ScheduleTimeGridView({
                       endDate={range.endDate}
                       includedDates={range.includedDates}
                       onChange={(value) => updateDraftRangeDates(index, value)}
-                      showSubGridHint={isSubGrid || !!range.childTimeGridName.trim()}
                       startDate={range.startDate}
                     />
                   </div>
@@ -1241,7 +1238,6 @@ export default function ScheduleTimeGridView({
                         includedDates: value.includedDates,
                       }))
                     }
-                    showSubGridHint={isSubGrid}
                     startDate={rangeForm.startDate}
                   />
                   <div className="time-grid-draft-range-row time-grid-existing-range-editor">

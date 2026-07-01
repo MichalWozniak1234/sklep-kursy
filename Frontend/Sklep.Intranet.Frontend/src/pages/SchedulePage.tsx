@@ -13,6 +13,7 @@ import ScheduleListView from "@/features/schedule/components/ScheduleListView";
 import ScheduleMeetingModal from "@/features/schedule/components/ScheduleMeetingModal";
 import ScheduleMeetingTable from "@/features/schedule/components/ScheduleMeetingTable";
 import ScheduleStatusLegend from "@/features/schedule/components/ScheduleStatusLegend";
+import ScheduleTimeGridAddMeetingsWizard from "@/features/schedule/components/ScheduleTimeGridAddMeetingsWizard";
 import { useSchedulePage } from "@/features/schedule/hooks/useSchedulePage";
 import ScheduleTimeGridView from "@/features/time-grids/components/ScheduleTimeGridView";
 import {
@@ -29,6 +30,7 @@ export default function SchedulePage() {
   const [modalRowKey, setModalRowKey] = useState<string | null>(null);
   const [pendingModalRow, setPendingModalRow] = useState<ScheduleDraftRow | null>(null);
   const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
+  const [isTimeGridWizardOpen, setIsTimeGridWizardOpen] = useState(false);
 
   const modalRow = useMemo(
     () => pendingModalRow ?? p.draftRows.find((r) => r.key === modalRowKey) ?? null,
@@ -43,6 +45,11 @@ export default function SchedulePage() {
   const selectedSemester = useMemo(
     () => p.semesters.find((semester) => String(semester.id) === p.semesterId) ?? null,
     [p.semesterId, p.semesters]
+  );
+
+  const selectedCourse = useMemo(
+    () => p.courseList.find((course) => course.id === p.selectedCourseId) ?? null,
+    [p.courseList, p.selectedCourseId]
   );
 
   const handleModeChange = (nextMode: ScheduleMode) => {
@@ -525,12 +532,20 @@ export default function SchedulePage() {
                             ) : (
                               <>
                                 <Button
-                                  disabled={p.isLoading}
-                                  onClick={() => void handleAddMeeting()}
+                                  disabled={p.isLoading || !p.selectedCourseId}
+                                  onClick={() => setIsTimeGridWizardOpen(true)}
                                   type="button"
                                   variant="success"
                                 >
                                   Dodaj spotkanie
+                                </Button>
+                                <Button
+                                  disabled={p.isLoading}
+                                  onClick={() => void handleAddMeeting()}
+                                  type="button"
+                                  variant="secondary"
+                                >
+                                  Dodaj spotkanie generator
                                 </Button>
                                 <Button
                                   disabled={p.isLoading}
@@ -676,6 +691,23 @@ export default function SchedulePage() {
           semesterId={p.semesterId}
           timeGrids={p.timeGrids}
         />
+
+        {selectedCourse ? (
+          <ScheduleTimeGridAddMeetingsWizard
+            axis={p.scheduleGridAxis}
+            course={selectedCourse}
+            createDraftKey={p.createWizardDraftKey}
+            deliveryModes={p.deliveryModes}
+            draftRows={p.draftRows}
+            isOpen={isTimeGridWizardOpen}
+            lecturers={p.lecturers}
+            onClose={() => setIsTimeGridWizardOpen(false)}
+            onConfirm={(rows) => p.commitNewRows(rows)}
+            rooms={p.rooms}
+            semesterId={Number(p.semesterId)}
+            timeGrids={p.timeGrids}
+          />
+        ) : null}
       </div>
     </AdminFeedbackContext.Provider>
   );

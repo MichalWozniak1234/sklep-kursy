@@ -604,6 +604,303 @@ public class ScheduleService : IScheduleService
         return validation;
     }
 
+    public async Task<ScheduleWizardBlockAvailabilityResponseDto?> EvaluateWizardBlockAvailabilityAsync(
+        ScheduleWizardBlockAvailabilityRequest request)
+    {
+        if (!await _repository.SemesterExistsAsync(request.SemesterId))
+        {
+            return null;
+        }
+
+        if (!await _repository.CourseBelongsToSemesterAsync(request.CourseId, request.SemesterId))
+        {
+            return null;
+        }
+
+        if (!await _repository.CourseDeliveryBelongsToCourseAsync(request.CourseDeliveryId, request.CourseId))
+        {
+            return null;
+        }
+
+        var courseContext = await _repository.GetCourseGenerationContextAsync(request.CourseId, request.SemesterId);
+        if (courseContext is null)
+        {
+            return null;
+        }
+
+        var selectedDelivery = courseContext.Deliveries
+            .FirstOrDefault(delivery => delivery.CourseDeliveryId == request.CourseDeliveryId);
+        if (selectedDelivery is null)
+        {
+            return null;
+        }
+
+        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+        var activeSnapshot = snapshot
+            .Where(meeting => meeting.Status is StatusScheduled or StatusCompleted)
+            .Select(CloneOverlapMeeting)
+            .ToList();
+
+        var courseIds = activeSnapshot.Select(meeting => meeting.CourseId)
+            .Append(request.CourseId)
+            .Concat(request.AlreadyPlanned.Select(planned => planned.CourseId))
+            .Distinct()
+            .ToList();
+
+        var roomIds = activeSnapshot.Select(meeting => meeting.RoomId)
+            .Append(request.RoomId)
+            .Concat(request.AlreadyPlanned.Select(planned => planned.RoomId))
+            .Distinct()
+            .ToList();
+
+        var roomMeta = await _repository.GetRoomMetaByIdsAsync(roomIds);
+        var defaultModes = await _repository.GetCourseDefaultDeliveryModeNamesAsync(courseIds);
+        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(courseIds);
+        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(courseIds);
+
+        var slotDates = request.Slots
+            .Select(slot => slot.DateKey)
+            .Where(dateKey => DateOnly.TryParse(dateKey, out _))
+            .Select(dateKey => DateOnly.Parse(dateKey))
+            .ToList();
+
+        var holidayFrom = slotDates.Count > 0 ? slotDates.Min() : DateOnly.FromDateTime(DateTime.Today);
+        var holidayTo = slotDates.Count > 0 ? slotDates.Max() : holidayFrom;
+        var holidays = await _repository.GetActiveHolidayDatesAsync(holidayFrom, holidayTo);
+
+        var defaultDeliveryModeName =
+            defaultModes.GetValueOrDefault(request.CourseId, courseContext.DefaultDeliveryModeName);
+
+        var response = new ScheduleWizardBlockAvailabilityResponseDto();
+        foreach (var slot in request.Slots)
+        {
+            if (!TryBuildSlotDateTime(slot.DateKey, slot.StartMinutes, slot.EndMinutes, out var startAt, out var endAt))
+            {
+                response.Results.Add(new ScheduleWizardBlockAvailabilityResultDto
+                {
+                    Key = slot.Key,
+                    Available = false,
+                    BlockingReasons =
+                    [
+                        new ScheduleConflictItemDto
+                        {
+                            Kind = "InvalidTimeRange",
+                            Message = "Nieprawidlowy termin bloku."
+                        }
+                    ]
+                });
+                continue;
+            }
+
+            var plannedForSlot = BuildWizardPlannedRows(
+                FilterAlreadyPlannedForSlot(request.AlreadyPlanned, slot),
+                courseContext,
+                selectedDelivery.FormName,
+                defaultModes,
+                roomMeta);
+            var existingActiveRows = MergeActiveRows(activeSnapshot, plannedForSlot);
+
+            var proposed = CreateWizardProposedMeeting(
+                request,
+                courseContext,
+                selectedDelivery.FormName,
+                defaultDeliveryModeName,
+                startAt,
+                endAt,
+                slot.RoomId ?? request.RoomId,
+                slot.LecturerId ?? request.LecturerId,
+                roomMeta);
+
+            var conflicts = ScheduleOverlapValidator.EvaluateProposedMeeting(
+                proposed,
+                existingActiveRows,
+                activeUsers,
+                maxMembers,
+                holidays,
+                treatHolidayAsBlocking: true,
+                treatRoomCapacityAsBlocking: true);
+
+            response.Results.Add(new ScheduleWizardBlockAvailabilityResultDto
+            {
+                Key = slot.Key,
+                Available = conflicts.Count == 0,
+                BlockingReasons = conflicts.ToList()
+            });
+        }
+
+        return response;
+    }
+
+    private static ScheduleOverlapMeetingDto CloneOverlapMeeting(ScheduleOverlapMeetingDto meeting) =>
+        new()
+        {
+            Id = meeting.Id,
+            CourseId = meeting.CourseId,
+            CourseCode = meeting.CourseCode,
+            CourseTitle = meeting.CourseTitle,
+            CourseDeliveryFormName = meeting.CourseDeliveryFormName,
+            CourseDeliveryId = meeting.CourseDeliveryId,
+            RoomId = meeting.RoomId,
+            RoomAllowsConcurrentMeetings = meeting.RoomAllowsConcurrentMeetings,
+            RoomCapacity = meeting.RoomCapacity,
+            LecturerId = meeting.LecturerId,
+            StartAt = meeting.StartAt,
+            EndAt = meeting.EndAt,
+            Status = meeting.Status,
+            CourseDefaultDeliveryModeName = meeting.CourseDefaultDeliveryModeName
+        };
+
+    private static IEnumerable<ScheduleWizardPlannedSlotDto> FilterAlreadyPlannedForSlot(
+        IEnumerable<ScheduleWizardPlannedSlotDto> plannedSlots,
+        ScheduleWizardBlockSlotDto slot)
+    {
+        if (slot.Key.StartsWith("entry:", StringComparison.Ordinal))
+        {
+            var entryId = slot.Key["entry:".Length..];
+            return plannedSlots.Where(planned =>
+                !string.Equals(planned.Key, entryId, StringComparison.Ordinal)
+                && !MatchesManualEntrySlot(planned, slot));
+        }
+
+        return plannedSlots.Where(planned => !MatchesStandardBlockSlot(planned, slot));
+    }
+
+    private static bool MatchesManualEntrySlot(
+        ScheduleWizardPlannedSlotDto planned,
+        ScheduleWizardBlockSlotDto slot)
+    {
+        return string.Equals(planned.DateKey, slot.DateKey, StringComparison.Ordinal)
+            && planned.StartMinutes == slot.StartMinutes
+            && planned.EndMinutes == slot.EndMinutes;
+    }
+
+    private static bool MatchesStandardBlockSlot(
+        ScheduleWizardPlannedSlotDto planned,
+        ScheduleWizardBlockSlotDto slot)
+    {
+        return string.Equals(planned.DateKey, slot.DateKey, StringComparison.Ordinal)
+            && planned.StartMinutes == slot.StartMinutes
+            && planned.EndMinutes == slot.EndMinutes;
+    }
+
+    private static List<ScheduleOverlapMeetingDto> BuildWizardPlannedRows(
+        IEnumerable<ScheduleWizardPlannedSlotDto> plannedSlots,
+        ScheduleCourseGenerationContextDto courseContext,
+        string selectedDeliveryFormName,
+        IReadOnlyDictionary<int, string> defaultDeliveryModeByCourseId,
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMetaById)
+    {
+        var rows = new List<ScheduleOverlapMeetingDto>();
+        var syntheticId = -10_000;
+
+        foreach (var planned in plannedSlots)
+        {
+            if (!TryBuildSlotDateTime(planned.DateKey, planned.StartMinutes, planned.EndMinutes, out var startAt, out var endAt))
+            {
+                continue;
+            }
+
+            var courseId = planned.CourseId > 0 ? planned.CourseId : courseContext.CourseId;
+            var deliveryId = planned.CourseDeliveryId > 0 ? planned.CourseDeliveryId : 0;
+            var row = new ScheduleOverlapMeetingDto
+            {
+                Id = syntheticId--,
+                CourseId = courseId,
+                CourseCode = courseContext.CourseCode,
+                CourseTitle = courseContext.CourseTitle,
+                CourseDeliveryFormName = selectedDeliveryFormName,
+                CourseDeliveryId = deliveryId,
+                RoomId = planned.RoomId,
+                LecturerId = planned.LecturerId,
+                StartAt = startAt,
+                EndAt = endAt,
+                Status = StatusScheduled,
+                CourseDefaultDeliveryModeName =
+                    defaultDeliveryModeByCourseId.GetValueOrDefault(courseId, courseContext.DefaultDeliveryModeName)
+            };
+            ApplyWizardRoomMeta(row, planned.RoomId, roomMetaById);
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+
+    private static List<ScheduleOverlapMeetingDto> MergeActiveRows(
+        IReadOnlyList<ScheduleOverlapMeetingDto> snapshotRows,
+        IReadOnlyList<ScheduleOverlapMeetingDto> plannedRows)
+    {
+        var merged = new List<ScheduleOverlapMeetingDto>(snapshotRows.Count + plannedRows.Count);
+        merged.AddRange(snapshotRows);
+        merged.AddRange(plannedRows);
+        return merged;
+    }
+
+    private static ScheduleOverlapMeetingDto CreateWizardProposedMeeting(
+        ScheduleWizardBlockAvailabilityRequest request,
+        ScheduleCourseGenerationContextDto courseContext,
+        string deliveryFormName,
+        string defaultDeliveryModeName,
+        DateTime startAt,
+        DateTime endAt,
+        int roomId,
+        int lecturerId,
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMetaById)
+    {
+        var proposed = new ScheduleOverlapMeetingDto
+        {
+            Id = -1,
+            CourseId = request.CourseId,
+            CourseCode = courseContext.CourseCode,
+            CourseTitle = courseContext.CourseTitle,
+            CourseDeliveryFormName = deliveryFormName,
+            CourseDeliveryId = request.CourseDeliveryId,
+            RoomId = roomId,
+            LecturerId = lecturerId,
+            StartAt = startAt,
+            EndAt = endAt,
+            Status = StatusScheduled,
+            CourseDefaultDeliveryModeName = defaultDeliveryModeName
+        };
+        ApplyWizardRoomMeta(proposed, roomId, roomMetaById);
+        return proposed;
+    }
+
+    private static void ApplyWizardRoomMeta(
+        ScheduleOverlapMeetingDto row,
+        int roomId,
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMetaById)
+    {
+        if (roomMetaById.TryGetValue(roomId, out var meta))
+        {
+            row.RoomAllowsConcurrentMeetings = meta.AllowsConcurrentMeetings;
+            row.RoomCapacity = meta.Capacity;
+            return;
+        }
+
+        row.RoomAllowsConcurrentMeetings = false;
+        row.RoomCapacity = 0;
+    }
+
+    private static bool TryBuildSlotDateTime(
+        string dateKey,
+        int startMinutes,
+        int endMinutes,
+        out DateTime startAt,
+        out DateTime endAt)
+    {
+        startAt = default;
+        endAt = default;
+
+        if (!DateOnly.TryParse(dateKey, out var date) || endMinutes <= startMinutes)
+        {
+            return false;
+        }
+
+        startAt = date.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(startMinutes)));
+        endAt = date.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(endMinutes)));
+        return true;
+    }
+
     private async Task<ScheduleValidationResultDto> ValidateRequestAsync(ScheduleSaveRequest request)
     {
         var result = new ScheduleValidationResultDto { CanSave = true };

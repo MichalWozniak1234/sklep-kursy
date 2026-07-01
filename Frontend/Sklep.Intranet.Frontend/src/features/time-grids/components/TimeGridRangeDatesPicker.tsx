@@ -18,7 +18,6 @@ interface TimeGridRangeDatesPickerProps {
   endDate: string;
   includedDates: string[];
   onChange: (value: { startDate: string; endDate: string; includedDates: string[] }) => void;
-  showSubGridHint?: boolean;
   startDate: string;
 }
 
@@ -63,7 +62,6 @@ export default function TimeGridRangeDatesPicker({
   endDate,
   includedDates,
   onChange,
-  showSubGridHint = false,
   startDate,
 }: TimeGridRangeDatesPickerProps) {
   const normalizedRange = normalizeDateRange(startDate, endDate);
@@ -180,13 +178,6 @@ export default function TimeGridRangeDatesPicker({
           </button>
         </div>
       </div>
-
-      <p className="time-grid-range-dates-picker__hint">
-        {awaitingEnd
-          ? "Kliknij date konca zakresu."
-          : "Kliknij date poczatku, potem konca. Nastepnie mozesz odznaczac pojedyncze dni."}
-        {showSubGridHint ? " W podsiatce zawez wybrane dni z zakresu nadrzednego." : ""}
-      </p>
 
       <div className="time-grid-range-dates-picker__summary">
         <div className="time-grid-range-summary-card">

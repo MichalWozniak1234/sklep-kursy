@@ -494,6 +494,7 @@ export default function ScheduleMeetingModal({
 
       <Modal
         isOpen={isRoomPickerOpen}
+        nested
         onClose={() => setIsRoomPickerOpen(false)}
         title="Rezerwacja sali"
       >

@@ -1471,6 +1471,19 @@ export function useSchedulePage() {
     clearMessages();
   }, [clearMessages]);
 
+  const commitNewRows = useCallback((rows: ScheduleDraftRow[]) => {
+    if (rows.length === 0) {
+      return;
+    }
+    setDraftRows((prev) => [...prev, ...rows]);
+    setValidation(null);
+    clearMessages();
+  }, [clearMessages]);
+
+  const createWizardDraftKey = useCallback(() => {
+    return `timegrid-wizard-${tempKeyRef.current++}`;
+  }, []);
+
   const generateCoursePreview = useCallback(async () => {
     if (!selectedCourseId || !hasSemester) {
       setErrorMessage("Wybierz kurs i semestr.");
@@ -2217,6 +2230,8 @@ export function useSchedulePage() {
     rescheduleRowWithSuccessor,
     createNewRowDraft,
     commitNewRow,
+    commitNewRows,
+    createWizardDraftKey,
     generateCoursePreview,
     handlePreview,
     handleSave,

@@ -1,0 +1,142 @@
+import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { Room } from "@/features/rooms/types/room";
+import ScheduleWizardPlannedEntriesList from "@/features/schedule/components/ScheduleWizardPlannedEntriesList";
+import ScheduleWizardTimeBlockButton from "@/features/schedule/components/ScheduleWizardTimeBlockButton";
+import type { ScheduleDraftRow } from "@/features/schedule/types/schedule";
+import {
+  type ScheduleTimeBlock,
+} from "@/features/schedule/utils/scheduleBlockHours";
+import {
+  buildWizardSlotKey,
+  getDayBlockAvailability,
+  resolveBlockLockState,
+} from "@/features/schedule/utils/scheduleWizardBlockAvailability";
+import type { PlannedMeetingEntry } from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
+
+interface ScheduleDaySlotPanelProps {
+  availabilityByKey: Map<string, import("@/features/schedule/types/schedule").WizardBlockAvailabilityState>;
+  blocks: ScheduleTimeBlock[];
+  bulkLecturerId: number;
+  dateKey: string;
+  dateLabel: string;
+  defaultDurationMinutes: number;
+  draftRows: ScheduleDraftRow[];
+  entries: PlannedMeetingEntry[];
+  isLoadingAvailability: boolean;
+  lecturers: LecturerListItem[];
+  onAddBlock: (block: ScheduleTimeBlock) => void;
+  onAddEmpty: () => void;
+  onRemoveEntry: (entryId: string) => void;
+  onToggleBlockUnlock: (slotKey: string) => void;
+  onUpdateEntry: (entryId: string, patch: Partial<PlannedMeetingEntry>) => void;
+  overlapDraftRows?: ScheduleDraftRow[];
+  readOnly?: boolean;
+  rooms: Room[];
+  semesterId: number;
+  unlockedBlockKeys: Set<string>;
+}
+
+function entryUsesBlock(entry: PlannedMeetingEntry, block: ScheduleTimeBlock): boolean {
+  return entry.startMinutes === block.startMinutes;
+}
+
+export default function ScheduleDaySlotPanel({
+  availabilityByKey,
+  blocks,
+  bulkLecturerId,
+  dateKey,
+  dateLabel,
+  defaultDurationMinutes,
+  draftRows,
+  entries,
+  isLoadingAvailability,
+  lecturers,
+  onAddBlock,
+  onAddEmpty,
+  onRemoveEntry,
+  onToggleBlockUnlock,
+  onUpdateEntry,
+  overlapDraftRows = [],
+  readOnly = false,
+  rooms,
+  semesterId,
+  unlockedBlockKeys,
+}: ScheduleDaySlotPanelProps) {
+  const hasLecturer = bulkLecturerId > 0;
+
+  const usedBlockIndexes = new Set(
+    blocks
+      .filter((block) => entries.some((entry) => entryUsesBlock(entry, block)))
+      .map((block) => block.index)
+  );
+
+  return (
+    <div className="schedule-day-slot-panel">
+      <div className="schedule-day-slot-panel__header">
+        <div>
+          <strong>{dateLabel}</strong>
+          <p className="schedule-day-slot-panel__subtitle">
+            Wybierz prowadzacego, potem kliknij blok i wybierz sale. Kłódka oznacza kolizje
+            prowadzacego — odblokuj, aby mimo to wybrac sale.
+          </p>
+        </div>
+        <span className="schedule-day-slot-panel__count">{entries.length} spotkan</span>
+      </div>
+
+      <div className="schedule-day-slot-panel__legend">
+        <span className="schedule-day-slot-panel__legend-item schedule-day-slot-panel__legend-item--free">
+          Wolny blok
+        </span>
+        <span className="schedule-day-slot-panel__legend-item schedule-day-slot-panel__legend-item--conflict">
+          <i aria-hidden="true" className="bi bi-lock-fill" /> Zablokowany
+        </span>
+        <span className="schedule-day-slot-panel__legend-item schedule-day-slot-panel__legend-item--picked">
+          Wybrany
+        </span>
+      </div>
+
+      <div className="schedule-day-slot-panel__blocks">
+        {blocks.map((block) => {
+          const slotKey = buildWizardSlotKey(dateKey, block.index);
+          const availability = getDayBlockAvailability(availabilityByKey, dateKey, block);
+          const lockState = resolveBlockLockState({
+            availability,
+            hasLecturer,
+            isLoadingAvailability,
+          });
+
+          return (
+            <ScheduleWizardTimeBlockButton
+              block={block}
+              isPicked={usedBlockIndexes.has(block.index)}
+              isUnlocked={unlockedBlockKeys.has(slotKey)}
+              key={block.index}
+              lockState={lockState}
+              onAdd={() => onAddBlock(block)}
+              onToggleUnlock={() => onToggleBlockUnlock(slotKey)}
+              readOnly={readOnly}
+            />
+          );
+        })}
+      </div>
+
+      <ScheduleWizardPlannedEntriesList
+        addDisabled={!hasLecturer}
+        availabilityByKey={availabilityByKey}
+        dateKey={dateKey}
+        defaultDurationMinutes={defaultDurationMinutes}
+        draftRows={draftRows}
+        emptyMessage="Brak spotkan — wybierz blok godzinowy powyzej."
+        entries={entries}
+        lecturers={lecturers}
+        onAddEmpty={onAddEmpty}
+        onRemoveEntry={onRemoveEntry}
+        onUpdateEntry={onUpdateEntry}
+        overlapDraftRows={overlapDraftRows}
+        readOnly={readOnly}
+        rooms={rooms}
+        semesterId={semesterId}
+      />
+    </div>
+  );
+}

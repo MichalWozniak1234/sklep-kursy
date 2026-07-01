@@ -1,0 +1,1151 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/common/Modal";
+import { courseApi } from "@/features/courses/api/courseApi";
+import type { Course, CourseDelivery } from "@/features/courses/types/course";
+import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
+import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { Room } from "@/features/rooms/types/room";
+import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
+import type { TimeGrid, TimeGridCalendarDto } from "@/features/time-grids/types/timeGrid";
+import { scheduleApi } from "@/features/schedule/api/scheduleApi";
+import ScheduleDaySlotPanel from "@/features/schedule/components/ScheduleDaySlotPanel";
+import ScheduleLecturerPickerModal from "@/features/schedule/components/ScheduleLecturerPickerModal";
+import ScheduleRoomPickerModal, {
+  type ScheduleRoomPickerSlotRange,
+} from "@/features/schedule/components/ScheduleRoomPickerModal";
+import ScheduleWizardBulkMeetingsPreview from "@/features/schedule/components/ScheduleWizardBulkMeetingsPreview";
+import ScheduleWizardPlannedEntriesList from "@/features/schedule/components/ScheduleWizardPlannedEntriesList";
+import ScheduleWizardTimeBlockButton from "@/features/schedule/components/ScheduleWizardTimeBlockButton";
+import TimeGridDaysMultiSelect from "@/features/schedule/components/TimeGridDaysMultiSelect";
+import type {
+  ScheduleCourseListItemDto,
+  ScheduleDraftRow,
+  WizardBlockAvailabilityState,
+} from "@/features/schedule/types/schedule";
+import {
+  getBlocksInWindow,
+  STANDARD_SCHEDULE_BLOCKS,
+  type ScheduleTimeBlock,
+} from "@/features/schedule/utils/scheduleBlockHours";
+import type { ScheduleGridAxis } from "@/features/schedule/utils/scheduleGridConfig";
+import { parseTimeToMinutes } from "@/features/schedule/utils/scheduleDaySlots";
+import {
+  formatScheduleDateLabel,
+  normalizeDateOnlyKeys,
+} from "@/features/schedule/utils/scheduleDateKey";
+import {
+  buildBulkDayPlans,
+  buildDraftRowsFromTimeGridPlan,
+  createDefaultManualEntry,
+  createPlannedEntryFromBlock,
+  stripBlockDerivedEntries,
+  type PlannedMeetingEntry,
+  type TimeGridWizardDayPlan,
+} from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
+import {
+  buildWizardAvailabilityRequest,
+  buildWizardSlotKey,
+  getBulkBlockAvailability,
+  getBulkManualEntryAvailability,
+  getDayBlockAvailability,
+  mapAvailabilityResults,
+  resolveBlockLockState,
+} from "@/features/schedule/utils/scheduleWizardBlockAvailability";
+import { dateTimeFromDateKeyAndMinutes } from "@/features/schedule/utils/scheduleDaySlots";
+import { STATUS_SCHEDULED } from "@/features/schedule/utils/scheduleSaveMapper";
+import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
+
+type AssignmentMode = "bulk" | "perDay";
+
+type PendingBlockRoomPick =
+  | { block: ScheduleTimeBlock; dateKey: string; kind: "perDay" }
+  | { block: ScheduleTimeBlock; kind: "bulk" };
+
+function buildBlockSlotRanges(
+  dateKeys: string[],
+  block: ScheduleTimeBlock
+): ScheduleRoomPickerSlotRange[] {
+  return dateKeys.map((dateKey) => ({
+    startAt: toLocalDateTimeString(dateTimeFromDateKeyAndMinutes(dateKey, block.startMinutes)),
+    endAt: toLocalDateTimeString(dateTimeFromDateKeyAndMinutes(dateKey, block.endMinutes)),
+  }));
+}
+
+function buildPlannerOverlapDraftRows(
+  dayPlans: TimeGridWizardDayPlan[],
+  courseId: number
+): ScheduleDraftRow[] {
+  const rows: ScheduleDraftRow[] = [];
+
+  for (const plan of dayPlans) {
+    for (const entry of plan.entries) {
+      if (entry.roomId <= 0) {
+        continue;
+      }
+
+      rows.push({
+        key: entry.id,
+        serverId: null,
+        courseId,
+        courseCode: "",
+        courseTitle: "",
+        courseDeliveryId: 0,
+        courseDeliveryFormName: "",
+        roomId: entry.roomId,
+        roomName: "",
+        lecturerId: entry.lecturerId,
+        lecturerFullName: "",
+        deliveryModeId: 0,
+        deliveryModeName: "",
+        timeGridId: 0,
+        timeGridName: "",
+        startAt: toLocalDateTimeString(
+          dateTimeFromDateKeyAndMinutes(plan.dateKey, entry.startMinutes)
+        ),
+        endAt: toLocalDateTimeString(dateTimeFromDateKeyAndMinutes(plan.dateKey, entry.endMinutes)),
+        status: STATUS_SCHEDULED,
+        cancellationReason: "",
+        changeReason: "",
+        rescheduledFromMeetingId: null,
+        topic: "",
+        notes: "",
+      });
+    }
+  }
+
+  return rows;
+}
+
+interface ScheduleTimeGridAddMeetingsWizardProps {
+  axis: ScheduleGridAxis;
+  course: ScheduleCourseListItemDto;
+  createDraftKey: () => string;
+  deliveryModes: DeliveryMode[];
+  draftRows: ScheduleDraftRow[];
+  isOpen: boolean;
+  lecturers: LecturerListItem[];
+  onClose: () => void;
+  onConfirm: (rows: ScheduleDraftRow[]) => void;
+  rooms: Room[];
+  semesterId: number;
+  timeGrids: TimeGrid[];
+}
+
+function buildBulkUnlockKey(blockIndex: number): string {
+  return `bulk:${blockIndex}`;
+}
+
+function defaultLecturerId(
+  lecturers: LecturerListItem[],
+  delivery?: CourseDelivery
+): number {
+  const assigned = delivery?.lecturers
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)[0]?.lecturerId;
+  if (assigned && lecturers.some((lecturer) => lecturer.id === assigned)) {
+    return assigned;
+  }
+  return lecturers[0]?.id ?? 0;
+}
+
+function WizardSection({
+  children,
+  disabled = false,
+  title,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+  title: string;
+}) {
+  return (
+    <section
+      className={[
+        "schedule-wizard__section",
+        disabled ? "schedule-wizard__section--disabled" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <h3 className="schedule-wizard__section-title">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+export default function ScheduleTimeGridAddMeetingsWizard({
+  axis,
+  course,
+  createDraftKey,
+  deliveryModes,
+  draftRows,
+  isOpen,
+  lecturers,
+  onClose,
+  onConfirm,
+  rooms,
+  semesterId,
+  timeGrids,
+}: ScheduleTimeGridAddMeetingsWizardProps) {
+  const [courseForm, setCourseForm] = useState<Course | null>(null);
+  const [courseDeliveryId, setCourseDeliveryId] = useState<number>(0);
+  const [timeGridId, setTimeGridId] = useState<number>(0);
+  const [calendar, setCalendar] = useState<TimeGridCalendarDto | null>(null);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [dayPlans, setDayPlans] = useState<TimeGridWizardDayPlan[]>([]);
+  const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>("perDay");
+  const [bulkBlockIndexes, setBulkBlockIndexes] = useState<number[]>([]);
+  const [bulkBlockRooms, setBulkBlockRooms] = useState<Record<number, number>>({});
+  const [bulkManualEntries, setBulkManualEntries] = useState<PlannedMeetingEntry[]>([]);
+  const [previewedBulkManualEntryIds, setPreviewedBulkManualEntryIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [bulkLecturerId, setBulkLecturerId] = useState<number>(defaultLecturerId(lecturers));
+  const [pendingBlockRoomPick, setPendingBlockRoomPick] = useState<PendingBlockRoomPick | null>(
+    null
+  );
+  const [availabilityByKey, setAvailabilityByKey] = useState<
+    Map<string, WizardBlockAvailabilityState>
+  >(new Map());
+  const [unlockedBlockKeys, setUnlockedBlockKeys] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState("");
+  const [isLoadingCourse, setIsLoadingCourse] = useState(false);
+  const [isLoadingCalendar, setIsLoadingCalendar] = useState(false);
+  const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
+  const [isBulkLecturerPickerOpen, setIsBulkLecturerPickerOpen] = useState(false);
+  const availabilityRequestRef = useRef(0);
+
+  const activeTimeGrids = useMemo(
+    () => timeGrids.filter((grid) => grid.isActive && grid.semesterId === semesterId),
+    [semesterId, timeGrids]
+  );
+
+  const selectedDelivery = useMemo(
+    () => courseForm?.deliveries.find((delivery) => delivery.id === courseDeliveryId),
+    [courseDeliveryId, courseForm?.deliveries]
+  );
+
+  const durationMinutes = selectedDelivery?.durationMinutes ?? 0;
+  const preferredStartMinutes = calendar
+    ? parseTimeToMinutes(calendar.effectiveRules.preferredStartTime)
+    : axis.axisStartMinutes;
+  const preferredEndMinutes = calendar
+    ? parseTimeToMinutes(calendar.effectiveRules.preferredEndTime)
+    : axis.axisEndMinutes;
+
+  const windowBlocks = useMemo(
+    () => getBlocksInWindow(preferredStartMinutes, preferredEndMinutes),
+    [preferredEndMinutes, preferredStartMinutes]
+  );
+
+  const deliveryModeId = course.deliveryModeId ?? deliveryModes[0]?.id ?? 0;
+  const deliveryModeName =
+    deliveryModes.find((mode) => mode.id === deliveryModeId)?.name ??
+    course.deliveryModeName ??
+    "";
+
+  const normalizedSelectedDates = useMemo(
+    () => normalizeDateOnlyKeys(selectedDates),
+    [selectedDates]
+  );
+
+  useEffect(() => {
+    if (!isOpen) {
+      setTimeGridId(0);
+      setCalendar(null);
+      setSelectedDates([]);
+      setDayPlans([]);
+      setAssignmentMode("perDay");
+      setBulkBlockIndexes([]);
+      setBulkBlockRooms({});
+      setBulkManualEntries([]);
+      setPreviewedBulkManualEntryIds(new Set());
+      setPendingBlockRoomPick(null);
+      setAvailabilityByKey(new Map());
+      setUnlockedBlockKeys(new Set());
+      setIsBulkLecturerPickerOpen(false);
+      setLoadError("");
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingCourse(true);
+    setLoadError("");
+
+    void courseApi
+      .getCourseFormById(course.id)
+      .then((loaded) => {
+        if (cancelled) {
+          return;
+        }
+        setCourseForm(loaded);
+        const firstDelivery = loaded.deliveries[0];
+        setCourseDeliveryId(firstDelivery?.id ?? 0);
+        setBulkLecturerId(defaultLecturerId(lecturers, firstDelivery));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError("Nie udalo sie pobrac form realizacji kursu.");
+          setCourseForm(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingCourse(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [course.id, isOpen, lecturers]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    if (!selectedDelivery) {
+      return;
+    }
+    setBulkLecturerId((current) => {
+      const preferred = defaultLecturerId(lecturers, selectedDelivery);
+      return preferred || current;
+    });
+  }, [isOpen, lecturers, selectedDelivery]);
+
+  useEffect(() => {
+    if (!isOpen || timeGridId <= 0) {
+      setCalendar(null);
+      setSelectedDates([]);
+      setDayPlans([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingCalendar(true);
+    setLoadError("");
+
+    void timeGridApi
+      .getTimeGridCalendar(timeGridId, semesterId)
+      .then((loaded) => {
+        if (cancelled) {
+          return;
+        }
+        setCalendar(loaded);
+        const dates = normalizeDateOnlyKeys(loaded.columns.map((column) => column.date));
+        setSelectedDates(dates);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError("Nie udalo sie pobrac kalendarza siatki.");
+          setCalendar(null);
+          setSelectedDates([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingCalendar(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, semesterId, timeGridId]);
+
+  useEffect(() => {
+    if (!isOpen || normalizedSelectedDates.length === 0) {
+      setDayPlans([]);
+      return;
+    }
+
+    setDayPlans((current) => {
+      const byDate = new Map(current.map((plan) => [plan.dateKey, plan]));
+      return normalizedSelectedDates.map(
+        (dateKey) => byDate.get(dateKey) ?? { dateKey, entries: [] }
+      );
+    });
+  }, [isOpen, normalizedSelectedDates]);
+
+  useEffect(() => {
+    setPreviewedBulkManualEntryIds(new Set());
+  }, [assignmentMode, normalizedSelectedDates]);
+
+  const bulkManualEntriesForPlan = useMemo(
+    () => bulkManualEntries.filter((entry) => previewedBulkManualEntryIds.has(entry.id)),
+    [bulkManualEntries, previewedBulkManualEntryIds]
+  );
+
+  const selectedBulkBlocks = useMemo(
+    () => STANDARD_SCHEDULE_BLOCKS.filter((block) => bulkBlockIndexes.includes(block.index)),
+    [bulkBlockIndexes]
+  );
+
+  const effectiveDayPlans = useMemo(() => {
+    if (assignmentMode === "perDay") {
+      return dayPlans;
+    }
+    return buildBulkDayPlans(
+      normalizedSelectedDates,
+      selectedBulkBlocks,
+      bulkBlockRooms,
+      bulkManualEntriesForPlan,
+      bulkLecturerId,
+      durationMinutes
+    );
+  }, [
+    assignmentMode,
+    bulkBlockRooms,
+    bulkLecturerId,
+    bulkManualEntriesForPlan,
+    dayPlans,
+    durationMinutes,
+    normalizedSelectedDates,
+    selectedBulkBlocks,
+  ]);
+
+  const availabilityDayPlans = useMemo(() => {
+    if (assignmentMode === "bulk") {
+      return buildBulkDayPlans(
+        normalizedSelectedDates,
+        [],
+        {},
+        bulkManualEntriesForPlan,
+        bulkLecturerId,
+        durationMinutes
+      );
+    }
+    return stripBlockDerivedEntries(dayPlans);
+  }, [
+    assignmentMode,
+    bulkLecturerId,
+    bulkManualEntriesForPlan,
+    dayPlans,
+    durationMinutes,
+    normalizedSelectedDates,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen || normalizedSelectedDates.length === 0 || courseDeliveryId <= 0) {
+      setAvailabilityByKey(new Map());
+      return;
+    }
+
+    const request = buildWizardAvailabilityRequest({
+      semesterId,
+      courseId: course.id,
+      courseDeliveryId,
+      roomId: 0,
+      lecturerId: bulkLecturerId,
+      timeGridId,
+      dateKeys: normalizedSelectedDates,
+      dayPlans: availabilityDayPlans,
+      draftRows,
+      preferredStartMinutes,
+      preferredEndMinutes,
+    });
+
+    if (!request) {
+      setAvailabilityByKey(new Map());
+      return;
+    }
+
+    const requestId = ++availabilityRequestRef.current;
+    const timeoutId = window.setTimeout(() => {
+      setIsLoadingAvailability(true);
+      void scheduleApi
+        .evaluateWizardBlockAvailability(request)
+        .then((response) => {
+          if (availabilityRequestRef.current !== requestId) {
+            return;
+          }
+          setAvailabilityByKey(mapAvailabilityResults(response.results));
+        })
+        .catch(() => {
+          if (availabilityRequestRef.current !== requestId) {
+            return;
+          }
+          setLoadError("Nie udalo sie sprawdzic dostepnosci blokow.");
+          setAvailabilityByKey(new Map());
+        })
+        .finally(() => {
+          if (availabilityRequestRef.current === requestId) {
+            setIsLoadingAvailability(false);
+          }
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    availabilityDayPlans,
+    bulkLecturerId,
+    course.id,
+    courseDeliveryId,
+    draftRows,
+    isOpen,
+    normalizedSelectedDates,
+    preferredEndMinutes,
+    preferredStartMinutes,
+    semesterId,
+    timeGridId,
+  ]);
+
+  useEffect(() => {
+    setUnlockedBlockKeys(new Set());
+  }, [bulkLecturerId, courseDeliveryId, normalizedSelectedDates]);
+
+  const toggleBlockUnlock = (slotKey: string) => {
+    setUnlockedBlockKeys((current) => {
+      const next = new Set(current);
+      if (next.has(slotKey)) {
+        next.delete(slotKey);
+      } else {
+        next.add(slotKey);
+      }
+      return next;
+    });
+  };
+
+  const canPickBlock = (dateKey: string, block: ScheduleTimeBlock, unlockKey: string) => {
+    if (bulkLecturerId <= 0) {
+      return false;
+    }
+
+    const availability = getDayBlockAvailability(availabilityByKey, dateKey, block);
+    const lockState = resolveBlockLockState({
+      availability,
+      hasLecturer: bulkLecturerId > 0,
+      isLoadingAvailability,
+    });
+
+    if (lockState.kind === "prerequisite" || lockState.kind === "loading") {
+      return false;
+    }
+
+    if (lockState.kind === "free") {
+      return true;
+    }
+
+    return unlockedBlockKeys.has(unlockKey);
+  };
+
+  const canPickBulkBlock = (block: ScheduleTimeBlock) => {
+    if (bulkLecturerId <= 0) {
+      return false;
+    }
+
+    const availability = getBulkBlockAvailability(
+      availabilityByKey,
+      normalizedSelectedDates,
+      block
+    );
+    const lockState = resolveBlockLockState({
+      availability,
+      hasLecturer: bulkLecturerId > 0,
+      isLoadingAvailability,
+    });
+
+    if (lockState.kind === "prerequisite" || lockState.kind === "loading") {
+      return false;
+    }
+
+    if (lockState.kind === "free") {
+      return true;
+    }
+
+    return unlockedBlockKeys.has(buildBulkUnlockKey(block.index));
+  };
+
+  const addBlockForDayWithRoom = (
+    dateKey: string,
+    block: ScheduleTimeBlock,
+    roomId: number
+  ) => {
+    setDayPlans((current) =>
+      current.map((plan) => {
+        if (plan.dateKey !== dateKey) {
+          return plan;
+        }
+        if (plan.entries.some((entry) => entry.startMinutes === block.startMinutes)) {
+          return plan;
+        }
+        const entry = createPlannedEntryFromBlock(
+          block,
+          roomId,
+          bulkLecturerId,
+          durationMinutes
+        );
+        return {
+          ...plan,
+          entries: [...plan.entries, entry].sort((a, b) => a.startMinutes - b.startMinutes),
+        };
+      })
+    );
+  };
+
+  const requestBlockRoomForDay = (dateKey: string, block: ScheduleTimeBlock) => {
+    const unlockKey = buildWizardSlotKey(dateKey, block.index);
+    const plan = dayPlans.find((item) => item.dateKey === dateKey);
+    if (plan?.entries.some((entry) => entry.startMinutes === block.startMinutes)) {
+      return;
+    }
+    if (!canPickBlock(dateKey, block, unlockKey)) {
+      return;
+    }
+    setPendingBlockRoomPick({ kind: "perDay", dateKey, block });
+  };
+
+  const handlePendingBlockRoomSelect = (roomId: number) => {
+    if (!pendingBlockRoomPick) {
+      return;
+    }
+
+    if (pendingBlockRoomPick.kind === "perDay") {
+      addBlockForDayWithRoom(pendingBlockRoomPick.dateKey, pendingBlockRoomPick.block, roomId);
+    } else {
+      const blockIndex = pendingBlockRoomPick.block.index;
+      setBulkBlockRooms((current) => ({ ...current, [blockIndex]: roomId }));
+      setBulkBlockIndexes((current) =>
+        current.includes(blockIndex) ? current : [...current, blockIndex].sort((a, b) => a - b)
+      );
+    }
+
+    setPendingBlockRoomPick(null);
+  };
+
+  const addBulkManualEntry = () => {
+    if (bulkLecturerId <= 0) {
+      return;
+    }
+
+    setBulkManualEntries((current) => [
+      ...current,
+      createDefaultManualEntry(0, bulkLecturerId, durationMinutes),
+    ]);
+  };
+
+  const removeBulkManualEntry = (entryId: string) => {
+    setPreviewedBulkManualEntryIds((current) => {
+      if (!current.has(entryId)) {
+        return current;
+      }
+      const next = new Set(current);
+      next.delete(entryId);
+      return next;
+    });
+    setBulkManualEntries((current) => current.filter((entry) => entry.id !== entryId));
+  };
+
+  const updateBulkManualEntry = (entryId: string, patch: Partial<PlannedMeetingEntry>) => {
+    setPreviewedBulkManualEntryIds((current) => {
+      if (!current.has(entryId)) {
+        return current;
+      }
+      const next = new Set(current);
+      next.delete(entryId);
+      return next;
+    });
+    setBulkManualEntries((current) =>
+      current.map((entry) => (entry.id === entryId ? { ...entry, ...patch } : entry))
+    );
+  };
+
+  const confirmBulkManualPreview = (entryId: string) => {
+    const entry = bulkManualEntries.find((item) => item.id === entryId);
+    if (!entry || entry.roomId <= 0 || entry.endMinutes <= entry.startMinutes) {
+      return;
+    }
+
+    setPreviewedBulkManualEntryIds((current) => new Set([...current, entryId]));
+  };
+
+  const addEmptyForDay = (dateKey: string) => {
+    if (bulkLecturerId <= 0) {
+      return;
+    }
+
+    setDayPlans((current) =>
+      current.map((plan) => {
+        if (plan.dateKey !== dateKey) {
+          return plan;
+        }
+        const entry = createDefaultManualEntry(0, bulkLecturerId, durationMinutes);
+        return {
+          ...plan,
+          entries: [...plan.entries, entry].sort((a, b) => a.startMinutes - b.startMinutes),
+        };
+      })
+    );
+  };
+
+  const removeEntryForDay = (dateKey: string, entryId: string) => {
+    setDayPlans((current) =>
+      current.map((plan) =>
+        plan.dateKey === dateKey
+          ? { ...plan, entries: plan.entries.filter((entry) => entry.id !== entryId) }
+          : plan
+      )
+    );
+  };
+
+  const updateEntryForDay = (
+    dateKey: string,
+    entryId: string,
+    patch: Partial<PlannedMeetingEntry>
+  ) => {
+    setDayPlans((current) =>
+      current.map((plan) =>
+        plan.dateKey === dateKey
+          ? {
+              ...plan,
+              entries: plan.entries.map((entry) =>
+                entry.id === entryId ? { ...entry, ...patch } : entry
+              ),
+            }
+          : plan
+      )
+    );
+  };
+
+  const totalPlannedMeetings = effectiveDayPlans.reduce(
+    (sum, plan) => sum + plan.entries.length,
+    0
+  );
+
+  const allEntriesHaveRooms = effectiveDayPlans.every((plan) =>
+    plan.entries.every((entry) => entry.roomId > 0)
+  );
+
+  const canConfirm =
+    Boolean(selectedDelivery && calendar && courseDeliveryId > 0 && durationMinutes > 0) &&
+    normalizedSelectedDates.length > 0 &&
+    totalPlannedMeetings > 0 &&
+    allEntriesHaveRooms &&
+    !isLoadingCourse &&
+    !isLoadingCalendar &&
+    !isLoadingAvailability;
+
+  const handleConfirm = () => {
+    if (!canConfirm || !selectedDelivery || !calendar) {
+      return;
+    }
+
+    const rows = buildDraftRowsFromTimeGridPlan(
+      {
+        course,
+        courseDelivery: selectedDelivery,
+        deliveryModeId,
+        deliveryModeName,
+        timeGridId: calendar.timeGridId,
+        timeGridName: calendar.timeGridName,
+        dayPlans: effectiveDayPlans.filter((plan) => plan.entries.length > 0),
+      },
+      rooms,
+      lecturers,
+      createDraftKey
+    );
+
+    onConfirm(rows);
+    onClose();
+  };
+
+  const toggleBulkBlock = (blockIndex: number) => {
+    const block = STANDARD_SCHEDULE_BLOCKS.find((item) => item.index === blockIndex);
+    if (!block) {
+      return;
+    }
+
+    if (bulkBlockIndexes.includes(blockIndex)) {
+      setBulkBlockIndexes((current) => current.filter((index) => index !== blockIndex));
+      setBulkBlockRooms((current) => {
+        const next = { ...current };
+        delete next[blockIndex];
+        return next;
+      });
+      return;
+    }
+
+    if (!canPickBulkBlock(block)) {
+      return;
+    }
+
+    setPendingBlockRoomPick({ kind: "bulk", block });
+  };
+
+  const lecturerOptions = useMemo(() => {
+    const assignedIds = new Set(
+      (selectedDelivery?.lecturers ?? []).map((lecturer) => lecturer.lecturerId)
+    );
+    if (assignedIds.size === 0) {
+      return lecturers;
+    }
+    return lecturers.filter((lecturer) => assignedIds.has(lecturer.id));
+  }, [lecturers, selectedDelivery?.lecturers]);
+
+  const selectedBulkLecturer = lecturers.find((lecturer) => lecturer.id === bulkLecturerId);
+
+  const pendingRoomPickerSlotRanges = useMemo(() => {
+    if (!pendingBlockRoomPick) {
+      return null;
+    }
+    if (pendingBlockRoomPick.kind === "perDay") {
+      return buildBlockSlotRanges([pendingBlockRoomPick.dateKey], pendingBlockRoomPick.block);
+    }
+    return buildBlockSlotRanges(normalizedSelectedDates, pendingBlockRoomPick.block);
+  }, [normalizedSelectedDates, pendingBlockRoomPick]);
+
+  const pendingRoomPickerDraftRows = useMemo(() => {
+    const plannerRows = buildPlannerOverlapDraftRows(
+      assignmentMode === "perDay" ? dayPlans : effectiveDayPlans,
+      course.id
+    );
+    return [...draftRows, ...plannerRows];
+  }, [assignmentMode, course.id, dayPlans, draftRows, effectiveDayPlans]);
+
+  const pendingRoomPickerSelectedId = useMemo(() => {
+    if (!pendingBlockRoomPick || pendingBlockRoomPick.kind !== "bulk") {
+      return null;
+    }
+    return bulkBlockRooms[pendingBlockRoomPick.block.index] ?? null;
+  }, [bulkBlockRooms, pendingBlockRoomPick]);
+
+  const plannerOverlapDraftRows = useMemo(
+    () => buildPlannerOverlapDraftRows(dayPlans, course.id),
+    [course.id, dayPlans]
+  );
+
+  const bulkPlannerOverlapDraftRows = useMemo(
+    () => buildPlannerOverlapDraftRows(effectiveDayPlans, course.id),
+    [course.id, effectiveDayPlans]
+  );
+
+  const bulkPlannedMeetingsCount =
+    bulkBlockIndexes.length * normalizedSelectedDates.length +
+    bulkManualEntriesForPlan.length * normalizedSelectedDates.length;
+
+  const renderDaySlotPanel = (plan: TimeGridWizardDayPlan) => (
+    <ScheduleDaySlotPanel
+      availabilityByKey={availabilityByKey}
+      blocks={windowBlocks}
+      bulkLecturerId={bulkLecturerId}
+      dateKey={plan.dateKey}
+      dateLabel={formatScheduleDateLabel(plan.dateKey)}
+      defaultDurationMinutes={durationMinutes}
+      draftRows={draftRows}
+      entries={plan.entries}
+      isLoadingAvailability={isLoadingAvailability}
+      key={plan.dateKey}
+      lecturers={lecturerOptions}
+      onAddBlock={(block) => requestBlockRoomForDay(plan.dateKey, block)}
+      onAddEmpty={() => addEmptyForDay(plan.dateKey)}
+      onRemoveEntry={(entryId) => removeEntryForDay(plan.dateKey, entryId)}
+      onToggleBlockUnlock={toggleBlockUnlock}
+      onUpdateEntry={(entryId, patch) => updateEntryForDay(plan.dateKey, entryId, patch)}
+      overlapDraftRows={plannerOverlapDraftRows}
+      rooms={rooms}
+      semesterId={semesterId}
+      unlockedBlockKeys={unlockedBlockKeys}
+    />
+  );
+
+  const hasBulkLecturer = bulkLecturerId > 0;
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const isBusy = isLoadingCourse || isLoadingCalendar || isLoadingAvailability;
+
+  return (
+    <Modal
+      dialogClassName="modal-dialog--schedule-wizard"
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Dodaj spotkania z siatki"
+    >
+      <div className="schedule-wizard schedule-wizard--scroll">
+        <div className="schedule-wizard__content schedule-wizard__content--scroll">
+          {loadError ? <div className="form-error">{loadError}</div> : null}
+          {isBusy ? <div className="form-info schedule-wizard__loading">Aktualizuje dane...</div> : null}
+
+          <WizardSection title="Kurs i forma realizacji">
+            <div className="schedule-wizard__panel">
+              <div className="field">
+                <label>Kurs</label>
+                <input
+                  disabled
+                  readOnly
+                  type="text"
+                  value={`${course.code} — ${course.subjectTitle}`}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="wizardDelivery">Forma realizacji</label>
+                <select
+                  disabled={isLoadingCourse || !courseForm}
+                  id="wizardDelivery"
+                  onChange={(event) => setCourseDeliveryId(Number(event.target.value))}
+                  value={courseDeliveryId}
+                >
+                  {(courseForm?.deliveries ?? []).map((delivery) => (
+                    <option key={delivery.id} value={delivery.id}>
+                      {delivery.courseDeliveryFormName} ({delivery.durationMinutes} min)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </WizardSection>
+
+          <WizardSection title="Siatka czasowa">
+            <div className="schedule-wizard__panel">
+              <div className="field">
+                <label htmlFor="wizardTimeGrid">Siatka</label>
+                <select
+                  id="wizardTimeGrid"
+                  onChange={(event) => setTimeGridId(Number(event.target.value))}
+                  value={timeGridId}
+                >
+                  <option value={0}>Wybierz siatke</option>
+                  {activeTimeGrids.map((grid) => (
+                    <option key={grid.id} value={grid.id}>
+                      {grid.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {calendar ? (
+                <div className="schedule-wizard__hint">
+                  Kalendarz: <strong>{calendar.timeGridName}</strong> — {calendar.columns.length}{" "}
+                  dni, {calendar.effectiveRules.preferredStartTime} -{" "}
+                  {calendar.effectiveRules.preferredEndTime}
+                </div>
+              ) : timeGridId > 0 && isLoadingCalendar ? (
+                <div className="schedule-wizard__hint">Laduje kalendarz siatki...</div>
+              ) : null}
+            </div>
+          </WizardSection>
+
+          <WizardSection disabled={!calendar} title="Dni z siatki">
+            {calendar ? (
+              <TimeGridDaysMultiSelect
+                columns={calendar.columns}
+                disabled={isLoadingCalendar}
+                onChange={(dates) => setSelectedDates(normalizeDateOnlyKeys(dates))}
+                selectedDates={normalizedSelectedDates}
+              />
+            ) : (
+              <div className="schedule-wizard__hint">Wybierz siatke, aby zobaczyc dostepne dni.</div>
+            )}
+          </WizardSection>
+
+          <WizardSection
+            disabled={normalizedSelectedDates.length === 0}
+            title="Ustawianie spotkan"
+          >
+            {normalizedSelectedDates.length > 0 ? (
+              <>
+                <div className="schedule-wizard__bulk-fields schedule-wizard__shared-fields">
+                  <div className="schedule-day-slot-panel__picker-field">
+                    <span>Prowadzacy (dla nowych blokow)</span>
+                    <div className="schedule-room-picker-summary">
+                      <div>
+                        <strong>{selectedBulkLecturer?.fullName ?? "Wybierz prowadzacego"}</strong>
+                      </div>
+                      <Button
+                        onClick={() => setIsBulkLecturerPickerOpen(true)}
+                        type="button"
+                        variant="secondary"
+                      >
+                        Wybierz prowadzacego
+                      </Button>
+                    </div>
+                  </div>
+                  {/* <p className="schedule-wizard__hint">
+                    Wybierz prowadzacego, potem kliknij blok godzinowy i wybierz sale dla tego terminu.
+                    Zajete sale sa zablokowane w pickerze.
+                  </p> */}
+                </div>
+
+                <div className="schedule-wizard__mode-toggle">
+                  <label>
+                    <input
+                      checked={assignmentMode === "perDay"}
+                      name="assignmentMode"
+                      onChange={() => setAssignmentMode("perDay")}
+                      type="radio"
+                    />
+                    Osobno dla kazdego dnia
+                  </label>
+                  <label>
+                    <input
+                      checked={assignmentMode === "bulk"}
+                      name="assignmentMode"
+                      onChange={() => setAssignmentMode("bulk")}
+                      type="radio"
+                    />
+                    Wspolne bloki dla wszystkich dni
+                  </label>
+                </div>
+
+                {assignmentMode === "bulk" ? (
+                  <div className="schedule-wizard__bulk">
+                    <div className="schedule-wizard__bulk-blocks">
+                      <div className="schedule-wizard__bulk-slots-header">
+                        <strong>Bloki godzinowe (135 min)</strong>
+                        <span className="schedule-wizard__hint-inline">
+                          Dostepnosc na wszystkich wybranych dniach
+                        </span>
+                      </div>
+                      <div className="schedule-day-slot-panel__blocks">
+                        {windowBlocks.map((block) => {
+                          const availability = getBulkBlockAvailability(
+                            availabilityByKey,
+                            normalizedSelectedDates,
+                            block
+                          );
+                          const lockState = resolveBlockLockState({
+                            availability,
+                            hasLecturer: hasBulkLecturer,
+                            isLoadingAvailability,
+                          });
+                          const unlockKey = buildBulkUnlockKey(block.index);
+                          const pickedRoom = bulkBlockRooms[block.index];
+                          const pickedRoomName = rooms.find((room) => room.id === pickedRoom)?.name;
+
+                          return (
+                            <ScheduleWizardTimeBlockButton
+                              block={block}
+                              isPicked={bulkBlockIndexes.includes(block.index)}
+                              isUnlocked={unlockedBlockKeys.has(unlockKey)}
+                              key={block.index}
+                              lockState={
+                                pickedRoomName
+                                  ? {
+                                      ...lockState,
+                                      label: lockState.kind === "free" ? pickedRoomName : lockState.label,
+                                      detail:
+                                        lockState.kind === "free"
+                                          ? `Sala: ${pickedRoomName}`
+                                          : lockState.detail,
+                                    }
+                                  : lockState
+                              }
+                              onAdd={() => toggleBulkBlock(block.index)}
+                              onToggleUnlock={() => toggleBlockUnlock(unlockKey)}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <ScheduleWizardPlannedEntriesList
+                      addDisabled={!hasBulkLecturer}
+                      availabilityByKey={availabilityByKey}
+                      dateKeys={normalizedSelectedDates}
+                      defaultDurationMinutes={durationMinutes}
+                      draftRows={draftRows}
+                      emptyMessage="Brak recznych spotkan — dodaj wlasny termin dla wszystkich dni."
+                      entries={bulkManualEntries}
+                      getEntryAvailabilityState={(entryId) =>
+                        getBulkManualEntryAvailability(
+                          availabilityByKey,
+                          entryId,
+                          normalizedSelectedDates
+                        )
+                      }
+                      lecturers={lecturerOptions}
+                      onAddEmpty={addBulkManualEntry}
+                      onConfirmPreview={confirmBulkManualPreview}
+                      onRemoveEntry={removeBulkManualEntry}
+                      onUpdateEntry={updateBulkManualEntry}
+                      overlapDraftRows={bulkPlannerOverlapDraftRows}
+                      previewedEntryIds={previewedBulkManualEntryIds}
+                      rooms={rooms}
+                      semesterId={semesterId}
+                      title="Reczne spotkania (wszystkie dni)"
+                    />
+
+                    <ScheduleWizardBulkMeetingsPreview
+                      dayPlans={effectiveDayPlans}
+                      lecturers={lecturerOptions}
+                      rooms={rooms}
+                    />
+
+                    <div className="schedule-wizard__summary">
+                      Utworzy <strong>{bulkPlannedMeetingsCount}</strong> spotkan
+                      {bulkBlockIndexes.length > 0 || bulkManualEntriesForPlan.length > 0
+                        ? ` (${[
+                            bulkBlockIndexes.length > 0
+                              ? `${bulkBlockIndexes.length} blokow`
+                              : "",
+                            bulkManualEntriesForPlan.length > 0
+                              ? `${bulkManualEntriesForPlan.length} recznych`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" + ")} x ${normalizedSelectedDates.length} dni)`
+                        : ""}
+                      .
+                    </div>
+                  </div>
+                ) : (
+                  <div className="schedule-wizard__days-stack">
+                    {dayPlans
+                      .filter((plan) => normalizedSelectedDates.includes(plan.dateKey))
+                      .map((plan) => renderDaySlotPanel(plan))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="schedule-wizard__hint">Zaznacz co najmniej jeden dzien.</div>
+            )}
+          </WizardSection>
+
+          {totalPlannedMeetings > 0 ? (
+            <div className="schedule-wizard__summary schedule-wizard__summary--footer">
+              Lacznie zaplanowano <strong>{totalPlannedMeetings}</strong> spotkan.
+            </div>
+          ) : null}
+        </div>
+
+        <div className="schedule-wizard__footer">
+          <Button disabled={isBusy} onClick={onClose} type="button" variant="secondary">
+            Anuluj
+          </Button>
+          <Button
+            disabled={!canConfirm}
+            onClick={handleConfirm}
+            type="button"
+            variant="success"
+          >
+            Potwierdz ({totalPlannedMeetings})
+          </Button>
+        </div>
+      </div>
+
+      {pendingRoomPickerSlotRanges ? (
+        <ScheduleRoomPickerModal
+          draftRows={pendingRoomPickerDraftRows}
+          isOpen={pendingBlockRoomPick !== null}
+          onClose={() => setPendingBlockRoomPick(null)}
+          onSelect={handlePendingBlockRoomSelect}
+          rooms={rooms}
+          selectedRoomId={pendingRoomPickerSelectedId}
+          semesterId={semesterId}
+          slotRanges={pendingRoomPickerSlotRanges}
+        />
+      ) : null}
+
+      <ScheduleLecturerPickerModal
+        isOpen={isBulkLecturerPickerOpen}
+        lecturers={lecturerOptions}
+        onClose={() => setIsBulkLecturerPickerOpen(false)}
+        onSelect={setBulkLecturerId}
+        selectedLecturerId={bulkLecturerId}
+      />
+    </Modal>
+  );
+}

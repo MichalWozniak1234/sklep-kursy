@@ -279,6 +279,211 @@ public static class ScheduleOverlapValidator
         return result;
     }
 
+    public static IList<ScheduleConflictItemDto> EvaluateProposedMeeting(
+        ScheduleOverlapMeetingDto proposed,
+        IReadOnlyList<ScheduleOverlapMeetingDto> existingActiveRows,
+        IReadOnlyDictionary<int, HashSet<string>> activeUsersByCourse,
+        IReadOnlyDictionary<int, int> maxActiveMembersByCourse,
+        IReadOnlySet<DateOnly> holidays,
+        bool treatHolidayAsBlocking = false,
+        bool treatRoomCapacityAsBlocking = false)
+    {
+        var conflicts = new List<ScheduleConflictItemDto>();
+
+        if (proposed.EndAt <= proposed.StartAt)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "InvalidTimeRange",
+                Message = "Godzina zakonczenia musi byc pozniejsza niz rozpoczecia."
+            });
+            return conflicts;
+        }
+
+        AddRoomCapacityConflict(
+            proposed,
+            maxActiveMembersByCourse,
+            conflicts,
+            treatRoomCapacityAsBlocking);
+
+        AddDeliveryModeTimeConflictsForMeeting(proposed, conflicts);
+
+        if (treatHolidayAsBlocking)
+        {
+            AddHolidayBlockingConflict(proposed, holidays, conflicts);
+        }
+
+        foreach (var other in existingActiveRows)
+        {
+            if (other.Id == proposed.Id)
+            {
+                continue;
+            }
+
+            if (other.Status != StatusScheduled && other.Status != StatusCompleted)
+            {
+                continue;
+            }
+
+            if (!TimeOverlaps(proposed.StartAt, proposed.EndAt, other.StartAt, other.EndAt))
+            {
+                continue;
+            }
+
+            AddPairwiseConflict(proposed, other, activeUsersByCourse, conflicts);
+        }
+
+        return conflicts;
+    }
+
+    private static void AddRoomCapacityConflict(
+        ScheduleOverlapMeetingDto row,
+        IReadOnlyDictionary<int, int> maxActiveMembersByCourse,
+        IList<ScheduleConflictItemDto> conflicts,
+        bool asBlocking)
+    {
+        if (row.RoomId <= 0)
+        {
+            return;
+        }
+
+        var required = maxActiveMembersByCourse.GetValueOrDefault(row.CourseId, 0);
+        if (required <= 0 || row.RoomCapacity >= required)
+        {
+            return;
+        }
+
+        var message =
+            $"Sala dla {MeetingLabel(row).ToLowerInvariant()} w kursie {CourseLabel(row)} ({FormLabel(row)}) ma pojemnosc {row.RoomCapacity}, a wymagane jest co najmniej {required} miejsc.";
+
+        if (asBlocking)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "RoomCapacity",
+                Message = message,
+                MeetingIdA = row.Id > 0 ? row.Id : null
+            });
+            return;
+        }
+    }
+
+    private static void AddHolidayBlockingConflict(
+        ScheduleOverlapMeetingDto meeting,
+        IReadOnlySet<DateOnly> holidays,
+        IList<ScheduleConflictItemDto> conflicts)
+    {
+        var tz = GetWarsawTimeZone();
+        var localStart = ToWarsawLocalTime(meeting.StartAt, tz);
+        var date = DateOnly.FromDateTime(localStart);
+        if (!holidays.Contains(date))
+        {
+            return;
+        }
+
+        conflicts.Add(new ScheduleConflictItemDto
+        {
+            Kind = "Holiday",
+            Message =
+                $"{MeetingLabel(meeting)} w kursie {CourseLabel(meeting)} ({FormLabel(meeting)}) przypada w dzien wolny ({date:yyyy-MM-dd}).",
+            MeetingIdA = meeting.Id > 0 ? meeting.Id : null
+        });
+    }
+
+    private static void AddDeliveryModeTimeConflictsForMeeting(
+        ScheduleOverlapMeetingDto meeting,
+        IList<ScheduleConflictItemDto> conflicts)
+    {
+        var tz = GetWarsawTimeZone();
+        var localStart = ToWarsawLocalTime(meeting.StartAt, tz);
+        if (IsLikelyOnlineMode(meeting.CourseDefaultDeliveryModeName))
+        {
+            if (!IsAllowedOnlineStart(localStart))
+            {
+                conflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "RemoteAllowedTime",
+                    Message =
+                        $"{MeetingLabel(meeting)} w kursie {CourseLabel(meeting)} ({FormLabel(meeting)}) ma niedozwolony termin zdalny {localStart:yyyy-MM-dd HH:mm}. Kurs zdalny moze miec spotkania tylko w sobote, niedziele albo w piatek od 16:00.",
+                    MeetingIdA = meeting.Id > 0 ? meeting.Id : null
+                });
+            }
+
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(meeting.CourseDefaultDeliveryModeName)
+            && localStart.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "WeekendStationary",
+                Message =
+                    $"{MeetingLabel(meeting)} w kursie {CourseLabel(meeting)} ({FormLabel(meeting)}) ma niedozwolony termin stacjonarny {localStart:yyyy-MM-dd HH:mm}. Kurs stacjonarny nie moze miec spotkan w sobote ani niedziele.",
+                MeetingIdA = meeting.Id > 0 ? meeting.Id : null
+            });
+        }
+    }
+
+    private static void AddPairwiseConflict(
+        ScheduleOverlapMeetingDto a,
+        ScheduleOverlapMeetingDto b,
+        IReadOnlyDictionary<int, HashSet<string>> activeUsersByCourse,
+        IList<ScheduleConflictItemDto> conflicts)
+    {
+        if (a.RoomId > 0 && a.RoomId == b.RoomId && !a.RoomAllowsConcurrentMeetings && !b.RoomAllowsConcurrentMeetings)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "Room",
+                Message =
+                    $"Kolizja sali miedzy spotkaniami: {CourseLabel(a)} ({FormLabel(a)}) oraz {CourseLabel(b)} ({FormLabel(b)}).",
+                MeetingIdA = a.Id > 0 ? a.Id : null,
+                MeetingIdB = b.Id > 0 ? b.Id : null
+            });
+        }
+
+        if (a.LecturerId == b.LecturerId)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "Lecturer",
+                Message =
+                    $"Kolizja prowadzacego miedzy spotkaniami: {CourseLabel(a)} ({FormLabel(a)}) oraz {CourseLabel(b)} ({FormLabel(b)}).",
+                MeetingIdA = a.Id > 0 ? a.Id : null,
+                MeetingIdB = b.Id > 0 ? b.Id : null
+            });
+        }
+
+        if (a.CourseId == b.CourseId)
+        {
+            conflicts.Add(new ScheduleConflictItemDto
+            {
+                Kind = "Course",
+                Message = $"Podwojna rezerwacja kursu {CourseLabel(a)}.",
+                MeetingIdA = a.Id > 0 ? a.Id : null,
+                MeetingIdB = b.Id > 0 ? b.Id : null
+            });
+        }
+
+        if (a.CourseId != b.CourseId)
+        {
+            var ua = activeUsersByCourse.GetValueOrDefault(a.CourseId, EmptyUserSet);
+            var ub = activeUsersByCourse.GetValueOrDefault(b.CourseId, EmptyUserSet);
+            if (ua.Count > 0 && ub.Count > 0 && ua.Overlaps(ub))
+            {
+                conflicts.Add(new ScheduleConflictItemDto
+                {
+                    Kind = "Student",
+                    Message =
+                        $"Kolizja u studenta miedzy kursami: {CourseLabel(a)} ({FormLabel(a)}) oraz {CourseLabel(b)} ({FormLabel(b)}).",
+                    MeetingIdA = a.Id > 0 ? a.Id : null,
+                    MeetingIdB = b.Id > 0 ? b.Id : null
+                });
+            }
+        }
+    }
+
     private static ScheduleOverlapMeetingDto Clone(ScheduleOverlapMeetingDto m) =>
         new()
         {
