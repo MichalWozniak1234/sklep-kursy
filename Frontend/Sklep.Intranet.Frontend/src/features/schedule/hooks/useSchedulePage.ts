@@ -1832,65 +1832,98 @@ export function useSchedulePage() {
     }
   }, [baselineById, buildRequest, clearMessages, draftRows]);
 
-  const handleSave = useCallback(async () => {
-    const req = buildRequest();
-    if (!req) {
-      return;
-    }
-
-    const complete = validateDraftCompleteness(draftRows);
-    if (complete) {
-      setErrorMessage(complete);
-      return;
-    }
-
-    const msg = validateBeforeSave(baselineById, draftRows);
-    if (msg) {
-      setErrorMessage(msg);
-      return;
-    }
-
-    setIsLoading(true);
-    clearMessages();
-    setValidation(null);
-    try {
-      const result = await scheduleApi.save(req);
-      if (isMainScheduleMode(mode)) {
-        await refreshMainSchedule();
-        skipNextMainScheduleAutoLoadRef.current = true;
-      } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
-        await loadCourseMeetings();
-        await loadCourseList();
+  const saveDraftRows = useCallback(
+    async (rowsToSave: ScheduleDraftRow[]): Promise<boolean> => {
+      if (!hasSemester) {
+        return false;
       }
-      discardEdit();
-      setValidation(result);
-      setSuccessMessage(
-        result.warnings.length > 0
-          ? "Zapisano harmonogram. Backend zwrocil ostrzezenia ponizej."
-          : "Zapisano harmonogram."
+
+      const complete = validateDraftCompleteness(rowsToSave);
+      if (complete) {
+        setErrorMessage(complete);
+        return false;
+      }
+
+      const msg = validateBeforeSave(baselineById, rowsToSave);
+      if (msg) {
+        setErrorMessage(msg);
+        return false;
+      }
+
+      const req = buildScheduleSaveRequest(
+        semesterIdNum,
+        baselineById,
+        rowsToSave,
+        deletedIds,
+        allowRoomCapacityOverride
       );
-    } catch (e) {
-      if (isAxiosError(e) && e.response?.status === 409 && e.response.data) {
-        setValidation(e.response.data as ScheduleValidationResultDto);
-        setErrorMessage("Zapis odrzucony z powodu konfliktow.");
-      } else {
-        setErrorMessage("Nie udalo sie zapisac harmonogramu.");
+
+      setIsLoading(true);
+      clearMessages();
+      setValidation(null);
+      try {
+        const result = await scheduleApi.save(req);
+        if (isMainScheduleMode(mode)) {
+          await refreshMainSchedule();
+          skipNextMainScheduleAutoLoadRef.current = true;
+        } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
+          await loadCourseMeetings();
+          await loadCourseList();
+        }
+        discardEdit();
+        setValidation(result);
+        setSuccessMessage(
+          result.warnings.length > 0
+            ? "Zapisano harmonogram. Backend zwrocil ostrzezenia ponizej."
+            : "Zapisano harmonogram."
+        );
+        return true;
+      } catch (e) {
+        if (isAxiosError(e) && e.response?.status === 409 && e.response.data) {
+          setValidation(e.response.data as ScheduleValidationResultDto);
+          setErrorMessage("Zapis odrzucony z powodu konfliktow.");
+        } else {
+          setErrorMessage("Nie udalo sie zapisac harmonogramu.");
+        }
+        return false;
+      } finally {
+        setIsLoading(false);
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [
-    baselineById,
-    buildRequest,
-    clearMessages,
-    discardEdit,
-    draftRows,
-    loadCourseMeetings,
-    loadCourseList,
-    refreshMainSchedule,
-    mode,
-    selectedCourseId,
-  ]);
+    },
+    [
+      allowRoomCapacityOverride,
+      baselineById,
+      clearMessages,
+      deletedIds,
+      discardEdit,
+      hasSemester,
+      loadCourseMeetings,
+      loadCourseList,
+      mode,
+      refreshMainSchedule,
+      selectedCourseId,
+      semesterIdNum,
+    ]
+  );
+
+  const handleSave = useCallback(async () => {
+    await saveDraftRows(draftRows);
+  }, [draftRows, saveDraftRows]);
+
+  const commitNewRowsAndSave = useCallback(
+    async (rows: ScheduleDraftRow[]): Promise<boolean> => {
+      if (rows.length === 0) {
+        return false;
+      }
+
+      const mergedRows = [...draftRows, ...rows];
+      setDraftRows(mergedRows);
+      setValidation(null);
+      clearMessages();
+      return saveDraftRows(mergedRows);
+    },
+    [clearMessages, draftRows, saveDraftRows]
+  );
 
   const shiftViewRangeByLength = useCallback((direction: -1 | 1) => {
     setViewRangeState((current) => {
@@ -2231,6 +2264,7 @@ export function useSchedulePage() {
     createNewRowDraft,
     commitNewRow,
     commitNewRows,
+    commitNewRowsAndSave,
     createWizardDraftKey,
     generateCoursePreview,
     handlePreview,

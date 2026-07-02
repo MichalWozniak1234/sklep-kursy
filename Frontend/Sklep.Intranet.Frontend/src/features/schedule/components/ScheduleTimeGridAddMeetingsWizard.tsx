@@ -130,7 +130,7 @@ interface ScheduleTimeGridAddMeetingsWizardProps {
   isOpen: boolean;
   lecturers: LecturerListItem[];
   onClose: () => void;
-  onConfirm: (rows: ScheduleDraftRow[]) => void;
+  onConfirm: (rows: ScheduleDraftRow[]) => void | Promise<boolean | void>;
   rooms: Room[];
   semesterId: number;
   timeGrids: TimeGrid[];
@@ -221,6 +221,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   const [isLoadingCourse, setIsLoadingCourse] = useState(false);
   const [isLoadingCalendar, setIsLoadingCalendar] = useState(false);
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [isBulkLecturerPickerOpen, setIsBulkLecturerPickerOpen] = useState(false);
   const availabilityRequestRef = useRef(0);
 
@@ -762,8 +763,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     !isLoadingCalendar &&
     !isLoadingAvailability;
 
-  const handleConfirm = () => {
-    if (!canConfirm || !selectedDelivery || !calendar || !effectiveCourse) {
+  const handleConfirm = async () => {
+    if (!canConfirm || !selectedDelivery || !calendar || !effectiveCourse || isConfirming) {
       return;
     }
 
@@ -782,8 +783,15 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       createDraftKey
     );
 
-    onConfirm(rows);
-    onClose();
+    setIsConfirming(true);
+    try {
+      const saved = await onConfirm(rows);
+      if (saved !== false) {
+        onClose();
+      }
+    } finally {
+      setIsConfirming(false);
+    }
   };
 
   const toggleBulkBlock = (blockIndex: number) => {
@@ -896,7 +904,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     return null;
   }
 
-  const isBusy = isLoadingCourse || isLoadingCalendar || isLoadingAvailability;
+  const isBusy = isLoadingCourse || isLoadingCalendar || isLoadingAvailability || isConfirming;
 
   return (
     <Modal
@@ -1173,12 +1181,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
             Anuluj
           </Button>
           <Button
-            disabled={!canConfirm}
-            onClick={handleConfirm}
+            disabled={!canConfirm || isBusy}
+            onClick={() => void handleConfirm()}
             type="button"
             variant="success"
           >
-            Potwierdz ({totalPlannedMeetings})
+            {isConfirming ? "Zapisuje..." : `Potwierdz (${totalPlannedMeetings})`}
           </Button>
         </div>
       </div>

@@ -707,7 +707,7 @@ export default function SchedulePage() {
             isOpen={isTimeGridWizardOpen}
             lecturers={p.lecturers}
             onClose={() => setIsTimeGridWizardOpen(false)}
-            onConfirm={(rows) => p.commitNewRows(rows)}
+            onConfirm={(rows) => p.commitNewRowsAndSave(rows)}
             rooms={p.rooms}
             semesterId={Number(p.semesterId)}
             timeGrids={p.timeGrids}
