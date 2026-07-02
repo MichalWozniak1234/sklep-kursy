@@ -31,7 +31,7 @@ export default function ScheduleWizardCoursePickerField({
 }: ScheduleWizardCoursePickerFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [showOnlyUnscheduled, setShowOnlyUnscheduled] = useState(false);
+  const [showOnlyUnscheduled, setShowOnlyUnscheduled] = useState(true);
 
   const selectedCourse = useMemo(
     () => courses.find((course) => course.id === selectedCourseId) ?? null,
@@ -69,7 +69,7 @@ export default function ScheduleWizardCoursePickerField({
   useEffect(() => {
     if (isOpen) {
       setSearchText("");
-      setShowOnlyUnscheduled(false);
+      setShowOnlyUnscheduled(true);
     }
   }, [isOpen]);
 
