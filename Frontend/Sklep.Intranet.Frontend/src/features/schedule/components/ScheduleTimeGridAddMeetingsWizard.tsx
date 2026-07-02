@@ -14,6 +14,7 @@ import ScheduleLecturerPickerModal from "@/features/schedule/components/Schedule
 import ScheduleRoomPickerModal, {
   type ScheduleRoomPickerSlotRange,
 } from "@/features/schedule/components/ScheduleRoomPickerModal";
+import ScheduleWizardCoursePickerField from "@/features/schedule/components/ScheduleWizardCoursePickerField";
 import ScheduleWizardBulkMeetingsPreview from "@/features/schedule/components/ScheduleWizardBulkMeetingsPreview";
 import ScheduleWizardPlannedEntriesList from "@/features/schedule/components/ScheduleWizardPlannedEntriesList";
 import ScheduleWizardTimeBlockButton from "@/features/schedule/components/ScheduleWizardTimeBlockButton";
@@ -912,20 +913,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
           <WizardSection title="Kurs i forma realizacji">
             <div className="schedule-wizard__panel">
               <div className="field">
-                <label htmlFor="wizardCourse">Kurs</label>
+                <span id="wizardCourseLabel">Kurs</span>
                 {isCourseSelectable ? (
-                  <select
-                    id="wizardCourse"
-                    onChange={(event) => setSelectedCourseId(Number(event.target.value))}
-                    value={selectedCourseId}
-                  >
-                    <option value={0}>Wybierz kurs</option>
-                    {courses.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} — {item.subjectTitle}
-                      </option>
-                    ))}
-                  </select>
+                  <ScheduleWizardCoursePickerField
+                    courses={courses}
+                    disabled={isBusy}
+                    onChange={setSelectedCourseId}
+                    selectedCourseId={selectedCourseId}
+                  />
                 ) : (
                   <input
                     disabled

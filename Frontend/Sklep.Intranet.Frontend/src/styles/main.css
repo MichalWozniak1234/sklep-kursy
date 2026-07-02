@@ -6403,6 +6403,30 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   padding: var(--space-4);
 }
 
+.schedule-wizard-course-picker-field {
+  margin-top: 6px;
+}
+
+.schedule-wizard-course-picker-field .schedule-filter-modal-trigger {
+  width: 100%;
+}
+
+.schedule-wizard-course-picker-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.schedule-wizard-course-picker-modal .schedule-course-unscheduled-filter {
+  margin: 0;
+}
+
+.schedule-wizard-course-picker-modal .admin-table-wrap {
+  max-height: min(52vh, 480px);
+  overflow: auto;
+}
+
 .schedule-wizard {
   display: grid;
   grid-template-rows: 1fr auto;
