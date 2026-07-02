@@ -1,14 +1,4 @@
-const dayOptions = [
-  { value: "1", short: "Pn", label: "Poniedzialek" },
-  { value: "2", short: "Wt", label: "Wtorek" },
-  { value: "3", short: "Sr", label: "Sroda" },
-  { value: "4", short: "Cz", label: "Czwartek" },
-  { value: "5", short: "Pt", label: "Piatek" },
-  { value: "6", short: "So", label: "Sobota" },
-  { value: "7", short: "Nd", label: "Niedziela" },
-];
-
-const allDayValues = dayOptions.map((day) => day.value);
+import { allWeekdayValues, weekdayOptions } from "@/features/time-grids/constants/weekdayOptions";
 
 interface TimeGridAllowedDaysPickerProps {
   allowedDays: string[];
@@ -37,7 +27,7 @@ export default function TimeGridAllowedDaysPicker({
     if (disabled) {
       return;
     }
-    onChange([...allDayValues]);
+    onChange([...allWeekdayValues]);
   };
 
   const clearAll = () => {
@@ -61,7 +51,7 @@ export default function TimeGridAllowedDaysPicker({
         </div>
       </div>
       <div className="time-grid-day-picker">
-        {dayOptions.map((day) => (
+        {weekdayOptions.map((day) => (
           <label
             className={`time-grid-day-option${allowedDays.includes(day.value) ? " is-selected" : ""}`}
             key={day.value}

@@ -5477,6 +5477,13 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   box-shadow: inset 0 0 0 3px #fff;
 }
 
+.time-grid-day-native-input:indeterminate + .time-grid-day-check {
+  border-color: var(--color-primary);
+  background:
+    linear-gradient(#fff, #fff) center / 10px 2px no-repeat,
+    var(--color-primary);
+}
+
 .time-grid-day-native-input:focus-visible + .time-grid-day-check {
   outline: 2px solid rgba(45, 85, 141, 0.35);
   outline-offset: 2px;
@@ -5487,6 +5494,12 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   background: #eef6ff;
   color: var(--color-primary-dark);
   font-weight: 700;
+}
+
+.time-grid-day-option.is-indeterminate {
+  border-color: var(--color-primary);
+  background: #eef6ff;
+  color: var(--color-primary-dark);
 }
 
 .time-grid-dropdown {
@@ -6597,6 +6610,16 @@ button.schedule-hub-card:hover:not(:disabled) .schedule-bi,
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.schedule-wizard-days__weekdays {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.schedule-wizard-days__weekdays-label {
+  font-weight: 700;
+  color: var(--color-primary-dark);
 }
 
 .schedule-wizard-days__list {

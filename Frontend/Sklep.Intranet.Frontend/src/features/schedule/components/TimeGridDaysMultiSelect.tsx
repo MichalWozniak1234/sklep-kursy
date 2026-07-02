@@ -1,12 +1,91 @@
+import { useEffect, useRef } from "react";
+
 import Button from "@/components/ui/Button";
+import { weekdayOptions } from "@/features/time-grids/constants/weekdayOptions";
 import type { TimeGridCalendarColumnDto } from "@/features/time-grids/types/timeGrid";
 import { columnDateKey, formatScheduleDateLabel } from "@/features/schedule/utils/scheduleDateKey";
+
+type WeekdaySelectionState = "none" | "partial" | "all";
 
 interface TimeGridDaysMultiSelectProps {
   columns: TimeGridCalendarColumnDto[];
   disabled?: boolean;
   selectedDates: string[];
   onChange: (dates: string[]) => void;
+}
+
+function getDatesForWeekday(columns: TimeGridCalendarColumnDto[], dayOfWeek: number): string[] {
+  return columns
+    .filter((column) => column.dayOfWeek === dayOfWeek)
+    .map((column) => columnDateKey(column.date));
+}
+
+function getWeekdaySelectionState(
+  dates: string[],
+  selectedSet: Set<string>
+): WeekdaySelectionState {
+  if (dates.length === 0) {
+    return "none";
+  }
+
+  const selectedCount = dates.filter((date) => selectedSet.has(date)).length;
+
+  if (selectedCount === 0) {
+    return "none";
+  }
+
+  if (selectedCount === dates.length) {
+    return "all";
+  }
+
+  return "partial";
+}
+
+interface WeekdayCheckboxProps {
+  checked: boolean;
+  day: (typeof weekdayOptions)[number];
+  disabled: boolean;
+  indeterminate: boolean;
+  onToggle: (dayOfWeek: number) => void;
+}
+
+function WeekdayCheckbox({
+  checked,
+  day,
+  disabled,
+  indeterminate,
+  onToggle,
+}: WeekdayCheckboxProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.indeterminate = indeterminate;
+    }
+  }, [indeterminate]);
+
+  return (
+    <label
+      className={[
+        "time-grid-day-option",
+        checked ? "is-selected" : "",
+        indeterminate ? "is-indeterminate" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <input
+        ref={inputRef}
+        checked={checked}
+        className="time-grid-day-native-input"
+        disabled={disabled}
+        onChange={() => onToggle(day.dayOfWeek)}
+        type="checkbox"
+      />
+      <span className="time-grid-day-check" aria-hidden="true" />
+      <span className="time-grid-day-label">{day.short}</span>
+    </label>
+  );
 }
 
 export default function TimeGridDaysMultiSelect({
@@ -29,6 +108,29 @@ export default function TimeGridDaysMultiSelect({
     }
 
     onChange([...selectedDates, dateKey].sort());
+  };
+
+  const toggleWeekday = (dayOfWeek: number) => {
+    if (disabled) {
+      return;
+    }
+
+    const weekdayDates = getDatesForWeekday(columns, dayOfWeek);
+    if (weekdayDates.length === 0) {
+      return;
+    }
+
+    const selectionState = getWeekdaySelectionState(weekdayDates, selectedSet);
+
+    if (selectionState === "all") {
+      const weekdayDateSet = new Set(weekdayDates);
+      onChange(selectedDates.filter((date) => !weekdayDateSet.has(date)));
+      return;
+    }
+
+    const nextSelected = new Set(selectedDates);
+    weekdayDates.forEach((date) => nextSelected.add(date));
+    onChange([...nextSelected].sort());
   };
 
   const selectAll = () => {
@@ -62,6 +164,28 @@ export default function TimeGridDaysMultiSelect({
           <Button disabled={disabled} onClick={clearAll} type="button" variant="secondary">
             Wyczysc
           </Button>
+        </div>
+      </div>
+
+      <div className="schedule-wizard-days__weekdays">
+        <span className="schedule-wizard-days__weekdays-label">Dni tygodnia</span>
+        <div className="time-grid-day-picker">
+          {weekdayOptions.map((day) => {
+            const weekdayDates = getDatesForWeekday(columns, day.dayOfWeek);
+            const selectionState = getWeekdaySelectionState(weekdayDates, selectedSet);
+            const isWeekdayDisabled = disabled || weekdayDates.length === 0;
+
+            return (
+              <WeekdayCheckbox
+                checked={selectionState === "all"}
+                day={day}
+                disabled={isWeekdayDisabled}
+                indeterminate={selectionState === "partial"}
+                key={day.value}
+                onToggle={toggleWeekday}
+              />
+            );
+          })}
         </div>
       </div>
 
