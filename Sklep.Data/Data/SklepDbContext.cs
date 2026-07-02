@@ -32,7 +32,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         nameof(IdentityUser.AccessFailedCount),
         nameof(IdentityUser.LockoutEnabled),
         nameof(IdentityUser.LockoutEnd),
-        nameof(IdentityUserToken<string>.Value)
+        nameof(IdentityUserToken<string>.Value),
+        nameof(User.LastLoginAt)
     ];
 
     private readonly ICurrentUserContext? _currentUserContext;
@@ -1472,6 +1473,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
                 HandleAuditMetadata(entry, auditableEntity, utcNow, actorUserId);
             }
 
+            if (!AuditPolicy.IsTracked(entry.Entity.GetType()))
+            {
+                continue;
+            }
+
             var auditEntry = BuildAuditEntry(entry);
             if (auditEntry is null)
             {
@@ -1532,10 +1538,16 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
 
     private static AuditEntry? BuildAuditEntry(EntityEntry entry)
     {
+        var actionType = ResolveActionType(entry);
+        if (!AuditPolicy.ShouldPersistAction(AuditPolicy.GetMode(entry.Entity.GetType()), actionType))
+        {
+            return null;
+        }
+
         var auditEntry = new AuditEntry(entry)
         {
             EntityName = entry.Metadata.ClrType.Name,
-            ActionType = ResolveActionType(entry)
+            ActionType = actionType
         };
 
         foreach (var property in entry.Properties)
