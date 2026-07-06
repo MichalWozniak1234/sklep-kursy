@@ -31,6 +31,7 @@ public static class DependencyInjectionFactory
 
         services.AddHttpContextAccessor();
         services.AddScoped<PortalZoneContext>();
+        services.AddScoped<PortalFunctionContext>();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
         services.AddScoped<ISecurityLogService, SecurityLogService>();
@@ -41,6 +42,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         services.AddScoped<IEmailNotificationService, OutboxEmailNotificationService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IPortalContentRepository, PortalContentRepository>();
+        services.AddScoped<IPortalFunctionRepository, PortalFunctionRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
@@ -57,6 +60,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalStudyPlanRepository, PortalStudyPlanRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IPortalContentService, PortalContentService>();
+        services.AddScoped<IPortalFunctionService, PortalFunctionService>();
         services.AddScoped<IBuyerService, BuyerService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICourseService, CourseService>();

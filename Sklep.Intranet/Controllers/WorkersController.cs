@@ -95,6 +95,23 @@ public class WorkersController : IntranetBaseController
         }
     }
 
+    [Authorize(Roles = RoleNames.WorkerFunctionsAccessRoles)]
+    [HttpPut("{id:int}/portal-functions")]
+    public async Task<IActionResult> UpdatePortalFunctions(
+        int id,
+        [FromBody] UpdateWorkerPortalFunctionsRequest request)
+    {
+        try
+        {
+            var worker = await _workerService.UpdateWorkerPortalFunctions(id, request);
+            return worker is null ? NotFound() : Ok(worker);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
     [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)

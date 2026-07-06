@@ -135,6 +135,7 @@ public class AuthService : IAuthService
         }
 
         claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        claims.AddRange(user.PortalFunctions.Select(function => new Claim(PortalFunctionClaimTypes.PortalFunction, function)));
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.Key));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);

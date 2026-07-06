@@ -15,6 +15,7 @@ export default function WorkersPage() {
       listTitle="Pracownicy"
       filters={
         <WorkerFilters
+          canCreate={page.canEditWorkerHr}
           departments={page.departments}
           departmentFilter={page.departmentFilter}
           firstNameText={page.firstNameText}
@@ -43,16 +44,22 @@ export default function WorkersPage() {
       }
       details={
         <WorkerForm
+          canAssignPortalFunctions={page.canAssignPortalFunctions}
+          canEditWorkerHr={page.canEditWorkerHr}
           departments={page.departments}
           formState={page.formState}
           isCreating={page.isCreating}
           isCreatingPortalAccount={page.isCreatingPortalAccount}
           isSaving={page.isSaving}
+          isSavingPortalFunctions={page.isSavingPortalFunctions}
           jobPositions={page.jobPositions}
+          portalFunctions={page.portalFunctions}
           onCancel={page.handleCancel}
           onCreatePortalAccount={() => void page.handleCreatePortalAccount()}
           onDelete={() => void page.handleDelete()}
           onSave={() => void page.handleSave()}
+          onSavePortalFunctions={() => void page.handleSavePortalFunctions()}
+          onTogglePortalFunction={page.togglePortalFunction}
           onUpdateField={page.updateField}
           validationErrors={page.validationErrors}
         />

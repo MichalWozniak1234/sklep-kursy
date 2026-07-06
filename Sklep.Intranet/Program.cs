@@ -183,6 +183,7 @@ public class Program
             var context = services.GetRequiredService<SklepDbContext>();
             SeedData.Initialize(context);
             WorkerDictionarySeedData.Initialize(context);
+            PortalFunctionSeedData.Initialize(context);
         }
         catch (Exception ex)
         {
@@ -217,7 +218,9 @@ public class Program
         {
             var userManager = services.GetRequiredService<UserManager<User>>();
             var roleManager = services.GetRequiredService<RoleManager<Role>>();
+            var context = services.GetRequiredService<SklepDbContext>();
             await IdentitySeedData.InitializeAsync(userManager, roleManager);
+            await WorkerDemoSeedData.InitializeAsync(context, userManager);
         }
         catch (Exception ex)
         {

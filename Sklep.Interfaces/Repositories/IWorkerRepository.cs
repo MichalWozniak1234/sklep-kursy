@@ -11,4 +11,5 @@ public interface IWorkerRepository
     Task<WorkerFormDto> CreateWorkerAsync(CreateWorkerRequest request);
     Task<WorkerFormDto?> UpdateWorkerAsync(UpdateWorkerRequest request);
     Task DeleteWorkerAsync(int id);
+    Task<WorkerFormDto?> UpdateWorkerPortalFunctionsAsync(int workerId, IList<int> portalFunctionIds);
 }

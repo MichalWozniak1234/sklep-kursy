@@ -22,6 +22,10 @@ import {
   type UserTab,
 } from "@/features/users/types/userForm";
 import type { User, UserListItem } from "@/features/users/types/user";
+import {
+  normalizeRolesForAssignment,
+  toggleUserRole,
+} from "@/features/users/utils/userRoleRules";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
@@ -249,7 +253,7 @@ export function useUsersPage() {
     }
 
     let userToStore = savedUser;
-    const requestedRoles = formState.roles ?? [];
+    const requestedRoles = normalizeRolesForAssignment(formState.roles ?? []);
     const normalizeRoles = (roles: string[]) =>
       roles.map((role) => role.trim().toLowerCase()).filter(Boolean).sort();
     const rolesChanged =
@@ -423,6 +427,13 @@ export function useUsersPage() {
     );
   }, [executeUserAction, formState.id]);
 
+  const handleToggleRole = useCallback((role: string, checked: boolean) => {
+    setFormState((current) => ({
+      ...current,
+      roles: toggleUserRole(current.roles, role, checked),
+    }));
+  }, []);
+
   return {
     activeTab,
     activityStatus,
@@ -443,6 +454,7 @@ export function useUsersPage() {
     handleSelectUser,
     handleSetPassword,
     handleSortChange,
+    handleToggleRole,
     handleUnconfirmEmail,
     hasBuyerProfile,
     includeDeleted,

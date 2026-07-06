@@ -64,6 +64,9 @@ import CustomerLayout from "@/layouts/CustomerLayout";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 import PublicLayout from "@/layouts/PublicLayout";
 import StudentLayout from "@/layouts/StudentLayout";
+import MarketingAnnouncementsPage from "@/features/portal-content/pages/MarketingAnnouncementsPage";
+import MarketingNewsPage from "@/features/portal-content/pages/MarketingNewsPage";
+import { canManagePortalContent } from "@/features/auth/utils/portalFunctions";
 import type { PortalLayoutProps } from "@/layouts/PortalLayoutProps";
 
 type AppPageKey =
@@ -89,7 +92,9 @@ type AppPageKey =
   | "register"
   | "buyerProfile"
   | "studentAccount"
-  | "myProfile";
+  | "myProfile"
+  | "marketingAnnouncements"
+  | "marketingNews";
 type NavSelection = "menu" | "category";
 
 interface AppRoute {
@@ -206,6 +211,14 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "student-grades") {
     return { page: "studentGrades", gradesView: "semester" };
+  }
+
+  if (path === "marketing/announcements") {
+    return { page: "marketingAnnouncements" };
+  }
+
+  if (path === "marketing/news") {
+    return { page: "marketingNews" };
   }
 
   const studyPlanDetailMatch = path.match(/^study-plans\/(\d+)$/);
@@ -941,7 +954,7 @@ export default function App() {
     switch (activePage) {
       case "home":
         if (session) {
-          return <ZoneHomePage user={session.user} />;
+          return <ZoneHomePage cartCount={cart.count} courseCount={courseCount} user={session.user} />;
         }
 
         return (
@@ -1218,6 +1231,18 @@ export default function App() {
         }
 
         return <MyProfilePage user={session.user} />;
+      case "marketingAnnouncements":
+        if (session && canManagePortalContent(session.user)) {
+          return <MarketingAnnouncementsPage />;
+        }
+
+        return null;
+      case "marketingNews":
+        if (session && canManagePortalContent(session.user)) {
+          return <MarketingNewsPage />;
+        }
+
+        return null;
       default:
         return (
           <div className="empty-state">

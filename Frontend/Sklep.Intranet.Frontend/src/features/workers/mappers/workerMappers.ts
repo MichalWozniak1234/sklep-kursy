@@ -22,6 +22,7 @@ export function toWorkerFormState(worker: Worker): WorkerFormState {
     notes: worker.notes,
     institutionalEmail: worker.institutionalEmail,
     hasPortalAccount: worker.hasPortalAccount,
+    portalFunctionIds: worker.portalFunctionIds.map(String),
   };
 }
 
@@ -79,7 +80,7 @@ export function getWorkerValidationResult(formState: WorkerFormState) {
             : null,
       ],
       ["departmentId", departmentMissing ? "Wybierz dzial." : null],
-      ["jobPositionId", jobPositionMissing ? "Wybierz funkcje." : null],
+      ["jobPositionId", jobPositionMissing ? "Wybierz stanowisko." : null],
     ],
     [
       ...(firstNameMissing ? ["Imie"] : []),
@@ -87,7 +88,7 @@ export function getWorkerValidationResult(formState: WorkerFormState) {
       ...(emailMissing || emailInvalid ? ["Mail kontaktowy"] : []),
       ...(phoneMissing || phoneInvalid ? ["Telefon"] : []),
       ...(departmentMissing ? ["Dzial"] : []),
-      ...(jobPositionMissing ? ["Funkcja"] : []),
+      ...(jobPositionMissing ? ["Stanowisko"] : []),
     ]
   );
 }

@@ -121,8 +121,97 @@ public class WorkerRepository : BaseRepository, IWorkerRepository
             Notes = worker.Notes,
             UserId = worker.UserId,
             InstitutionalEmail = worker.InstitutionalEmail,
-            HasPortalAccount = worker.UserId != null
+            HasPortalAccount = worker.UserId != null,
+            PortalFunctions = await GetWorkerPortalFunctionsAsync(id),
+            PortalFunctionIds = (await GetWorkerPortalFunctionIdsAsync(id)).ToList()
         };
+    }
+
+    public async Task<WorkerFormDto?> UpdateWorkerPortalFunctionsAsync(
+        int workerId,
+        IList<int> portalFunctionIds)
+    {
+        var worker = await Context.Workers
+            .Include(item => item.PortalFunctions)
+            .FirstOrDefaultAsync(item => item.Id == workerId);
+
+        if (worker is null)
+        {
+            return null;
+        }
+
+        var distinctIds = portalFunctionIds.Distinct().ToList();
+        await EnsurePortalFunctionsExist(distinctIds);
+
+        var existingAssignments = worker.PortalFunctions.Where(item => !item.IsDeleted).ToList();
+        var existingIds = existingAssignments
+            .Select(item => item.PortalFunctionId)
+            .ToHashSet();
+
+        foreach (var assignment in existingAssignments)
+        {
+            if (!distinctIds.Contains(assignment.PortalFunctionId))
+            {
+                assignment.IsDeleted = true;
+            }
+        }
+
+        foreach (var portalFunctionId in distinctIds)
+        {
+            if (existingIds.Contains(portalFunctionId))
+            {
+                continue;
+            }
+
+            Context.WorkerPortalFunctions.Add(new WorkerPortalFunction
+            {
+                WorkerId = workerId,
+                PortalFunctionId = portalFunctionId
+            });
+        }
+
+        await Context.SaveChangesAsync();
+        return await GetWorkerFormByIdAsync(workerId);
+    }
+
+    private async Task<IList<WorkerPortalFunctionDto>> GetWorkerPortalFunctionsAsync(int workerId)
+    {
+        return await Context.WorkerPortalFunctions
+            .AsNoTracking()
+            .Where(item => item.WorkerId == workerId)
+            .Select(item => new WorkerPortalFunctionDto
+            {
+                Id = item.PortalFunction!.Id,
+                Name = item.PortalFunction.Name,
+                Code = item.PortalFunction.Code
+            })
+            .OrderBy(item => item.Name)
+            .ToListAsync();
+    }
+
+    private async Task<IList<int>> GetWorkerPortalFunctionIdsAsync(int workerId)
+    {
+        return await Context.WorkerPortalFunctions
+            .AsNoTracking()
+            .Where(item => item.WorkerId == workerId)
+            .Select(item => item.PortalFunctionId)
+            .ToListAsync();
+    }
+
+    private async Task EnsurePortalFunctionsExist(IList<int> portalFunctionIds)
+    {
+        if (portalFunctionIds.Count == 0)
+        {
+            return;
+        }
+
+        var existingCount = await Context.PortalFunctions
+            .CountAsync(item => portalFunctionIds.Contains(item.Id) && !item.IsDeleted);
+
+        if (existingCount != portalFunctionIds.Count)
+        {
+            throw new InvalidOperationException("Wybrana funkcja portalu nie istnieje.");
+        }
     }
 
     public async Task<WorkerFormDto> CreateWorkerAsync(CreateWorkerRequest request)

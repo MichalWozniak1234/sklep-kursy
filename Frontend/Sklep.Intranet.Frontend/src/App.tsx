@@ -9,6 +9,10 @@ import AccessDeniedPage from "@/features/auth/components/AccessDeniedPage";
 import LoginPage from "@/features/auth/components/LoginPage";
 import { authApi } from "@/features/auth/api/authApi";
 import { AUTH_UNAUTHORIZED_EVENT, BACKOFFICE_ROLES } from "@/features/auth/constants";
+import {
+  getAccessibleModuleKeysForRoles,
+  type IntranetModulePageKey,
+} from "@/features/auth/intranetModuleAccess";
 import type { AuthResponse, AuthSession, CurrentUser } from "@/features/auth/types/auth";
 import {
   clearAuthSession,
@@ -48,38 +52,7 @@ import SystemParametersPage from "./pages/SystemParametersPage";
 import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
 
-type ModulePageKey =
-  | "subjects"
-  | "courses"
-  | "students"
-  | "student-groups"
-  | "course-groups"
-  | "course-delivery-forms"
-  | "delivery-modes"
-  | "universities"
-  | "field-of-studies"
-  | "study-languages"
-  | "study-types"
-  | "faculties"
-  | "specializations"
-  | "categories"
-  | "departments"
-  | "job-positions"
-  | "lecturer-titles"
-  | "lecturers"
-  | "workers"
-  | "buyers"
-  | "users"
-  | "orders"
-  | "order-items"
-  | "payments"
-  | "enrollments"
-  | "rooms"
-  | "schedule-holidays"
-  | "schedule"
-  | "semesters"
-  | "study-plans"
-  | "system-parameters";
+type ModulePageKey = IntranetModulePageKey;
 
 type AppPageKey = "home" | ModulePageKey;
 type AuthStatus = "bootstrapping" | "anonymous" | "authenticated" | "forbidden";
@@ -216,47 +189,6 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
   },
 };
 
-const adminModulePageKeys: ModulePageKey[] = [
-  "subjects",
-  "courses",
-  "students",
-  "student-groups",
-  "course-groups",
-  "course-delivery-forms",
-  "delivery-modes",
-  "universities",
-  "field-of-studies",
-  "study-languages",
-  "study-types",
-  "faculties",
-  "specializations",
-  "categories",
-  "departments",
-  "job-positions",
-  "lecturer-titles",
-  "lecturers",
-  "workers",
-  "users",
-  "rooms",
-  "schedule",
-  "schedule-holidays",
-  "semesters",
-  "study-plans",
-  "system-parameters",
-];
-
-const employeeModulePageKeys: ModulePageKey[] = [
-  "buyers",
-  "orders",
-  "order-items",
-  "payments",
-  "enrollments",
-];
-
-function hasRole(user: CurrentUser | null, role: string) {
-  return user?.roles.includes(role) ?? false;
-}
-
 function hasBackofficeAccess(user: CurrentUser | null) {
   if (!user) {
     return false;
@@ -270,15 +202,7 @@ function getAccessibleModuleKeys(user: CurrentUser | null): ModulePageKey[] {
     return [];
   }
 
-  if (hasRole(user, "Admin")) {
-    return [...adminModulePageKeys, ...employeeModulePageKeys];
-  }
-
-  if (hasRole(user, "BackofficeOperator")) {
-    return employeeModulePageKeys;
-  }
-
-  return [];
+  return getAccessibleModuleKeysForRoles(user.roles);
 }
 
 function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {

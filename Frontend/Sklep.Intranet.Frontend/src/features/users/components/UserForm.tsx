@@ -1,6 +1,5 @@
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import Select from "@/components/ui/Select";
 import { getUserStatusLabel } from "@/features/users/mappers/userMappers";
 import type { User } from "@/features/users/types/user";
 import type {
@@ -8,6 +7,11 @@ import type {
   UserFormState,
   UserTab,
 } from "@/features/users/types/userForm";
+import {
+  getUserRoleHint,
+  isEmployeeRoleLocked,
+  sortRolesForDisplay,
+} from "@/features/users/utils/userRoleRules";
 import { formatDate, formatDateTime } from "@/utils/format";
 
 interface UserFormProps {
@@ -26,6 +30,7 @@ interface UserFormProps {
   onSave: () => void;
   onSetPassword: () => void;
   onTabChange: (tab: UserTab) => void;
+  onToggleRole: (role: string, checked: boolean) => void;
   onUnconfirmEmail: () => void;
   onUpdateField: <TField extends EditableUserField>(
     field: TField,
@@ -57,11 +62,15 @@ export default function UserForm({
   onSave,
   onSetPassword,
   onTabChange,
+  onToggleRole,
   onUnconfirmEmail,
   onUpdateField,
   selectedUser,
   validationErrors,
 }: UserFormProps) {
+  const employeeRoleLocked = isEmployeeRoleLocked(formState.roles);
+  const displayRoles = sortRolesForDisplay(availableRoles);
+
   if (!selectedUser && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
@@ -165,19 +174,33 @@ export default function UserForm({
             </div>
           ) : null}
 
-          <Select
-            id="userRole"
-            label="Rola"
-            onValueChange={(value) => onUpdateField("roles", value ? [value] : [])}
-            value={formState.roles[0] ?? ""}
-          >
-            <option value="">Wybierz role</option>
-            {availableRoles.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </Select>
+          <div className="form-section">
+            <h3>Role</h3>
+            <p className="form-hint">
+              Możesz przypisać wiele ról. Rola Kadry wymaga także roli Employee (pracownik portalu).
+            </p>
+            <div className="checkbox-list">
+              {displayRoles.map((role) => {
+                const checked = formState.roles.includes(role);
+                const disabled = role === "Employee" && employeeRoleLocked;
+
+                return (
+                  <label className="checkbox-row" key={role}>
+                    <input
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={(event) => onToggleRole(role, event.target.checked)}
+                      type="checkbox"
+                    />
+                    <span className="checkbox-row-text">
+                      <strong>{role}</strong>
+                      <span className="form-hint">{getUserRoleHint(role)}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
         </section>
       ) : null}
 

@@ -9,6 +9,7 @@ public static class IdentitySeedData
         await EnsureRoleAsync(roleManager, RoleNames.Admin);
         await EnsureRoleAsync(roleManager, RoleNames.Employee);
         await EnsureRoleAsync(roleManager, RoleNames.BackofficeOperator);
+        await EnsureRoleAsync(roleManager, RoleNames.Kadry);
         await EnsureRoleAsync(roleManager, RoleNames.Customer);
         await EnsureRoleAsync(roleManager, RoleNames.Student);
 
@@ -18,6 +19,11 @@ public static class IdentitySeedData
             ["Employee", RoleNames.BackofficeOperator],
             "employee@sklep.local",
             "Employee1234");
+        await EnsureUserWithRolesAsync(
+            userManager,
+            [RoleNames.Employee, RoleNames.Kadry],
+            "kadry@sklep.local",
+            "Kadry1234");
     }
 
     private static async Task EnsureRoleAsync(RoleManager<Role> roleManager, string roleName)

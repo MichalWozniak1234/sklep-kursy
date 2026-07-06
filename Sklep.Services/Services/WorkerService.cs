@@ -60,6 +60,13 @@ public class WorkerService : IWorkerService
         return await _workerPortalAccountService.CreatePortalAccountAsync(id);
     }
 
+    public async Task<WorkerFormDto?> UpdateWorkerPortalFunctions(
+        int id,
+        UpdateWorkerPortalFunctionsRequest request)
+    {
+        return await _workerRepository.UpdateWorkerPortalFunctionsAsync(id, request.PortalFunctionIds);
+    }
+
     private static void ValidateWorkerData(
         string? firstName,
         string? lastName,

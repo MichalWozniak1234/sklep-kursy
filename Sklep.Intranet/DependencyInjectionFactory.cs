@@ -42,6 +42,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IJobPositionRepository, JobPositionRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
+        services.AddScoped<IPortalFunctionRepository, PortalFunctionRepository>();
+        services.AddScoped<IPortalContentRepository, PortalContentRepository>();
         services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
         services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
@@ -78,6 +80,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IJobPositionService, JobPositionService>();
         services.AddScoped<IWorkerService, WorkerService>();
+        services.AddScoped<IPortalFunctionService, PortalFunctionService>();
+        services.AddScoped<IPortalContentService, PortalContentService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
         services.AddScoped<ILecturerService, LecturerService>();

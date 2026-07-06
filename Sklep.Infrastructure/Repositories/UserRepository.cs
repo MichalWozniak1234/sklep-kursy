@@ -195,11 +195,7 @@ public class UserRepository : BaseRepository, IUserRepository
             return null;
         }
 
-        var requestedRoles = request.Roles
-            .Where(role => !string.IsNullOrWhiteSpace(role))
-            .Select(role => role.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var requestedRoles = RoleNames.NormalizeAssignedRoles(request.Roles).ToList();
 
         var availableRoles = await _roleManager.Roles
             .IgnoreQueryFilters()

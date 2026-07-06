@@ -76,6 +76,10 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();
+    public DbSet<PortalFunction> PortalFunctions => Set<PortalFunction>();
+    public DbSet<WorkerPortalFunction> WorkerPortalFunctions => Set<WorkerPortalFunction>();
+    public DbSet<PortalAnnouncement> PortalAnnouncements => Set<PortalAnnouncement>();
+    public DbSet<PortalNewsArticle> PortalNewsArticles => Set<PortalNewsArticle>();
     public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<LecturerTitle> LecturerTitles => Set<LecturerTitle>();
@@ -545,6 +549,20 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
+        modelBuilder.Entity<PortalFunction>()
+            .HasIndex(portalFunction => portalFunction.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<WorkerPortalFunction>()
+            .HasIndex(item => new
+            {
+                item.WorkerId,
+                item.PortalFunctionId
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<Worker>()
             .HasIndex(worker => worker.UserId)
             .IsUnique()
@@ -760,6 +778,30 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .WithMany(jobPosition => jobPosition.Workers)
             .HasForeignKey(worker => worker.JobPositionId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<WorkerPortalFunction>()
+            .HasOne(item => item.Worker)
+            .WithMany(worker => worker.PortalFunctions)
+            .HasForeignKey(item => item.WorkerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<WorkerPortalFunction>()
+            .HasOne(item => item.PortalFunction)
+            .WithMany(portalFunction => portalFunction.WorkerAssignments)
+            .HasForeignKey(item => item.PortalFunctionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PortalAnnouncement>()
+            .HasOne(item => item.AuthorWorker)
+            .WithMany()
+            .HasForeignKey(item => item.AuthorWorkerId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<PortalNewsArticle>()
+            .HasOne(item => item.AuthorWorker)
+            .WithMany()
+            .HasForeignKey(item => item.AuthorWorkerId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<CourseDelivery>()
             .HasOne(courseDelivery => courseDelivery.Course)
@@ -1402,6 +1444,10 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Category>(modelBuilder);
         ApplySoftDeleteQueryFilter<Department>(modelBuilder);
         ApplySoftDeleteQueryFilter<JobPosition>(modelBuilder);
+        ApplySoftDeleteQueryFilter<PortalFunction>(modelBuilder);
+        ApplySoftDeleteQueryFilter<WorkerPortalFunction>(modelBuilder);
+        ApplySoftDeleteQueryFilter<PortalAnnouncement>(modelBuilder);
+        ApplySoftDeleteQueryFilter<PortalNewsArticle>(modelBuilder);
         ApplySoftDeleteQueryFilter<Worker>(modelBuilder);
         ApplySoftDeleteQueryFilter<Course>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);

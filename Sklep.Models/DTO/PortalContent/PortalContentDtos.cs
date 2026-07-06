@@ -1,0 +1,72 @@
+namespace Sklep.Models.DTO.PortalContent;
+
+public class PortalAnnouncementListItemDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public bool IsPublished { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public int TargetAudience { get; set; }
+    public string TargetAudienceLabel { get; set; } = string.Empty;
+    public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalAnnouncementFormDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public bool IsPublished { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public int TargetAudience { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalNewsArticleListItemDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public bool IsFeatured { get; set; }
+    public bool IsPublished { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public string ImageUrl { get; set; } = string.Empty;
+    public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalNewsArticleFormDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
+    public bool IsFeatured { get; set; }
+    public bool IsPublished { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalDashboardAnnouncementDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+}
+
+public class PortalDashboardNewsDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
+    public bool IsFeatured { get; set; }
+}
+
+public class PortalDashboardContentDto
+{
+    public int AnnouncementCount { get; set; }
+    public IList<PortalDashboardAnnouncementDto> Announcements { get; set; } = new List<PortalDashboardAnnouncementDto>();
+    public IList<PortalDashboardNewsDto> News { get; set; } = new List<PortalDashboardNewsDto>();
+}

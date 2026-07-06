@@ -44,4 +44,14 @@ export const workerApi = {
     );
     return response.data;
   },
+
+  async updatePortalFunctions(
+    workerId: number,
+    portalFunctionIds: number[]
+  ): Promise<Worker> {
+    const response = await apiClient.put<Worker>(`/workers/${workerId}/portal-functions`, {
+      portalFunctionIds,
+    });
+    return response.data;
+  },
 };

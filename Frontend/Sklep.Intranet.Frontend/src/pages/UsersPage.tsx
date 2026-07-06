@@ -59,6 +59,7 @@ export default function UsersPage() {
           onSave={() => void userPage.handleSave()}
           onSetPassword={() => void userPage.handleSetPassword()}
           onTabChange={userPage.setActiveTab}
+          onToggleRole={userPage.handleToggleRole}
           onUnconfirmEmail={() => void userPage.handleUnconfirmEmail()}
           onUpdateField={userPage.updateField}
           selectedUser={userPage.selectedUser}

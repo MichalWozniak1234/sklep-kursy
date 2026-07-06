@@ -27,6 +27,7 @@ namespace Sklep.PortalWWW
             var app = BuildApplication(args);
             ValidateProductionConfiguration(app);
             ApplyAutomaticMigrations(app);
+            InitializeDictionaryData(app);
             InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
@@ -217,6 +218,23 @@ namespace Sklep.PortalWWW
             }
         }
 
+        private static void InitializeDictionaryData(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+
+            try
+            {
+                var context = services.GetRequiredService<SklepDbContext>();
+                PortalFunctionSeedData.Initialize(context);
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas inicjalizacji slownikow portalu.");
+            }
+        }
+
         private static async Task InitializeIdentityData(WebApplication app)
         {
             using var scope = app.Services.CreateScope();
@@ -226,7 +244,9 @@ namespace Sklep.PortalWWW
             {
                 var userManager = services.GetRequiredService<UserManager<User>>();
                 var roleManager = services.GetRequiredService<RoleManager<Role>>();
+                var context = services.GetRequiredService<SklepDbContext>();
                 await IdentitySeedData.InitializeAsync(userManager, roleManager);
+                await WorkerDemoSeedData.InitializeAsync(context, userManager);
             }
             catch (Exception ex)
             {
@@ -272,6 +292,7 @@ namespace Sklep.PortalWWW
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseMiddleware<PortalZoneMiddleware>();
+            app.UseMiddleware<PortalFunctionMiddleware>();
             app.UseAuthorization();
             app.MapControllers();
         }

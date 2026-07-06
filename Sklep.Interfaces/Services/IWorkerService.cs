@@ -12,4 +12,5 @@ public interface IWorkerService
     Task<WorkerFormDto?> UpdateWorker(UpdateWorkerRequest request);
     Task DeleteWorker(int id);
     Task<CreateWorkerPortalAccountResultDto> CreatePortalAccount(int id);
+    Task<WorkerFormDto?> UpdateWorkerPortalFunctions(int id, UpdateWorkerPortalFunctionsRequest request);
 }

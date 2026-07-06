@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { departmentApi } from "@/features/departments/api/departmentApi";
 import type { Department } from "@/features/departments/types/department";
+import {
+  canAssignPortalFunctions,
+  canEditWorkerHrData,
+} from "@/features/auth/intranetModuleAccess";
+import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
 import { jobPositionApi } from "@/features/job-positions/api/jobPositionApi";
 import type { JobPosition } from "@/features/job-positions/types/jobPosition";
+import { portalFunctionApi } from "@/features/portal-functions/api/portalFunctionApi";
+import type { PortalFunction } from "@/features/portal-functions/types/portalFunction";
 import { workerApi } from "@/features/workers/api/workerApi";
 import {
   getWorkerValidationResult,
@@ -43,6 +50,8 @@ export function useWorkersPage() {
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [jobPositions, setJobPositions] = useState<JobPosition[]>([]);
+  const [portalFunctions, setPortalFunctions] = useState<PortalFunction[]>([]);
+  const [isSavingPortalFunctions, setIsSavingPortalFunctions] = useState(false);
   const [searchText, setSearchText] = useState(initialWorkerFiltersState.searchText);
   const [firstNameText, setFirstNameText] = useState(initialWorkerFiltersState.firstNameText);
   const [lastNameText, setLastNameText] = useState(initialWorkerFiltersState.lastNameText);
@@ -70,6 +79,16 @@ export function useWorkersPage() {
   const { isSaving, executeCrudAction, executeCrudActionWithResult } = useCrudActions(
     setErrorMessage,
     setSuccessMessage
+  );
+
+  const currentUserRoles = loadStoredAuthSession()?.user.roles ?? [];
+  const canEditWorkerHr = useMemo(
+    () => canEditWorkerHrData(currentUserRoles),
+    [currentUserRoles]
+  );
+  const canAssignFunctions = useMemo(
+    () => canAssignPortalFunctions(currentUserRoles),
+    [currentUserRoles]
   );
 
   const filterWorker = useCallback(
@@ -121,17 +140,27 @@ export function useWorkersPage() {
 
   const loadDictionaries = useCallback(async () => {
     try {
-      const [departmentsData, jobPositionsData] = await Promise.all([
+      const requests: Promise<unknown>[] = [
         departmentApi.getAllDepartments(),
         jobPositionApi.getAllJobPositions(),
-      ]);
-      setDepartments(departmentsData);
-      setJobPositions(jobPositionsData);
+      ];
+
+      if (canAssignFunctions) {
+        requests.push(portalFunctionApi.getAll());
+      }
+
+      const results = await Promise.all(requests);
+      setDepartments(results[0] as Department[]);
+      setJobPositions(results[1] as JobPosition[]);
+
+      if (canAssignFunctions) {
+        setPortalFunctions(results[2] as PortalFunction[]);
+      }
     } catch (error) {
       console.error("Error while loading worker dictionaries:", error);
       setErrorMessage("Nie udalo sie pobrac slownikow HR.");
     }
-  }, []);
+  }, [canAssignFunctions]);
 
   useEffect(() => {
     void loadWorkers();
@@ -156,10 +185,57 @@ export function useWorkersPage() {
   }, [resetSelection, selectEntity, selectedWorker]);
 
   const handleCreate = useCallback(() => {
+    if (!canEditWorkerHr) {
+      return;
+    }
+
     setValidationErrors({});
     setSelectedWorker(null);
     resetSelection(true);
-  }, [resetSelection]);
+  }, [canEditWorkerHr, resetSelection]);
+
+  const togglePortalFunction = useCallback(
+    (portalFunctionId: string, checked: boolean) => {
+      setFormState((current) => {
+        const nextIds = checked
+          ? [...new Set([...current.portalFunctionIds, portalFunctionId])]
+          : current.portalFunctionIds.filter((id) => id !== portalFunctionId);
+
+        return {
+          ...current,
+          portalFunctionIds: nextIds,
+        };
+      });
+    },
+    [setFormState]
+  );
+
+  const handleSavePortalFunctions = useCallback(async () => {
+    if (formState.id === null || !canAssignFunctions) {
+      return;
+    }
+
+    setIsSavingPortalFunctions(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    try {
+      const savedWorker = await workerApi.updatePortalFunctions(
+        formState.id,
+        formState.portalFunctionIds.map(Number)
+      );
+      setSelectedWorker(savedWorker);
+      selectEntity(savedWorker);
+      setSuccessMessage("Funkcje portalu zapisano pomyslnie.");
+    } catch (error) {
+      console.error("Error while saving worker portal functions:", error);
+      setErrorMessage(
+        getWorkersApiErrorMessage(error, "Nie udalo sie zapisac funkcji portalu.")
+      );
+    } finally {
+      setIsSavingPortalFunctions(false);
+    }
+  }, [canAssignFunctions, formState.id, formState.portalFunctionIds, selectEntity]);
 
   const handleSelectWorker = useCallback(
     async (worker: WorkerListItem) => {
@@ -179,6 +255,10 @@ export function useWorkersPage() {
   );
 
   const handleSave = useCallback(async () => {
+    if (!canEditWorkerHr) {
+      return;
+    }
+
     const validationResult = getWorkerValidationResult(formState);
     const isNewWorker = formState.id === null;
 
@@ -223,10 +303,10 @@ export function useWorkersPage() {
 
     setSelectedWorker(savedWorker);
     selectEntity(savedWorker);
-  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
+  }, [canEditWorkerHr, executeCrudActionWithResult, formState, selectEntity, setSort]);
 
   const handleDelete = useCallback(async () => {
-    if (formState.id === null) {
+    if (formState.id === null || !canEditWorkerHr) {
       return;
     }
 
@@ -248,10 +328,10 @@ export function useWorkersPage() {
       resetSelection();
       await loadWorkers();
     }
-  }, [executeCrudAction, formState.id, loadWorkers, resetSelection]);
+  }, [canEditWorkerHr, executeCrudAction, formState.id, loadWorkers, resetSelection]);
 
   const handleCreatePortalAccount = useCallback(async () => {
-    if (formState.id === null || formState.hasPortalAccount) {
+    if (formState.id === null || formState.hasPortalAccount || !canEditWorkerHr) {
       return;
     }
 
@@ -285,9 +365,11 @@ export function useWorkersPage() {
     } finally {
       setIsCreatingPortalAccount(false);
     }
-  }, [formState.id, formState.hasPortalAccount, selectEntity]);
+  }, [canEditWorkerHr, formState.id, formState.hasPortalAccount, selectEntity]);
 
   return {
+    canAssignPortalFunctions: canAssignFunctions,
+    canEditWorkerHr,
     departments,
     departmentFilter,
     errorMessage,
@@ -299,15 +381,18 @@ export function useWorkersPage() {
     handleCreatePortalAccount,
     handleDelete,
     handleSave,
+    handleSavePortalFunctions,
     handleSortChange,
     isCreating,
     isCreatingPortalAccount,
     isLoading,
     isSaving,
+    isSavingPortalFunctions,
     jobPositions,
     lastNameText,
     loadWorkers,
     onSelectWorker: handleSelectWorker,
+    portalFunctions,
     searchText,
     selectedWorkerId: selectedId,
     setDepartmentFilter,
@@ -318,6 +403,7 @@ export function useWorkersPage() {
     sortKey,
     successMessage,
     tableResetToFirstPageKey,
+    togglePortalFunction,
     updateField,
     validationErrors,
   };

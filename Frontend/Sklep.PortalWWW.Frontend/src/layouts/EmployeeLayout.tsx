@@ -2,6 +2,7 @@ import type { NavItem } from "@/components/common/AppShell";
 import type { PortalLayoutProps } from "@/layouts/PortalLayoutProps";
 import PortalLayoutShell from "@/layouts/PortalLayoutShell";
 import { hasIntranetAccess } from "@/features/auth/utils/backofficeAccess";
+import { canManagePortalContent } from "@/features/auth/utils/portalFunctions";
 
 const INTRANET_URL = import.meta.env.VITE_INTRANET_URL ?? "http://localhost:8081";
 
@@ -21,6 +22,23 @@ function buildEmployeeNavItems(user: PortalLayoutProps["account"]): NavItem[] {
       icon: "bi-window-sidebar",
       href: INTRANET_URL,
     });
+  }
+
+  if (canManagePortalContent(user)) {
+    items.push(
+      {
+        key: "marketingAnnouncements",
+        label: "Komunikaty",
+        icon: "bi-megaphone",
+        href: "#marketing/announcements",
+      },
+      {
+        key: "marketingNews",
+        label: "Aktualnosci",
+        icon: "bi-newspaper",
+        href: "#marketing/news",
+      }
+    );
   }
 
   return items;
