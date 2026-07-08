@@ -70,6 +70,18 @@ type PendingBlockRoomPick =
   | { block: ScheduleTimeBlock; dateKey: string; kind: "perDay" }
   | { block: ScheduleTimeBlock; kind: "bulk" };
 
+function formatLessonMinuteBalance(minutes: number, lessonHourMinutes: number): string {
+  if (minutes <= 0) {
+    return "0 min";
+  }
+
+  if (lessonHourMinutes > 0 && minutes % lessonHourMinutes === 0) {
+    return `${minutes / lessonHourMinutes} h`;
+  }
+
+  return `${minutes} min`;
+}
+
 function buildBlockSlotRanges(
   dateKeys: string[],
   block: ScheduleTimeBlock
@@ -1029,10 +1041,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       return null;
     }
 
-    const isComplete = !isHoursOverplanned && hoursProgress.remainingHours === 0;
-    const exceededHours = isHoursOverplanned
-      ? hoursProgress.plannedHours - hoursProgress.totalHours
-      : 0;
+    const isComplete = hoursProgress.balanceMinutes === 0;
+    const exceededMinutes = Math.max(0, -hoursProgress.balanceMinutes);
 
     return (
       <div
@@ -1050,9 +1060,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
           {hoursProgress.plannedHours}/{hoursProgress.totalHours}
         </strong>
         {isHoursOverplanned ? (
-          <em>Przekroczono plan o {exceededHours} h</em>
-        ) : hoursProgress.remainingHours > 0 ? (
-          <em>Pozostalo: {hoursProgress.remainingHours} h</em>
+          <em>
+            Przekroczono plan o {formatLessonMinuteBalance(exceededMinutes, lessonHourMinutes)}
+          </em>
+        ) : hoursProgress.remainingMinutes > 0 ? (
+          <em>
+            Pozostalo:{" "}
+            {formatLessonMinuteBalance(hoursProgress.remainingMinutes, lessonHourMinutes)}
+          </em>
         ) : (
           <em>Plan godzin dydaktycznych uzupelniony</em>
         )}

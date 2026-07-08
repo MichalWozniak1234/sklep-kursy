@@ -288,9 +288,12 @@ export function sumDraftRowPlannedMinutes(
 }
 
 export interface DeliveryHoursProgress {
+  balanceMinutes: number;
   plannedHours: number;
+  plannedMinutes: number;
   remainingHours: number;
   remainingMinutes: number;
+  requiredMeetingMinutes: number;
   totalHours: number;
 }
 
@@ -311,13 +314,17 @@ export function computeDeliveryHoursProgress(
     planDurationMinutes,
     scheduleLessonHourMinutes
   );
-  const remainingMinutes = Math.max(0, requiredMeetingMinutes - plannedMinutes);
+  const balanceMinutes = requiredMeetingMinutes - plannedMinutes;
+  const remainingMinutes = Math.max(0, balanceMinutes);
   const remainingHours = Math.max(0, totalHours - plannedHours);
 
   return {
+    balanceMinutes,
     plannedHours,
+    plannedMinutes,
     remainingHours,
     remainingMinutes,
+    requiredMeetingMinutes,
     totalHours,
   };
 }
@@ -333,9 +340,11 @@ export function isWizardHoursOverplanned(
   }
 
   const plannedMinutes = baselinePlannedMinutes + wizardPlannedMinutes;
-  const plannedHours = clockMinutesToLessonHoursRounded(plannedMinutes, scheduleLessonHourMinutes);
-  const totalHours = storageMinutesToPlanLessonHoursRounded(planDurationMinutes);
-  return plannedHours > totalHours;
+  const requiredMeetingMinutes = planStorageMinutesToRequiredMeetingMinutes(
+    planDurationMinutes,
+    scheduleLessonHourMinutes
+  );
+  return plannedMinutes > requiredMeetingMinutes;
 }
 
 export function canAddWizardMeetingMinutes(

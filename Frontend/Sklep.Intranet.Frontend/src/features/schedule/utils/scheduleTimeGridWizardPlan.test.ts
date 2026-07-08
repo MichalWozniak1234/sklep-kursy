@@ -80,10 +80,13 @@ describe("scheduleTimeGridWizardPlan hours progress", () => {
     expect(
       computeDeliveryHoursProgress(1350, 120, 135, SCHEDULE_LESSON_HOUR_MINUTES)
     ).toEqual({
+      balanceMinutes: 1095,
       totalHours: 30,
       plannedHours: 6,
+      plannedMinutes: 255,
       remainingHours: 24,
       remainingMinutes: 1095,
+      requiredMeetingMinutes: 1350,
     });
   });
 
@@ -91,19 +94,52 @@ describe("scheduleTimeGridWizardPlan hours progress", () => {
     expect(
       computeDeliveryHoursProgress(675, 135, 405, SCHEDULE_LESSON_HOUR_MINUTES)
     ).toEqual({
+      balanceMinutes: 135,
       totalHours: 15,
       plannedHours: 12,
+      plannedMinutes: 540,
       remainingHours: 3,
       remainingMinutes: 135,
+      requiredMeetingMinutes: 675,
     });
   });
 
   it("keeps plan lesson hours fixed when schedule parameter changes", () => {
     expect(computeDeliveryHoursProgress(540, 0, 0, 30)).toEqual({
+      balanceMinutes: 360,
       totalHours: 12,
       plannedHours: 0,
+      plannedMinutes: 0,
       remainingHours: 12,
       remainingMinutes: 360,
+      requiredMeetingMinutes: 360,
+    });
+  });
+
+  it("keeps completion status exact around a two lesson hour boundary", () => {
+    expect(computeDeliveryHoursProgress(90, 0, 75, SCHEDULE_LESSON_HOUR_MINUTES)).toMatchObject({
+      balanceMinutes: 15,
+      plannedHours: 2,
+      plannedMinutes: 75,
+      remainingMinutes: 15,
+      requiredMeetingMinutes: 90,
+      totalHours: 2,
+    });
+    expect(computeDeliveryHoursProgress(90, 0, 90, SCHEDULE_LESSON_HOUR_MINUTES)).toMatchObject({
+      balanceMinutes: 0,
+      plannedHours: 2,
+      plannedMinutes: 90,
+      remainingMinutes: 0,
+      requiredMeetingMinutes: 90,
+      totalHours: 2,
+    });
+    expect(computeDeliveryHoursProgress(90, 0, 105, SCHEDULE_LESSON_HOUR_MINUTES)).toMatchObject({
+      balanceMinutes: -15,
+      plannedHours: 2,
+      plannedMinutes: 105,
+      remainingMinutes: 0,
+      requiredMeetingMinutes: 90,
+      totalHours: 2,
     });
   });
 
@@ -138,9 +174,12 @@ describe("wizard hours guards", () => {
     expect(isWizardHoursOverplanned(675, 0, 675, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(false);
   });
 
-  it("does not flag exact plan as overplanned when rounded hours match", () => {
-    expect(isWizardHoursOverplanned(675, 0, 676, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(false);
+  it("flags any minute over the exact required duration as overplanned", () => {
+    expect(isWizardHoursOverplanned(675, 0, 676, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(true);
     expect(isWizardHoursOverplanned(675, 135, 540, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(false);
+    expect(isWizardHoursOverplanned(90, 0, 75, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(false);
+    expect(isWizardHoursOverplanned(90, 0, 90, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(false);
+    expect(isWizardHoursOverplanned(90, 0, 105, SCHEDULE_LESSON_HOUR_MINUTES)).toBe(true);
   });
 
   it("allows adding a block that exactly fills remaining minutes", () => {
