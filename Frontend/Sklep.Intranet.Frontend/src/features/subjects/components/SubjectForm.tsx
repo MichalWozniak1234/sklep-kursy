@@ -110,7 +110,7 @@ export default function SubjectForm({
             <strong>{formState.code || "-"}</strong>
           </div>
           <div className="editor-stat-card">
-            <span>Godziny</span>
+            <span>Godziny dydaktyczne</span>
             <strong>{formState.totalDurationHours || "0"}</strong>
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function SubjectForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Formy realizacji</h3>
-            <p>Na przedmiocie definiujesz formy realizacji i liczbe godzin odziedziczana przez kursy.</p>
+            <p>Na przedmiocie definiujesz formy realizacji i liczbe godzin dydaktycznych odziedziczana przez kursy.</p>
           </div>
 
           <div className="editor-inline-actions editor-inline-actions-spaced">
@@ -215,14 +215,14 @@ export default function SubjectForm({
                     : undefined;
                 const deliveryDurationError =
                   hasDeliveriesError && isDeliveryDurationInvalid(delivery)
-                    ? "Nieprawidlowa liczba godzin."
+                    ? "Nieprawidlowa liczba godzin dydaktycznych."
                     : undefined;
 
                 return (
                   <div key={`${delivery.id ?? "new"}-${delivery.sortOrder}`} className="summary-card">
                   <div className="editor-section-heading">
                     <h3>Pozycja {index + 1}</h3>
-                    <p>Wybierz forme realizacji i liczbe godzin dla przedmiotu.</p>
+                    <p>Wybierz forme realizacji i liczbe godzin dydaktycznych dla przedmiotu.</p>
                   </div>
 
                   <div className="form-grid-2">
@@ -248,7 +248,7 @@ export default function SubjectForm({
                       error={deliveryDurationError}
                       hideErrorMessage
                       id={`subjectDeliveryDuration-${index}`}
-                      label="Liczba godzin"
+                      label="Liczba godzin dydaktycznych"
                       min="0.5"
                       onValueChange={(value) =>
                         onUpdateDeliveryField(index, "durationHours", value)
@@ -292,7 +292,7 @@ export default function SubjectForm({
               <strong>{formState.code || "-"}</strong>
             </div>
             <div className="summary-card">
-              <span>Godziny</span>
+              <span>Godziny dydaktyczne</span>
               <strong>{formState.totalDurationHours || "0"}</strong>
             </div>
             <div className="summary-card">
@@ -325,7 +325,7 @@ export default function SubjectForm({
                     )?.name ||
                     "Forma realizacji"}
                 </span>
-                <strong>{delivery.durationHours || "0"} godz.</strong>
+                <strong>{delivery.durationHours || "0"} godz. dydaktyczne</strong>
                 {delivery.requiresComputerRoom ? <small>Wymaga sali komputerowej</small> : null}
               </div>
             ))}

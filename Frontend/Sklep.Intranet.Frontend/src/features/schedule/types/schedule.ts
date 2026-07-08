@@ -226,6 +226,19 @@ export interface WizardBlockLockState {
 
 export type ScheduleMode = "grid" | "list" | "courses" | "time-grids";
 
+export interface ScheduleStandardBlockDto {
+  index: number;
+  startMinutes: number;
+  endMinutes: number;
+  label: string;
+}
+
+export interface ScheduleSettingsDto {
+  lessonHourMinutes: number;
+  standardBlockMinutes: number;
+  standardBlocks: ScheduleStandardBlockDto[];
+}
+
 export function isMainScheduleMode(mode: ScheduleMode): boolean {
   return mode === "grid" || mode === "list";
 }

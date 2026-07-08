@@ -201,6 +201,7 @@ public class Program
         {
             var context = services.GetRequiredService<SklepDbContext>();
             SystemParameterSeedData.Initialize(context);
+            ScheduleStandardBlockSeedData.Initialize(context);
         }
         catch (Exception ex)
         {

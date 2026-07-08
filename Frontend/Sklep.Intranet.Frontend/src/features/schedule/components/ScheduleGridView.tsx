@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -26,7 +26,7 @@ import {
 } from "@/features/schedule/utils/scheduleSaveMapper";
 import { getScheduleStatusPresentation } from "@/features/schedule/utils/scheduleStatusPresentation";
 
-const MIN_CARD_HEIGHT = 26;
+const MIN_CARD_HEIGHT = 22;
 const DRAG_STEP_MINUTES = 15;
 const DRAG_ACTIVATION_DISTANCE = 8;
 
@@ -65,6 +65,7 @@ interface ScheduleDayColumnProps {
   day: Date;
   dayIndex: number;
   isDropTarget: boolean;
+  isToday: boolean;
   children: ReactNode;
 }
 
@@ -240,7 +241,13 @@ function setDateFromAxisMinutes(date: Date, axisMinutes: number, axis: ScheduleG
   return result;
 }
 
-function ScheduleDayColumn({ day: _day, dayIndex, isDropTarget, children }: ScheduleDayColumnProps) {
+function ScheduleDayColumn({
+  day: _day,
+  dayIndex,
+  isDropTarget,
+  isToday,
+  children,
+}: ScheduleDayColumnProps) {
   const { setNodeRef } = useDroppable({
     id: `schedule-day-${dayIndex}`,
     data: { dayIndex },
@@ -248,7 +255,9 @@ function ScheduleDayColumn({ day: _day, dayIndex, isDropTarget, children }: Sche
 
   return (
     <div
-      className={`schedule-grid-day-column${isDropTarget ? " is-drop-target" : ""}`}
+      className={`schedule-grid-day-column${isToday ? " is-today" : ""}${
+        isDropTarget ? " is-drop-target" : ""
+      }`}
       ref={setNodeRef}
     >
       {children}
@@ -309,6 +318,12 @@ function ScheduleGridCard({
       <div className="schedule-grid-card-topline">
         <strong>{formatTimeRange(row.startAt, row.endAt)}</strong>
         <span className={`schedule-status-badge ${statusClassName}`}>{statusLabel}</span>
+        <span
+          aria-label={statusLabel}
+          className={`schedule-grid-card-status-dot ${statusClassName}`}
+          role="img"
+          title={statusLabel}
+        />
       </div>
       <div className="schedule-grid-card-title">
         <strong>{row.courseCode || "-"}</strong>
@@ -320,8 +335,9 @@ function ScheduleGridCard({
         </span>
       </div>
       <div className="schedule-grid-card-meta">
-        <span>{row.roomName || "Brak sali"}</span>
-        <span>{row.lecturerFullName || "Brak prowadzacego"}</span>
+        <span>
+          {`${row.roomName || "Brak sali"} \u00b7 ${row.lecturerFullName || "Brak prowadzacego"}`}
+        </span>
         {row.timeGridName ? <span>{row.timeGridName}</span> : null}
       </div>
       <button
@@ -387,6 +403,8 @@ export default function ScheduleGridView({
   const hourLabels = useMemo(() => {
     return Array.from({ length: axis.totalHours }, (_, index) => axis.hourStart + index);
   }, [axis.hourStart, axis.totalHours]);
+
+  const todayKey = formatDayKey(new Date());
 
   const handleDragStart = (event: DragStartEvent) => {
     const data = getActiveDragData(event.active.data.current);
@@ -491,16 +509,20 @@ export default function ScheduleGridView({
             className="schedule-grid-days-header"
             style={{ gridTemplateColumns: `repeat(${columnCount}, 1fr)` }}
           >
-            {columns.map((column) => (
-                <div
-                  className="schedule-grid-day-header"
-                  key={column.key}
-                  title={column.rangeName ?? undefined}
-                >
-                  <strong>{column.label}</strong>
-                  {column.rangeName ? <span>{column.rangeName}</span> : null}
-                </div>
-              ))}
+            {columns.map((column, index) => {
+                const day = days[index];
+                const isToday = day ? formatDayKey(day) === todayKey : false;
+                return (
+                  <div
+                    className={`schedule-grid-day-header${isToday ? " is-today" : ""}`}
+                    key={column.key}
+                    title={column.rangeName ?? undefined}
+                  >
+                    <strong>{column.label}</strong>
+                    {column.rangeName ? <span>{column.rangeName}</span> : null}
+                  </div>
+                );
+              })}
           </div>
 
           <div className="schedule-grid-hours" style={{ height: axis.gridBodyHeight }}>
@@ -526,15 +548,30 @@ export default function ScheduleGridView({
               const dayKey = formatDayKey(day);
               const placed = placedByDay.get(dayKey) ?? [];
               const isDropTarget = dragSnapshot?.targetDayIndex === dayIndex;
+              const isToday = dayKey === todayKey;
               return (
-                <ScheduleDayColumn day={day} dayIndex={dayIndex} isDropTarget={isDropTarget} key={dayKey}>
+                <ScheduleDayColumn
+                  day={day}
+                  dayIndex={dayIndex}
+                  isDropTarget={isDropTarget}
+                  isToday={isToday}
+                  key={dayKey}
+                >
                   {hourLabels.map((hour) => (
-                    <div
-                      aria-hidden="true"
-                      className="schedule-grid-hour-line"
-                      key={hour}
-                      style={{ top: (hour - axis.hourStart) * axis.hourHeight }}
-                    />
+                    <Fragment key={hour}>
+                      <div
+                        aria-hidden="true"
+                        className="schedule-grid-hour-line"
+                        style={{ top: (hour - axis.hourStart) * axis.hourHeight }}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="schedule-grid-half-hour-line"
+                        style={{
+                          top: (hour - axis.hourStart) * axis.hourHeight + axis.hourHeight / 2,
+                        }}
+                      />
+                    </Fragment>
                   ))}
                   {placed.map(({ row, lane, totalLanes }) => {
                     const geometry = computeCardGeometry(row, axis);

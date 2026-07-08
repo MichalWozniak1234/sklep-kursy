@@ -36,6 +36,10 @@ import { SystemParameterKeys } from "@/features/system-parameters/types/systemPa
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
 import { useSortableList } from "@/hooks/useSortableList";
+import {
+  formatPlanLessonHours,
+  planLessonHoursToStorageMinutes,
+} from "@/utils/lessonHours";
 import { hasValidationErrors } from "@/utils/validation";
 
 const courseSortComparators: Record<
@@ -65,11 +69,10 @@ function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
       return acc;
     }
 
-    return acc + Math.round(parsed * 60);
+    return acc + planLessonHoursToStorageMinutes(parsed);
   }, 0);
 
-  const totalHours = totalMinutes / 60;
-  return Number.isInteger(totalHours) ? totalHours.toString() : totalHours.toFixed(2);
+  return formatPlanLessonHours(totalMinutes);
 }
 
 export function useCoursesPage() {

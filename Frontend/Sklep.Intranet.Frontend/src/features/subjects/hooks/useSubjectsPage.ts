@@ -17,6 +17,10 @@ import {
   toCreateSubjectRequest,
   toUpdateSubjectRequest,
 } from "@/features/subjects/mappers/subjectMappers";
+import {
+  formatPlanLessonHours,
+  planLessonHoursToStorageMinutes,
+} from "@/utils/lessonHours";
 import { buildValidationMessage } from "@/utils/validation";
 import {
   emptySubjectFormState,
@@ -48,11 +52,10 @@ function formatTotalDurationHours(deliveries: SubjectFormState["deliveries"]) {
       return acc;
     }
 
-    return acc + Math.round(parsed * 60);
+    return acc + planLessonHoursToStorageMinutes(parsed);
   }, 0);
 
-  const totalHours = totalMinutes / 60;
-  return Number.isInteger(totalHours) ? totalHours.toString() : totalHours.toFixed(2);
+  return formatPlanLessonHours(totalMinutes);
 }
 
 export function useSubjectsPage() {

@@ -26,6 +26,7 @@ import type { CreateMyBuyerProfileRequest } from "@/features/buyer-profile/types
 import StudentAccountPage from "@/features/student-account/components/StudentAccountPage";
 import MyProfilePage from "@/features/account/components/MyProfilePage";
 import { categoryApi } from "@/features/categories/api/categoryApi";
+import { bootstrapLessonHourMinutes } from "@/features/schedule/api/scheduleSettingsApi";
 import { cartItemFromCourseDetail, cartItemFromCourseListItem } from "@/features/cart/cartMappers";
 import { useCart } from "@/features/cart/useCart";
 import type { CourseDetail, CourseListItem } from "@/features/courses/types/course";
@@ -447,6 +448,7 @@ export default function App() {
     }
 
     void loadCategories();
+    void bootstrapLessonHourMinutes();
 
     return () => {
       cancelled = true;

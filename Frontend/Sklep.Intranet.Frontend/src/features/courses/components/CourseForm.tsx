@@ -149,7 +149,7 @@ export default function CourseForm({
             <strong>{selectedSemesterLabel}</strong>
           </div>
           <div className="editor-stat-card">
-            <span>Godziny</span>
+            <span>Godziny dydaktyczne</span>
             <strong>{formState.totalDurationHours || "0"}</strong>
           </div>
         </div>
@@ -407,7 +407,7 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Formy realizacji</h3>
-            <p>Kurs dziedziczy formy i godziny z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
+            <p>Kurs dziedziczy formy i godziny dydaktyczne z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
           </div>
 
           <div className="form-grid-2">
@@ -447,7 +447,7 @@ export default function CourseForm({
                 <div key={`${delivery.id ?? "new"}-${delivery.subjectDeliveryId}`} className="summary-card">
                   <div className="editor-section-heading">
                     <h3>Pozycja {index + 1}</h3>
-                    <p>Forma i liczba godzin pochodza z przedmiotu. Ustaw prowadzacego dla tej realizacji.</p>
+                    <p>Forma i liczba godzin dydaktycznych pochodza z przedmiotu. Ustaw prowadzacego dla tej realizacji.</p>
                   </div>
 
                   <div className="form-grid-2">
@@ -460,7 +460,7 @@ export default function CourseForm({
 
                     <Input
                       id={`courseDeliveryDuration-${index}`}
-                      label="Liczba godzin"
+                      label="Liczba godzin dydaktycznych"
                       numeric
                       readOnly
                       value={delivery.durationHours || "0"}
@@ -563,7 +563,7 @@ export default function CourseForm({
             {formState.deliveries.map((delivery, index) => (
               <div key={`${delivery.id ?? "summary"}-${index}`} className="summary-card">
                 <span>{delivery.courseDeliveryFormName || "Forma realizacji"}</span>
-                <strong>{delivery.durationHours || "0"} godz.</strong>
+                <strong>{delivery.durationHours || "0"} godz. dydaktyczne</strong>
                 <span>
                   {delivery.lecturers
                     .map(

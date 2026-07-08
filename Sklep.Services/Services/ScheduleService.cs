@@ -1,5 +1,6 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
 using Sklep.Models.Requests.Schedule;
 using Sklep.Services.Schedule;
@@ -35,11 +36,16 @@ public class ScheduleService : IScheduleService
 
     private readonly IScheduleRepository _repository;
     private readonly ITimeGridRepository _timeGridRepository;
+    private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
 
-    public ScheduleService(IScheduleRepository repository, ITimeGridRepository timeGridRepository)
+    public ScheduleService(
+        IScheduleRepository repository,
+        ITimeGridRepository timeGridRepository,
+        IScheduleSettingsProvider scheduleSettingsProvider)
     {
         _repository = repository;
         _timeGridRepository = timeGridRepository;
+        _scheduleSettingsProvider = scheduleSettingsProvider;
     }
 
     public async Task<ScheduleWeekResponseDto?> GetWeekMeetingsAsync(
@@ -405,6 +411,9 @@ public class ScheduleService : IScheduleService
             : new List<ScheduleMeetingSaveItemDto>();
         var generatedItems = new List<ScheduleMeetingSaveItemDto>();
         var blocksToGenerate = new List<GenerationBlock>();
+        var scheduleSettings = await _scheduleSettingsProvider.GetSettingsAsync();
+        var standardBlockMinutes = scheduleSettings.StandardBlockMinutes;
+        var standardBlocks = scheduleSettings.StandardBlocks.ToList();
 
         foreach (var delivery in course.Deliveries)
         {
@@ -427,7 +436,11 @@ public class ScheduleService : IScheduleService
                     .Where(m => m.CourseDeliveryId == delivery.CourseDeliveryId)
                     .Where(m => m.Status is StatusScheduled or StatusCompleted)
                     .Sum(m => Math.Max(0, (int)Math.Round((m.EndAt - m.StartAt).TotalMinutes)));
-            var missingMinutes = Math.Max(0, delivery.DurationMinutes - plannedMinutes);
+            var missingMinutes = Math.Max(
+                0,
+                LessonHourConstants.ToRequiredMeetingMinutes(
+                    delivery.DurationMinutes,
+                    scheduleSettings.LessonHourMinutes) - plannedMinutes);
             if (missingMinutes == 0)
             {
                 continue;
@@ -473,7 +486,7 @@ public class ScheduleService : IScheduleService
                 continue;
             }
 
-            var allMissingBlocks = SplitMissingMinutes(missingMinutes);
+            var allMissingBlocks = SplitMissingMinutes(missingMinutes, standardBlockMinutes);
             var totalBlocksInDelivery = plannedBlockCount + allMissingBlocks.Count;
             var blocks = allMissingBlocks;
             if (request.PreferredCourseDeliveryId.HasValue && blocks.Count > 1)
@@ -543,7 +556,9 @@ public class ScheduleService : IScheduleService
                 activeUsers,
                 maxMembers,
                 defaultModes,
-                roomMeta);
+                roomMeta,
+                standardBlocks,
+                standardBlockMinutes);
 
             if (candidate is null)
             {
@@ -576,7 +591,9 @@ public class ScheduleService : IScheduleService
                 maxMembers,
                 holidays,
                 defaultModes,
-                roomMeta);
+                roomMeta,
+                standardBlocks,
+                standardBlockMinutes);
             foreach (var warning in finalValidation.Warnings)
             {
                 warning.Message = EnrichGeneratedWarningMessage(warning.Message, course);
@@ -1066,6 +1083,10 @@ public class ScheduleService : IScheduleService
         var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(courseIds.ToList());
         var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(courseIds.ToList());
 
+        var scheduleSettings = await _scheduleSettingsProvider.GetSettingsAsync();
+        var standardBlocks = scheduleSettings.StandardBlocks.ToList();
+        var standardBlockMinutes = scheduleSettings.StandardBlockMinutes;
+
         var overlapResult = ScheduleOverlapValidator.Validate(
             request,
             snapshot,
@@ -1073,7 +1094,9 @@ public class ScheduleService : IScheduleService
             maxMembers,
             holidays,
             defaultModes,
-            roomMeta);
+            roomMeta,
+            standardBlocks,
+            standardBlockMinutes);
 
         result.BlockingConflicts = overlapResult.BlockingConflicts;
         result.Warnings = overlapResult.Warnings;
@@ -1102,7 +1125,9 @@ public class ScheduleService : IScheduleService
         IReadOnlyDictionary<int, HashSet<string>> activeUsers,
         IReadOnlyDictionary<int, int> maxMembers,
         IReadOnlyDictionary<int, string> defaultModes,
-        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMeta)
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMeta,
+        IReadOnlyList<ScheduleStandardBlockDto> standardBlocks,
+        int standardBlockMinutes)
     {
         var preferredDays = BuildPreferredDays(
             course.DefaultDeliveryModeName,
@@ -1176,7 +1201,9 @@ public class ScheduleService : IScheduleService
                         maxMembers,
                         holidays,
                         defaultModes,
-                        roomMeta);
+                        roomMeta,
+                        standardBlocks,
+                        standardBlockMinutes);
 
                     if (!validation.CanSave)
                     {
@@ -1434,14 +1461,15 @@ public class ScheduleService : IScheduleService
                || (localStart.DayOfWeek == DayOfWeek.Friday && localStart.TimeOfDay >= new TimeSpan(16, 0, 0));
     }
 
-    private static List<int> SplitMissingMinutes(int missingMinutes)
+    private static List<int> SplitMissingMinutes(int missingMinutes, int standardBlockMinutes)
     {
+        const int minimumRemainderMinutes = 90;
         var result = new List<int>();
         while (missingMinutes > 0)
         {
-            if (missingMinutes <= 135)
+            if (missingMinutes <= standardBlockMinutes)
             {
-                if (missingMinutes < 90 && result.Count > 0)
+                if (missingMinutes < minimumRemainderMinutes && result.Count > 0)
                 {
                     result[^1] += missingMinutes;
                 }
@@ -1453,15 +1481,15 @@ public class ScheduleService : IScheduleService
                 break;
             }
 
-            var remainder = missingMinutes - 135;
-            if (remainder is > 0 and < 90)
+            var remainder = missingMinutes - standardBlockMinutes;
+            if (remainder is > 0 and < minimumRemainderMinutes)
             {
-                result.Add(135 + remainder);
+                result.Add(standardBlockMinutes + remainder);
                 break;
             }
 
-            result.Add(135);
-            missingMinutes -= 135;
+            result.Add(standardBlockMinutes);
+            missingMinutes -= standardBlockMinutes;
         }
 
         return result;

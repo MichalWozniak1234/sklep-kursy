@@ -13,13 +13,22 @@ public class ScheduleController : ControllerBase
 {
     private readonly IScheduleService _scheduleService;
     private readonly IScheduleExportService _scheduleExportService;
+    private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
 
     public ScheduleController(
         IScheduleService scheduleService,
-        IScheduleExportService scheduleExportService)
+        IScheduleExportService scheduleExportService,
+        IScheduleSettingsProvider scheduleSettingsProvider)
     {
         _scheduleService = scheduleService;
         _scheduleExportService = scheduleExportService;
+        _scheduleSettingsProvider = scheduleSettingsProvider;
+    }
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> GetSettings()
+    {
+        return Ok(await _scheduleSettingsProvider.GetSettingsAsync());
     }
 
     [HttpGet("weeks")]

@@ -64,7 +64,7 @@ export function buildScheduleGridAxis(hourStart: number, hourEnd: number): Sched
   const axisEndMinutes = normalized.hourEnd * 60;
   const totalHours = normalized.hourEnd - normalized.hourStart;
   const totalMinutes = axisEndMinutes - axisStartMinutes;
-  const pxPerMinute = 1;
+  const pxPerMinute = 0.8;
   const hourHeight = 60 * pxPerMinute;
 
   return {

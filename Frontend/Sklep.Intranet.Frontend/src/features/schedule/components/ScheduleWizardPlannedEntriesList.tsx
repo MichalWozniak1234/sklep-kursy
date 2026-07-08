@@ -6,11 +6,8 @@ import ScheduleLecturerPickerModal from "@/features/schedule/components/Schedule
 import ScheduleRoomPickerModal, {
   type ScheduleRoomPickerSlotRange,
 } from "@/features/schedule/components/ScheduleRoomPickerModal";
+import ScheduleTimeStepperInput from "@/features/schedule/components/ScheduleTimeStepperInput";
 import type { ScheduleDraftRow, WizardBlockAvailabilityState } from "@/features/schedule/types/schedule";
-import {
-  minutesToTimeInputValue,
-  timeInputValueToMinutes,
-} from "@/features/schedule/utils/scheduleBlockHours";
 import { dateTimeFromDateKeyAndMinutes } from "@/features/schedule/utils/scheduleDaySlots";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import { getEntryAvailability } from "@/features/schedule/utils/scheduleWizardBlockAvailability";
@@ -130,43 +127,29 @@ export default function ScheduleWizardPlannedEntriesList({
 
             return (
               <article className="schedule-day-slot-panel__entry" key={entry.id}>
-                <label className="schedule-day-slot-panel__time-inline">
-                  <span>Od</span>
-                  <input
-                    disabled={readOnly}
-                    onChange={(event) => {
-                      const minutes = timeInputValueToMinutes(event.target.value);
-                      if (minutes === null) {
-                        return;
-                      }
-                      const nextEndMinutes =
-                        entry.endMinutes <= minutes ? minutes + minMeetingDuration : entry.endMinutes;
-                      onUpdateEntry(entry.id, {
-                        startMinutes: minutes,
-                        endMinutes: nextEndMinutes,
-                      });
-                    }}
-                    type="time"
-                    value={minutesToTimeInputValue(entry.startMinutes)}
-                  />
-                </label>
+                <ScheduleTimeStepperInput
+                  disabled={readOnly}
+                  label="Od"
+                  onChangeMinutes={(minutes) => {
+                    const nextEndMinutes =
+                      entry.endMinutes <= minutes ? minutes + minMeetingDuration : entry.endMinutes;
+                    onUpdateEntry(entry.id, {
+                      startMinutes: minutes,
+                      endMinutes: nextEndMinutes,
+                    });
+                  }}
+                  valueMinutes={entry.startMinutes}
+                />
 
-                <label className="schedule-day-slot-panel__time-inline">
-                  <span>Do</span>
-                  <input
-                    disabled={readOnly}
-                    min={minutesToTimeInputValue(minEndMinutes)}
-                    onChange={(event) => {
-                      const minutes = timeInputValueToMinutes(event.target.value);
-                      if (minutes === null) {
-                        return;
-                      }
-                      onUpdateEntry(entry.id, { endMinutes: minutes });
-                    }}
-                    type="time"
-                    value={minutesToTimeInputValue(entry.endMinutes)}
-                  />
-                </label>
+                <ScheduleTimeStepperInput
+                  disabled={readOnly}
+                  label="Do"
+                  minMinutes={minEndMinutes}
+                  onChangeMinutes={(minutes) => {
+                    onUpdateEntry(entry.id, { endMinutes: minutes });
+                  }}
+                  valueMinutes={entry.endMinutes}
+                />
 
                 <button
                   className={[

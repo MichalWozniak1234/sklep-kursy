@@ -17,6 +17,7 @@ import {
   type ScheduleGridRangeMode,
   type ScheduleMeetingDto,
   type ScheduleMode,
+  type ScheduleSettingsDto,
   type ScheduleValidationResultDto,
   type ScheduleWeekResponseDto,
 } from "@/features/schedule/types/schedule";
@@ -28,9 +29,11 @@ import {
   STATUS_CANCELLED,
   STATUS_RESCHEDULED,
   STATUS_SCHEDULED,
+  isMeetingCountedForPlannedDuration,
   validateBeforeSave,
   validateDraftCompleteness,
 } from "@/features/schedule/utils/scheduleSaveMapper";
+import { filterValidationForCourse } from "@/features/schedule/utils/scheduleValidationFilter";
 import {
   getDefaultViewRangeForSemester,
   getFullSemesterViewRange,
@@ -70,9 +73,18 @@ import {
 import {
   getDefaultSemesterId,
 } from "@/features/schedule/utils/scheduleSemesterDefaults";
+import { DEFAULT_STANDARD_BLOCKS } from "@/features/schedule/utils/scheduleBlockHours";
 import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
 import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useSortableList } from "@/hooks/useSortableList";
+import { computeDeliveryHoursProgress } from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
+import { setLessonHourMinutes } from "@/utils/lessonHours";
+
+const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettingsDto = {
+  lessonHourMinutes: 45,
+  standardBlockMinutes: 135,
+  standardBlocks: DEFAULT_STANDARD_BLOCKS,
+};
 
 export type ScheduleCourseSortKey = "id" | "code" | "subjectTitle" | "deliveryModeName";
 
@@ -215,6 +227,25 @@ function validationFromGenerateResult(result: ScheduleGeneratePreviewResponseDto
   };
 }
 
+function buildCourseMeetingIdSet(meetings: ScheduleMeetingDto[]): Set<number> {
+  return new Set(meetings.map((meeting) => meeting.id));
+}
+
+function buildCourseMeetingIdSetFromRows(rows: ScheduleDraftRow[], courseId: number): Set<number> {
+  const meetingIds = rows
+    .filter((row) => row.courseId === courseId && row.serverId != null)
+    .map((row) => row.serverId as number);
+  return new Set(meetingIds);
+}
+
+function resolveCourseValidation(
+  validation: ScheduleValidationResultDto,
+  courseMeetingIds: Set<number>,
+  courseCode?: string
+): ScheduleValidationResultDto {
+  return filterValidationForCourse(validation, courseMeetingIds, courseCode);
+}
+
 function expandTimeGridIdsWithDescendants(selectedIds: number[], timeGrids: TimeGrid[]): number[] {
   const selected = selectedIds.filter(Number.isFinite);
   if (selected.length === 0) {
@@ -291,6 +322,8 @@ export function useSchedulePage() {
   const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
   const [timeGrids, setTimeGrids] = useState<TimeGrid[]>([]);
   const [scheduleGridHours, setScheduleGridHours] = useState(getDefaultScheduleGridHours);
+  const [scheduleSettings, setScheduleSettings] =
+    useState<ScheduleSettingsDto>(DEFAULT_SCHEDULE_SETTINGS);
 
   const [weekData, setWeekData] = useState<ScheduleWeekResponseDto | null>(null);
   const [semesterGridState, setSemesterGridState] = useState<{
@@ -453,6 +486,7 @@ export function useSchedulePage() {
       timeGridRes,
       gridHourStartRes,
       gridHourEndRes,
+      scheduleSettingsRes,
     ] = await Promise.allSettled([
       semesterApi.getAllSemesters(),
       studentGroupApi.getStudentGroupList(),
@@ -463,6 +497,7 @@ export function useSchedulePage() {
       timeGridApi.getAllTimeGrids(hasSemester ? semesterIdNum : null),
       systemParameterApi.getSystemParameterByKey(SystemParameterKeys.scheduleGridHourStart),
       systemParameterApi.getSystemParameterByKey(SystemParameterKeys.scheduleGridHourEnd),
+      scheduleApi.getScheduleSettings(),
     ]);
 
     if (semRes.status === "fulfilled") {
@@ -497,6 +532,11 @@ export function useSchedulePage() {
       hourEnd = parseScheduleGridHour(gridHourEndRes.value.value, hourEnd);
     }
     setScheduleGridHours({ hourStart, hourEnd });
+
+    if (scheduleSettingsRes.status === "fulfilled") {
+      setScheduleSettings(scheduleSettingsRes.value);
+      setLessonHourMinutes(scheduleSettingsRes.value.lessonHourMinutes);
+    }
   }, [hasSemester, semesterIdNum]);
 
   useEffect(() => {
@@ -744,9 +784,9 @@ export function useSchedulePage() {
     }
   }, [filterTimeGridIds, hasSemester, loadSemesterGrid, loadViewRange, mode]);
 
-  const loadCourseMeetings = useCallback(async () => {
+  const loadCourseMeetings = useCallback(async (): Promise<ScheduleMeetingDto[] | null> => {
     if (!selectedCourseId) {
-      return;
+      return null;
     }
 
     setIsLoading(true);
@@ -754,9 +794,11 @@ export function useSchedulePage() {
     try {
       const list = await scheduleApi.getMeetingsForCourse(selectedCourseId);
       setCourseMeetings(list);
+      return list;
     } catch {
       setErrorMessage("Nie udalo sie pobrac spotkan kursu.");
       setCourseMeetings(null);
+      return null;
     } finally {
       setIsLoading(false);
     }
@@ -1115,9 +1157,44 @@ export function useSchedulePage() {
     );
   }, [courseMeetingFormFilter, courseRowsForDisplay]);
 
+  const selectedCourseCode = useMemo(() => {
+    if (!selectedCourseId) {
+      return undefined;
+    }
+
+    return courseList.find((course) => course.id === selectedCourseId)?.code;
+  }, [courseList, selectedCourseId]);
+
+  const courseValidation = useMemo(() => {
+    if (!validation || !isCoursesScheduleMode(mode) || !selectedCourseId) {
+      return validation;
+    }
+
+    const courseMeetingIds = editMode
+      ? buildCourseMeetingIdSetFromRows(draftRows, selectedCourseId)
+      : buildCourseMeetingIdSet(courseMeetings ?? []);
+
+    return resolveCourseValidation(
+      validation,
+      courseMeetingIds,
+      selectedCourseCode
+    );
+  }, [
+    courseMeetings,
+    draftRows,
+    editMode,
+    mode,
+    selectedCourseCode,
+    selectedCourseId,
+    validation,
+  ]);
+
   const missingDeliveryHours = useMemo(() => {
+    const lessonHourMinutes = scheduleSettings.lessonHourMinutes;
+
     return courseDeliveryOptions.map((delivery) => {
       const plannedMinutes = courseRowsForDisplay
+        .filter((row) => isMeetingCountedForPlannedDuration(row.status))
         .filter((row) => row.courseDeliveryId === delivery.id)
         .reduce((sum, row) => {
           const start = new Date(row.startAt).getTime();
@@ -1128,13 +1205,20 @@ export function useSchedulePage() {
           return sum + minutes;
         }, 0);
 
+      const hoursProgress = computeDeliveryHoursProgress(
+        delivery.durationMinutes,
+        plannedMinutes,
+        0,
+        lessonHourMinutes
+      );
+
       return {
         id: delivery.id,
         name: delivery.courseDeliveryFormName,
-        missingHours: Math.max(0, Math.round((delivery.durationMinutes - plannedMinutes) / 60)),
+        missingHours: hoursProgress?.remainingHours ?? 0,
       };
     });
-  }, [courseDeliveryOptions, courseRowsForDisplay]);
+  }, [courseDeliveryOptions, courseRowsForDisplay, scheduleSettings.lessonHourMinutes]);
 
   const totalMissingDeliveryHours = useMemo(
     () => missingDeliveryHours.reduce((sum, item) => sum + item.missingHours, 0),
@@ -1863,24 +1947,44 @@ export function useSchedulePage() {
       setValidation(null);
       try {
         const result = await scheduleApi.save(req);
+        let refreshedCourseMeetings: ScheduleMeetingDto[] | null = null;
         if (isMainScheduleMode(mode)) {
           await refreshMainSchedule();
           skipNextMainScheduleAutoLoadRef.current = true;
         } else if (isCoursesScheduleMode(mode) && selectedCourseId) {
-          await loadCourseMeetings();
+          refreshedCourseMeetings = await loadCourseMeetings();
           await loadCourseList();
         }
         discardEdit();
-        setValidation(result);
+        const validationToShow =
+          isCoursesScheduleMode(mode) && selectedCourseId
+            ? resolveCourseValidation(
+                result,
+                refreshedCourseMeetings
+                  ? buildCourseMeetingIdSet(refreshedCourseMeetings)
+                  : buildCourseMeetingIdSetFromRows(rowsToSave, selectedCourseId),
+                selectedCourseCode
+              )
+            : result;
+        setValidation(validationToShow);
         setSuccessMessage(
-          result.warnings.length > 0
+          validationToShow.warnings.length > 0
             ? "Zapisano harmonogram. Backend zwrocil ostrzezenia ponizej."
             : "Zapisano harmonogram."
         );
         return true;
       } catch (e) {
         if (isAxiosError(e) && e.response?.status === 409 && e.response.data) {
-          setValidation(e.response.data as ScheduleValidationResultDto);
+          const conflictResult = e.response.data as ScheduleValidationResultDto;
+          const validationToShow =
+            isCoursesScheduleMode(mode) && selectedCourseId
+              ? resolveCourseValidation(
+                  conflictResult,
+                  buildCourseMeetingIdSetFromRows(rowsToSave, selectedCourseId),
+                  selectedCourseCode
+                )
+              : conflictResult;
+          setValidation(validationToShow);
           setErrorMessage("Zapis odrzucony z powodu konfliktow.");
         } else {
           setErrorMessage("Nie udalo sie zapisac harmonogramu.");
@@ -1902,6 +2006,7 @@ export function useSchedulePage() {
       mode,
       refreshMainSchedule,
       selectedCourseId,
+      selectedCourseCode,
       semesterIdNum,
     ]
   );
@@ -2204,6 +2309,7 @@ export function useSchedulePage() {
     gridRangeMode,
     scheduleGridColumns,
     scheduleGridAxis,
+    scheduleSettings,
     semesterGridSummary,
     courseMeetings,
     courseDeliveryOptions,
@@ -2243,6 +2349,7 @@ export function useSchedulePage() {
     editMode,
     hasPendingChanges,
     validation,
+    courseValidation,
     draftRows,
     mainRowsForDisplay,
     courseRowsForDisplay,

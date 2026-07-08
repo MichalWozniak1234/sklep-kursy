@@ -10,6 +10,10 @@ import type {
   SubjectDeliveryFormState,
   SubjectFormState,
 } from "@/features/subjects/types/subjectForm";
+import {
+  formatPlanLessonHours,
+  planLessonHoursToStorageMinutes,
+} from "@/utils/lessonHours";
 import { createValidationResult } from "@/utils/validation";
 
 interface ParsedSubjectFormState {
@@ -179,13 +183,14 @@ function parseSubjectDeliveries(deliveries: SubjectDeliveryFormState[]): CreateS
   return deliveries.map((delivery, index) => ({
     id: delivery.id ?? undefined,
     courseDeliveryFormId: Number(delivery.courseDeliveryFormId),
-    durationMinutes: Math.round(Number(delivery.durationHours.replace(",", ".")) * 60),
+    durationMinutes: planLessonHoursToStorageMinutes(
+      Number(delivery.durationHours.replace(",", "."))
+    ),
     requiresComputerRoom: delivery.requiresComputerRoom,
     sortOrder: index + 1,
   }));
 }
 
 function formatDurationHours(minutes: number) {
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(2);
+  return formatPlanLessonHours(minutes);
 }

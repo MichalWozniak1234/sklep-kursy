@@ -5,6 +5,7 @@ import { lecturerMeetingsApi } from "@/features/lecturer-courses/api/lecturerMee
 import { lecturerTasksApi } from "@/features/lecturer-courses/api/lecturerTasksApi";
 import type { LecturerCourseDelivery, LecturerCourseDetail } from "@/features/lecturer-courses/types/lecturerCourse";
 import type { LecturerCourseMeetingListItem } from "@/features/lecturer-courses/types/lecturerMeeting";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { isRichTextEmpty } from "@/utils/richText";
 
 interface LecturerMyCourseDetailPageProps {
@@ -31,7 +32,7 @@ type DeliveryAction = (typeof BASE_DELIVERY_ACTIONS)[number] | typeof PROJECT_EX
 const INFO_ROWS = [
   { key: "subject", label: "Przedmiot", icon: "bi-mortarboard" },
   { key: "code", label: "Kod", icon: "bi-folder2" },
-  { key: "hours", label: "Liczba godzin", icon: "bi-clock" },
+  { key: "hours", label: "Liczba godzin dydaktycznych", icon: "bi-clock" },
   { key: "role", label: "Rola", icon: "bi-person-badge" },
 ] as const;
 
@@ -40,8 +41,7 @@ function formatDurationHours(minutes: number): string {
     return "0";
   }
 
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(1);
+  return formatPlanLessonHours(minutes);
 }
 
 function getPrimaryLecturer(delivery: LecturerCourseDelivery): string {

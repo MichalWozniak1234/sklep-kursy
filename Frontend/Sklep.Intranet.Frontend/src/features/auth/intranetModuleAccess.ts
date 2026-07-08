@@ -28,6 +28,7 @@ export type IntranetModulePageKey =
   | "enrollments"
   | "rooms"
   | "schedule-holidays"
+  | "schedule-standard-blocks"
   | "schedule"
   | "semesters"
   | "study-plans"
@@ -57,6 +58,7 @@ const adminModules: IntranetModulePageKey[] = [
   "rooms",
   "schedule",
   "schedule-holidays",
+  "schedule-standard-blocks",
   "semesters",
   "study-plans",
   "system-parameters",

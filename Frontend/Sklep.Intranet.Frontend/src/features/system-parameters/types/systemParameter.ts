@@ -13,6 +13,7 @@ export const SystemParameterKeys = {
   defaultCourseCapacity: "DefaultCourseCapacity",
   scheduleGridHourStart: "ScheduleGridHourStart",
   scheduleGridHourEnd: "ScheduleGridHourEnd",
+  lessonHourMinutes: "LessonHourMinutes",
 } as const;
 
 export interface SystemParameter {

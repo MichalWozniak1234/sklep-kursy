@@ -1,3 +1,4 @@
+using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
 using Sklep.Models.Requests.Schedule;
 
@@ -19,8 +20,12 @@ public static class ScheduleOverlapValidator
         IReadOnlyDictionary<int, int> maxActiveMembersByCourse,
         IReadOnlySet<DateOnly> holidays,
         IReadOnlyDictionary<int, string> defaultDeliveryModeByCourseId,
-        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMetaById)
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMetaById,
+        IReadOnlyList<ScheduleStandardBlockDto>? standardBlocks = null,
+        int? standardBlockMinutes = null)
     {
+        var resolvedBlocks = standardBlocks ?? ScheduleStandardBlockDefaults.CreateDefaultBlockDtos();
+        var resolvedBlockMinutes = standardBlockMinutes ?? ScheduleStandardBlockDefaults.GetDefaultStandardBlockMinutes();
         var result = new ScheduleValidationResultDto { CanSave = true };
 
         var dict = semesterSnapshot.ToDictionary(m => m.Id, m => Clone(m));
@@ -273,7 +278,12 @@ public static class ScheduleOverlapValidator
             touchedRows.Where(m => m.Status == StatusScheduled || m.Status == StatusCompleted),
             result);
 
-        AddWarnings(dict.Values.Where(m => m.Status == StatusScheduled || m.Status == StatusCompleted), holidays, result);
+        AddWarnings(
+            dict.Values.Where(m => m.Status == StatusScheduled || m.Status == StatusCompleted),
+            holidays,
+            result,
+            resolvedBlocks,
+            resolvedBlockMinutes);
 
         result.CanSave = result.BlockingConflicts.Count == 0;
         return result;
@@ -700,7 +710,9 @@ public static class ScheduleOverlapValidator
     private static void AddWarnings(
         IEnumerable<ScheduleOverlapMeetingDto> meetings,
         IReadOnlySet<DateOnly> holidays,
-        ScheduleValidationResultDto result)
+        ScheduleValidationResultDto result,
+        IReadOnlyList<ScheduleStandardBlockDto> standardBlocks,
+        int standardBlockMinutes)
     {
         var tz = GetWarsawTimeZone();
 
@@ -734,13 +746,13 @@ public static class ScheduleOverlapValidator
                 }
             }
 
-            if (!MatchesPreferredBlock(localStart, localEnd))
+            if (!MatchesPreferredBlock(localStart, localEnd, standardBlocks))
             {
                 result.Warnings.Add(new ScheduleWarningItemDto
                 {
                     Kind = "PreferredBlock",
                     Message =
-                        $"{MeetingLabel(m)} w kursie {CourseLabel(m)} ({FormLabel(m)}) ma termin {localStart:yyyy-MM-dd HH:mm}-{localEnd:HH:mm}, ktory nie pokrywa sie z preferowanym blokiem 135 min.",
+                        $"{MeetingLabel(m)} w kursie {CourseLabel(m)} ({FormLabel(m)}) ma termin {localStart:yyyy-MM-dd HH:mm}-{localEnd:HH:mm}, ktory nie pokrywa sie z preferowanym blokiem {standardBlockMinutes} min.",
                     MeetingId = m.Id > 0 ? m.Id : null
                 });
             }
@@ -813,7 +825,10 @@ public static class ScheduleOverlapValidator
         };
     }
 
-    private static bool MatchesPreferredBlock(DateTime localStart, DateTime localEnd)
+    private static bool MatchesPreferredBlock(
+        DateTime localStart,
+        DateTime localEnd,
+        IReadOnlyList<ScheduleStandardBlockDto> standardBlocks)
     {
         if (localStart.Date != localEnd.Date)
         {
@@ -824,18 +839,9 @@ public static class ScheduleOverlapValidator
         var s = ToMinutes(localStart);
         var e = ToMinutes(localEnd);
 
-        (int start, int end)[] blocks =
-        [
-            (8 * 60, 10 * 60 + 15),
-            (10 * 60 + 30, 12 * 60 + 45),
-            (13 * 60 + 30, 15 * 60 + 45),
-            (16 * 60, 18 * 60 + 15),
-            (18 * 60 + 30, 20 * 60 + 45)
-        ];
-
-        foreach (var (bs, be) in blocks)
+        foreach (var block in standardBlocks)
         {
-            if (s == bs && e == be)
+            if (s == block.StartMinutes && e == block.EndMinutes)
             {
                 return true;
             }

@@ -181,3 +181,7 @@ export function validateBeforeSave(
 }
 
 export { STATUS_SCHEDULED, STATUS_CANCELLED, STATUS_COMPLETED, STATUS_RESCHEDULED };
+
+export function isMeetingCountedForPlannedDuration(status: number): boolean {
+  return status === STATUS_SCHEDULED || status === STATUS_COMPLETED;
+}

@@ -4,6 +4,8 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
+using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
 using Sklep.Models.Requests.Schedule;
 
@@ -11,9 +13,14 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class ScheduleRepository : BaseRepository, IScheduleRepository
 {
-    public ScheduleRepository(SklepDbContext context)
+    private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
+
+    public ScheduleRepository(
+        SklepDbContext context,
+        IScheduleSettingsProvider scheduleSettingsProvider)
         : base(context)
     {
+        _scheduleSettingsProvider = scheduleSettingsProvider;
     }
 
     public Task<bool> SemesterExistsAsync(int semesterId) =>
@@ -72,6 +79,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         var meetings = await Context.CourseMeetings
             .AsNoTracking()
             .Where(m => courseIds.Contains(m.CourseId))
+            .Where(m => m.Status == CourseMeetingStatus.Scheduled || m.Status == CourseMeetingStatus.Completed)
             .Select(m => new { m.CourseDeliveryId, m.StartAt, m.EndAt })
             .ToListAsync();
 
@@ -81,6 +89,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 group => group.Key,
                 group => group.Sum(m => (int)Math.Max(0, (m.EndAt - m.StartAt).TotalMinutes)));
 
+        var scheduleLessonHourMinutes = await _scheduleSettingsProvider.GetLessonHourMinutesAsync();
+
         var missingHoursByCourse = deliveries
             .GroupBy(d => d.CourseId)
             .ToDictionary(
@@ -88,7 +98,10 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 group => group.Any(delivery =>
                 {
                     var plannedMinutes = plannedMinutesByDelivery.GetValueOrDefault(delivery.Id, 0);
-                    return delivery.DurationMinutes > plannedMinutes;
+                    var requiredMeetingMinutes = LessonHourConstants.ToRequiredMeetingMinutes(
+                        delivery.DurationMinutes,
+                        scheduleLessonHourMinutes);
+                    return requiredMeetingMinutes > plannedMinutes;
                 }));
 
         foreach (var course in courses)

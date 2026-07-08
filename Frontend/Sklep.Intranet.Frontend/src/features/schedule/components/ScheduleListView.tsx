@@ -209,11 +209,11 @@ export default function ScheduleListView({
                       </td>
                       {editMode ? (
                         <td className="schedule-col-actions">
-                          <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
-                            Edytuj
-                          </Button>{" "}
-                          {onRescheduleRow ? (
-                            <>
+                          <div className="schedule-row-actions">
+                            <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
+                              Edytuj
+                            </Button>
+                            {onRescheduleRow ? (
                               <Button
                                 disabled={!canCloseAfterTerm}
                                 onClick={() => onRescheduleRow(r.key)}
@@ -221,17 +221,17 @@ export default function ScheduleListView({
                                 variant="secondary"
                               >
                                 Przeloz
-                              </Button>{" "}
-                            </>
-                          ) : null}
-                          <Button
-                            disabled={locked}
-                            onClick={() => onDeleteRow(r.key)}
-                            type="button"
-                            variant="danger"
-                          >
-                            Usun
-                          </Button>
+                              </Button>
+                            ) : null}
+                            <Button
+                              disabled={locked}
+                              onClick={() => onDeleteRow(r.key)}
+                              type="button"
+                              variant="danger"
+                            >
+                              Usun
+                            </Button>
+                          </div>
                         </td>
                       ) : null}
                     </tr>

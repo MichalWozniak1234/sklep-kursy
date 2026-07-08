@@ -593,7 +593,7 @@ export default function SchedulePage() {
                                 .filter(Boolean)
                                 .join(" ")}
                             >
-                              <span>Brakujace godziny ogolem:</span>
+                              <span>Brakujace godz. dydaktyczne ogolem:</span>
                               <strong>{p.totalMissingDeliveryHours}</strong>
                             </div>
                           ) : null}
@@ -627,7 +627,7 @@ export default function SchedulePage() {
                                   .join(" ")}
                                 key={item.id}
                               >
-                                <span>Liczba brakujacych godzin {item.name}:</span>
+                                <span>Liczba brakujacych godz. dydaktycznych {item.name}:</span>
                                 <strong>{item.missingHours}</strong>
                               </div>
                             ))}
@@ -643,7 +643,7 @@ export default function SchedulePage() {
                           rows={p.filteredCourseMeetingRows}
                         />
                       </Panel>
-                      <ScheduleConflictPanel rows={p.courseRowsForDisplay} validation={p.validation} />
+                      <ScheduleConflictPanel rows={p.courseRowsForDisplay} validation={p.courseValidation} />
                     </>
                   )}
                 </div>
@@ -701,6 +701,9 @@ export default function SchedulePage() {
             createDraftKey={p.createWizardDraftKey}
             deliveryModes={p.deliveryModes}
             draftRows={p.draftRows}
+            existingPlannedRows={
+              isCoursesScheduleMode(p.mode) ? p.courseRowsForDisplay : p.draftRows
+            }
             initialTimeGridId={
               p.filterTimeGridIds.length === 1 ? Number(p.filterTimeGridIds[0]) : 0
             }
@@ -710,6 +713,9 @@ export default function SchedulePage() {
             onConfirm={(rows) => p.commitNewRowsAndSave(rows)}
             rooms={p.rooms}
             semesterId={Number(p.semesterId)}
+            lessonHourMinutes={p.scheduleSettings.lessonHourMinutes}
+            standardBlockMinutes={p.scheduleSettings.standardBlockMinutes}
+            standardBlocks={p.scheduleSettings.standardBlocks}
             timeGrids={p.timeGrids}
           />
         ) : null}

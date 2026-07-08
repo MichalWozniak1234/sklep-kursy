@@ -4,6 +4,7 @@ using Sklep.Infrastructure;
 using Sklep.Infrastructure.Repositories;
 using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Services;
+using Sklep.Services.Schedule;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
 using Sklep.Intranet.Security;
@@ -110,6 +111,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IScheduleHolidayService, ScheduleHolidayService>();
         services.AddScoped<ITimeGridRepository, TimeGridRepository>();
         services.AddScoped<ITimeGridService, TimeGridService>();
+        services.AddMemoryCache();
+        services.AddScoped<IScheduleStandardBlockRepository, ScheduleStandardBlockRepository>();
+        services.AddScoped<IScheduleStandardBlockService, ScheduleStandardBlockService>();
+        services.AddScoped<IScheduleSettingsProvider, ScheduleSettingsProvider>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IScheduleExportService, ScheduleExportService>();

@@ -9,6 +9,7 @@ import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import type { TimeGrid } from "@/features/time-grids/types/timeGrid";
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import {
   isCoursesScheduleMode,
   type ScheduleCourseListItemDto,
@@ -328,7 +329,7 @@ export default function ScheduleMeetingModal({
             <option value="">— wybierz —</option>
             {(courseForm?.deliveries ?? []).map((d) => (
               <option key={d.id} value={d.id}>
-                {d.courseDeliveryFormName} ({d.durationMinutes} min)
+                {d.courseDeliveryFormName} ({formatPlanLessonHours(d.durationMinutes)} godz. dyd.)
               </option>
             ))}
           </select>

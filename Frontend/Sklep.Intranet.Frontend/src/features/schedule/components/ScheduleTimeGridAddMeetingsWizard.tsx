@@ -11,6 +11,7 @@ import type { TimeGrid, TimeGridCalendarDto } from "@/features/time-grids/types/
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
 import ScheduleDaySlotPanel from "@/features/schedule/components/ScheduleDaySlotPanel";
 import ScheduleLecturerPickerModal from "@/features/schedule/components/ScheduleLecturerPickerModal";
+import ScheduleRoomListPickerModal from "@/features/schedule/components/ScheduleRoomListPickerModal";
 import ScheduleRoomPickerModal, {
   type ScheduleRoomPickerSlotRange,
 } from "@/features/schedule/components/ScheduleRoomPickerModal";
@@ -26,7 +27,7 @@ import type {
 } from "@/features/schedule/types/schedule";
 import {
   getBlocksInWindow,
-  STANDARD_SCHEDULE_BLOCKS,
+  findBlockByIndex,
   type ScheduleTimeBlock,
 } from "@/features/schedule/utils/scheduleBlockHours";
 import type { ScheduleGridAxis } from "@/features/schedule/utils/scheduleGridConfig";
@@ -38,9 +39,13 @@ import {
 import {
   buildBulkDayPlans,
   buildDraftRowsFromTimeGridPlan,
+  computeDeliveryHoursProgress,
   createDefaultManualEntry,
   createPlannedEntryFromBlock,
+  isWizardHoursOverplanned,
   stripBlockDerivedEntries,
+  sumDayPlansPlannedMinutes,
+  sumDraftRowPlannedMinutes,
   type PlannedMeetingEntry,
   type TimeGridWizardDayPlan,
 } from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
@@ -50,12 +55,14 @@ import {
   getBulkBlockAvailability,
   getBulkManualEntryAvailability,
   getDayBlockAvailability,
+  hasUnresolvedWizardConflicts,
   mapAvailabilityResults,
   resolveBlockLockState,
 } from "@/features/schedule/utils/scheduleWizardBlockAvailability";
 import { dateTimeFromDateKeyAndMinutes } from "@/features/schedule/utils/scheduleDaySlots";
 import { STATUS_SCHEDULED } from "@/features/schedule/utils/scheduleSaveMapper";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
+import { clockMinutesToLessonHoursRounded, formatPlanLessonHours } from "@/utils/lessonHours";
 
 type AssignmentMode = "bulk" | "perDay";
 
@@ -126,13 +133,17 @@ interface ScheduleTimeGridAddMeetingsWizardProps {
   createDraftKey: () => string;
   deliveryModes: DeliveryMode[];
   draftRows: ScheduleDraftRow[];
+  existingPlannedRows?: ScheduleDraftRow[];
   initialTimeGridId?: number;
   isOpen: boolean;
   lecturers: LecturerListItem[];
+  lessonHourMinutes: number;
   onClose: () => void;
   onConfirm: (rows: ScheduleDraftRow[]) => void | Promise<boolean | void>;
   rooms: Room[];
   semesterId: number;
+  standardBlockMinutes: number;
+  standardBlocks: ScheduleTimeBlock[];
   timeGrids: TimeGrid[];
 }
 
@@ -185,13 +196,17 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   createDraftKey,
   deliveryModes,
   draftRows,
+  existingPlannedRows = draftRows,
   initialTimeGridId = 0,
   isOpen,
   lecturers,
+  lessonHourMinutes,
   onClose,
   onConfirm,
   rooms,
   semesterId,
+  standardBlockMinutes,
+  standardBlocks,
   timeGrids,
 }: ScheduleTimeGridAddMeetingsWizardProps) {
   const isCourseSelectable = coursePickerMode === "selectable";
@@ -210,6 +225,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     new Set()
   );
   const [bulkLecturerId, setBulkLecturerId] = useState<number>(defaultLecturerId(lecturers));
+  const [bulkRoomId, setBulkRoomId] = useState(0);
   const [pendingBlockRoomPick, setPendingBlockRoomPick] = useState<PendingBlockRoomPick | null>(
     null
   );
@@ -223,6 +239,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isBulkLecturerPickerOpen, setIsBulkLecturerPickerOpen] = useState(false);
+  const [isBulkRoomPickerOpen, setIsBulkRoomPickerOpen] = useState(false);
   const availabilityRequestRef = useRef(0);
 
   const effectiveCourse = useMemo(() => {
@@ -251,9 +268,18 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     : axis.axisEndMinutes;
 
   const windowBlocks = useMemo(
-    () => getBlocksInWindow(preferredStartMinutes, preferredEndMinutes),
-    [preferredEndMinutes, preferredStartMinutes]
+    () => getBlocksInWindow(standardBlocks, preferredStartMinutes, preferredEndMinutes),
+    [preferredEndMinutes, preferredStartMinutes, standardBlocks]
   );
+
+  const standardBlockHeaderLabel = useMemo(() => {
+    const lessonHours = clockMinutesToLessonHoursRounded(standardBlockMinutes, lessonHourMinutes);
+    const hours = Math.floor(standardBlockMinutes / 60);
+    const minutes = standardBlockMinutes % 60;
+    const clockLabel =
+      minutes > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}min` : `${hours}h`;
+    return `Bloki godzinowe (${lessonHours} godz. dyd. = ${clockLabel})`;
+  }, [lessonHourMinutes, standardBlockMinutes]);
 
   const deliveryModeId = effectiveCourse?.deliveryModeId ?? deliveryModes[0]?.id ?? 0;
   const deliveryModeName =
@@ -282,6 +308,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       setAvailabilityByKey(new Map());
       setUnlockedBlockKeys(new Set());
       setIsBulkLecturerPickerOpen(false);
+      setIsBulkRoomPickerOpen(false);
+      setBulkRoomId(0);
       setLoadError("");
       setCourseForm(null);
       setCourseDeliveryId(0);
@@ -413,8 +441,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   );
 
   const selectedBulkBlocks = useMemo(
-    () => STANDARD_SCHEDULE_BLOCKS.filter((block) => bulkBlockIndexes.includes(block.index)),
-    [bulkBlockIndexes]
+    () => standardBlocks.filter((block) => bulkBlockIndexes.includes(block.index)),
+    [bulkBlockIndexes, standardBlocks]
   );
 
   const effectiveDayPlans = useMemo(() => {
@@ -440,6 +468,48 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     selectedBulkBlocks,
   ]);
 
+  const deliveryHoursContext = useMemo(() => {
+    if (!effectiveCourse || courseDeliveryId <= 0 || !selectedDelivery) {
+      return null;
+    }
+
+    const baselineMinutes = sumDraftRowPlannedMinutes(
+      existingPlannedRows,
+      effectiveCourse.id,
+      courseDeliveryId
+    );
+    const wizardMinutes = sumDayPlansPlannedMinutes(effectiveDayPlans);
+
+    return {
+      baselineMinutes,
+      hoursProgress: computeDeliveryHoursProgress(
+        selectedDelivery.durationMinutes,
+        baselineMinutes,
+        wizardMinutes,
+        lessonHourMinutes
+      ),
+      totalDurationMinutes: selectedDelivery.durationMinutes,
+      wizardMinutes,
+    };
+  }, [
+    courseDeliveryId,
+    effectiveCourse,
+    effectiveDayPlans,
+    existingPlannedRows,
+    lessonHourMinutes,
+    selectedDelivery,
+  ]);
+
+  const hoursProgress = deliveryHoursContext?.hoursProgress ?? null;
+  const isHoursOverplanned = deliveryHoursContext
+    ? isWizardHoursOverplanned(
+        deliveryHoursContext.totalDurationMinutes,
+        deliveryHoursContext.baselineMinutes,
+        deliveryHoursContext.wizardMinutes,
+        lessonHourMinutes
+      )
+    : false;
+
   const availabilityDayPlans = useMemo(() => {
     if (assignmentMode === "bulk") {
       return buildBulkDayPlans(
@@ -451,7 +521,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         durationMinutes
       );
     }
-    return stripBlockDerivedEntries(dayPlans);
+    return stripBlockDerivedEntries(dayPlans, standardBlocks);
   }, [
     assignmentMode,
     bulkLecturerId,
@@ -459,6 +529,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     dayPlans,
     durationMinutes,
     normalizedSelectedDates,
+    standardBlocks,
   ]);
 
   useEffect(() => {
@@ -471,7 +542,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       semesterId,
       courseId: effectiveCourse.id,
       courseDeliveryId,
-      roomId: 0,
+      roomId: bulkRoomId,
       lecturerId: bulkLecturerId,
       timeGridId,
       dateKeys: normalizedSelectedDates,
@@ -479,6 +550,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       draftRows,
       preferredStartMinutes,
       preferredEndMinutes,
+      standardBlocks,
     });
 
     if (!request) {
@@ -517,6 +589,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   }, [
     availabilityDayPlans,
     bulkLecturerId,
+    bulkRoomId,
     courseDeliveryId,
     draftRows,
     effectiveCourse?.id,
@@ -525,12 +598,13 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     preferredEndMinutes,
     preferredStartMinutes,
     semesterId,
+    standardBlocks,
     timeGridId,
   ]);
 
   useEffect(() => {
     setUnlockedBlockKeys(new Set());
-  }, [bulkLecturerId, courseDeliveryId, normalizedSelectedDates]);
+  }, [bulkLecturerId, bulkRoomId, courseDeliveryId, normalizedSelectedDates]);
 
   const toggleBlockUnlock = (slotKey: string) => {
     setUnlockedBlockKeys((current) => {
@@ -630,6 +704,11 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     if (!canPickBlock(dateKey, block, unlockKey)) {
       return;
     }
+    if (bulkRoomId > 0) {
+      setLoadError("");
+      addBlockForDayWithRoom(dateKey, block, bulkRoomId);
+      return;
+    }
     setPendingBlockRoomPick({ kind: "perDay", dateKey, block });
   };
 
@@ -658,7 +737,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
 
     setBulkManualEntries((current) => [
       ...current,
-      createDefaultManualEntry(0, bulkLecturerId, durationMinutes),
+      createDefaultManualEntry(standardBlocks, bulkRoomId, bulkLecturerId, durationMinutes),
     ]);
   };
 
@@ -707,7 +786,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         if (plan.dateKey !== dateKey) {
           return plan;
         }
-        const entry = createDefaultManualEntry(0, bulkLecturerId, durationMinutes);
+        const entry = createDefaultManualEntry(
+          standardBlocks,
+          bulkRoomId,
+          bulkLecturerId,
+          durationMinutes
+        );
         return {
           ...plan,
           entries: [...plan.entries, entry].sort((a, b) => a.startMinutes - b.startMinutes),
@@ -754,11 +838,34 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     plan.entries.every((entry) => entry.roomId > 0)
   );
 
+  const hasUnresolvedConflicts = useMemo(
+    () =>
+      hasUnresolvedWizardConflicts({
+        assignmentMode,
+        availabilityByKey,
+        bulkBlockIndexes,
+        bulkManualEntryIds: [...previewedBulkManualEntryIds],
+        dayPlans,
+        normalizedSelectedDates,
+        standardBlocks,
+      }),
+    [
+      assignmentMode,
+      availabilityByKey,
+      bulkBlockIndexes,
+      dayPlans,
+      normalizedSelectedDates,
+      previewedBulkManualEntryIds,
+      standardBlocks,
+    ]
+  );
+
   const canConfirm =
     Boolean(effectiveCourse && selectedDelivery && calendar && courseDeliveryId > 0 && durationMinutes > 0) &&
     normalizedSelectedDates.length > 0 &&
     totalPlannedMeetings > 0 &&
     allEntriesHaveRooms &&
+    !hasUnresolvedConflicts &&
     !isLoadingCourse &&
     !isLoadingCalendar &&
     !isLoadingAvailability;
@@ -795,7 +902,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   };
 
   const toggleBulkBlock = (blockIndex: number) => {
-    const block = STANDARD_SCHEDULE_BLOCKS.find((item) => item.index === blockIndex);
+    const block = findBlockByIndex(standardBlocks, blockIndex);
     if (!block) {
       return;
     }
@@ -814,6 +921,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       return;
     }
 
+    if (bulkRoomId > 0) {
+      setBulkBlockRooms((current) => ({ ...current, [blockIndex]: bulkRoomId }));
+      setBulkBlockIndexes((current) =>
+        current.includes(blockIndex) ? current : [...current, blockIndex].sort((a, b) => a - b)
+      );
+      return;
+    }
+
     setPendingBlockRoomPick({ kind: "bulk", block });
   };
 
@@ -828,6 +943,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   }, [lecturers, selectedDelivery?.lecturers]);
 
   const selectedBulkLecturer = lecturers.find((lecturer) => lecturer.id === bulkLecturerId);
+  const selectedBulkRoom = rooms.find((room) => room.id === bulkRoomId);
 
   const pendingRoomPickerSlotRanges = useMemo(() => {
     if (!pendingBlockRoomPick) {
@@ -877,10 +993,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     <ScheduleDaySlotPanel
       availabilityByKey={availabilityByKey}
       blocks={windowBlocks}
+      standardBlocks={standardBlocks}
       bulkLecturerId={bulkLecturerId}
       dateKey={plan.dateKey}
       dateLabel={formatScheduleDateLabel(plan.dateKey)}
       defaultDurationMinutes={durationMinutes}
+      defaultRoomName={selectedBulkRoom?.name}
       draftRows={draftRows}
       entries={plan.entries}
       isLoadingAvailability={isLoadingAvailability}
@@ -906,6 +1024,42 @@ export default function ScheduleTimeGridAddMeetingsWizard({
 
   const isBusy = isLoadingCourse || isLoadingCalendar || isLoadingAvailability || isConfirming;
 
+  const renderHoursProgress = (className = "") => {
+    if (!hoursProgress) {
+      return null;
+    }
+
+    const isComplete = !isHoursOverplanned && hoursProgress.remainingHours === 0;
+    const exceededHours = isHoursOverplanned
+      ? hoursProgress.plannedHours - hoursProgress.totalHours
+      : 0;
+
+    return (
+      <div
+        className={[
+          "schedule-wizard__hours-progress",
+          isComplete ? "schedule-wizard__hours-progress--complete" : "",
+          isHoursOverplanned ? "schedule-wizard__hours-progress--over" : "",
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <span>Ulozone godz. dydaktyczne</span>
+        <strong>
+          {hoursProgress.plannedHours}/{hoursProgress.totalHours}
+        </strong>
+        {isHoursOverplanned ? (
+          <em>Przekroczono plan o {exceededHours} h</em>
+        ) : hoursProgress.remainingHours > 0 ? (
+          <em>Pozostalo: {hoursProgress.remainingHours} h</em>
+        ) : (
+          <em>Plan godzin dydaktycznych uzupelniony</em>
+        )}
+      </div>
+    );
+  };
+
   return (
     <Modal
       dialogClassName="modal-dialog--schedule-wizard"
@@ -917,6 +1071,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         <div className="schedule-wizard__content schedule-wizard__content--scroll">
           {loadError ? <div className="form-error">{loadError}</div> : null}
           {isBusy ? <div className="form-info schedule-wizard__loading">Aktualizuje dane...</div> : null}
+          {renderHoursProgress("schedule-wizard__hours-progress--top")}
 
           <WizardSection title="Kurs i forma realizacji">
             <div className="schedule-wizard__panel">
@@ -953,7 +1108,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                 >
                   {(courseForm?.deliveries ?? []).map((delivery) => (
                     <option key={delivery.id} value={delivery.id}>
-                      {delivery.courseDeliveryFormName} ({delivery.durationMinutes} min)
+                      {delivery.courseDeliveryFormName} ({formatPlanLessonHours(delivery.durationMinutes)} godz. dyd.)
                     </option>
                   ))}
                 </select>
@@ -1028,11 +1183,40 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                       </Button>
                     </div>
                   </div>
-                  {/* <p className="schedule-wizard__hint">
-                    Wybierz prowadzacego, potem kliknij blok godzinowy i wybierz sale dla tego terminu.
-                    Zajete sale sa zablokowane w pickerze.
-                  </p> */}
+                  <div className="schedule-day-slot-panel__picker-field">
+                    <span>Sala (dla nowych blokow)</span>
+                    <div className="schedule-room-picker-summary schedule-room-picker-summary--with-actions">
+                      <div>
+                        <strong>
+                          {selectedBulkRoom?.name ?? "Wybierz sale (opcjonalnie)"}
+                        </strong>
+                      </div>
+                      <div className="schedule-room-picker-summary__actions">
+                        <Button
+                          onClick={() => setIsBulkRoomPickerOpen(true)}
+                          type="button"
+                          variant="secondary"
+                        >
+                          Wybierz sale
+                        </Button>
+                        {bulkRoomId > 0 ? (
+                          <Button
+                            onClick={() => setBulkRoomId(0)}
+                            type="button"
+                            variant="secondary"
+                          >
+                            Wyczysc
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
                 </div>
+                <p className="schedule-wizard__hint">
+                  {bulkRoomId > 0
+                    ? "Kliknij blok — spotkanie doda sie od razu z wybrana sala. Zajete terminy dla tej sali beda oznaczone na blokach — rozwiaz kolizje przed zapisem."
+                    : "Kliknij blok — wybierz sale dla terminu (jak dotychczas). Sale mozesz tez ustawic powyzej dla wszystkich nowych blokow."}
+                </p>
 
                 <div className="schedule-wizard__mode-toggle">
                   <label>
@@ -1059,7 +1243,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                   <div className="schedule-wizard__bulk">
                     <div className="schedule-wizard__bulk-blocks">
                       <div className="schedule-wizard__bulk-slots-header">
-                        <strong>Bloki godzinowe (135 min)</strong>
+                        <strong>{standardBlockHeaderLabel}</strong>
                         <span className="schedule-wizard__hint-inline">
                           Dostepnosc na wszystkich wybranych dniach
                         </span>
@@ -1077,7 +1261,11 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                             isLoadingAvailability,
                           });
                           const unlockKey = buildBulkUnlockKey(block.index);
-                          const pickedRoom = bulkBlockRooms[block.index];
+                          const pickedRoom =
+                            bulkBlockRooms[block.index] ??
+                            (bulkRoomId > 0 && bulkBlockIndexes.includes(block.index)
+                              ? bulkRoomId
+                              : undefined);
                           const pickedRoomName = rooms.find((room) => room.id === pickedRoom)?.name;
 
                           return (
@@ -1177,6 +1365,17 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         </div>
 
         <div className="schedule-wizard__footer">
+          {renderHoursProgress("schedule-wizard__hours-progress--footer")}
+          {hasUnresolvedConflicts && totalPlannedMeetings > 0 ? (
+            <p className="schedule-wizard__hint schedule-wizard__hint--footer">
+              Rozwiaz kolizje w zaplanowanych terminach, aby zapisac harmonogram.
+            </p>
+          ) : null}
+          {isHoursOverplanned && totalPlannedMeetings > 0 ? (
+            <p className="schedule-wizard__hint schedule-wizard__hint--footer schedule-wizard__hint--warning">
+              Uwaga: przekroczono plan godzin dydaktycznych dla wybranej formy.
+            </p>
+          ) : null}
           <Button disabled={isBusy} onClick={onClose} type="button" variant="secondary">
             Anuluj
           </Button>
@@ -1210,6 +1409,14 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         onClose={() => setIsBulkLecturerPickerOpen(false)}
         onSelect={setBulkLecturerId}
         selectedLecturerId={bulkLecturerId}
+      />
+
+      <ScheduleRoomListPickerModal
+        isOpen={isBulkRoomPickerOpen}
+        onClose={() => setIsBulkRoomPickerOpen(false)}
+        onSelect={setBulkRoomId}
+        rooms={rooms}
+        selectedRoomId={bulkRoomId > 0 ? bulkRoomId : null}
       />
     </Modal>
   );

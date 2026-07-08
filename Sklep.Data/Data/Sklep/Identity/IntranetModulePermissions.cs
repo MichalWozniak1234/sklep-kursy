@@ -10,6 +10,7 @@ public static class IntranetModulePermissions
     public const string Enrollments = "enrollments";
     public const string Schedule = "schedule";
     public const string ScheduleHolidays = "schedule-holidays";
+    public const string ScheduleStandardBlocks = "schedule-standard-blocks";
     public const string Rooms = "rooms";
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyCollection<string>> RoleModules =
@@ -45,6 +46,7 @@ public static class IntranetModulePermissions
         Rooms,
         Schedule,
         ScheduleHolidays,
+        ScheduleStandardBlocks,
         "semesters",
         "study-plans",
         "system-parameters",

@@ -12,14 +12,17 @@ import {
   resolveBlockLockState,
 } from "@/features/schedule/utils/scheduleWizardBlockAvailability";
 import type { PlannedMeetingEntry } from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
+import { findStandardBlockIndexForEntry } from "@/features/schedule/utils/scheduleTimeGridWizardPlan";
 
 interface ScheduleDaySlotPanelProps {
   availabilityByKey: Map<string, import("@/features/schedule/types/schedule").WizardBlockAvailabilityState>;
   blocks: ScheduleTimeBlock[];
+  standardBlocks: ScheduleTimeBlock[];
   bulkLecturerId: number;
   dateKey: string;
   dateLabel: string;
   defaultDurationMinutes: number;
+  defaultRoomName?: string;
   draftRows: ScheduleDraftRow[];
   entries: PlannedMeetingEntry[];
   isLoadingAvailability: boolean;
@@ -36,17 +39,15 @@ interface ScheduleDaySlotPanelProps {
   unlockedBlockKeys: Set<string>;
 }
 
-function entryUsesBlock(entry: PlannedMeetingEntry, block: ScheduleTimeBlock): boolean {
-  return entry.startMinutes === block.startMinutes;
-}
-
 export default function ScheduleDaySlotPanel({
   availabilityByKey,
   blocks,
+  standardBlocks,
   bulkLecturerId,
   dateKey,
   dateLabel,
   defaultDurationMinutes,
+  defaultRoomName,
   draftRows,
   entries,
   isLoadingAvailability,
@@ -65,9 +66,9 @@ export default function ScheduleDaySlotPanel({
   const hasLecturer = bulkLecturerId > 0;
 
   const usedBlockIndexes = new Set(
-    blocks
-      .filter((block) => entries.some((entry) => entryUsesBlock(entry, block)))
-      .map((block) => block.index)
+    entries
+      .map((entry) => findStandardBlockIndexForEntry(entry, standardBlocks))
+      .filter((index): index is number => index != null)
   );
 
   return (
@@ -76,8 +77,9 @@ export default function ScheduleDaySlotPanel({
         <div>
           <strong>{dateLabel}</strong>
           <p className="schedule-day-slot-panel__subtitle">
-            Wybierz prowadzacego, potem kliknij blok i wybierz sale. Kłódka oznacza kolizje
-            prowadzacego — odblokuj, aby mimo to wybrac sale.
+            {defaultRoomName
+              ? `Sala domyslna: ${defaultRoomName}. Kliknij blok, aby dodac spotkanie. Kłódka oznacza kolizje prowadzacego — odblokuj, aby mimo to dodac termin.`
+              : "Wybierz prowadzacego, potem kliknij blok i wybierz sale. Kłódka oznacza kolizje prowadzacego — odblokuj, aby mimo to wybrac sale."}
           </p>
         </div>
         <span className="schedule-day-slot-panel__count">{entries.length} spotkan</span>
@@ -104,14 +106,23 @@ export default function ScheduleDaySlotPanel({
             hasLecturer,
             isLoadingAvailability,
           });
+          const isPicked = usedBlockIndexes.has(block.index);
+          const displayLockState =
+            defaultRoomName && !isPicked && lockState.kind === "free"
+              ? {
+                  ...lockState,
+                  label: defaultRoomName,
+                  detail: `Sala: ${defaultRoomName}`,
+                }
+              : lockState;
 
           return (
             <ScheduleWizardTimeBlockButton
               block={block}
-              isPicked={usedBlockIndexes.has(block.index)}
+              isPicked={isPicked}
               isUnlocked={unlockedBlockKeys.has(slotKey)}
               key={block.index}
-              lockState={lockState}
+              lockState={displayLockState}
               onAdd={() => onAddBlock(block)}
               onToggleUnlock={() => onToggleBlockUnlock(slotKey)}
               readOnly={readOnly}

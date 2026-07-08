@@ -3,14 +3,24 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Subject;
 using Sklep.Models.Requests.Subject;
+
+using Sklep.Models;
 
 namespace Sklep.Infrastructure.Repositories;
 
 public class SubjectRepository : BaseRepository, ISubjectRepository
 {
-    public SubjectRepository(SklepDbContext context) : base(context) { }
+    private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
+
+    public SubjectRepository(
+        SklepDbContext context,
+        IScheduleSettingsProvider scheduleSettingsProvider) : base(context)
+    {
+        _scheduleSettingsProvider = scheduleSettingsProvider;
+    }
 
     public async Task<IList<SubjectListItemDto>> GetSubjectListAsync()
     {
@@ -339,15 +349,18 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
             .Where(form => deliveryFormIds.Contains(form.Id) && !form.IsDeleted)
             .ToDictionaryAsync(form => form.Id, form => form.HourlyRate);
 
-        return CalculateSuggestedPrice(normalizedDeliveries.Select(delivery => (
-            delivery.DurationMinutes,
-            hourlyRates.GetValueOrDefault(delivery.CourseDeliveryFormId))));
+        return CalculateSuggestedPrice(
+            normalizedDeliveries.Select(delivery => (
+                delivery.DurationMinutes,
+                hourlyRates.GetValueOrDefault(delivery.CourseDeliveryFormId))));
     }
 
-    internal static decimal CalculateSuggestedPrice(IEnumerable<(int DurationMinutes, decimal HourlyRate)> deliveries)
+    internal static decimal CalculateSuggestedPrice(
+        IEnumerable<(int DurationMinutes, decimal HourlyRate)> deliveries,
+        int? lessonHourMinutes = null)
     {
         var suggestedPrice = deliveries.Sum(delivery =>
-            delivery.DurationMinutes / 60m * delivery.HourlyRate);
+            LessonHourConstants.ToLessonHours(delivery.DurationMinutes, lessonHourMinutes) * delivery.HourlyRate);
 
         return Math.Round(suggestedPrice, 0, MidpointRounding.AwayFromZero);
     }

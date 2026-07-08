@@ -5,7 +5,13 @@ import type {
   ScheduleCourseListItemDto,
   ScheduleDraftRow,
 } from "@/features/schedule/types/schedule";
-import { STANDARD_SCHEDULE_BLOCKS, type ScheduleTimeBlock } from "@/features/schedule/utils/scheduleBlockHours";
+import {
+  clockMinutesToLessonHoursRounded,
+  planStorageMinutesToRequiredMeetingMinutes,
+  storageMinutesToPlanLessonHoursRounded,
+} from "@/utils/lessonHours";
+import { isMeetingCountedForPlannedDuration } from "@/features/schedule/utils/scheduleSaveMapper";
+import { type ScheduleTimeBlock } from "@/features/schedule/utils/scheduleBlockHours";
 import { dateTimeFromDateKeyAndMinutes } from "@/features/schedule/utils/scheduleDaySlots";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import { STATUS_SCHEDULED } from "@/features/schedule/utils/scheduleSaveMapper";
@@ -37,21 +43,60 @@ export function createPlannedEntryId(): string {
   return `plan-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+export function getRemainingDeliveryMinutes(
+  planDurationMinutes: number,
+  baselinePlannedMinutes: number,
+  wizardPlannedMinutes: number,
+  scheduleLessonHourMinutes: number
+): number {
+  const requiredMeetingMinutes = planStorageMinutesToRequiredMeetingMinutes(
+    planDurationMinutes,
+    scheduleLessonHourMinutes
+  );
+  if (requiredMeetingMinutes <= 0) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  return Math.max(
+    0,
+    requiredMeetingMinutes - baselinePlannedMinutes - wizardPlannedMinutes
+  );
+}
+
+export function resolveBlockEntryMinutes(
+  block: ScheduleTimeBlock,
+  remainingMinutes?: number | null
+): number {
+  const blockMinutes = Math.max(0, block.endMinutes - block.startMinutes);
+  if (remainingMinutes == null || !Number.isFinite(remainingMinutes)) {
+    return blockMinutes;
+  }
+
+  if (remainingMinutes <= 0) {
+    return 0;
+  }
+
+  return Math.min(blockMinutes, remainingMinutes);
+}
+
 export function createPlannedEntryFromBlock(
   block: ScheduleTimeBlock,
   roomId: number,
   lecturerId: number,
-  defaultDurationMinutes: number
+  _defaultDurationMinutes: number,
+  maxDurationMinutes?: number | null
 ): PlannedMeetingEntry {
-  const endMinutes =
-    defaultDurationMinutes > 0
-      ? Math.min(block.endMinutes, block.startMinutes + defaultDurationMinutes)
-      : block.endMinutes;
+  const blockMinutes = Math.max(0, block.endMinutes - block.startMinutes);
+  let entryMinutes = blockMinutes;
+
+  if (maxDurationMinutes != null && maxDurationMinutes > 0) {
+    entryMinutes = Math.min(entryMinutes, maxDurationMinutes);
+  }
 
   return {
     id: createPlannedEntryId(),
     startMinutes: block.startMinutes,
-    endMinutes,
+    endMinutes: block.startMinutes + entryMinutes,
     roomId,
     lecturerId,
   };
@@ -104,11 +149,12 @@ export function buildDraftRowsFromTimeGridPlan(
 }
 
 export function createDefaultManualEntry(
+  standardBlocks: ScheduleTimeBlock[],
   roomId: number,
   lecturerId: number,
   defaultDurationMinutes: number
 ): PlannedMeetingEntry {
-  const defaultBlock = STANDARD_SCHEDULE_BLOCKS[0]!;
+  const defaultBlock = standardBlocks[0]!;
   const endMinutes =
     defaultDurationMinutes > 0
       ? Math.min(defaultBlock.endMinutes, defaultBlock.startMinutes + defaultDurationMinutes)
@@ -139,19 +185,31 @@ export function expandBulkManualEntriesForDay(
   }));
 }
 
-export function isDerivedFromStandardBlock(entry: PlannedMeetingEntry): boolean {
-  return STANDARD_SCHEDULE_BLOCKS.some(
-    (block) =>
-      block.startMinutes === entry.startMinutes && entry.endMinutes <= block.endMinutes
+export function isDerivedFromStandardBlock(
+  entry: PlannedMeetingEntry,
+  standardBlocks: ScheduleTimeBlock[]
+): boolean {
+  return findStandardBlockIndexForEntry(entry, standardBlocks) != null;
+}
+
+export function findStandardBlockIndexForEntry(
+  entry: PlannedMeetingEntry,
+  standardBlocks: ScheduleTimeBlock[]
+): number | null {
+  const block = standardBlocks.find(
+    (candidate) =>
+      candidate.startMinutes === entry.startMinutes && entry.endMinutes <= candidate.endMinutes
   );
+  return block?.index ?? null;
 }
 
 export function stripBlockDerivedEntries(
-  dayPlans: TimeGridWizardDayPlan[]
+  dayPlans: TimeGridWizardDayPlan[],
+  standardBlocks: ScheduleTimeBlock[]
 ): TimeGridWizardDayPlan[] {
   return dayPlans.map((plan) => ({
     ...plan,
-    entries: plan.entries.filter((entry) => !isDerivedFromStandardBlock(entry)),
+    entries: plan.entries.filter((entry) => !isDerivedFromStandardBlock(entry, standardBlocks)),
   }));
 }
 
@@ -194,4 +252,130 @@ export function applyBulkBlocksToDays(
     lecturerId,
     defaultDurationMinutes
   );
+}
+
+export function sumPlannedMeetingEntryMinutes(entries: PlannedMeetingEntry[]): number {
+  return entries.reduce(
+    (sum, entry) => sum + Math.max(0, entry.endMinutes - entry.startMinutes),
+    0
+  );
+}
+
+export function sumDayPlansPlannedMinutes(dayPlans: TimeGridWizardDayPlan[]): number {
+  return dayPlans.reduce(
+    (sum, plan) => sum + sumPlannedMeetingEntryMinutes(plan.entries),
+    0
+  );
+}
+
+export function sumDraftRowPlannedMinutes(
+  rows: ScheduleDraftRow[],
+  courseId: number,
+  courseDeliveryId: number
+): number {
+  return rows
+    .filter((row) => row.courseId === courseId && row.courseDeliveryId === courseDeliveryId)
+    .filter((row) => isMeetingCountedForPlannedDuration(row.status))
+    .reduce((sum, row) => {
+      const start = new Date(row.startAt).getTime();
+      const end = new Date(row.endAt).getTime();
+      const minutes =
+        Number.isFinite(start) && Number.isFinite(end)
+          ? Math.max(0, Math.round((end - start) / 60000))
+          : 0;
+      return sum + minutes;
+    }, 0);
+}
+
+export interface DeliveryHoursProgress {
+  plannedHours: number;
+  remainingHours: number;
+  remainingMinutes: number;
+  totalHours: number;
+}
+
+export function computeDeliveryHoursProgress(
+  planDurationMinutes: number,
+  baselinePlannedMinutes: number,
+  wizardPlannedMinutes: number,
+  scheduleLessonHourMinutes?: number
+): DeliveryHoursProgress | null {
+  if (planDurationMinutes <= 0 || scheduleLessonHourMinutes == null || scheduleLessonHourMinutes <= 0) {
+    return null;
+  }
+
+  const plannedMinutes = Math.max(0, baselinePlannedMinutes + wizardPlannedMinutes);
+  const totalHours = storageMinutesToPlanLessonHoursRounded(planDurationMinutes);
+  const plannedHours = clockMinutesToLessonHoursRounded(plannedMinutes, scheduleLessonHourMinutes);
+  const requiredMeetingMinutes = planStorageMinutesToRequiredMeetingMinutes(
+    planDurationMinutes,
+    scheduleLessonHourMinutes
+  );
+  const remainingMinutes = Math.max(0, requiredMeetingMinutes - plannedMinutes);
+  const remainingHours = Math.max(0, totalHours - plannedHours);
+
+  return {
+    plannedHours,
+    remainingHours,
+    remainingMinutes,
+    totalHours,
+  };
+}
+
+export function isWizardHoursOverplanned(
+  planDurationMinutes: number,
+  baselinePlannedMinutes: number,
+  wizardPlannedMinutes: number,
+  scheduleLessonHourMinutes?: number
+): boolean {
+  if (planDurationMinutes <= 0 || scheduleLessonHourMinutes == null || scheduleLessonHourMinutes <= 0) {
+    return false;
+  }
+
+  const plannedMinutes = baselinePlannedMinutes + wizardPlannedMinutes;
+  const plannedHours = clockMinutesToLessonHoursRounded(plannedMinutes, scheduleLessonHourMinutes);
+  const totalHours = storageMinutesToPlanLessonHoursRounded(planDurationMinutes);
+  return plannedHours > totalHours;
+}
+
+export function canAddWizardMeetingMinutes(
+  planDurationMinutes: number,
+  baselinePlannedMinutes: number,
+  wizardPlannedMinutes: number,
+  additionalMinutes: number,
+  scheduleLessonHourMinutes: number
+): boolean {
+  if (planDurationMinutes <= 0 || additionalMinutes <= 0) {
+    return true;
+  }
+
+  const requiredMeetingMinutes = planStorageMinutesToRequiredMeetingMinutes(
+    planDurationMinutes,
+    scheduleLessonHourMinutes
+  );
+
+  return (
+    baselinePlannedMinutes + wizardPlannedMinutes + additionalMinutes <= requiredMeetingMinutes
+  );
+}
+
+export function canAddWizardBlock(
+  planDurationMinutes: number,
+  baselinePlannedMinutes: number,
+  wizardPlannedMinutes: number,
+  block: ScheduleTimeBlock,
+  scheduleLessonHourMinutes: number,
+  minMeetingMinutes = 15
+): boolean {
+  const entryMinutes = resolveBlockEntryMinutes(
+    block,
+    getRemainingDeliveryMinutes(
+      planDurationMinutes,
+      baselinePlannedMinutes,
+      wizardPlannedMinutes,
+      scheduleLessonHourMinutes
+    )
+  );
+
+  return entryMinutes >= minMeetingMinutes;
 }

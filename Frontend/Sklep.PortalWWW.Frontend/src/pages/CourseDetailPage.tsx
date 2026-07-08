@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { courseApi } from "@/features/courses/api/courseApi";
 import type { CourseDetail } from "@/features/courses/types/course";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 import { isRichTextEmpty } from "@/utils/richText";
 
@@ -18,11 +19,7 @@ function formatPrice(price: number): string {
 
 function formatDuration(minutes: number | null): string | null {
   if (!minutes) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h} godz`;
-  return `${h} godz ${m} min`;
+  return `${formatPlanLessonHours(minutes)} godz. dydaktyczne`;
 }
 
 function formatDate(value: string | null): string | null {

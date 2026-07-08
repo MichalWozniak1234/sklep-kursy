@@ -198,6 +198,7 @@ export function computeDayBlockAvailability(args: {
   axis: ScheduleGridAxis;
   preferredStartMinutes: number;
   preferredEndMinutes: number;
+  standardBlocks: ScheduleTimeBlock[];
 }): { occupied: TimeInterval[]; blocks: ScheduleTimeBlock[]; freeBlocks: ScheduleTimeBlock[] } {
   const dayMeetings = meetingsOnDateKey(args.meetings, args.dateKey);
   const occupied = computeOccupiedIntervals(
@@ -207,8 +208,8 @@ export function computeDayBlockAvailability(args: {
   );
   const windowStart = Math.max(args.axis.axisStartMinutes, args.preferredStartMinutes);
   const windowEnd = Math.min(args.axis.axisEndMinutes, args.preferredEndMinutes);
-  const blocks = getBlocksInWindow(windowStart, windowEnd);
-  const freeBlocks = computeFreeBlocks(occupied, windowStart, windowEnd);
+  const blocks = getBlocksInWindow(args.standardBlocks, windowStart, windowEnd);
+  const freeBlocks = computeFreeBlocks(args.standardBlocks, occupied, windowStart, windowEnd);
 
   return { occupied, blocks, freeBlocks };
 }

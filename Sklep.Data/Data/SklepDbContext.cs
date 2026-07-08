@@ -59,6 +59,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<ScheduleWeekType> ScheduleWeekTypes => Set<ScheduleWeekType>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<ScheduleHoliday> ScheduleHolidays => Set<ScheduleHoliday>();
+    public DbSet<ScheduleStandardBlock> ScheduleStandardBlocks => Set<ScheduleStandardBlock>();
     public DbSet<TimeGrid> TimeGrids => Set<TimeGrid>();
     public DbSet<TimeGridSemesterRange> TimeGridSemesterRanges => Set<TimeGridSemesterRange>();
     public DbSet<CourseDelivery> CourseDeliveries => Set<CourseDelivery>();
@@ -528,6 +529,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasIndex(holiday => holiday.Date)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<ScheduleStandardBlock>()
+            .HasIndex(block => block.SortOrder)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [IsActive] = 1");
 
         modelBuilder.Entity<Semester>()
             .HasIndex(semester => semester.Name)
@@ -1461,6 +1467,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Specialization>(modelBuilder);
         ApplySoftDeleteQueryFilter<Room>(modelBuilder);
         ApplySoftDeleteQueryFilter<ScheduleHoliday>(modelBuilder);
+        ApplySoftDeleteQueryFilter<ScheduleStandardBlock>(modelBuilder);
         ApplySoftDeleteQueryFilter<TimeGrid>(modelBuilder);
         ApplySoftDeleteQueryFilter<TimeGridSemesterRange>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDeliveryLecturer>(modelBuilder);

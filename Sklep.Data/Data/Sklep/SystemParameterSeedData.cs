@@ -30,6 +30,14 @@ public static class SystemParameterSeedData
             "22",
             SystemParameterValueType.Integer);
 
+        EnsureParameter(
+            context,
+            SystemParameterKeys.LessonHourMinutes,
+            "Harmonogram - minuty godziny dydaktycznej",
+            "Ile minut zegarowych odpowiada 1 godzinie dydaktycznej. Przyklad: 45 oznacza, ze 135 min zegarowych = 3 godz. dyd.",
+            "45",
+            SystemParameterValueType.Integer);
+
         context.SaveChanges();
     }
 

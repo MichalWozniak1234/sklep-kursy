@@ -12,6 +12,7 @@ import {
   StudentTaskSubmissionStatus,
   type StudentCourseTaskListItem,
 } from "@/features/my-courses/types/studentTask";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { isRichTextEmpty } from "@/utils/richText";
 
 interface MyCourseDetailPageProps {
@@ -38,7 +39,7 @@ type DeliveryAction = (typeof BASE_DELIVERY_ACTIONS)[number] | typeof PROJECT_EX
 const INFO_ROWS = [
   { key: "subject", label: "Przedmiot", icon: "bi-mortarboard" },
   { key: "code", label: "Kod", icon: "bi-folder2" },
-  { key: "hours", label: "Liczba godzin", icon: "bi-clock" },
+  { key: "hours", label: "Liczba godzin dydaktycznych", icon: "bi-clock" },
 ] as const;
 
 function formatDurationHours(minutes: number): string {
@@ -46,8 +47,7 @@ function formatDurationHours(minutes: number): string {
     return "0";
   }
 
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(1);
+  return formatPlanLessonHours(minutes);
 }
 
 function getPrimaryLecturer(delivery: MyCourseDelivery): string {

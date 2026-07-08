@@ -1,4 +1,5 @@
 import type { CourseListItem } from "../types/course";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 
 interface CourseCardProps {
@@ -13,11 +14,7 @@ function formatPrice(price: number): string {
 
 function formatDuration(minutes: number | null): string | null {
   if (!minutes) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h} godz`;
-  return `${h} godz ${m} min`;
+  return `${formatPlanLessonHours(minutes)} godz. dydaktyczne`;
 }
 
 export default function CourseCard({ course, onAddToCart }: CourseCardProps) {

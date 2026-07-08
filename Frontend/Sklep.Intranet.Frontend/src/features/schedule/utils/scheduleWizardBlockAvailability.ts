@@ -10,7 +10,6 @@ import type {
 } from "@/features/schedule/types/schedule";
 import {
   getBlocksInWindow,
-  STANDARD_SCHEDULE_BLOCKS,
   type ScheduleTimeBlock,
 } from "@/features/schedule/utils/scheduleBlockHours";
 import { formatDayKey } from "@/features/schedule/utils/scheduleGridLayout";
@@ -196,8 +195,13 @@ export function buildWizardAvailabilitySlots(args: {
   dayPlans: TimeGridWizardDayPlan[];
   preferredEndMinutes: number;
   preferredStartMinutes: number;
+  standardBlocks: ScheduleTimeBlock[];
 }): ScheduleWizardBlockSlotDto[] {
-  const blocks = getBlocksInWindow(args.preferredStartMinutes, args.preferredEndMinutes);
+  const blocks = getBlocksInWindow(
+    args.standardBlocks,
+    args.preferredStartMinutes,
+    args.preferredEndMinutes
+  );
   const slots: ScheduleWizardBlockSlotDto[] = [];
   const seen = new Set<string>();
 
@@ -219,7 +223,7 @@ export function buildWizardAvailabilitySlots(args: {
 
   for (const plan of args.dayPlans) {
     for (const entry of plan.entries) {
-      const standardBlock = STANDARD_SCHEDULE_BLOCKS.find(
+      const standardBlock = args.standardBlocks.find(
         (block) => block.startMinutes === entry.startMinutes && block.endMinutes === entry.endMinutes
       );
       if (standardBlock) {
@@ -257,6 +261,7 @@ export function buildWizardAvailabilityRequest(args: {
   draftRows: ScheduleDraftRow[];
   preferredStartMinutes: number;
   preferredEndMinutes: number;
+  standardBlocks: ScheduleTimeBlock[];
 }): ScheduleWizardBlockAvailabilityRequest | null {
   if (
     args.semesterId <= 0 ||
@@ -273,6 +278,7 @@ export function buildWizardAvailabilityRequest(args: {
     dayPlans: args.dayPlans,
     preferredEndMinutes: args.preferredEndMinutes,
     preferredStartMinutes: args.preferredStartMinutes,
+    standardBlocks: args.standardBlocks,
   });
 
   if (slots.length === 0) {
@@ -404,4 +410,69 @@ export function buildAvailabilityTooltip(state: WizardBlockAvailabilityState): s
   }
 
   return state.blockingReasons.map((reason) => reason.message).join("\n");
+}
+
+function isUnavailableAvailability(
+  state: WizardBlockAvailabilityState | null | undefined
+): boolean {
+  return Boolean(state && !state.available);
+}
+
+export function hasUnresolvedWizardConflicts(args: {
+  assignmentMode: "bulk" | "perDay";
+  availabilityByKey: Map<string, WizardBlockAvailabilityState>;
+  bulkBlockIndexes: number[];
+  bulkManualEntryIds: string[];
+  dayPlans: TimeGridWizardDayPlan[];
+  normalizedSelectedDates: string[];
+  standardBlocks: ScheduleTimeBlock[];
+}): boolean {
+  if (args.assignmentMode === "perDay") {
+    for (const plan of args.dayPlans) {
+      for (const entry of plan.entries) {
+        const standardBlock = args.standardBlocks.find(
+          (block) =>
+            block.startMinutes === entry.startMinutes && block.endMinutes === entry.endMinutes
+        );
+
+        if (standardBlock) {
+          const state = args.availabilityByKey.get(
+            buildWizardSlotKey(plan.dateKey, standardBlock.index)
+          );
+          if (isUnavailableAvailability(state)) {
+            return true;
+          }
+          continue;
+        }
+
+        if (isUnavailableAvailability(getEntryAvailability(args.availabilityByKey, entry.id))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  for (const blockIndex of args.bulkBlockIndexes) {
+    for (const dateKey of args.normalizedSelectedDates) {
+      const state = args.availabilityByKey.get(buildWizardSlotKey(dateKey, blockIndex));
+      if (isUnavailableAvailability(state)) {
+        return true;
+      }
+    }
+  }
+
+  for (const entryId of args.bulkManualEntryIds) {
+    const state = getBulkManualEntryAvailability(
+      args.availabilityByKey,
+      entryId,
+      args.normalizedSelectedDates
+    );
+    if (isUnavailableAvailability(state)) {
+      return true;
+    }
+  }
+
+  return false;
 }

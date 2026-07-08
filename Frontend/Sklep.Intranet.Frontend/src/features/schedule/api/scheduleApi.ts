@@ -15,6 +15,7 @@ import type {
   ScheduleWeekResponseDto,
   ScheduleWizardBlockAvailabilityRequest,
   ScheduleWizardBlockAvailabilityResponseDto,
+  ScheduleSettingsDto,
 } from "@/features/schedule/types/schedule";
 
 function appendIntArray(params: URLSearchParams, key: string, values: number[] | undefined) {
@@ -42,6 +43,11 @@ function getFileNameFromContentDisposition(value: unknown, fallback: string): st
 }
 
 export const scheduleApi = {
+  async getScheduleSettings(): Promise<ScheduleSettingsDto> {
+    const response = await apiClient.get<ScheduleSettingsDto>("/schedule/settings");
+    return response.data;
+  },
+
   async getWeekMeetings(args: {
     semesterId: number;
     weekStartUtc: Date | string;

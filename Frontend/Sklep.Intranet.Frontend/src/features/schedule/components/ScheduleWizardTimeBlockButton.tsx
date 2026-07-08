@@ -27,8 +27,10 @@ export default function ScheduleWizardTimeBlockButton({
   const isLocked = isPrerequisiteLock || isConflictLock;
   const isFree = lockState.kind === "free" || (lockState.kind === "conflict" && isUnlocked);
   const conflictTooltip = formatConflictTooltip(lockState);
-  const showConflictIndicator = !isPicked && conflictTooltip.length > 0;
-  const showStatusOnTile = isPicked || lockState.kind === "free";
+  const showConflictIndicator =
+    !isPicked && lockState.kind === "conflict" && lockState.blockingReasons.length > 0;
+  const showStatusOnTile =
+    isPicked || lockState.kind === "free" || lockState.kind === "conflict";
   const showLock =
     isPrerequisiteLock || lockState.kind === "conflict" || lockState.kind === "loading";
 

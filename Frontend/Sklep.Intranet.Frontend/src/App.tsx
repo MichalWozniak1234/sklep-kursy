@@ -42,6 +42,7 @@ import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import RoomsPage from "./pages/RoomsPage";
 import ScheduleHolidaysPage from "./pages/ScheduleHolidaysPage";
+import ScheduleStandardBlocksPage from "./pages/ScheduleStandardBlocksPage";
 import SchedulePage from "./pages/SchedulePage";
 import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
@@ -174,6 +175,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     label: "Dni wolne",
     render: () => <ScheduleHolidaysPage />,
   },
+  "schedule-standard-blocks": {
+    label: "Bloki harmonogramu",
+    render: () => <ScheduleStandardBlocksPage />,
+  },
   schedule: {
     label: (
       <span className="app-nav-item-label-with-icon">
@@ -240,6 +245,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "enrollments" ||
       hash === "rooms" ||
       hash === "schedule-holidays" ||
+      hash === "schedule-standard-blocks" ||
       hash === "schedule" ||
       hash === "semesters" ||
       hash === "study-plans" ||
@@ -444,6 +450,7 @@ export default function App() {
       "lecturer-titles",
       "rooms",
       "schedule-holidays",
+      "schedule-standard-blocks",
       "semesters",
     ]);
 

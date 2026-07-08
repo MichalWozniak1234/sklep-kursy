@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.Services.Schedule;
 using Sklep.Models.Options;
 using Sklep.PortalWWW.Security;
 using Sklep.Services.Services;
@@ -58,6 +59,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalStudentTaskRepository, PortalStudentTaskRepository>();
         services.AddScoped<IPortalLecturerTestRepository, PortalLecturerTestRepository>();
         services.AddScoped<IPortalStudyPlanRepository, PortalStudyPlanRepository>();
+        services.AddMemoryCache();
+        services.AddScoped<ISystemParameterRepository, SystemParameterRepository>();
+        services.AddScoped<IScheduleStandardBlockRepository, ScheduleStandardBlockRepository>();
+        services.AddScoped<IScheduleSettingsProvider, ScheduleSettingsProvider>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPortalContentService, PortalContentService>();

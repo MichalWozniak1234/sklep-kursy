@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sklep.Interfaces\Sklep.Interfaces.csproj" />
+    <ProjectReference Include="..\Sklep.Models\Sklep.Models.csproj" />
   </ItemGroup>
 
 </Project>

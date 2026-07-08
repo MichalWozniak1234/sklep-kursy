@@ -39,6 +39,8 @@ export function getSystemParameterValidationResult(formState: SystemParameterFor
       valueError = "Poczatek osi godzin musi byc liczba od 0 do 23.";
     } else if (formState.key === SystemParameterKeys.scheduleGridHourEnd && (parsed < 1 || parsed > 24)) {
       valueError = "Koniec osi godzin musi byc liczba od 1 do 24.";
+    } else if (formState.key === SystemParameterKeys.lessonHourMinutes && (parsed < 15 || parsed > 120)) {
+      valueError = "Minuty godziny dydaktycznej musza byc liczba od 15 do 120.";
     }
   } else if (formState.valueType === SystemParameterValueType.decimal) {
     const parsed = Number(value.replace(",", "."));
