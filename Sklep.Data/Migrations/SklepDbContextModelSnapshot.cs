@@ -1071,6 +1071,59 @@ namespace Sklep.Data.Migrations
                     b.ToTable("CourseGroupStudentGroups");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseImageLibraryItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreateDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeleteDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditDatetimeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsAiGenerated")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("CourseImageLibraryItems");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeeting", b =>
                 {
                     b.Property<int>("Id")
@@ -4383,6 +4436,17 @@ namespace Sklep.Data.Migrations
                     b.Navigation("StudentGroup");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseImageLibraryItem", b =>
+                {
+                    b.HasOne("Sklep.Data.Data.Sklep.Category", "Category")
+                        .WithMany("CourseImageLibraryItems")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.CourseMeeting", b =>
                 {
                     b.HasOne("Sklep.Data.Data.Sklep.CourseDelivery", "CourseDelivery")
@@ -5028,6 +5092,8 @@ namespace Sklep.Data.Migrations
 
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Category", b =>
                 {
+                    b.Navigation("CourseImageLibraryItems");
+
                     b.Navigation("Subjects");
                 });
 
@@ -5162,6 +5228,11 @@ namespace Sklep.Data.Migrations
                     b.Navigation("Enrollments");
                 });
 
+            modelBuilder.Entity("Sklep.Data.Data.Sklep.PortalFunction", b =>
+                {
+                    b.Navigation("WorkerAssignments");
+                });
+
             modelBuilder.Entity("Sklep.Data.Data.Sklep.Room", b =>
                 {
                     b.Navigation("Meetings");
@@ -5285,11 +5356,6 @@ namespace Sklep.Data.Migrations
                     b.Navigation("LecturerProfile");
 
                     b.Navigation("PortalFunctions");
-                });
-
-            modelBuilder.Entity("Sklep.Data.Data.Sklep.PortalFunction", b =>
-                {
-                    b.Navigation("WorkerAssignments");
                 });
 #pragma warning restore 612, 618
         }

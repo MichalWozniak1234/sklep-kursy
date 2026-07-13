@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Course;
+using Sklep.Models.DTO.CourseImages;
 using Sklep.Models.Requests.Course;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -609,6 +610,25 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return true;
     }
 
+    public async Task<CourseImageGenerationContextDto?> GetCourseImageGenerationContextAsync(int id)
+    {
+        return await Context.Courses
+            .AsNoTracking()
+            .Where(course => course.Id == id && !course.IsDeleted)
+            .Select(course => new CourseImageGenerationContextDto
+            {
+                CourseId = course.Id,
+                CourseCode = course.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                SubjectDescription = course.Subject == null ? string.Empty : course.Subject.Description,
+                CategoryId = course.Subject == null ? 0 : course.Subject.CategoryId,
+                CategoryName = course.Subject == null || course.Subject.Category == null
+                    ? string.Empty
+                    : course.Subject.Category.Name
+            })
+            .FirstOrDefaultAsync();
+    }
+
     private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)
     {
         if (request.SubjectId <= 0)
@@ -990,7 +1010,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         var trimmed = imageUrl.Trim();
 
-        if (trimmed.StartsWith("/uploads/courses/", StringComparison.OrdinalIgnoreCase))
+        if (trimmed.StartsWith("/uploads/courses/", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("/uploads/course-image-library/", StringComparison.OrdinalIgnoreCase))
         {
             if (trimmed.Contains("..", StringComparison.Ordinal))
             {

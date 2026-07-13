@@ -3,6 +3,7 @@ export const INTRANET_ACCESS_ROLES = ["Admin", "BackofficeOperator", "Kadry"] as
 export type IntranetModulePageKey =
   | "subjects"
   | "courses"
+  | "course-image-library"
   | "students"
   | "student-groups"
   | "course-groups"
@@ -37,6 +38,7 @@ export type IntranetModulePageKey =
 const adminModules: IntranetModulePageKey[] = [
   "subjects",
   "courses",
+  "course-image-library",
   "students",
   "student-groups",
   "course-groups",

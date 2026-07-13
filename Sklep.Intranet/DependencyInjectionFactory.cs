@@ -18,11 +18,14 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<CourseImageLibraryOptions>(configuration.GetSection(CourseImageLibraryOptions.SectionName));
+        services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<EmployeeEmailOptions>(configuration.GetSection(EmployeeEmailOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
+        services.AddSingleton<ICourseImageLibraryStorageService, CourseImageLibraryStorageService>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -47,6 +50,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalContentRepository, PortalContentRepository>();
         services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
         services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
+        services.AddScoped<ICourseImageLibraryRepository, CourseImageLibraryRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
         services.AddScoped<ILecturerRepository, LecturerRepository>();
@@ -70,7 +74,9 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseGroupService, CourseGroupService>();
         services.AddScoped<IStudentGroupService, StudentGroupService>();
         services.AddScoped<ISubjectService, SubjectService>();
+        services.AddHttpClient<ICourseAiImageService, CourseAiImageService>();
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<ICourseImageLibraryService, CourseImageLibraryService>();
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
             new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
         services.AddScoped<IStudyPlanService, StudyPlanService>();

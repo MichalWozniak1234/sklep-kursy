@@ -74,6 +74,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseTaskSubmissionAttachment> CourseTaskSubmissionAttachments =>
         Set<CourseTaskSubmissionAttachment>();
     public DbSet<CourseTest> CourseTests => Set<CourseTest>();
+    public DbSet<CourseImageLibraryItem> CourseImageLibraryItems => Set<CourseImageLibraryItem>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { courseImageLibraryApi } from "@/features/course-image-library/api/courseImageLibraryApi";
+import type { CourseImageLibraryItem } from "@/features/course-image-library/types/courseImageLibrary";
 import { courseApi } from "@/features/courses/api/courseApi";
 import {
   createCourseDeliveryStateFromSubjectDelivery,
@@ -101,6 +103,11 @@ export function useCoursesPage() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isDeletingImage, setIsDeletingImage] = useState(false);
+  const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
+  const [isSelectingImageFromLibrary, setIsSelectingImageFromLibrary] = useState(false);
+  const [isRandomizingImage, setIsRandomizingImage] = useState(false);
+  const [isGeneratingAiImage, setIsGeneratingAiImage] = useState(false);
+  const [imageLibraryItems, setImageLibraryItems] = useState<CourseImageLibraryItem[]>([]);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
 
   const {
@@ -636,6 +643,91 @@ export function useCoursesPage() {
     [formState.id, selectEntity]
   );
 
+  const loadCourseImageLibrary = useCallback(
+    async (categoryId?: number | null) => {
+      setIsLoadingImageLibrary(true);
+      setImageUploadError(null);
+
+      try {
+        const images = await courseImageLibraryApi.getList(categoryId);
+        setImageLibraryItems(images);
+      } catch (error) {
+        console.error("Error while loading course image library:", error);
+        setImageUploadError("Nie udalo sie pobrac biblioteki zdjec.");
+      } finally {
+        setIsLoadingImageLibrary(false);
+      }
+    },
+    []
+  );
+
+  const handleSelectImageFromLibrary = useCallback(
+    async (imageId: number) => {
+      if (!formState.id) {
+        return;
+      }
+
+      setIsSelectingImageFromLibrary(true);
+      setImageUploadError(null);
+
+      try {
+        const savedCourse = await courseApi.selectCourseImageFromLibrary(formState.id, imageId);
+        setSelectedCourse(savedCourse);
+        selectEntity(savedCourse);
+        setSuccessMessage("Zdjecie zostalo przypisane do kursu.");
+      } catch (error) {
+        setImageUploadError(
+          getCoursesApiErrorMessage(error, "Nie udalo sie przypisac zdjecia z biblioteki.")
+        );
+      } finally {
+        setIsSelectingImageFromLibrary(false);
+      }
+    },
+    [formState.id, selectEntity]
+  );
+
+  const handleRandomizeImage = useCallback(async () => {
+    if (!formState.id) {
+      return;
+    }
+
+    setIsRandomizingImage(true);
+    setImageUploadError(null);
+
+    try {
+      const savedCourse = await courseApi.randomizeCourseImage(formState.id);
+      setSelectedCourse(savedCourse);
+      selectEntity(savedCourse);
+      setSuccessMessage("Wylosowano zdjecie z kategorii przedmiotu.");
+    } catch (error) {
+      setImageUploadError(getCoursesApiErrorMessage(error, "Nie udalo sie wylosowac zdjecia."));
+    } finally {
+      setIsRandomizingImage(false);
+    }
+  }, [formState.id, selectEntity]);
+
+  const handleGenerateAiImage = useCallback(async () => {
+    if (!formState.id) {
+      return;
+    }
+
+    setIsGeneratingAiImage(true);
+    setImageUploadError(null);
+
+    try {
+      const savedCourse = await courseApi.generateCourseAiImage(formState.id);
+      setSelectedCourse(savedCourse);
+      selectEntity(savedCourse);
+      setSuccessMessage("Wygenerowano zdjecie AI i przypisano je do kursu.");
+    } catch (error) {
+      setImageUploadError(
+        getCoursesApiErrorMessage(error, "Nie udalo sie wygenerowac zdjecia AI.")
+      );
+    } finally {
+      setIsGeneratingAiImage(false);
+    }
+  }, [formState.id, selectEntity]);
+
   const handleDeleteImage = useCallback(async () => {
     if (!formState.id || !formState.imageUrl) {
       return;
@@ -671,17 +763,26 @@ export function useCoursesPage() {
     handleCreate,
     handleDelete,
     handleDeleteImage,
+    handleGenerateAiImage,
+    handleRandomizeImage,
     handleSave,
     handleSortChange,
+    handleSelectImageFromLibrary,
     handleUploadImage,
     imageUploadError,
+    imageLibraryItems,
     isCreating,
     isDeletingImage,
+    isGeneratingAiImage,
+    isLoadingImageLibrary,
     isLoading,
+    isRandomizingImage,
     isSaving,
+    isSelectingImageFromLibrary,
     isUploadingImage,
     deliveryModes,
     lecturers,
+    loadCourseImageLibrary,
     loadCourses,
     onSelectCourse: handleSelectCourse,
     searchText,

@@ -54,12 +54,23 @@ export default function CoursesPage() {
           isSaving={coursePage.isSaving}
           isUploadingImage={coursePage.isUploadingImage}
           isDeletingImage={coursePage.isDeletingImage}
+          isGeneratingAiImage={coursePage.isGeneratingAiImage}
+          isLoadingImageLibrary={coursePage.isLoadingImageLibrary}
+          isSelectingImageFromLibrary={coursePage.isSelectingImageFromLibrary}
+          isRandomizingImage={coursePage.isRandomizingImage}
+          imageLibraryItems={coursePage.imageLibraryItems}
           imageUploadError={coursePage.imageUploadError}
           lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onDeleteImage={() => void coursePage.handleDeleteImage()}
+          onGenerateAiImage={() => void coursePage.handleGenerateAiImage()}
+          onLoadImageLibrary={(categoryId) => void coursePage.loadCourseImageLibrary(categoryId)}
+          onRandomizeImage={() => void coursePage.handleRandomizeImage()}
           onSave={() => void coursePage.handleSave()}
+          onSelectImageFromLibrary={(imageId) =>
+            void coursePage.handleSelectImageFromLibrary(imageId)
+          }
           onUploadImage={(file) => void coursePage.handleUploadImage(file)}
           onTabChange={coursePage.setActiveTab}
           onAddDeliveryLecturer={coursePage.addDeliveryLecturer}

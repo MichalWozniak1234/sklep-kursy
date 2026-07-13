@@ -51,6 +51,9 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                 Id = subject.Id,
                 Code = subject.Code,
                 Title = subject.Title,
+                Description = subject.Description,
+                CategoryId = subject.CategoryId,
+                CategoryName = subject.Category != null ? subject.Category.Name : string.Empty,
                 SuggestedPrice = subject.SuggestedPrice,
                 Deliveries = subject.Deliveries
                     .OrderBy(delivery => delivery.SortOrder)

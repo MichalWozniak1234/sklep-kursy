@@ -23,6 +23,7 @@ public class Program
         ApplyAutomaticMigrations(app);
         InitializeSystemParameterData(app);
         InitializeSeedData(app);
+        InitializeCourseImageLibraryData(app);
         InitializeIdentityData(app).GetAwaiter().GetResult();
         ConfigureEnvironment(app);
         ConfigureHttpPipeline(app);
@@ -210,6 +211,135 @@ public class Program
         }
     }
 
+    private static void InitializeCourseImageLibraryData(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        try
+        {
+            var context = services.GetRequiredService<SklepDbContext>();
+            var storageService = services.GetRequiredService<ICourseImageLibraryStorageService>();
+
+            var sourceDirectory = ResolveInitialCourseImageSourceDirectory(app.Environment.ContentRootPath);
+
+            if (!Directory.Exists(sourceDirectory))
+            {
+                return;
+            }
+
+            var categories = context.Categories
+                .Where(category => !category.IsDeleted)
+                .ToList();
+
+            if (categories.Count == 0)
+            {
+                return;
+            }
+
+            var storageRoot = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storageRoot);
+
+            foreach (var sourceFilePath in Directory.GetFiles(sourceDirectory, "*.webp"))
+            {
+                var fileName = Path.GetFileName(sourceFilePath);
+                var category = ResolveInitialCourseImageCategory(fileName, categories);
+                if (category is null)
+                {
+                    continue;
+                }
+
+                var alreadyImported = context.CourseImageLibraryItems.Any(item =>
+                    !item.IsDeleted &&
+                    item.FileName == fileName &&
+                    item.CategoryId == category.Id);
+
+                if (alreadyImported)
+                {
+                    continue;
+                }
+
+                var categoryDirectory = Path.Combine(
+                    storageRoot,
+                    category.Id.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(categoryDirectory);
+
+                var destinationFilePath = Path.Combine(categoryDirectory, fileName);
+                if (!File.Exists(destinationFilePath))
+                {
+                    File.Copy(sourceFilePath, destinationFilePath);
+                }
+
+                context.CourseImageLibraryItems.Add(new CourseImageLibraryItem
+                {
+                    FileName = fileName,
+                    ImageUrl = $"{storageService.PublicPath}/{category.Id}/{fileName}",
+                    CategoryId = category.Id,
+                    IsActive = true,
+                    IsAiGenerated = false
+                });
+            }
+
+            context.SaveChanges();
+        }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Wystapil blad podczas inicjalizacji biblioteki zdjec kursow.");
+        }
+    }
+
+    private static Category? ResolveInitialCourseImageCategory(
+        string fileName,
+        IReadOnlyCollection<Category> categories)
+    {
+        var normalizedFileName = fileName.ToLowerInvariant();
+
+        if (normalizedFileName.Contains("informatyka", StringComparison.Ordinal) ||
+            normalizedFileName.Contains("animacji", StringComparison.Ordinal))
+        {
+            return FindCategory(categories, "Programowanie") ?? categories.FirstOrDefault();
+        }
+
+        if (normalizedFileName.Contains("zarzadzania", StringComparison.Ordinal) ||
+            normalizedFileName.Contains("business", StringComparison.Ordinal) ||
+            normalizedFileName.Contains("office", StringComparison.Ordinal) ||
+            normalizedFileName.Contains("krzeslach", StringComparison.Ordinal))
+        {
+            return FindCategory(categories, "Zarzadzanie IT") ?? categories.FirstOrDefault();
+        }
+
+        if (normalizedFileName.Contains("psychologii", StringComparison.Ordinal) ||
+            normalizedFileName.Contains("pedagogiki", StringComparison.Ordinal))
+        {
+            return FindCategory(categories, "Analiza danych") ?? categories.FirstOrDefault();
+        }
+
+        return FindCategory(categories, "Sztuczna inteligencja") ?? categories.FirstOrDefault();
+    }
+
+    private static Category? FindCategory(IEnumerable<Category> categories, string name)
+    {
+        return categories.FirstOrDefault(category =>
+            string.Equals(category.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ResolveInitialCourseImageSourceDirectory(string contentRootPath)
+    {
+        var containerSeedDirectory = Path.Combine(
+            contentRootPath,
+            "SeedData/CourseImageLibrary");
+
+        if (Directory.Exists(containerSeedDirectory))
+        {
+            return containerSeedDirectory;
+        }
+
+        return Path.GetFullPath(Path.Combine(
+            contentRootPath,
+            "../Frontend/Sklep.Intranet.Frontend/src/assets/ZdjeciaKursowSklepKursy"));
+    }
+
     private static async Task InitializeIdentityData(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
@@ -261,6 +391,7 @@ public class Program
         }
 
         UseCourseImageStaticFiles(app);
+        UseCourseImageLibraryStaticFiles(app);
 
         if (app.Environment.IsDevelopment())
         {
@@ -278,6 +409,19 @@ public class Program
     private static void UseCourseImageStaticFiles(WebApplication app)
     {
         var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+        var storagePath = storageService.GetStorageRootPath();
+        Directory.CreateDirectory(storagePath);
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(storagePath),
+            RequestPath = storageService.PublicPath
+        });
+    }
+
+    private static void UseCourseImageLibraryStaticFiles(WebApplication app)
+    {
+        var storageService = app.Services.GetRequiredService<ICourseImageLibraryStorageService>();
         var storagePath = storageService.GetStorageRootPath();
         Directory.CreateDirectory(storagePath);
 

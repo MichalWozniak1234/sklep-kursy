@@ -3,6 +3,8 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import type { CourseImageLibraryItem } from "@/features/course-image-library/types/courseImageLibrary";
+import CourseImageLibraryPickerModal from "@/features/courses/components/CourseImageLibraryPickerModal";
 import CourseLecturerPickerModal from "@/features/courses/components/CourseLecturerPickerModal";
 import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
 import type { Course } from "@/features/courses/types/course";
@@ -38,8 +40,17 @@ interface CourseFormProps {
   onUpdateField: (field: EditableCourseField, value: string) => void;
   onUploadImage: (file: File) => void;
   onDeleteImage: () => void;
+  onLoadImageLibrary: (categoryId?: number | null) => void;
+  onSelectImageFromLibrary: (imageId: number) => void;
+  onRandomizeImage: () => void;
+  onGenerateAiImage: () => void;
   isUploadingImage: boolean;
   isDeletingImage: boolean;
+  isGeneratingAiImage: boolean;
+  isLoadingImageLibrary: boolean;
+  isSelectingImageFromLibrary: boolean;
+  isRandomizingImage: boolean;
+  imageLibraryItems: CourseImageLibraryItem[];
   imageUploadError: string | null;
   selectedCourse: Course | null;
   semesters: Semester[];
@@ -70,8 +81,17 @@ export default function CourseForm({
   onUpdateField,
   onUploadImage,
   onDeleteImage,
+  onLoadImageLibrary,
+  onSelectImageFromLibrary,
+  onRandomizeImage,
+  onGenerateAiImage,
   isUploadingImage,
   isDeletingImage,
+  isGeneratingAiImage,
+  isLoadingImageLibrary,
+  isSelectingImageFromLibrary,
+  isRandomizingImage,
+  imageLibraryItems,
   imageUploadError,
   selectedCourse,
   semesters,
@@ -79,6 +99,7 @@ export default function CourseForm({
   validationErrors,
 }: CourseFormProps) {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [isImageLibraryModalOpen, setIsImageLibraryModalOpen] = useState(false);
   const [activeLecturerModalIndex, setActiveLecturerModalIndex] = useState<{
     deliveryIndex: number;
     lecturerIndex: number;
@@ -86,15 +107,16 @@ export default function CourseForm({
   const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const imagePreviewUrl = resolveMediaUrl(formState.imageUrl);
+  const selectedSubject = useMemo(
+    () => subjects.find((subject) => String(subject.id) === formState.subjectId) ?? null,
+    [formState.subjectId, subjects]
+  );
   const selectedSubjectLabel = useMemo(() => {
-    if (formState.subjectId) {
-      const match = subjects.find((subject) => String(subject.id) === formState.subjectId);
-      if (match) {
-        return `${match.code} - ${match.title}`;
-      }
+    if (selectedSubject) {
+      return `${selectedSubject.code} - ${selectedSubject.title}`;
     }
     return formState.subjectDisplayName || "Wybierz przedmiot";
-  }, [formState.subjectDisplayName, formState.subjectId, subjects]);
+  }, [formState.subjectDisplayName, selectedSubject]);
 
   const selectedSemesterLabel = useMemo(() => {
     if (formState.semesterId) {
@@ -376,16 +398,81 @@ export default function CourseForm({
                 />
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button
-                    disabled={isSaving || isUploadingImage || isDeletingImage}
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage
+                    }
                     onClick={() => imageInputRef.current?.click()}
                     type="button"
                     variant="secondary"
                   >
                     {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
                   </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={() => {
+                      onLoadImageLibrary(selectedSubject?.categoryId ?? null);
+                      setIsImageLibraryModalOpen(true);
+                    }}
+                    type="button"
+                    variant="secondary"
+                  >
+                    Z biblioteki
+                  </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={onRandomizeImage}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isRandomizingImage ? "Losowanie..." : "Losuj"}
+                  </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={onGenerateAiImage}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isGeneratingAiImage ? "Generowanie..." : "Generuj AI"}
+                  </Button>
                   {imagePreviewUrl ? (
                     <Button
-                      disabled={isSaving || isUploadingImage || isDeletingImage}
+                      disabled={
+                        isSaving ||
+                        isUploadingImage ||
+                        isDeletingImage ||
+                        isSelectingImageFromLibrary ||
+                        isRandomizingImage ||
+                        isGeneratingAiImage
+                      }
                       onClick={onDeleteImage}
                       type="button"
                       variant="danger"
@@ -591,6 +678,22 @@ export default function CourseForm({
           onClose={() => setIsSubjectModalOpen(false)}
           onSelectSubjectId={(value) => onUpdateField("subjectId", value)}
           selectedSubjectId={formState.subjectId}
+        />
+      ) : null}
+
+      {isImageLibraryModalOpen ? (
+        <CourseImageLibraryPickerModal
+          categoryName={selectedSubject?.categoryName ?? ""}
+          images={imageLibraryItems}
+          isLoading={isLoadingImageLibrary}
+          isOpen={isImageLibraryModalOpen}
+          isSelecting={isSelectingImageFromLibrary}
+          onClose={() => setIsImageLibraryModalOpen(false)}
+          onSelectImage={(imageId) => {
+            onSelectImageFromLibrary(imageId);
+            setIsImageLibraryModalOpen(false);
+          }}
+          selectedImageUrl={formState.imageUrl}
         />
       ) : null}
 

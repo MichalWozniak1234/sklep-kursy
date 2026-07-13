@@ -286,6 +286,7 @@ namespace Sklep.PortalWWW
             }
 
             UseCourseImageStaticFiles(app);
+            UseCourseImageLibraryStaticFiles(app);
 
             app.UseCors("PortalFrontend");
             app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -331,6 +332,19 @@ namespace Sklep.PortalWWW
         private static void UseCourseImageStaticFiles(WebApplication app)
         {
             var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
+        }
+
+        private static void UseCourseImageLibraryStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<ICourseImageLibraryStorageService>();
             var storagePath = storageService.GetStorageRootPath();
             Directory.CreateDirectory(storagePath);
 

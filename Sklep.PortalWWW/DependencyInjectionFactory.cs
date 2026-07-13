@@ -18,7 +18,9 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<CourseImageLibraryOptions>(configuration.GetSection(CourseImageLibraryOptions.SectionName));
         services.Configure<CourseAttachmentOptions>(configuration.GetSection(CourseAttachmentOptions.SectionName));
+        services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<PortalCheckoutOptions>(configuration.GetSection(PortalCheckoutOptions.SectionName));
         services.Configure<PortalCorsOptions>(configuration.GetSection(PortalCorsOptions.SectionName));
@@ -27,6 +29,7 @@ public static class DependencyInjectionFactory
         services.Configure<EmailNotificationOptions>(configuration.GetSection(EmailNotificationOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
+        services.AddSingleton<ICourseImageLibraryStorageService, CourseImageLibraryStorageService>();
         services.AddSingleton<ICourseAttachmentStorageService, CourseAttachmentStorageService>();
         services.AddScoped<ICourseAttachmentAccessService, CourseAttachmentAccessService>();
 
@@ -47,6 +50,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalFunctionRepository, PortalFunctionRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<ICourseImageLibraryRepository, CourseImageLibraryRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
@@ -69,7 +73,9 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalFunctionService, PortalFunctionService>();
         services.AddScoped<IBuyerService, BuyerService>();
         services.AddScoped<ICategoryService, CategoryService>();
+        services.AddHttpClient<ICourseAiImageService, CourseAiImageService>();
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<ICourseImageLibraryService, CourseImageLibraryService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPortalMyCoursesService, PortalMyCoursesService>();
         services.AddScoped<IPortalLecturerCoursesService, PortalLecturerCoursesService>();

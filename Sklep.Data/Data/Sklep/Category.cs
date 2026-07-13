@@ -9,4 +9,6 @@ public class Category : Rekord
     public string Icon { get; set; } = "bi-tag";
     public bool IsVisibleOnPortal { get; set; } = true;
     public ICollection<Subject> Subjects { get; set; } = new List<Subject>();
+    public ICollection<CourseImageLibraryItem> CourseImageLibraryItems { get; set; } =
+        new List<CourseImageLibraryItem>();
 }

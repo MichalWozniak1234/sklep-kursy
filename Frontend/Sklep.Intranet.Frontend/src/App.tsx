@@ -32,6 +32,7 @@ import StudyTypesPage from "./pages/StudyTypesPage";
 import FacultiesPage from "./pages/FacultiesPage";
 import SpecializationsPage from "./pages/SpecializationsPage";
 import CoursesPage from "./pages/CoursesPage";
+import CourseImageLibraryPage from "./pages/CourseImageLibraryPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
 import JobPositionsPage from "./pages/JobPositionsPage";
@@ -66,6 +67,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
+  },
+  "course-image-library": {
+    label: "Galeria zdjec kursow",
+    render: () => <CourseImageLibraryPage />,
   },
   students: {
     label: "Studenci",
@@ -220,6 +225,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   if (
     (hash === "subjects" ||
       hash === "courses" ||
+      hash === "course-image-library" ||
       hash === "students" ||
       hash === "student-groups" ||
       hash === "course-groups" ||
@@ -424,6 +430,7 @@ export default function App() {
     addGroup("program", "Program", [
       "subjects",
       "courses",
+      "course-image-library",
       "students",
       "student-groups",
       "course-groups",

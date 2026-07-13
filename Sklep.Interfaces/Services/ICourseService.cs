@@ -23,5 +23,8 @@ namespace Sklep.Interfaces.Services
             string contentType,
             string originalFileName);
         Task<CourseFormDto?> DeleteCourseImageAsync(int courseId);
+        Task<CourseFormDto?> SelectCourseImageFromLibraryAsync(int courseId, int imageId);
+        Task<CourseFormDto?> RandomizeCourseImageFromSubjectCategoryAsync(int courseId);
+        Task<CourseFormDto?> GenerateCourseAiImageAsync(int courseId);
     }
 }

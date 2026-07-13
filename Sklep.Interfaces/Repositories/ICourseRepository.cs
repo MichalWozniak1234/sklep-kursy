@@ -1,4 +1,5 @@
 using Sklep.Models.DTO.Course;
+using Sklep.Models.DTO.CourseImages;
 using Sklep.Models.Requests.Course;
 
 namespace Sklep.Interfaces.Repositories;
@@ -18,4 +19,5 @@ public interface ICourseRepository
         string? search);
     Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id);
     Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl);
+    Task<CourseImageGenerationContextDto?> GetCourseImageGenerationContextAsync(int id);
 }

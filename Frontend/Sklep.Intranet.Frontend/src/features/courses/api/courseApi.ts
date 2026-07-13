@@ -57,4 +57,21 @@ export const courseApi = {
     const response = await apiClient.delete<Course>(`/courses/${courseId}/image`);
     return response.data;
   },
+
+  async selectCourseImageFromLibrary(courseId: number, imageId: number): Promise<Course> {
+    const response = await apiClient.post<Course>(`/courses/${courseId}/image-library`, {
+      imageId,
+    });
+    return response.data;
+  },
+
+  async randomizeCourseImage(courseId: number): Promise<Course> {
+    const response = await apiClient.post<Course>(`/courses/${courseId}/random-image`);
+    return response.data;
+  },
+
+  async generateCourseAiImage(courseId: number): Promise<Course> {
+    const response = await apiClient.post<Course>(`/courses/${courseId}/ai-image`);
+    return response.data;
+  },
 };
