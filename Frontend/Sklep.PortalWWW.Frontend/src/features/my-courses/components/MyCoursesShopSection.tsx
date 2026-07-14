@@ -30,7 +30,7 @@ export default function MyCoursesShopSection({
     <section className="my-courses-shop-section">
       <div className="my-courses-shop-section__header">
         <h2>Kursy ze sklepu</h2>
-        {academicSemesters.length > 1 ? (
+        {academicSemesters.length > 0 ? (
           <label className="my-courses-filter-field my-courses-filter-field--inline">
             <span className="my-courses-filter-field__label">Semestr</span>
             <select

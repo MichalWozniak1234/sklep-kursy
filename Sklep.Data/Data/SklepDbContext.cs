@@ -81,7 +81,9 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<PortalFunction> PortalFunctions => Set<PortalFunction>();
     public DbSet<WorkerPortalFunction> WorkerPortalFunctions => Set<WorkerPortalFunction>();
     public DbSet<PortalAnnouncement> PortalAnnouncements => Set<PortalAnnouncement>();
+    public DbSet<PortalAnnouncementRead> PortalAnnouncementReads => Set<PortalAnnouncementRead>();
     public DbSet<PortalNewsArticle> PortalNewsArticles => Set<PortalNewsArticle>();
+    public DbSet<PortalNotification> PortalNotifications => Set<PortalNotification>();
     public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<LecturerTitle> LecturerTitles => Set<LecturerTitle>();
@@ -804,11 +806,59 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(item => item.AuthorWorkerId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        modelBuilder.Entity<PortalAnnouncementRead>()
+            .Property(item => item.UserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<PortalAnnouncementRead>()
+            .HasIndex(item => new { item.PortalAnnouncementId, item.UserId })
+            .IsUnique();
+
+        modelBuilder.Entity<PortalAnnouncementRead>()
+            .HasOne(item => item.PortalAnnouncement)
+            .WithMany()
+            .HasForeignKey(item => item.PortalAnnouncementId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<PortalAnnouncementRead>()
+            .HasOne(item => item.User)
+            .WithMany()
+            .HasForeignKey(item => item.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         modelBuilder.Entity<PortalNewsArticle>()
             .HasOne(item => item.AuthorWorker)
             .WithMany()
             .HasForeignKey(item => item.AuthorWorkerId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<PortalNotification>()
+            .Property(item => item.RecipientUserId)
+            .HasMaxLength(450);
+
+        modelBuilder.Entity<PortalNotification>()
+            .Property(item => item.Type)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<PortalNotification>()
+            .Property(item => item.SourceType)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<PortalNotification>()
+            .Property(item => item.LinkUrl)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<PortalNotification>()
+            .HasIndex(item => new { item.RecipientUserId, item.ReadAtUtc, item.CreatedAtUtc });
+
+        modelBuilder.Entity<PortalNotification>()
+            .HasIndex(item => new { item.SourceType, item.SourceId, item.RecipientUserId });
+
+        modelBuilder.Entity<PortalNotification>()
+            .HasOne(item => item.RecipientUser)
+            .WithMany()
+            .HasForeignKey(item => item.RecipientUserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<CourseDelivery>()
             .HasOne(courseDelivery => courseDelivery.Course)
@@ -1455,6 +1505,7 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<WorkerPortalFunction>(modelBuilder);
         ApplySoftDeleteQueryFilter<PortalAnnouncement>(modelBuilder);
         ApplySoftDeleteQueryFilter<PortalNewsArticle>(modelBuilder);
+        ApplySoftDeleteQueryFilter<PortalNotification>(modelBuilder);
         ApplySoftDeleteQueryFilter<Worker>(modelBuilder);
         ApplySoftDeleteQueryFilter<Course>(modelBuilder);
         ApplySoftDeleteQueryFilter<CourseDelivery>(modelBuilder);

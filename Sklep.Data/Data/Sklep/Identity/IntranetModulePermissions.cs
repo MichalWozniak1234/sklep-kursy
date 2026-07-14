@@ -13,14 +13,6 @@ public static class IntranetModulePermissions
     public const string ScheduleStandardBlocks = "schedule-standard-blocks";
     public const string Rooms = "rooms";
 
-    private static readonly IReadOnlyDictionary<string, IReadOnlyCollection<string>> RoleModules =
-        new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase)
-        {
-            [RoleNames.Admin] = AdminModules,
-            [RoleNames.BackofficeOperator] = SalesModules,
-            [RoleNames.Kadry] = new[] { Workers }
-        };
-
     private static readonly string[] AdminModules =
     [
         "subjects",
@@ -65,6 +57,14 @@ public static class IntranetModulePermissions
         Payments,
         Enrollments
     ];
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyCollection<string>> RoleModules =
+        new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RoleNames.Admin] = AdminModules,
+            [RoleNames.BackofficeOperator] = SalesModules,
+            [RoleNames.Kadry] = new[] { Workers }
+        };
 
     public static bool RoleHasModule(string roleName, string moduleKey)
     {

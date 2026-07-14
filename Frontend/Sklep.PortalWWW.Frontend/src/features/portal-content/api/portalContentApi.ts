@@ -5,6 +5,8 @@ import type {
   PortalAnnouncement,
   PortalDashboardContent,
   PortalNewsArticle,
+  PortalPublishedNewsArticle,
+  PortalUserAnnouncement,
   UpdatePortalAnnouncementRequest,
   UpdatePortalNewsArticleRequest,
 } from "@/features/portal-content/types/portalContent";
@@ -18,6 +20,15 @@ export const portalContentApi = {
   async getAnnouncements(): Promise<PortalAnnouncement[]> {
     const response = await apiClient.get<PortalAnnouncement[]>("/portal/announcements");
     return response.data;
+  },
+
+  async getMyAnnouncements(): Promise<PortalUserAnnouncement[]> {
+    const response = await apiClient.get<PortalUserAnnouncement[]>("/portal/my-announcements");
+    return response.data;
+  },
+
+  async markMyAnnouncementAsRead(id: number): Promise<void> {
+    await apiClient.post(`/portal/my-announcements/${id}/read`);
   },
 
   async createAnnouncement(request: CreatePortalAnnouncementRequest): Promise<PortalAnnouncement> {
@@ -39,6 +50,23 @@ export const portalContentApi = {
 
   async getNewsArticles(): Promise<PortalNewsArticle[]> {
     const response = await apiClient.get<PortalNewsArticle[]>("/portal/news");
+    return response.data;
+  },
+
+  async getPublishedNewsArticles(): Promise<PortalPublishedNewsArticle[]> {
+    const response = await apiClient.get<PortalPublishedNewsArticle[]>("/portal/published-news");
+    return response.data;
+  },
+
+  async getPublishedNewsArticle(id: number): Promise<PortalPublishedNewsArticle> {
+    const response = await apiClient.get<PortalPublishedNewsArticle>(`/portal/published-news/${id}`);
+    return response.data;
+  },
+
+  async uploadNewsImage(file: File): Promise<{ imageUrl: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<{ imageUrl: string }>("/portal/news/image", formData);
     return response.data;
   },
 

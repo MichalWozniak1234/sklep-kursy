@@ -15,23 +15,27 @@ export default function DashboardTaskListWidget({
   isLoading,
 }: DashboardTaskListWidgetProps) {
   return (
-    <DashboardTileShell href={href} title={title}>
+    <DashboardTileShell href={href} moreLabel="Więcej →" title={title}>
       {isLoading ? (
         <p className="dashboard-placeholder-text">Ładowanie...</p>
       ) : items.length === 0 ? (
         <p className="dashboard-placeholder-text">Brak nowych zadań.</p>
       ) : (
-        <ul className="dashboard-list">
+        <ul className="dashboard-event-list">
           {items.map((item) => (
             <li key={item.id}>
               <a
-                className={`dashboard-list-row dashboard-list-row--${item.accentVariant}`}
+                className={`dashboard-event-row dashboard-event-row--${item.accentVariant}`}
                 href={item.href}
               >
-                <span className="dashboard-list-date">{item.dateLabel}</span>
-                <span className="dashboard-list-content">
+                <span className="dashboard-event-head">
                   <strong>{item.title}</strong>
-                  <small>{item.subject}</small>
+                  {item.badge ? (
+                    <span className="dashboard-badge dashboard-badge--blue">{item.badge}</span>
+                  ) : null}
+                </span>
+                <span className="dashboard-event-meta">
+                  {item.meta || `${item.subject} · ${item.dateLabel}`}
                 </span>
               </a>
             </li>

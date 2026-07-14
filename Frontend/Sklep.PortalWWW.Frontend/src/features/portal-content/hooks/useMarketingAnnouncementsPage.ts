@@ -9,6 +9,7 @@ import type {
 const emptyForm: CreatePortalAnnouncementRequest = {
   title: "",
   body: "",
+  imageUrl: "",
   isPublished: false,
   targetAudience: 0,
 };
@@ -46,6 +47,7 @@ export function useMarketingAnnouncementsPage() {
     setFormState({
       title: item.title,
       body: item.body,
+      imageUrl: item.imageUrl,
       isPublished: item.isPublished,
       targetAudience: item.targetAudience,
     });
@@ -100,6 +102,21 @@ export function useMarketingAnnouncementsPage() {
     }
   }, [formState, selectedId]);
 
+  const attachImage = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFormState((current) => ({
+        ...current,
+        imageUrl: typeof reader.result === "string" ? reader.result : "",
+      }));
+    };
+    reader.readAsDataURL(file);
+  }, []);
+
+  const clearImage = useCallback(() => {
+    setFormState((current) => ({ ...current, imageUrl: "" }));
+  }, []);
+
   const remove = useCallback(async () => {
     if (selectedId === null) {
       return;
@@ -128,6 +145,8 @@ export function useMarketingAnnouncementsPage() {
 
   return {
     errorMessage,
+    attachImage,
+    clearImage,
     formState,
     isLoading,
     isSaving,

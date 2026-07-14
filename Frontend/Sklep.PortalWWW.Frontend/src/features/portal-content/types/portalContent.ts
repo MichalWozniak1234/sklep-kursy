@@ -2,6 +2,7 @@ export interface PortalDashboardAnnouncement {
   id: number;
   title: string;
   body: string;
+  imageUrl: string;
 }
 
 export interface PortalDashboardNews {
@@ -9,6 +10,8 @@ export interface PortalDashboardNews {
   title: string;
   summary: string;
   imageUrl: string;
+  imageOrientation: PortalNewsImageOrientation;
+  linkUrl: string;
   isFeatured: boolean;
 }
 
@@ -22,11 +25,25 @@ export interface PortalAnnouncement {
   id: number;
   title: string;
   body: string;
+  imageUrl: string;
   isPublished: boolean;
   publishedAtUtc: string | null;
   targetAudience: number;
   targetAudienceLabel: string;
   authorName: string;
+}
+
+export interface PortalUserAnnouncement {
+  id: number;
+  title: string;
+  body: string;
+  imageUrl: string;
+  publishedAtUtc: string | null;
+  targetAudience: number;
+  targetAudienceLabel: string;
+  authorName: string;
+  readAtUtc: string | null;
+  isRead: boolean;
 }
 
 export interface PortalNewsArticle {
@@ -35,8 +52,23 @@ export interface PortalNewsArticle {
   summary: string;
   body: string;
   imageUrl: string;
+  imageOrientation: PortalNewsImageOrientation;
+  linkUrl: string;
   isFeatured: boolean;
   isPublished: boolean;
+  publishedAtUtc: string | null;
+  authorName: string;
+}
+
+export interface PortalPublishedNewsArticle {
+  id: number;
+  title: string;
+  summary: string;
+  body: string;
+  imageUrl: string;
+  imageOrientation: PortalNewsImageOrientation;
+  linkUrl: string;
+  isFeatured: boolean;
   publishedAtUtc: string | null;
   authorName: string;
 }
@@ -44,6 +76,7 @@ export interface PortalNewsArticle {
 export interface CreatePortalAnnouncementRequest {
   title: string;
   body: string;
+  imageUrl: string;
   isPublished: boolean;
   targetAudience: number;
 }
@@ -57,6 +90,8 @@ export interface CreatePortalNewsArticleRequest {
   summary: string;
   body: string;
   imageUrl: string;
+  imageOrientation: PortalNewsImageOrientation;
+  linkUrl: string;
   isFeatured: boolean;
   isPublished: boolean;
 }
@@ -69,4 +104,11 @@ export const PORTAL_CONTENT_TARGET_AUDIENCE_OPTIONS = [
   { value: 0, label: "Wszyscy" },
   { value: 1, label: "Pracownicy" },
   { value: 2, label: "Studenci" },
+] as const;
+
+export type PortalNewsImageOrientation = "horizontal" | "vertical";
+
+export const PORTAL_NEWS_IMAGE_ORIENTATION_OPTIONS = [
+  { value: "horizontal", label: "Poziome" },
+  { value: "vertical", label: "Pionowe" },
 ] as const;

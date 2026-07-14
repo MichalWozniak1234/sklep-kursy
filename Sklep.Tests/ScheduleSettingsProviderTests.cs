@@ -4,6 +4,7 @@ using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
 using Sklep.Models.DTO.SystemParameters;
 using Sklep.Models.Requests.SystemParameters;
+using Sklep.Models.Requests.Schedule;
 using Sklep.Services.Schedule;
 using Xunit;
 
@@ -70,5 +71,20 @@ public class ScheduleSettingsProviderTests
     {
         public Task<IReadOnlyList<ScheduleStandardBlockDto>> GetActiveStandardBlocksAsync() =>
             Task.FromResult(blocks);
+
+        public Task<IList<ScheduleStandardBlockAdminDto>> GetAllAsync() =>
+            Task.FromResult<IList<ScheduleStandardBlockAdminDto>>([]);
+
+        public Task<ScheduleStandardBlockAdminDto?> GetByIdAsync(int id) =>
+            Task.FromResult<ScheduleStandardBlockAdminDto?>(null);
+
+        public Task<ScheduleStandardBlockAdminDto> CreateAsync(CreateScheduleStandardBlockRequest request) =>
+            throw new NotImplementedException();
+
+        public Task<ScheduleStandardBlockAdminDto?> UpdateAsync(UpdateScheduleStandardBlockRequest request) =>
+            Task.FromResult<ScheduleStandardBlockAdminDto?>(null);
+
+        public Task DeleteAsync(int id) =>
+            Task.CompletedTask;
     }
 }

@@ -9,6 +9,8 @@ public class PortalNewsArticle : Rekord
     public string Summary { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
+    public string ImageOrientation { get; set; } = "horizontal";
+    public string LinkUrl { get; set; } = string.Empty;
     public bool IsFeatured { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? PublishedAtUtc { get; set; }

@@ -18,6 +18,7 @@ public class LecturerCoursesController : PortalBaseController
     private readonly IPortalLecturerGradeService _portalLecturerGradeService;
     private readonly IPortalLecturerTaskService _portalLecturerTaskService;
     private readonly IPortalLecturerTestService _portalLecturerTestService;
+    private readonly IPortalNotificationService _portalNotificationService;
     private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
 
     public LecturerCoursesController(
@@ -26,6 +27,7 @@ public class LecturerCoursesController : PortalBaseController
         IPortalLecturerGradeService portalLecturerGradeService,
         IPortalLecturerTaskService portalLecturerTaskService,
         IPortalLecturerTestService portalLecturerTestService,
+        IPortalNotificationService portalNotificationService,
         ICourseAttachmentStorageService courseAttachmentStorageService)
     {
         _portalLecturerCoursesService = portalLecturerCoursesService;
@@ -33,6 +35,7 @@ public class LecturerCoursesController : PortalBaseController
         _portalLecturerGradeService = portalLecturerGradeService;
         _portalLecturerTaskService = portalLecturerTaskService;
         _portalLecturerTestService = portalLecturerTestService;
+        _portalNotificationService = portalNotificationService;
         _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
@@ -299,6 +302,11 @@ public class LecturerCoursesController : PortalBaseController
                 return NotFound();
             }
 
+            var notifiedMemberIds = request.Rows
+                .Where(row => row.Entries.Any(entry => entry.EarnedPoints.HasValue))
+                .Select(row => row.CourseGroupMemberId);
+            await _portalNotificationService.NotifyCourseGradesSavedAsync(courseId, deliveryId, notifiedMemberIds);
+
             return Ok(sheet);
         }
         catch (InvalidOperationException exception)
@@ -364,6 +372,11 @@ public class LecturerCoursesController : PortalBaseController
             {
                 return NotFound();
             }
+
+            var notifiedMemberIds = request.Rows
+                .Where(row => row.FinalGradeValue.HasValue)
+                .Select(row => row.CourseGroupMemberId);
+            await _portalNotificationService.NotifyCourseFinalGradesSavedAsync(courseId, notifiedMemberIds);
 
             return Ok(sheet);
         }
@@ -460,6 +473,8 @@ public class LecturerCoursesController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyCourseTaskCreatedAsync(courseId, task.Id);
 
             return Ok(task);
         }
@@ -644,6 +659,8 @@ public class LecturerCoursesController : PortalBaseController
                 return NotFound();
             }
 
+            await _portalNotificationService.NotifyTaskSubmissionGradedAsync(courseId, taskId, submissionId);
+
             return Ok(submission);
         }
         catch (InvalidOperationException exception)
@@ -707,6 +724,8 @@ public class LecturerCoursesController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyCourseTestCreatedAsync(courseId, test.Id);
 
             return Ok(test);
         }

@@ -4,7 +4,9 @@ import PortalLayoutShell from "@/layouts/PortalLayoutShell";
 
 const STUDENT_NAV_ITEMS: NavItem[] = [
   { key: "home", label: "Strefa Studenta", icon: "bi-house-door", href: "#home" },
+  { key: "announcements", label: "Komunikaty", icon: "bi-megaphone", href: "#announcements" },
   { key: "myCourses", label: "Moje kursy", icon: "bi-collection-play", href: "#my-courses" },
+  { key: "schedule", label: "Harmonogram", icon: "bi-calendar-week", href: "#schedule" },
   { key: "studyPlans", label: "Plan studiów", icon: "bi-journal-text", href: "#study-plans" },
   { key: "studentTasks", label: "Zadania", icon: "bi-pencil-square", href: "#student-tasks" },
   { key: "studentGrades", label: "Oceny", icon: "bi-journal-check", href: "#student-grades" },

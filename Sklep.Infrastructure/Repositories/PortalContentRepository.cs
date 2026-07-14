@@ -27,7 +27,8 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
             {
                 Id = item.Id,
                 Title = item.Title,
-                Body = item.Body
+                Body = item.Body,
+                ImageUrl = item.ImageUrl
             })
             .ToListAsync();
 
@@ -43,6 +44,8 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                 Title = item.Title,
                 Summary = item.Summary,
                 ImageUrl = item.ImageUrl,
+                ImageOrientation = NormalizeNewsImageOrientation(item.ImageOrientation),
+                LinkUrl = item.LinkUrl,
                 IsFeatured = item.IsFeatured
             })
             .ToListAsync();
@@ -55,6 +58,78 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
         };
     }
 
+    public async Task<IList<PortalUserAnnouncementDto>> GetUserAnnouncementListAsync(
+        string portalZone,
+        string userId)
+    {
+        var audiences = ResolveAudiences(portalZone);
+
+        return await Context.PortalAnnouncements
+            .AsNoTracking()
+            .Where(item => item.IsPublished && audiences.Contains(item.TargetAudience))
+            .OrderByDescending(item => item.PublishedAtUtc ?? item.CreateDatetimeAt)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new PortalUserAnnouncementDto
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Body = item.Body,
+                ImageUrl = item.ImageUrl,
+                PublishedAtUtc = item.PublishedAtUtc,
+                TargetAudience = (int)item.TargetAudience,
+                TargetAudienceLabel = GetTargetAudienceLabel(item.TargetAudience),
+                AuthorName = item.AuthorWorker == null
+                    ? string.Empty
+                    : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName,
+                ReadAtUtc = Context.PortalAnnouncementReads
+                    .Where(read =>
+                        read.PortalAnnouncementId == item.Id &&
+                        read.UserId == userId)
+                    .Select(read => (DateTime?)read.ReadAtUtc)
+                    .FirstOrDefault()
+            })
+            .ToListAsync();
+    }
+
+    public async Task<bool> MarkUserAnnouncementAsReadAsync(
+        string portalZone,
+        string userId,
+        int announcementId)
+    {
+        var audiences = ResolveAudiences(portalZone);
+        var canReadAnnouncement = await Context.PortalAnnouncements
+            .AsNoTracking()
+            .AnyAsync(item =>
+                item.Id == announcementId &&
+                item.IsPublished &&
+                audiences.Contains(item.TargetAudience));
+
+        if (!canReadAnnouncement)
+        {
+            return false;
+        }
+
+        var existingRead = await Context.PortalAnnouncementReads
+            .FirstOrDefaultAsync(item =>
+                item.PortalAnnouncementId == announcementId &&
+                item.UserId == userId);
+
+        if (existingRead is not null)
+        {
+            return true;
+        }
+
+        Context.PortalAnnouncementReads.Add(new PortalAnnouncementRead
+        {
+            PortalAnnouncementId = announcementId,
+            UserId = userId,
+            ReadAtUtc = DateTime.UtcNow
+        });
+
+        await Context.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<IList<PortalAnnouncementListItemDto>> GetAnnouncementListAsync()
     {
         return await Context.PortalAnnouncements
@@ -65,6 +140,7 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                 Id = item.Id,
                 Title = item.Title,
                 Body = item.Body,
+                ImageUrl = item.ImageUrl,
                 IsPublished = item.IsPublished,
                 PublishedAtUtc = item.PublishedAtUtc,
                 TargetAudience = (int)item.TargetAudience,
@@ -86,6 +162,7 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                 Id = item.Id,
                 Title = item.Title,
                 Body = item.Body,
+                ImageUrl = item.ImageUrl,
                 IsPublished = item.IsPublished,
                 PublishedAtUtc = item.PublishedAtUtc,
                 TargetAudience = (int)item.TargetAudience,
@@ -105,6 +182,7 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
         {
             Title = request.Title.Trim(),
             Body = request.Body.Trim(),
+            ImageUrl = request.ImageUrl.Trim(),
             IsPublished = request.IsPublished,
             PublishedAtUtc = request.IsPublished ? now : null,
             TargetAudience = ParseTargetAudience(request.TargetAudience),
@@ -131,6 +209,7 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
         var wasPublished = announcement.IsPublished;
         announcement.Title = request.Title.Trim();
         announcement.Body = request.Body.Trim();
+        announcement.ImageUrl = request.ImageUrl.Trim();
         announcement.IsPublished = request.IsPublished;
         announcement.TargetAudience = ParseTargetAudience(request.TargetAudience);
 
@@ -171,10 +250,13 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                 Id = item.Id,
                 Title = item.Title,
                 Summary = item.Summary,
+                Body = item.Body,
                 IsFeatured = item.IsFeatured,
                 IsPublished = item.IsPublished,
                 PublishedAtUtc = item.PublishedAtUtc,
                 ImageUrl = item.ImageUrl,
+                ImageOrientation = NormalizeNewsImageOrientation(item.ImageOrientation),
+                LinkUrl = item.LinkUrl,
                 AuthorName = item.AuthorWorker == null
                     ? string.Empty
                     : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName
@@ -194,8 +276,59 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                 Summary = item.Summary,
                 Body = item.Body,
                 ImageUrl = item.ImageUrl,
+                ImageOrientation = NormalizeNewsImageOrientation(item.ImageOrientation),
+                LinkUrl = item.LinkUrl,
                 IsFeatured = item.IsFeatured,
                 IsPublished = item.IsPublished,
+                PublishedAtUtc = item.PublishedAtUtc,
+                AuthorName = item.AuthorWorker == null
+                    ? string.Empty
+                    : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName
+            })
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<IList<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleListAsync()
+    {
+        return await Context.PortalNewsArticles
+            .AsNoTracking()
+            .Where(item => item.IsPublished)
+            .OrderByDescending(item => item.IsFeatured)
+            .ThenByDescending(item => item.PublishedAtUtc ?? item.CreateDatetimeAt)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new PortalPublishedNewsArticleDto
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Summary = item.Summary,
+                Body = item.Body,
+                ImageUrl = item.ImageUrl,
+                ImageOrientation = NormalizeNewsImageOrientation(item.ImageOrientation),
+                LinkUrl = item.LinkUrl,
+                IsFeatured = item.IsFeatured,
+                PublishedAtUtc = item.PublishedAtUtc,
+                AuthorName = item.AuthorWorker == null
+                    ? string.Empty
+                    : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PortalPublishedNewsArticleDto?> GetPublishedNewsArticleAsync(int id)
+    {
+        return await Context.PortalNewsArticles
+            .AsNoTracking()
+            .Where(item => item.Id == id && item.IsPublished)
+            .Select(item => new PortalPublishedNewsArticleDto
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Summary = item.Summary,
+                Body = item.Body,
+                ImageUrl = item.ImageUrl,
+                ImageOrientation = NormalizeNewsImageOrientation(item.ImageOrientation),
+                LinkUrl = item.LinkUrl,
+                IsFeatured = item.IsFeatured,
                 PublishedAtUtc = item.PublishedAtUtc,
                 AuthorName = item.AuthorWorker == null
                     ? string.Empty
@@ -215,6 +348,8 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
             Summary = request.Summary.Trim(),
             Body = request.Body.Trim(),
             ImageUrl = request.ImageUrl.Trim(),
+            ImageOrientation = NormalizeNewsImageOrientation(request.ImageOrientation),
+            LinkUrl = request.LinkUrl.Trim(),
             IsFeatured = request.IsFeatured,
             IsPublished = request.IsPublished,
             PublishedAtUtc = request.IsPublished ? now : null,
@@ -243,6 +378,8 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
         article.Summary = request.Summary.Trim();
         article.Body = request.Body.Trim();
         article.ImageUrl = request.ImageUrl.Trim();
+        article.ImageOrientation = NormalizeNewsImageOrientation(request.ImageOrientation);
+        article.LinkUrl = request.LinkUrl.Trim();
         article.IsFeatured = request.IsFeatured;
         article.IsPublished = request.IsPublished;
 
@@ -311,5 +448,12 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
             PortalContentTargetAudience.Student => "Studenci",
             _ => "Wszyscy"
         };
+    }
+
+    private static string NormalizeNewsImageOrientation(string? imageOrientation)
+    {
+        return string.Equals(imageOrientation, "vertical", StringComparison.OrdinalIgnoreCase)
+            ? "vertical"
+            : "horizontal";
     }
 }

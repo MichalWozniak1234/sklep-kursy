@@ -242,6 +242,43 @@ docker exec sklep-portal-api ls /app/App_Data/email-outbox
 
 Mail powstaje przy **pierwszym** opłaconym zakupie konta **Customer**, gdy tworzone jest powiązane konto studenckie. Istniejący student (np. `student054`) kupujący kurs zachowuje swoje konto i rolę — bez promocji i bez drugiego loginu.
 
+### Stripe test mode
+
+Do lokalnych testów płatności użyj Stripe w trybie testowym. W tym repo checkout ma już osobny provider, więc nie musisz zmieniać logiki frontu.
+
+Ustaw w `Sklep.PortalWWW` user secrets:
+
+```bash
+dotnet user-secrets set "PortalCheckout:StripeSecretKey" "sk_test_..." --project ./Sklep.PortalWWW/Sklep.PortalWWW.csproj
+dotnet user-secrets set "PortalSecurity:PaymentWebhookSecret" "whsec_..." --project ./Sklep.PortalWWW/Sklep.PortalWWW.csproj
+```
+
+Webhook Stripe podepnij lokalnie przez CLI:
+
+```bash
+stripe listen --forward-to https://localhost:7184/api/payments/webhook/stripe
+```
+
+W testowym checkout użyj standardowej testowej karty Stripe, np. `4242 4242 4242 4242` z dowolną przyszłą datą i CVC. W trybie testowym nie idą żadne prawdziwe środki.
+
+Jeśli wolisz zmienne środowiskowe zamiast user secrets, użyj:
+
+```bash
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+`STRIPE_PUBLISHABLE_KEY` możesz ustawić dodatkowo, ale przy obecnym flow backend go nie używa.
+
+Jeśli uruchamiasz wszystko przez `docker compose up -d --build`, webhook kieruj na port API z compose:
+
+```bash
+stripe listen --forward-to http://localhost:5128/api/payments/webhook/stripe
+```
+
+W tym wariancie frontend wraca na `http://localhost:8080`, bo to jest port portalu w Dockerze.
+W compose sekret webhooka jest mapowany do `PortalSecurity__PaymentWebhookSecret` z `STRIPE_WEBHOOK_SECRET`.
+
 ### Visual Studio (opcjonalnie)
 
 Praca bez pełnego Dockera: uruchom tylko bazę (`docker-compose-db.yml`), backendy i fronty z VS/npm. Konfiguracja idzie przez **user secrets**, nie przez `.env`. Nie uruchamiaj jednocześnie pełnego stacka Docker i VS na tym samym porcie `1433`.

@@ -287,6 +287,7 @@ namespace Sklep.PortalWWW
 
             UseCourseImageStaticFiles(app);
             UseCourseImageLibraryStaticFiles(app);
+            UsePortalNewsImageStaticFiles(app);
 
             app.UseCors("PortalFrontend");
             app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -324,8 +325,27 @@ namespace Sklep.PortalWWW
             var webhookSecret = app.Configuration[$"{PortalSecurityOptions.SectionName}:PaymentWebhookSecret"];
             if (string.IsNullOrWhiteSpace(webhookSecret))
             {
+                webhookSecret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
+            }
+            if (string.IsNullOrWhiteSpace(webhookSecret))
+            {
                 throw new InvalidOperationException(
-                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret.");
+                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret albo STRIPE_WEBHOOK_SECRET.");
+            }
+
+            var paymentProvider = app.Configuration[$"{PortalCheckoutOptions.SectionName}:PaymentProvider"];
+            if (string.Equals(paymentProvider, "stripe", StringComparison.OrdinalIgnoreCase))
+            {
+                var stripeSecretKey = app.Configuration[$"{PortalCheckoutOptions.SectionName}:StripeSecretKey"];
+                if (string.IsNullOrWhiteSpace(stripeSecretKey))
+                {
+                    stripeSecretKey = Environment.GetEnvironmentVariable("STRIPE_SECRET_KEY");
+                }
+                if (string.IsNullOrWhiteSpace(stripeSecretKey))
+                {
+                    throw new InvalidOperationException(
+                        "Produkcja wymaga PortalCheckout:StripeSecretKey albo STRIPE_SECRET_KEY dla provider stripe.");
+                }
             }
         }
 
@@ -345,6 +365,19 @@ namespace Sklep.PortalWWW
         private static void UseCourseImageLibraryStaticFiles(WebApplication app)
         {
             var storageService = app.Services.GetRequiredService<ICourseImageLibraryStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
+        }
+
+        private static void UsePortalNewsImageStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<IPortalNewsImageStorageService>();
             var storagePath = storageService.GetStorageRootPath();
             Directory.CreateDirectory(storagePath);
 

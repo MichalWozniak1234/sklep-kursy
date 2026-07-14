@@ -63,6 +63,7 @@ export interface DashboardNotificationItem {
   badge: string;
   badgeVariant: "blue" | "cyan" | "pink";
   meta: string;
+  href?: string;
 }
 
 export interface DashboardTaskListItem {
@@ -72,6 +73,8 @@ export interface DashboardTaskListItem {
   subject: string;
   href: string;
   accentVariant: "blue" | "navy" | "pink";
+  badge?: string;
+  meta?: string;
 }
 
 export interface DashboardShortcutItem {
@@ -91,6 +94,8 @@ export interface DashboardData {
     title: string;
     summary: string;
     imageUrl: string;
+    imageOrientation: "horizontal" | "vertical";
+    linkUrl: string;
     isFeatured: boolean;
   }>;
   isLoading: boolean;

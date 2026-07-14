@@ -19,6 +19,19 @@ public class PortalContentService : IPortalContentService
         return _portalContentRepository.GetDashboardContentAsync(portalZone);
     }
 
+    public Task<IList<PortalUserAnnouncementDto>> GetUserAnnouncementList(string portalZone, string userId)
+    {
+        return _portalContentRepository.GetUserAnnouncementListAsync(portalZone, userId);
+    }
+
+    public Task<bool> MarkUserAnnouncementAsRead(string portalZone, string userId, int announcementId)
+    {
+        return _portalContentRepository.MarkUserAnnouncementAsReadAsync(
+            portalZone,
+            userId,
+            announcementId);
+    }
+
     public Task<IList<PortalAnnouncementListItemDto>> GetAnnouncementList()
     {
         return _portalContentRepository.GetAnnouncementListAsync();
@@ -56,6 +69,16 @@ public class PortalContentService : IPortalContentService
     public Task<PortalNewsArticleFormDto?> GetNewsArticleForm(int id)
     {
         return _portalContentRepository.GetNewsArticleFormAsync(id);
+    }
+
+    public Task<IList<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleList()
+    {
+        return _portalContentRepository.GetPublishedNewsArticleListAsync();
+    }
+
+    public Task<PortalPublishedNewsArticleDto?> GetPublishedNewsArticle(int id)
+    {
+        return _portalContentRepository.GetPublishedNewsArticleAsync(id);
     }
 
     public Task<PortalNewsArticleFormDto> CreateNewsArticle(

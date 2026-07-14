@@ -5,6 +5,7 @@ public class PortalAnnouncementListItemDto
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
     public bool IsPublished { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
     public int TargetAudience { get; set; }
@@ -17,10 +18,25 @@ public class PortalAnnouncementFormDto
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
     public bool IsPublished { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
     public int TargetAudience { get; set; }
     public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalUserAnnouncementDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
+    public DateTime? PublishedAtUtc { get; set; }
+    public int TargetAudience { get; set; }
+    public string TargetAudienceLabel { get; set; } = string.Empty;
+    public string AuthorName { get; set; } = string.Empty;
+    public DateTime? ReadAtUtc { get; set; }
+    public bool IsRead => ReadAtUtc.HasValue;
 }
 
 public class PortalNewsArticleListItemDto
@@ -28,10 +44,13 @@ public class PortalNewsArticleListItemDto
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
     public bool IsFeatured { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
     public string ImageUrl { get; set; } = string.Empty;
+    public string ImageOrientation { get; set; } = "horizontal";
+    public string LinkUrl { get; set; } = string.Empty;
     public string AuthorName { get; set; } = string.Empty;
 }
 
@@ -42,8 +61,24 @@ public class PortalNewsArticleFormDto
     public string Summary { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
+    public string ImageOrientation { get; set; } = "horizontal";
+    public string LinkUrl { get; set; } = string.Empty;
     public bool IsFeatured { get; set; }
     public bool IsPublished { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
+}
+
+public class PortalPublishedNewsArticleDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
+    public string ImageOrientation { get; set; } = "horizontal";
+    public string LinkUrl { get; set; } = string.Empty;
+    public bool IsFeatured { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
     public string AuthorName { get; set; } = string.Empty;
 }
@@ -53,6 +88,7 @@ public class PortalDashboardAnnouncementDto
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
 }
 
 public class PortalDashboardNewsDto
@@ -61,6 +97,8 @@ public class PortalDashboardNewsDto
     public string Title { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
+    public string ImageOrientation { get; set; } = "horizontal";
+    public string LinkUrl { get; set; } = string.Empty;
     public bool IsFeatured { get; set; }
 }
 

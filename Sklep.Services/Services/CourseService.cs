@@ -75,6 +75,11 @@ public class CourseService : ICourseService
         return await _courseRepository.GetPublicCourseByIdAsync(id);
     }
 
+    public async Task<IList<PublicCourseScheduleItemDto>> GetPublicCourseScheduleByIdAsync(int id)
+    {
+        return await _courseRepository.GetPublicCourseScheduleByIdAsync(id);
+    }
+
     public async Task<CourseFormDto?> UploadCourseImageAsync(
         int courseId,
         Stream content,

@@ -18,6 +18,7 @@ public interface ICourseRepository
         bool? promoted,
         string? search);
     Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id);
+    Task<IList<PublicCourseScheduleItemDto>> GetPublicCourseScheduleByIdAsync(int id);
     Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl);
     Task<CourseImageGenerationContextDto?> GetCourseImageGenerationContextAsync(int id);
 }

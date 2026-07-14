@@ -24,20 +24,27 @@ services:
       Jwt__Audience: Sklep.Frontend
       CourseImages__StoragePath: /app/uploads/courses
       CourseImageLibrary__StoragePath: /app/uploads/course-image-library
+      PortalNewsImages__StoragePath: /app/uploads/portal-news
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       OpenAI__ImageModel: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
       OpenAI__ImageSize: ${OPENAI_IMAGE_SIZE:-1536x1024}
       OpenAI__ImageQuality: ${OPENAI_IMAGE_QUALITY:-medium}
       EmailNotification__WriteOutboxFiles: "true"
-      PortalCheckout__MarkOrderAsPaidOnCheckout: "true"
-      PortalCheckout__PaymentProvider: demo
+      PortalCheckout__MarkOrderAsPaidOnCheckout: "false"
+      PortalCheckout__PaymentProvider: stripe
       PortalCheckout__PaymentRedirectUrl: ""
       PortalCheckout__PaymentReturnUrl: sklepkursy://payment/return
       PortalCheckout__PaymentWebhookPath: /api/payments/webhook/{provider}
+      PortalCheckout__StripeSuccessUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/#my-courses?checkout=success&orderNumber={ORDER_NUMBER}&sessionId={CHECKOUT_SESSION_ID}
+      PortalCheckout__StripeCancelUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/#cart?checkout=cancelled&orderNumber={ORDER_NUMBER}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PortalSecurity__PaymentWebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       Microsoft365__Enabled: "false"
     volumes:
       - sklep-uploads:/app/uploads/courses
       - sklep-course-image-library:/app/uploads/course-image-library
+      - sklep-portal-news:/app/uploads/portal-news
       - sklep-email-outbox:/app/App_Data/email-outbox
     ports:
       - "${PORTAL_API_PORT:-5128}:8080"
@@ -60,6 +67,7 @@ services:
       Jwt__Audience: Sklep.Frontend
       CourseImages__StoragePath: /app/uploads/courses
       CourseImageLibrary__StoragePath: /app/uploads/course-image-library
+      PortalNewsImages__StoragePath: /app/uploads/portal-news
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       OpenAI__ImageModel: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
       OpenAI__ImageSize: ${OPENAI_IMAGE_SIZE:-1536x1024}
@@ -68,6 +76,7 @@ services:
     volumes:
       - sklep-uploads:/app/uploads/courses
       - sklep-course-image-library:/app/uploads/course-image-library
+      - sklep-portal-news:/app/uploads/portal-news
     ports:
       - "${INTRANET_API_PORT:-5263}:8080"
     restart: unless-stopped
@@ -101,4 +110,5 @@ services:
 volumes:
   sklep-uploads:
   sklep-course-image-library:
+  sklep-portal-news:
   sklep-email-outbox:

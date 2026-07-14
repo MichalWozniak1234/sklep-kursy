@@ -25,6 +25,11 @@ public class OrderService : IOrderService
         return await _orderRepository.GetOrderFormByIdAsync(id);
     }
 
+    public async Task<OrderFormDto?> GetOrderFormByOrderNumberAsync(string orderNumber)
+    {
+        return await _orderRepository.GetOrderFormByOrderNumberAsync(orderNumber);
+    }
+
     public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrder(
         int buyerProfileId,
         int? excludedOrderId = null)
@@ -45,6 +50,17 @@ public class OrderService : IOrderService
     public async Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request)
     {
         return await _orderRepository.UpdateOrderStatusAsync(request);
+    }
+
+    public async Task<bool> UpdateLatestPaymentIdentifiersAsync(
+        int orderId,
+        string providerPaymentId,
+        string transactionReference)
+    {
+        return await _orderRepository.UpdateLatestPaymentIdentifiersAsync(
+            orderId,
+            providerPaymentId,
+            transactionReference);
     }
 
     public async Task DeleteOrderAsync(int id)

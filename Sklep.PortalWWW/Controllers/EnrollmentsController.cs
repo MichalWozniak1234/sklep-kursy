@@ -17,6 +17,7 @@ public class EnrollmentsController : PortalBaseController
     private readonly IPortalStudentGradeService _portalStudentGradeService;
     private readonly IPortalStudentTaskService _portalStudentTaskService;
     private readonly IPortalStudyPlanService _portalStudyPlanService;
+    private readonly IPortalNotificationService _portalNotificationService;
     private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
 
     public EnrollmentsController(
@@ -25,6 +26,7 @@ public class EnrollmentsController : PortalBaseController
         IPortalStudentGradeService portalStudentGradeService,
         IPortalStudentTaskService portalStudentTaskService,
         IPortalStudyPlanService portalStudyPlanService,
+        IPortalNotificationService portalNotificationService,
         ICourseAttachmentStorageService courseAttachmentStorageService)
     {
         _portalMyCoursesService = portalMyCoursesService;
@@ -32,6 +34,7 @@ public class EnrollmentsController : PortalBaseController
         _portalStudentGradeService = portalStudentGradeService;
         _portalStudentTaskService = portalStudentTaskService;
         _portalStudyPlanService = portalStudyPlanService;
+        _portalNotificationService = portalNotificationService;
         _courseAttachmentStorageService = courseAttachmentStorageService;
     }
 
@@ -311,6 +314,8 @@ public class EnrollmentsController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyTaskSubmittedAsync(courseId, taskId, userId);
 
             return Ok(task);
         }

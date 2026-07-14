@@ -59,6 +59,8 @@ import LecturerCourseFinalGradesPage from "@/features/lecturer-courses/pages/Lec
 import StudentFinalGradesPage from "@/features/my-courses/pages/StudentFinalGradesPage";
 import StudentStudyPlansListPage from "@/features/study-plans/pages/StudentStudyPlansListPage";
 import StudentStudyPlanDetailPage from "@/features/study-plans/pages/StudentStudyPlanDetailPage";
+import PortalSchedulePage from "@/features/schedule/pages/PortalSchedulePage";
+import NotificationsPage from "@/features/notifications/pages/NotificationsPage";
 import ZoneHomePage from "@/pages/ZoneHomePage";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -67,6 +69,9 @@ import PublicLayout from "@/layouts/PublicLayout";
 import StudentLayout from "@/layouts/StudentLayout";
 import MarketingAnnouncementsPage from "@/features/portal-content/pages/MarketingAnnouncementsPage";
 import MarketingNewsPage from "@/features/portal-content/pages/MarketingNewsPage";
+import PublicNewsDetailPage from "@/features/portal-content/pages/PublicNewsDetailPage";
+import PublicNewsPage from "@/features/portal-content/pages/PublicNewsPage";
+import UserAnnouncementsPage from "@/features/portal-content/pages/UserAnnouncementsPage";
 import { canManagePortalContent } from "@/features/auth/utils/portalFunctions";
 import type { PortalLayoutProps } from "@/layouts/PortalLayoutProps";
 
@@ -82,8 +87,13 @@ type AppPageKey =
   | "lecturerTaskSubmissions"
   | "studentTasks"
   | "studentGrades"
+  | "notifications"
+  | "announcements"
+  | "news"
+  | "newsDetail"
   | "studyPlans"
   | "studyPlanDetail"
+  | "schedule"
   | "courseFinalGrades"
   | "lecturerTests"
   | "courseJournal"
@@ -103,6 +113,8 @@ interface AppRoute {
   courseId?: number;
   meetingId?: number;
   taskId?: number;
+  announcementId?: number;
+  newsArticleId?: number;
   deliveryId?: number;
   planId?: number;
   gradesView?: "semester" | "plan";
@@ -206,6 +218,34 @@ function getRouteFromHash(): AppRoute {
     return { page: "studentTasks" };
   }
 
+  if (path === "notifications") {
+    return { page: "notifications" };
+  }
+
+  if (path === "announcements") {
+    return { page: "announcements" };
+  }
+
+  if (path === "news") {
+    return { page: "news" };
+  }
+
+  const newsDetailMatch = path.match(/^news\/(\d+)$/);
+  if (newsDetailMatch) {
+    return {
+      page: "newsDetail",
+      newsArticleId: Number(newsDetailMatch[1]),
+    };
+  }
+
+  const announcementDetailMatch = path.match(/^announcements\/(\d+)$/);
+  if (announcementDetailMatch) {
+    return {
+      page: "announcements",
+      announcementId: Number(announcementDetailMatch[1]),
+    };
+  }
+
   if (path === "student-grades/plan") {
     return { page: "studentGrades", gradesView: "plan" };
   }
@@ -241,6 +281,10 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "tests") {
     return { page: "lecturerTests" };
+  }
+
+  if (path === "schedule") {
+    return { page: "schedule" };
   }
 
   const myCourseDetailMatch = path.match(/^my-courses\/(\d+)$/);
@@ -283,6 +327,14 @@ function getApiMessage(error: unknown, fallback: string): string {
 
 function userHasRole(user: CurrentUser | null | undefined, role: string): boolean {
   return Boolean(user?.roles.includes(role));
+}
+
+function getPrimaryScheduleScope(user: CurrentUser): "Student" | "Employee" {
+  if (user.portalZone === "Employee" || (!canViewEnrolledCourses(user) && canViewEmployeeCourses(user))) {
+    return "Employee";
+  }
+
+  return "Student";
 }
 
 function getPortalLayout(user: CurrentUser | null): ComponentType<PortalLayoutProps> {
@@ -350,6 +402,8 @@ export default function App() {
   const activeCourseId = activeRoute.courseId;
   const activeMeetingId = activeRoute.meetingId;
   const activeTaskId = activeRoute.taskId;
+  const activeAnnouncementId = activeRoute.announcementId;
+  const activeNewsArticleId = activeRoute.newsArticleId;
   const activeDeliveryId = activeRoute.deliveryId;
   const activePlanId = activeRoute.planId;
   const activeGradesView = activeRoute.gradesView ?? "semester";
@@ -360,6 +414,8 @@ export default function App() {
         ? "shop"
         : activePage === "studyPlanDetail"
           ? "studyPlans"
+          : activePage === "newsDetail"
+            ? "news"
           : activePage === "myCourseDetail" ||
             activePage === "lecturerCourseMeetings" ||
             activePage === "lecturerMeetingAttendance" ||
@@ -539,7 +595,13 @@ export default function App() {
       return;
     }
 
-    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "studyPlans" || activePage === "studyPlanDetail" || activePage === "lecturerTests") && !session) {
+    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "studyPlans" || activePage === "studyPlanDetail" || activePage === "lecturerTests" || activePage === "announcements" || activePage === "notifications" || activePage === "news" || activePage === "newsDetail") && !session) {
+      setActiveRoute({ page: "login" });
+      window.history.replaceState(null, "", "#login");
+      return;
+    }
+
+    if (activePage === "schedule" && !session) {
       setActiveRoute({ page: "login" });
       window.history.replaceState(null, "", "#login");
       return;
@@ -561,6 +623,11 @@ export default function App() {
     }
 
     if (activePage === "lecturerTests" && session && !canViewEmployeeCourses(session.user)) {
+      setActiveRoute({ page: "home" });
+      window.history.replaceState(null, "", "#home");
+    }
+
+    if (activePage === "schedule" && session && !canViewMyCourses(session.user)) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
@@ -1089,6 +1156,30 @@ export default function App() {
         }
 
         return null;
+      case "notifications":
+        if (session) {
+          return <NotificationsPage />;
+        }
+
+        return null;
+      case "announcements":
+        if (session) {
+          return <UserAnnouncementsPage activeAnnouncementId={activeAnnouncementId} />;
+        }
+
+        return null;
+      case "news":
+        if (session) {
+          return <PublicNewsPage />;
+        }
+
+        return null;
+      case "newsDetail":
+        if (session && activeNewsArticleId) {
+          return <PublicNewsDetailPage articleId={activeNewsArticleId} />;
+        }
+
+        return null;
       case "studentGrades":
         if (session && canViewEnrolledCourses(session.user)) {
           return <StudentFinalGradesPage viewMode={activeGradesView} />;
@@ -1121,6 +1212,14 @@ export default function App() {
       case "lecturerTests":
         if (session && canViewEmployeeCourses(session.user)) {
           return <LecturerTestsPage />;
+        }
+
+        return null;
+      case "schedule":
+        if (session && canViewMyCourses(session.user)) {
+          return (
+            <PortalSchedulePage defaultScope={getPrimaryScheduleScope(session.user)} />
+          );
         }
 
         return null;

@@ -7,7 +7,8 @@ export const DASHBOARD_WIDGET_DEFINITIONS: DashboardWidgetDefinition[] = [
     roles: ["Student", "Employee"],
     metricVariant: "pink",
     title: "Komunikaty",
-    metricCaption: "do odczytania",
+    href: "#announcements",
+    metricCaption: "wszystkie",
   },
   {
     id: "tasks-pending",

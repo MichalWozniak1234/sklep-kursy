@@ -7,6 +7,7 @@ using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Orders;
 using Sklep.Models.Options;
 using Sklep.Models.Requests.Orders;
+using Sklep.PortalWWW.Services;
 
 namespace Sklep.PortalWWW.Controllers;
 
@@ -15,15 +16,18 @@ public class OrdersController : PortalBaseController
 {
     private readonly IOrderService _orderService;
     private readonly IBuyerService _buyerService;
+    private readonly StripeCheckoutService _stripeCheckoutService;
     private readonly PortalCheckoutOptions _checkoutOptions;
 
     public OrdersController(
         IOrderService orderService,
         IBuyerService buyerService,
+        StripeCheckoutService stripeCheckoutService,
         IOptions<PortalCheckoutOptions> checkoutOptions)
     {
         _orderService = orderService;
         _buyerService = buyerService;
+        _stripeCheckoutService = stripeCheckoutService;
         _checkoutOptions = checkoutOptions.Value;
     }
 
@@ -79,6 +83,20 @@ public class OrdersController : PortalBaseController
 
             var order = await _orderService.CreateOrderAsync(createOrderRequest);
             var checkoutOrder = MapCheckoutOrder(order);
+
+            if (ShouldUseStripeCheckout())
+            {
+                var stripeCheckout = await _stripeCheckoutService.CreateCheckoutSessionAsync(order);
+                await _orderService.UpdateLatestPaymentIdentifiersAsync(
+                    order.Id,
+                    stripeCheckout.SessionId,
+                    stripeCheckout.SessionId);
+
+                checkoutOrder.PaymentProvider = "stripe";
+                checkoutOrder.PaymentSessionId = stripeCheckout.SessionId;
+                checkoutOrder.PaymentRedirectUrl = stripeCheckout.SessionUrl;
+            }
+
             return Created($"/api/orders/{order.Id}", checkoutOrder);
         }
         catch (InvalidOperationException exception)
@@ -109,6 +127,12 @@ public class OrdersController : PortalBaseController
                 "{provider}",
                 Uri.EscapeDataString(order.PaymentProvider))
         };
+    }
+
+    private bool ShouldUseStripeCheckout()
+    {
+        return string.Equals(_checkoutOptions.PaymentProvider, "stripe", StringComparison.OrdinalIgnoreCase) &&
+               !_checkoutOptions.MarkOrderAsPaidOnCheckout;
     }
 
     private static string BuildPaymentUrl(string baseUrl, OrderFormDto order)

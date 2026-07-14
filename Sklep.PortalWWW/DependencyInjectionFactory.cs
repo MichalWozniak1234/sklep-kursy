@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.PortalWWW.Services;
 using Sklep.Services.Schedule;
 using Sklep.Models.Options;
 using Sklep.PortalWWW.Security;
@@ -19,6 +20,7 @@ public static class DependencyInjectionFactory
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
         services.Configure<CourseImageLibraryOptions>(configuration.GetSection(CourseImageLibraryOptions.SectionName));
+        services.Configure<PortalNewsImageOptions>(configuration.GetSection(PortalNewsImageOptions.SectionName));
         services.Configure<CourseAttachmentOptions>(configuration.GetSection(CourseAttachmentOptions.SectionName));
         services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
@@ -30,6 +32,7 @@ public static class DependencyInjectionFactory
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
         services.AddSingleton<ICourseImageLibraryStorageService, CourseImageLibraryStorageService>();
+        services.AddSingleton<IPortalNewsImageStorageService, PortalNewsImageStorageService>();
         services.AddSingleton<ICourseAttachmentStorageService, CourseAttachmentStorageService>();
         services.AddScoped<ICourseAttachmentAccessService, CourseAttachmentAccessService>();
 
@@ -45,8 +48,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         services.AddScoped<IEmailNotificationService, OutboxEmailNotificationService>();
+        services.AddScoped<StripeCheckoutService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IPortalContentRepository, PortalContentRepository>();
+        services.AddScoped<IPortalNotificationRepository, PortalNotificationRepository>();
         services.AddScoped<IPortalFunctionRepository, PortalFunctionRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
@@ -70,6 +75,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPortalContentService, PortalContentService>();
+        services.AddScoped<IPortalNotificationService, PortalNotificationService>();
         services.AddScoped<IPortalFunctionService, PortalFunctionService>();
         services.AddScoped<IBuyerService, BuyerService>();
         services.AddScoped<ICategoryService, CategoryService>();
@@ -83,6 +89,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerGradeService, PortalLecturerGradeService>();
         services.AddScoped<IPortalStudentMeetingService, PortalStudentMeetingService>();
         services.AddScoped<IPortalStudentGradeService, PortalStudentGradeService>();
+        services.AddScoped<IPortalScheduleService, PortalScheduleService>();
         services.AddScoped<IPortalLecturerTaskService, PortalLecturerTaskService>();
         services.AddScoped<IPortalStudentTaskService, PortalStudentTaskService>();
         services.AddScoped<IPortalLecturerTestService, PortalLecturerTestService>();

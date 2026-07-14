@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep;
 using Sklep.Infrastructure.Repositories;
@@ -13,6 +14,7 @@ public class WorkerPortalFunctionsRepositoryTests
     {
         var options = new DbContextOptionsBuilder<SklepDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
 
         await using var context = new SklepDbContext(options);

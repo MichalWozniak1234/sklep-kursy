@@ -14,6 +14,7 @@ public class OrderFulfillmentService : IOrderFulfillmentService
     private readonly IInstitutionalAccountProvisioningService _institutionalAccountProvisioningService;
     private readonly IEmailNotificationService _emailNotificationService;
     private readonly IStudyPlanEnrollmentSyncService _studyPlanEnrollmentSyncService;
+    private readonly IPortalNotificationService _portalNotificationService;
 
     public OrderFulfillmentService(
         SklepDbContext context,
@@ -21,7 +22,8 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         ICourseGroupAssignmentService courseGroupAssignmentService,
         IInstitutionalAccountProvisioningService institutionalAccountProvisioningService,
         IEmailNotificationService emailNotificationService,
-        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService)
+        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService,
+        IPortalNotificationService portalNotificationService)
     {
         _context = context;
         _customerPromotionService = customerPromotionService;
@@ -29,6 +31,7 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         _institutionalAccountProvisioningService = institutionalAccountProvisioningService;
         _emailNotificationService = emailNotificationService;
         _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
+        _portalNotificationService = portalNotificationService;
     }
 
     public async Task OnOrderPaidAsync(int orderId)
@@ -80,6 +83,8 @@ public class OrderFulfillmentService : IOrderFulfillmentService
             await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
             await _studyPlanEnrollmentSyncService.UnlockShopPlansForEnrollmentAsync(enrollmentId);
         }
+
+        await _portalNotificationService.NotifyPaidOrderAsync(orderId);
 
         if (promotionResult.ShouldSendCredentialsEmail &&
             !string.IsNullOrWhiteSpace(promotionResult.PortalLoginEmail) &&

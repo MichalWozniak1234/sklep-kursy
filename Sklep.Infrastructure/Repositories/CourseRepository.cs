@@ -525,19 +525,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
     public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)
     {
-        var course = await Context.Courses
-            .AsNoTracking()
-            .Where(course =>
-                course.Id == id &&
-                !course.IsDeleted &&
-                course.IsActive &&
-                (course.Status == CourseStatus.Published ||
-                 course.Status == CourseStatus.EnrollmentOpen) &&
-                course.Subject != null &&
-                Context.Categories.Any(category =>
-                    category.Id == course.Subject!.CategoryId &&
-                    !category.IsDeleted &&
-                    category.IsVisibleOnPortal))
+        var course = await BuildPublicCourseQuery()
+            .Where(course => course.Id == id)
             .Select(course => new
             {
                 course.Id,
@@ -593,6 +582,65 @@ public class CourseRepository : BaseRepository, ICourseRepository
             IsTranscriptAvailable = course.IsTranscriptAvailable,
             IsSubsidized = course.IsSubsidized
         };
+    }
+
+    public async Task<IList<PublicCourseScheduleItemDto>> GetPublicCourseScheduleByIdAsync(int id)
+    {
+        var courseExists = await BuildPublicCourseQuery()
+            .AnyAsync(course => course.Id == id);
+
+        if (!courseExists)
+        {
+            return Array.Empty<PublicCourseScheduleItemDto>();
+        }
+
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                meeting.CourseId == id)
+            .OrderBy(meeting => meeting.StartAt)
+            .ThenBy(meeting => meeting.Id)
+            .Select(meeting => new
+            {
+                Id = meeting.Id,
+                CourseDeliveryId = meeting.CourseDeliveryId,
+                FormName = meeting.CourseDelivery != null &&
+                           meeting.CourseDelivery.CourseDeliveryForm != null
+                    ? meeting.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                StartAt = meeting.StartAt,
+                EndAt = meeting.EndAt,
+                RoomName = meeting.Room != null ? meeting.Room.Name : string.Empty,
+                LecturerTitle = meeting.Lecturer != null && meeting.Lecturer.LecturerTitle != null
+                    ? meeting.Lecturer.LecturerTitle.Name
+                    : null,
+                LecturerFirstName = meeting.Lecturer != null ? meeting.Lecturer.FirstName : null,
+                LecturerLastName = meeting.Lecturer != null ? meeting.Lecturer.LastName : null,
+                Status = (int)meeting.Status,
+                StatusEnum = meeting.Status,
+                Topic = meeting.Topic
+            })
+            .ToListAsync();
+
+        return meetings
+            .Select(meeting => new PublicCourseScheduleItemDto
+            {
+                Id = meeting.Id,
+                CourseDeliveryId = meeting.CourseDeliveryId,
+                FormName = meeting.FormName,
+                StartAt = meeting.StartAt,
+                EndAt = meeting.EndAt,
+                RoomName = meeting.RoomName,
+                LecturerFullName = BuildLecturerFullName(
+                    meeting.LecturerTitle,
+                    meeting.LecturerFirstName,
+                    meeting.LecturerLastName),
+                Status = meeting.Status,
+                StatusLabel = GetCourseMeetingStatusLabel(meeting.StatusEnum),
+                Topic = meeting.Topic
+            })
+            .ToList();
     }
 
     public async Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl)
@@ -1067,5 +1115,33 @@ public class CourseRepository : BaseRepository, ICourseRepository
             CourseStatus.Cancelled => "Anulowane",
             _ => "Nieznany"
         };
+    }
+
+    private static string GetCourseMeetingStatusLabel(CourseMeetingStatus status)
+    {
+        return status switch
+        {
+            CourseMeetingStatus.Scheduled => "Zaplanowane",
+            CourseMeetingStatus.Cancelled => "Odwołane",
+            CourseMeetingStatus.Completed => "Zakończone",
+            CourseMeetingStatus.Rescheduled => "Przełożone",
+            _ => "Nieznany"
+        };
+    }
+
+    private IQueryable<Course> BuildPublicCourseQuery()
+    {
+        return Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                !course.IsDeleted &&
+                course.IsActive &&
+                (course.Status == CourseStatus.Published ||
+                 course.Status == CourseStatus.EnrollmentOpen) &&
+                course.Subject != null &&
+                Context.Categories.Any(category =>
+                    category.Id == course.Subject!.CategoryId &&
+                    !category.IsDeleted &&
+                    category.IsVisibleOnPortal));
     }
 }

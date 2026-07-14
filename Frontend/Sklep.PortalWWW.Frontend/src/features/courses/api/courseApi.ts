@@ -1,5 +1,5 @@
 import { apiClient } from "@/api/axios";
-import type { CourseDetail, CourseListItem } from "../types/course";
+import type { CourseDetail, CourseListItem, PublicCourseScheduleItem } from "../types/course";
 
 export interface CourseFilters {
   categoryId?: number;
@@ -17,6 +17,11 @@ export const courseApi = {
 
   async getCourseById(id: number): Promise<CourseDetail> {
     const response = await apiClient.get<CourseDetail>(`/courses/public/${id}`);
+    return response.data;
+  },
+
+  async getCourseSchedule(id: number): Promise<PublicCourseScheduleItem[]> {
+    const response = await apiClient.get<PublicCourseScheduleItem[]>(`/courses/public/${id}/schedule`);
     return response.data;
   },
 };

@@ -30,3 +30,16 @@ export interface CourseDetail {
   isTranscriptAvailable: boolean;
   isSubsidized: boolean;
 }
+
+export interface PublicCourseScheduleItem {
+  id: number;
+  courseDeliveryId: number;
+  formName: string;
+  startAt: string;
+  endAt: string;
+  roomName: string;
+  lecturerFullName: string;
+  status: number;
+  statusLabel: string;
+  topic: string;
+}

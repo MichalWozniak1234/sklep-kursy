@@ -5,8 +5,13 @@ import { portalContentApi } from "@/features/portal-content/api/portalContentApi
 import { lecturerCoursesApi } from "@/features/lecturer-courses/api/lecturerCoursesApi";
 import { studentTasksApi } from "@/features/my-courses/api/studentTasksApi";
 import { myCoursesApi } from "@/features/my-courses/api/myCoursesApi";
+import { notificationsApi } from "@/features/notifications/api/notificationsApi";
+import type { PortalNotification } from "@/features/notifications/types/notification";
 import {
+  formatTaskDueDateIso,
   formatTaskDateShort,
+  formatTaskPointsLabel,
+  getTaskSubmissionStatusLabel,
   getTaskSubmissionStatusClass,
 } from "@/features/my-courses/types/studentTask";
 import { studentStudyPlanApi } from "@/features/study-plans/api/studentStudyPlanApi";
@@ -19,30 +24,6 @@ import type {
 import { getDashboardRoleKey, hasRole } from "../utils/dashboardRole";
 
 const INTRANET_URL = import.meta.env.VITE_INTRANET_URL ?? "http://localhost:8081";
-
-const PLACEHOLDER_NOTIFICATIONS: DashboardNotificationItem[] = [
-  {
-    id: "n1",
-    title: "Zadanie zaliczone",
-    badge: "Zadanie zaliczone",
-    badgeVariant: "blue",
-    meta: "Ocena: 5 · 12.05.2026",
-  },
-  {
-    id: "n2",
-    title: "Dodano ocenę",
-    badge: "Dodano ocenę",
-    badgeVariant: "blue",
-    meta: "Matematyka · 10.05.2026",
-  },
-  {
-    id: "n3",
-    title: "Nowy komunikat",
-    badge: "Komunikat",
-    badgeVariant: "pink",
-    meta: "Dziekanat · 08.05.2026",
-  },
-];
 
 function buildShortcuts(user: CurrentUser): DashboardShortcutItem[] {
   if (hasRole(user, "Student")) {
@@ -163,6 +144,81 @@ function mapTaskAccent(statusClass: string): DashboardTaskListItem["accentVarian
   return "navy";
 }
 
+function mapNotificationBadge(type: string): DashboardNotificationItem["badgeVariant"] {
+  if (type.includes("grade")) {
+    return "blue";
+  }
+
+  if (type === "order" || type === "student-account") {
+    return "cyan";
+  }
+
+  return "pink";
+}
+
+function formatNotificationMeta(body: string, createdAtUtc: string) {
+  const date = new Intl.DateTimeFormat("pl-PL", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(createdAtUtc));
+
+  return body ? `${body} · ${date}` : date;
+}
+
+function mapDashboardNotification(notification: PortalNotification): DashboardNotificationItem {
+  return {
+    id: String(notification.id),
+    title: notification.title,
+    badge: getNotificationTypeLabel(notification.type),
+    badgeVariant: mapNotificationBadge(notification.type),
+    meta: formatNotificationMeta(notification.body, notification.createdAtUtc),
+    href: normalizeNotificationHref(notification.linkUrl),
+  };
+}
+
+function getNotificationTypeLabel(type: string) {
+  if (type.includes("grade")) {
+    return "Ocena";
+  }
+
+  if (type.includes("task")) {
+    return "Zadanie";
+  }
+
+  if (type === "order") {
+    return "Zakup";
+  }
+
+  if (type === "student-account") {
+    return "Konto";
+  }
+
+  if (type === "test") {
+    return "Test";
+  }
+
+  return "Info";
+}
+
+function normalizeNotificationHref(linkUrl: string) {
+  if (!linkUrl) {
+    return undefined;
+  }
+
+  if (linkUrl.startsWith("#")) {
+    return linkUrl;
+  }
+
+  const hashIndex = linkUrl.indexOf("#");
+  if (hashIndex >= 0) {
+    return linkUrl.slice(hashIndex);
+  }
+
+  const trimmedPath = linkUrl.replace(/^\/+/, "");
+  return trimmedPath ? `#${trimmedPath}` : undefined;
+}
+
 interface UseDashboardDataOptions {
   user: CurrentUser;
   cartCount: number;
@@ -174,7 +230,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
   const [data, setData] = useState<DashboardData>({
     metrics: {},
     recentTasks: [],
-    notifications: PLACEHOLDER_NOTIFICATIONS,
+    notifications: [],
     shortcuts: buildShortcuts(user),
     news: [],
     isLoading: true,
@@ -186,21 +242,17 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
 
     async function loadStudentData() {
       try {
-        const [pendingTasks, recentTasks, coursesContext, studyPlans, dashboardContent] =
+        const [pendingTasks, coursesContext, studyPlans, dashboardContent, notifications] =
           await Promise.all([
           studentTasksApi.getGlobalTasks({
             studyPlanId: null,
             programSemesterNumber: null,
             tab: "pending",
           }),
-          studentTasksApi.getGlobalTasks({
-            studyPlanId: null,
-            programSemesterNumber: null,
-            tab: "recent",
-          }),
           myCoursesApi.getMyCoursesContext(),
           studentStudyPlanApi.getMyStudyPlans(),
           portalContentApi.getDashboardContent(),
+          notificationsApi.getMyNotifications(10),
         ]);
 
         const primaryPlanId =
@@ -221,23 +273,37 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
           courseCountValue = courses.length;
         }
 
-        const taskItems: DashboardTaskListItem[] = recentTasks.slice(0, 5).map((task) => ({
-          id: task.id,
-          dateLabel: formatTaskDateShort(task.dueDate ?? task.submittedAt),
-          title: task.title,
-          subject: task.courseTitle,
-          href: `#my-courses/${task.courseId}/tasks/${task.id}`,
-          accentVariant: mapTaskAccent(
-            getTaskSubmissionStatusClass(task.submissionStatus, task.isPassed),
-          ),
-        }));
+        const taskItems: DashboardTaskListItem[] = pendingTasks.slice(0, 6).map((task) => {
+          const pointsLabel = formatTaskPointsLabel(task.earnedPoints, task.maxPoints);
+          const dueDate = task.dueDate ? formatTaskDueDateIso(task.dueDate) : null;
+          const deliveryQuery = task.courseDeliveryId ? `?deliveryId=${task.courseDeliveryId}` : "";
+          const metaParts = [
+            pointsLabel ? `Punkty: ${pointsLabel}` : null,
+            task.courseTitle ? `Przedmiot: ${task.courseTitle}` : null,
+            dueDate ? `Termin: ${dueDate}` : null,
+          ].filter(Boolean);
+
+          return {
+            id: task.id,
+            dateLabel: formatTaskDateShort(task.dueDate ?? task.submittedAt),
+            title: task.title,
+            subject: task.courseTitle,
+            href: `#my-courses/${task.courseId}/tasks/${task.id}${deliveryQuery}`,
+            accentVariant: mapTaskAccent(
+              getTaskSubmissionStatusClass(task.submissionStatus, task.isPassed),
+            ),
+            badge: getTaskSubmissionStatusLabel(task.submissionStatus, task.isPassed).toUpperCase(),
+            meta: metaParts.join("  "),
+          };
+        });
 
         if (!cancelled) {
           setData({
             metrics: {
               communications: {
                 value: dashboardContent.announcementCount,
-                caption: "do odczytania",
+                caption: "wszystkie",
+                href: "#announcements",
               },
               "tasks-pending": {
                 value: pendingTasks.length,
@@ -261,7 +327,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
               },
             },
             recentTasks: taskItems,
-            notifications: PLACEHOLDER_NOTIFICATIONS,
+            notifications: notifications.map(mapDashboardNotification),
             shortcuts: buildShortcuts(user),
             news: dashboardContent.news,
             isLoading: false,
@@ -281,10 +347,11 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
 
     async function loadEmployeeData() {
       try {
-        const [coursesContext, courses, dashboardContent] = await Promise.all([
+        const [coursesContext, courses, dashboardContent, notifications] = await Promise.all([
           lecturerCoursesApi.getCoursesContext(),
           lecturerCoursesApi.getMyCourses(),
           portalContentApi.getDashboardContent(),
+          notificationsApi.getMyNotifications(10),
         ]);
 
         const semesterId =
@@ -299,7 +366,8 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
             metrics: {
               communications: {
                 value: dashboardContent.announcementCount,
-                caption: "do odczytania",
+                caption: "wszystkie",
+                href: "#announcements",
               },
               "my-courses": {
                 value: filteredCourses.length,
@@ -322,7 +390,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
                 : {}),
             },
             recentTasks: [],
-            notifications: PLACEHOLDER_NOTIFICATIONS,
+            notifications: notifications.map(mapDashboardNotification),
             shortcuts: buildShortcuts(user),
             news: dashboardContent.news,
             isLoading: false,
@@ -340,7 +408,8 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
       }
     }
 
-    function loadCustomerData() {
+    async function loadCustomerData() {
+      const notifications = await notificationsApi.getMyNotifications(10);
       setData({
         metrics: {
           shop: {
@@ -355,7 +424,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
           },
         },
         recentTasks: [],
-        notifications: [],
+        notifications: notifications.map(mapDashboardNotification),
         shortcuts: buildShortcuts(user),
         news: [],
         isLoading: false,
@@ -363,7 +432,8 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
       });
     }
 
-    function loadAdminData() {
+    async function loadAdminData() {
+      const notifications = await notificationsApi.getMyNotifications(10);
       setData({
         metrics: {
           shop: {
@@ -382,7 +452,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
             : {}),
         },
         recentTasks: [],
-        notifications: [],
+        notifications: notifications.map(mapDashboardNotification),
         shortcuts: buildShortcuts(user),
         news: [],
         isLoading: false,
@@ -402,11 +472,11 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
     } else if (roleKey === "Employee") {
       void loadEmployeeData();
     } else if (roleKey === "Customer") {
-      loadCustomerData();
+      void loadCustomerData();
     } else if (roleKey === "Admin") {
-      loadAdminData();
+      void loadAdminData();
     } else {
-      loadCustomerData();
+      void loadCustomerData();
     }
 
     return () => {

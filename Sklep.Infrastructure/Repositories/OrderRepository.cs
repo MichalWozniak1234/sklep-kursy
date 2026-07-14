@@ -169,6 +169,137 @@ public class OrderRepository : BaseRepository, IOrderRepository
         };
     }
 
+    public async Task<OrderFormDto?> GetOrderFormByOrderNumberAsync(string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber))
+        {
+            return null;
+        }
+
+        var normalizedOrderNumber = orderNumber.Trim();
+        var order = await Context.Orders
+            .AsNoTracking()
+            .Where(order => order.OrderNumber == normalizedOrderNumber)
+            .Select(order => new
+            {
+                order.Id,
+                order.OrderNumber,
+                order.UserId,
+                order.BuyerProfileId,
+                BuyerFirstName = order.BuyerProfile == null ? null : order.BuyerProfile.FirstName,
+                BuyerMiddleName = order.BuyerProfile == null ? null : order.BuyerProfile.MiddleName,
+                BuyerLastName = order.BuyerProfile == null ? null : order.BuyerProfile.LastName,
+                BuyerContactEmail = order.BuyerProfile == null ? null : order.BuyerProfile.ContactEmail,
+                UserEmail = order.User == null ? null : order.User.Email,
+                order.Status,
+                order.Currency,
+                order.SubtotalAmount,
+                order.DiscountAmount,
+                order.TotalAmount,
+                order.OrderedAt,
+                order.PaidAt,
+                PaymentCount = order.Payments.Count(payment => !payment.IsDeleted),
+                LatestPayment = order.Payments
+                    .Where(payment => !payment.IsDeleted)
+                    .OrderByDescending(payment => payment.Id)
+                    .Select(payment => new
+                    {
+                        payment.Provider,
+                        PaymentSessionId = payment.ProviderPaymentId,
+                        payment.Status
+                    })
+                    .FirstOrDefault(),
+                Items = order.OrderItems
+                    .Where(item => !item.IsDeleted)
+                    .OrderBy(item => item.Id)
+                    .Select(item => new OrderItemFormDto
+                    {
+                        Id = item.Id,
+                        CourseId = item.CourseId,
+                        CourseCode = item.CourseCodeSnapshot,
+                        CourseTitle = item.CourseTitleSnapshot,
+                        SemesterName = item.SemesterNameSnapshot,
+                        LecturerFullName = item.LecturerSnapshot,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        LineTotal = item.LineTotal,
+                        EnrollmentCount = item.Enrollments.Count(enrollment => !enrollment.IsDeleted)
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (order is null)
+        {
+            return null;
+        }
+
+        return new OrderFormDto
+        {
+            Id = order.Id,
+            OrderNumber = order.OrderNumber,
+            UserId = order.UserId,
+            BuyerProfileId = order.BuyerProfileId,
+            BuyerFullName = BuildBuyerFullName(
+                order.BuyerFirstName,
+                order.BuyerMiddleName,
+                order.BuyerLastName),
+            BuyerEmail = order.UserEmail ?? order.BuyerContactEmail ?? string.Empty,
+            Status = (int)order.Status,
+            StatusLabel = GetOrderStatusLabel(order.Status),
+            Currency = order.Currency,
+            SubtotalAmount = order.SubtotalAmount,
+            DiscountAmount = order.DiscountAmount,
+            TotalAmount = order.TotalAmount,
+            OrderedAt = order.OrderedAt,
+            PaidAt = order.PaidAt,
+            PaymentCount = order.PaymentCount,
+            PaymentProvider = order.LatestPayment?.Provider ?? string.Empty,
+            PaymentSessionId = order.LatestPayment?.PaymentSessionId ?? string.Empty,
+            PaymentStatus = order.LatestPayment is null ? (int)PaymentStatus.Pending : (int)order.LatestPayment.Status,
+            PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending),
+            Items = order.Items
+        };
+    }
+
+    public async Task<bool> UpdateLatestPaymentIdentifiersAsync(
+        int orderId,
+        string providerPaymentId,
+        string transactionReference)
+    {
+        if (string.IsNullOrWhiteSpace(providerPaymentId))
+        {
+            throw new InvalidOperationException("Identyfikator platnosci nie moze byc pusty.");
+        }
+
+        var order = await Context.Orders
+            .Include(item => item.Payments.Where(payment => !payment.IsDeleted))
+            .FirstOrDefaultAsync(item => item.Id == orderId);
+
+        if (order is null)
+        {
+            return false;
+        }
+
+        var payment = order.Payments
+            .Where(item => !item.IsDeleted)
+            .OrderByDescending(item => item.Id)
+            .FirstOrDefault();
+
+        if (payment is null)
+        {
+            return false;
+        }
+
+        payment.ProviderPaymentId = providerPaymentId.Trim();
+        payment.TransactionReference = string.IsNullOrWhiteSpace(transactionReference)
+            ? payment.TransactionReference
+            : transactionReference.Trim();
+
+        await Context.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrderAsync(
         int buyerProfileId,
         int? excludedOrderId = null)

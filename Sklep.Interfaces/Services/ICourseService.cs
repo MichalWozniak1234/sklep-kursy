@@ -17,6 +17,7 @@ namespace Sklep.Interfaces.Services
             bool? promoted,
             string? search);
         Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id);
+        Task<IList<PublicCourseScheduleItemDto>> GetPublicCourseScheduleByIdAsync(int id);
         Task<CourseFormDto?> UploadCourseImageAsync(
             int courseId,
             Stream content,

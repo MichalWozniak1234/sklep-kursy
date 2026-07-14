@@ -11,9 +11,28 @@ const emptyForm: CreatePortalNewsArticleRequest = {
   summary: "",
   body: "",
   imageUrl: "",
+  imageOrientation: "horizontal",
+  linkUrl: "",
   isFeatured: false,
   isPublished: false,
 };
+
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return fallback;
+  }
+
+  const response = (error as { response?: { data?: unknown } }).response;
+  const data = response?.data;
+  if (typeof data === "object" && data !== null && "message" in data) {
+    const message = (data as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) {
+      return message;
+    }
+  }
+
+  return fallback;
+}
 
 export function useMarketingNewsPage() {
   const [items, setItems] = useState<PortalNewsArticle[]>([]);
@@ -21,6 +40,7 @@ export function useMarketingNewsPage() {
   const [formState, setFormState] = useState<CreatePortalNewsArticleRequest>(emptyForm);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -50,6 +70,8 @@ export function useMarketingNewsPage() {
       summary: item.summary,
       body: item.body,
       imageUrl: item.imageUrl,
+      imageOrientation: item.imageOrientation ?? "horizontal",
+      linkUrl: item.linkUrl ?? "",
       isFeatured: item.isFeatured,
       isPublished: item.isPublished,
     });
@@ -75,7 +97,11 @@ export function useMarketingNewsPage() {
   );
 
   const save = useCallback(async () => {
-    if (!formState.title.trim() || !formState.summary.trim() || !formState.body.trim()) {
+    const title = formState.title?.trim() ?? "";
+    const summary = formState.summary?.trim() ?? "";
+    const body = formState.body?.trim() ?? "";
+
+    if (!title || !summary || !body) {
       setErrorMessage("Uzupelnij tytul, podsumowanie i tresc aktualnosci.");
       return;
     }
@@ -98,11 +124,35 @@ export function useMarketingNewsPage() {
       }
     } catch (error) {
       console.error("Error while saving news article:", error);
-      setErrorMessage("Nie udalo sie zapisac aktualnosci.");
+      setErrorMessage(getApiErrorMessage(error, "Nie udalo sie zapisac aktualnosci."));
     } finally {
       setIsSaving(false);
     }
   }, [formState, selectedId]);
+
+  const attachImage = useCallback(async (file: File) => {
+    setIsUploadingImage(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    try {
+      const result = await portalContentApi.uploadNewsImage(file);
+      setFormState((current) => ({
+        ...current,
+        imageUrl: result.imageUrl,
+      }));
+      setSuccessMessage("Zdjecie zostalo wgrane.");
+    } catch (error) {
+      console.error("Error while uploading news image:", error);
+      setErrorMessage(getApiErrorMessage(error, "Nie udalo sie wgrac zdjecia."));
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }, []);
+
+  const clearImage = useCallback(() => {
+    setFormState((current) => ({ ...current, imageUrl: "" }));
+  }, []);
 
   const remove = useCallback(async () => {
     if (selectedId === null) {
@@ -132,9 +182,12 @@ export function useMarketingNewsPage() {
 
   return {
     errorMessage,
+    attachImage,
+    clearImage,
     formState,
     isLoading,
     isSaving,
+    isUploadingImage,
     items,
     loadItems,
     remove,

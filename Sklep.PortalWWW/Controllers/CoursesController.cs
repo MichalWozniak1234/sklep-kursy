@@ -35,4 +35,17 @@ public class CoursesController : PortalBaseController
 
         return Ok(course);
     }
+
+    [HttpGet("public/{id:int}/schedule")]
+    public async Task<IActionResult> GetPublicScheduleById(int id)
+    {
+        var course = await _courseService.Value.GetPublicCourseByIdAsync(id);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var schedule = await _courseService.Value.GetPublicCourseScheduleByIdAsync(id);
+        return Ok(schedule);
+    }
 }

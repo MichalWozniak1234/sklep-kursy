@@ -14,13 +14,16 @@ namespace Sklep.PortalWWW.Controllers;
 public class PortalContentController : PortalBaseController
 {
     private readonly IPortalContentService _portalContentService;
+    private readonly IPortalNewsImageStorageService _portalNewsImageStorageService;
     private readonly IAuthService _authService;
 
     public PortalContentController(
         IPortalContentService portalContentService,
+        IPortalNewsImageStorageService portalNewsImageStorageService,
         IAuthService authService)
     {
         _portalContentService = portalContentService;
+        _portalNewsImageStorageService = portalNewsImageStorageService;
         _authService = authService;
     }
 
@@ -29,6 +32,39 @@ public class PortalContentController : PortalBaseController
     {
         var content = await _portalContentService.GetDashboardContent(portalZoneContext.Zone);
         return Ok(content);
+    }
+
+    [HttpGet("my-announcements")]
+    public async Task<IActionResult> GetMyAnnouncements([FromServices] PortalZoneContext portalZoneContext)
+    {
+        var userId = ResolveUserId();
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var announcements = await _portalContentService.GetUserAnnouncementList(
+            portalZoneContext.Zone,
+            userId);
+        return Ok(announcements);
+    }
+
+    [HttpPost("my-announcements/{id:int}/read")]
+    public async Task<IActionResult> MarkMyAnnouncementAsRead(
+        int id,
+        [FromServices] PortalZoneContext portalZoneContext)
+    {
+        var userId = ResolveUserId();
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var marked = await _portalContentService.MarkUserAnnouncementAsRead(
+            portalZoneContext.Zone,
+            userId,
+            id);
+        return marked ? NoContent() : NotFound();
     }
 
     [HttpGet("announcements")]
@@ -105,6 +141,20 @@ public class PortalContentController : PortalBaseController
         return Ok(articles);
     }
 
+    [HttpGet("published-news")]
+    public async Task<IActionResult> GetPublishedNewsArticles()
+    {
+        var articles = await _portalContentService.GetPublishedNewsArticleList();
+        return Ok(articles);
+    }
+
+    [HttpGet("published-news/{id:int}")]
+    public async Task<IActionResult> GetPublishedNewsArticle(int id)
+    {
+        var article = await _portalContentService.GetPublishedNewsArticle(id);
+        return article is null ? NotFound() : Ok(article);
+    }
+
     [HttpGet("news/{id:int}")]
     [RequirePortalZone(PortalZoneNames.Employee)]
     [RequirePortalFunction(PortalFunctionCodes.Marketing)]
@@ -112,6 +162,33 @@ public class PortalContentController : PortalBaseController
     {
         var article = await _portalContentService.GetNewsArticleForm(id);
         return article is null ? NotFound() : Ok(article);
+    }
+
+    [RequirePortalZone(PortalZoneNames.Employee)]
+    [RequirePortalFunction(PortalFunctionCodes.Marketing)]
+    [RequestSizeLimit(5_242_880)]
+    [HttpPost("news/image")]
+    public async Task<IActionResult> UploadNewsImage(IFormFile file)
+    {
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest wymagany." });
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var imageUrl = await _portalNewsImageStorageService.SaveImageAsync(
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            return Ok(new { imageUrl });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
     }
 
     [RequirePortalZone(PortalZoneNames.Employee)]
@@ -171,5 +248,11 @@ public class PortalContentController : PortalBaseController
 
         var currentUser = await _authService.GetCurrentUser(userId);
         return currentUser?.WorkerId;
+    }
+
+    private string? ResolveUserId()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return string.IsNullOrWhiteSpace(userId) ? null : userId;
     }
 }
