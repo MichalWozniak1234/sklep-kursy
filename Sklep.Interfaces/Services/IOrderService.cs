@@ -14,6 +14,7 @@ namespace Sklep.Interfaces.Services
     Task<OrderFormDto?> UpdateOrderAsync(UpdateOrderRequest request);
     Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request);
     Task<bool> UpdateLatestPaymentIdentifiersAsync(int orderId, string providerPaymentId, string transactionReference);
+    Task<bool> MarkLatestPaymentAsSucceededAsync(int orderId, DateTime? paidAt = null);
     Task DeleteOrderAsync(int id);
 }
 }

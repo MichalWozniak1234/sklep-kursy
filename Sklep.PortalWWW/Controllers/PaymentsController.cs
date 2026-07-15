@@ -158,6 +158,8 @@ public class PaymentsController : PortalBaseController
 
         if (order.Status is (int)OrderStatus.Paid or (int)OrderStatus.Completed)
         {
+            await _orderService.MarkLatestPaymentAsSucceededAsync(order.Id, DateTime.UtcNow);
+
             return Accepted(new
             {
                 provider = "stripe",

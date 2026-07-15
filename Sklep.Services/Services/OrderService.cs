@@ -63,6 +63,11 @@ public class OrderService : IOrderService
             transactionReference);
     }
 
+    public async Task<bool> MarkLatestPaymentAsSucceededAsync(int orderId, DateTime? paidAt = null)
+    {
+        return await _orderRepository.MarkLatestPaymentAsSucceededAsync(orderId, paidAt);
+    }
+
     public async Task DeleteOrderAsync(int id)
     {
         await _orderRepository.DeleteOrderAsync(id);

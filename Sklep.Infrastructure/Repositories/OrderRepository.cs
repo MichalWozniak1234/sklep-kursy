@@ -573,6 +573,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
         var order = await Context.Orders
             .Include(item => item.OrderItems.Where(orderItem => !orderItem.IsDeleted))
+            .Include(item => item.Payments.Where(payment => !payment.IsDeleted))
             .FirstOrDefaultAsync(item => item.Id == request.Id);
 
         if (order is null)
@@ -592,6 +593,11 @@ public class OrderRepository : BaseRepository, IOrderRepository
         order.Status = status;
         order.PaidAt = request.PaidAt;
 
+        if (IsSeatOccupyingStatus(status))
+        {
+            MarkLatestPaymentAsSucceeded(order, request.PaidAt);
+        }
+
         await Context.SaveChangesAsync();
 
         var enrollmentIds = await EnsureEnrollmentsForOrderItemsAsync(order);
@@ -600,6 +606,26 @@ public class OrderRepository : BaseRepository, IOrderRepository
         await transaction.CommitAsync();
 
         return await GetOrderFormByIdAsync(order.Id);
+    }
+
+    public async Task<bool> MarkLatestPaymentAsSucceededAsync(int orderId, DateTime? paidAt = null)
+    {
+        var order = await Context.Orders
+            .Include(item => item.Payments.Where(payment => !payment.IsDeleted))
+            .FirstOrDefaultAsync(item => item.Id == orderId);
+
+        if (order is null)
+        {
+            return false;
+        }
+
+        if (!MarkLatestPaymentAsSucceeded(order, paidAt))
+        {
+            return false;
+        }
+
+        await Context.SaveChangesAsync();
+        return true;
     }
 
     public async Task DeleteOrderAsync(int id)
@@ -1110,6 +1136,23 @@ public class OrderRepository : BaseRepository, IOrderRepository
             Status = status,
             PaidAt = status == PaymentStatus.Succeeded ? order.PaidAt ?? DateTime.UtcNow : null
         });
+    }
+
+    private static bool MarkLatestPaymentAsSucceeded(Order order, DateTime? paidAt)
+    {
+        var payment = order.Payments
+            .Where(item => !item.IsDeleted)
+            .OrderByDescending(item => item.Id)
+            .FirstOrDefault();
+
+        if (payment is null)
+        {
+            return false;
+        }
+
+        payment.Status = PaymentStatus.Succeeded;
+        payment.PaidAt = payment.PaidAt ?? paidAt ?? DateTime.UtcNow;
+        return true;
     }
 
     private static bool IsSeatOccupyingStatus(OrderStatus status)
