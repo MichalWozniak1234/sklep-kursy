@@ -16,17 +16,23 @@ public class PaymentsController : PortalBaseController
     private readonly PortalSecurityOptions _securityOptions;
     private readonly IWebHostEnvironment _environment;
     private readonly IOrderService _orderService;
+    private readonly IStudentBillingService _studentBillingService;
+    private readonly IInvoiceService _invoiceService;
     private readonly ILogger<PaymentsController> _logger;
 
     public PaymentsController(
         IOptions<PortalSecurityOptions> securityOptions,
         IWebHostEnvironment environment,
         IOrderService orderService,
+        IStudentBillingService studentBillingService,
+        IInvoiceService invoiceService,
         ILogger<PaymentsController> logger)
     {
         _securityOptions = securityOptions.Value;
         _environment = environment;
         _orderService = orderService;
+        _studentBillingService = studentBillingService;
+        _invoiceService = invoiceService;
         _logger = logger;
     }
 
@@ -116,6 +122,16 @@ public class PaymentsController : PortalBaseController
             }
 
             var rawOrderNumber = GetOrderNumberFromRawStripePayload(root);
+            var rawChargeId = GetStudentChargeIdFromRawStripePayload(root);
+            if (rawChargeId.HasValue)
+            {
+                return await MarkStripeStudentChargePaidAsync(
+                    rawChargeId.Value,
+                    GetRawStripeObjectValue(root, "id") ?? string.Empty,
+                    GetRawStripeObjectValue(root, "payment_intent") ?? string.Empty,
+                    eventType ?? "checkout.session.completed");
+            }
+
             if (string.IsNullOrWhiteSpace(rawOrderNumber))
             {
                 return BadRequest(new { message = "Webhook Stripe nie zawiera orderNumber." });
@@ -137,6 +153,18 @@ public class PaymentsController : PortalBaseController
         if (stripeEvent.Data.Object is not Session session)
         {
             return BadRequest(new { message = "Webhook Stripe nie zawiera sesji checkout." });
+        }
+
+        if (session.Metadata.TryGetValue("sourceType", out var sourceType)
+            && string.Equals(sourceType, "studentCharge", StringComparison.Ordinal)
+            && session.Metadata.TryGetValue("chargeId", out var chargeIdValue)
+            && int.TryParse(chargeIdValue, out var chargeId))
+        {
+            return await MarkStripeStudentChargePaidAsync(
+                chargeId,
+                session.Id,
+                session.PaymentIntentId ?? string.Empty,
+                stripeEvent.Type);
         }
 
         if (!session.Metadata.TryGetValue("orderNumber", out var orderNumber) ||
@@ -186,6 +214,33 @@ public class PaymentsController : PortalBaseController
         });
     }
 
+    private async Task<IActionResult> MarkStripeStudentChargePaidAsync(
+        int chargeId,
+        string sessionId,
+        string paymentIntentId,
+        string eventType)
+    {
+        var paymentId = await _studentBillingService.ProcessStripePaymentAsync(
+            chargeId,
+            sessionId,
+            paymentIntentId,
+            DateTime.UtcNow);
+        if (paymentId is null)
+        {
+            return NotFound(new { message = "Nie znaleziono raty dla webhooka Stripe." });
+        }
+
+        await _invoiceService.EnsureInvoiceForPaidStudentChargeAsync(chargeId);
+        return Accepted(new
+        {
+            provider = "stripe",
+            received = true,
+            chargeId,
+            paymentId,
+            eventType
+        });
+    }
+
     private static string? GetOrderNumberFromRawStripePayload(JsonElement root)
     {
         if (!root.TryGetProperty("data", out var dataElement) ||
@@ -200,6 +255,42 @@ public class PaymentsController : PortalBaseController
         }
 
         return orderNumberElement.GetString();
+    }
+
+    private static int? GetStudentChargeIdFromRawStripePayload(JsonElement root)
+    {
+        if (!TryGetRawStripeMetadata(root, out var metadata)
+            || !metadata.TryGetProperty("sourceType", out var sourceType)
+            || !string.Equals(sourceType.GetString(), "studentCharge", StringComparison.Ordinal)
+            || !metadata.TryGetProperty("chargeId", out var chargeId)
+            || !int.TryParse(chargeId.GetString(), out var id))
+        {
+            return null;
+        }
+
+        return id;
+    }
+
+    private static string? GetRawStripeObjectValue(JsonElement root, string propertyName)
+    {
+        return root.TryGetProperty("data", out var data)
+            && data.TryGetProperty("object", out var value)
+            && value.TryGetProperty(propertyName, out var property)
+                ? property.GetString()
+                : null;
+    }
+
+    private static bool TryGetRawStripeMetadata(JsonElement root, out JsonElement metadata)
+    {
+        if (root.TryGetProperty("data", out var data)
+            && data.TryGetProperty("object", out var value)
+            && value.TryGetProperty("metadata", out metadata))
+        {
+            return true;
+        }
+
+        metadata = default;
+        return false;
     }
 
     private async Task<JsonElement> ReadJsonPayloadAsync()

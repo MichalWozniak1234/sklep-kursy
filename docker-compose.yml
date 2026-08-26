@@ -22,6 +22,8 @@ services:
       Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.PortalWWW
       Jwt__Audience: Sklep.Frontend
+      Jwt__AccessTokenLifetimeMinutes: "720"
+      Jwt__RefreshTokenIdleTimeoutMinutes: "20160"
       CourseImages__StoragePath: /app/uploads/courses
       CourseImageLibrary__StoragePath: /app/uploads/course-image-library
       PortalNewsImages__StoragePath: /app/uploads/portal-news
@@ -35,16 +37,22 @@ services:
       PortalCheckout__PaymentRedirectUrl: ""
       PortalCheckout__PaymentReturnUrl: sklepkursy://payment/return
       PortalCheckout__PaymentWebhookPath: /api/payments/webhook/{provider}
-      PortalCheckout__StripeSuccessUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/#my-courses?checkout=success&orderNumber={ORDER_NUMBER}&sessionId={CHECKOUT_SESSION_ID}
-      PortalCheckout__StripeCancelUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/#cart?checkout=cancelled&orderNumber={ORDER_NUMBER}
+      PortalCheckout__StripeSuccessUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/order-confirmation?status=success&orderNumber={ORDER_NUMBER}&session_id={CHECKOUT_SESSION_ID}
+      PortalCheckout__StripeCancelUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/order-confirmation?status=cancelled&orderNumber={ORDER_NUMBER}
+      Invoice__SellerName: Sklep Kursy
+      Invoice__SellerNip: "0000000000"
+      Invoice__SellerAddress: ul. Przykładowa 1, 00-001 Warszawa
+      Invoice__DefaultVatRate: "23"
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      TUITION_DISCOUNT_UPLOAD_ROOT: /app/uploads/tuition-discounts
       PortalSecurity__PaymentWebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       Microsoft365__Enabled: "false"
     volumes:
       - sklep-uploads:/app/uploads/courses
       - sklep-course-image-library:/app/uploads/course-image-library
       - sklep-portal-news:/app/uploads/portal-news
+      - sklep-tuition-discounts:/app/uploads/tuition-discounts
       - sklep-email-outbox:/app/App_Data/email-outbox
     ports:
       - "${PORTAL_API_PORT:-5128}:8080"
@@ -73,10 +81,16 @@ services:
       OpenAI__ImageSize: ${OPENAI_IMAGE_SIZE:-1536x1024}
       OpenAI__ImageQuality: ${OPENAI_IMAGE_QUALITY:-medium}
       Microsoft365__Enabled: "false"
+      Invoice__SellerName: Sklep Kursy
+      Invoice__SellerNip: "0000000000"
+      Invoice__SellerAddress: ul. Przykładowa 1, 00-001 Warszawa
+      Invoice__DefaultVatRate: "23"
+      TUITION_DISCOUNT_UPLOAD_ROOT: /app/uploads/tuition-discounts
     volumes:
       - sklep-uploads:/app/uploads/courses
       - sklep-course-image-library:/app/uploads/course-image-library
       - sklep-portal-news:/app/uploads/portal-news
+      - sklep-tuition-discounts:/app/uploads/tuition-discounts
     ports:
       - "${INTRANET_API_PORT:-5263}:8080"
     restart: unless-stopped
@@ -111,4 +125,5 @@ volumes:
   sklep-uploads:
   sklep-course-image-library:
   sklep-portal-news:
+  sklep-tuition-discounts:
   sklep-email-outbox:

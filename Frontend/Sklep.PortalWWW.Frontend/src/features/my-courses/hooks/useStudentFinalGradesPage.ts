@@ -50,6 +50,8 @@ function readStoredFilters(): MyCoursesFilterState | null {
         typeof parsed.programSemesterNumber === "number" ? parsed.programSemesterNumber : null,
       shopAcademicSemesterId:
         typeof parsed.shopAcademicSemesterId === "number" ? parsed.shopAcademicSemesterId : null,
+      academicSemesterId:
+        typeof parsed.academicSemesterId === "number" ? parsed.academicSemesterId : null,
     };
   } catch {
     return null;
@@ -84,6 +86,7 @@ function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState 
     studyPlanId: validStudyPlanId,
     programSemesterNumber: validProgramSemesterNumber,
     shopAcademicSemesterId: stored?.shopAcademicSemesterId ?? null,
+    academicSemesterId: stored?.academicSemesterId ?? null,
   };
 }
 
@@ -98,6 +101,7 @@ export function useStudentFinalGradesPage(
     studyPlanId: null,
     programSemesterNumber: null,
     shopAcademicSemesterId: null,
+    academicSemesterId: null,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isPlanLoading, setIsPlanLoading] = useState(false);
@@ -127,7 +131,12 @@ export function useStudentFinalGradesPage(
         if (!cancelled) {
           setStudyPlans([]);
           setProgramSemesters([]);
-          setFilters({ studyPlanId: null, programSemesterNumber: null, shopAcademicSemesterId: null });
+          setFilters({
+            studyPlanId: null,
+            programSemesterNumber: null,
+            shopAcademicSemesterId: null,
+            academicSemesterId: null,
+          });
           setFiltersReady(true);
           setError("Nie udało się pobrać filtrów planu studiów.");
         }

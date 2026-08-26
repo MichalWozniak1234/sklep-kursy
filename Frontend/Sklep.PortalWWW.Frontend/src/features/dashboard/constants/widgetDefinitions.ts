@@ -49,7 +49,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS: DashboardWidgetDefinition[] = [
   {
     id: "tests",
     kind: "metric",
-    roles: ["Employee"],
+    roles: ["Student", "Employee"],
     metricVariant: "navy",
     title: "Testy",
     href: "#tests",

@@ -15,6 +15,18 @@ Tak. Aplikacja mobilna w React Native na Expo jest możliwa i pasuje do tego pro
 
 Najlepiej potraktować apkę mobilną jako kolejnego klienta portalu, nie jako kopię intranetu. Intranet zostaje panelem administracyjnym webowym.
 
+## Status
+
+Etapy MVP 0–8 są zrobione. Aplikacja w `Frontend/Sklep.Mobile` jest pełnym klientem portalu: katalog, natywny koszyk, web-login z deep linkiem, checkout demo, LMS studenta, plan zajęć, powiadomienia, aktualności i strefa wykładowcy.
+
+Kolejny krok to informacja architektoniczna pełnej aplikacji, a nie dalsze poszerzanie MVP:
+
+- start zawsze na **Home**,
+- **Moje kursy** jako druga zakładka (widoczna dla konta studenta),
+- **Koszyk** dostępny tylko w kontekście Sklepu — w dolnym pasku zastępuje zakładkę **Plan**.
+
+Rejestracja, logowanie i intranet nadal zostają w webie. Home zbiera to, co już działa w aplikacji, zamiast chować funkcje tylko w Profilu.
+
 ## Założenia MVP
 
 Pierwsza wersja mobilki powinna obsłużyć:
@@ -270,16 +282,77 @@ Obecny JWT wygasa po 12 godzinach. W MVP można przyjąć:
 
 Docelowo warto dorobić refresh tokeny, bo 12 godzin bez odświeżania oznacza częste ponowne logowanie w aplikacji.
 
-## Ekrany MVP
+## Informacja architektoniczna
+
+Dolny pasek zawsze startuje na **Home**. Czwarta pozycja jest kontekstowa: **Plan** albo **Koszyk**.
+
+Poza Sklepem (student):
+
+- Home
+- Moje kursy
+- Sklep
+- Plan
+- Profil
+
+W Sklepie (ścieżki `/shop`, `/cart`, `/course/{id}`):
+
+- Home
+- Moje kursy
+- Sklep
+- Koszyk
+- Profil
+
+Gość i kupujący nie widzą Moich kursów ani Planu. Koszyk pojawia się u nich dopiero po wejściu w Sklep. Konto staff bez roli studenta/kupującego nie widzi Koszyka.
+
+Ścieżki LMS (`/my-course/...`, `/tasks`, `/schedule`) nie włączają Koszyka.
+
+Badge liczby sztuk: na zakładce Koszyk, gdy jest widoczna; na zakładce Sklep, gdy Koszyk jest schowany.
+
+Po webowym logowaniu aplikacja wraca na Home, nie na Profil.
+
+## Ekrany aplikacji
+
+### Home
+
+Dashboard zależny od roli, pionowy scroll, bez siatki widgetów z portalu WWW. Ten sam klimat co `#home` w `Sklep.PortalWWW`, ale natywny.
+
+**Gość**
+
+- powitanie i CTA logowania przez web,
+- promowane kursy: `GET /api/courses/public?promoted=true`,
+- aktualności: `GET /api/portal/published-news`,
+- skrót do Sklepu.
+
+**Kupujący**
+
+- kafelki Sklep i Koszyk (liczba sztuk z natywnego koszyka),
+- skróty: Sklep, Koszyk, profil kupującego w webie,
+- promowane kursy i aktualności.
+
+**Student**
+
+- powitanie z imieniem,
+- kafelki: moje kursy (`GET /api/enrollments/me`), zadania do zrobienia (`GET /api/enrollments/me/tasks?tab=pending`), nieprzeczytane powiadomienia (`GET /api/notifications/unread-count`),
+- nadchodzące zajęcia z `GET /api/schedule/me/week`,
+- lista 3–5 zadań pending,
+- 5 powiadomień,
+- aktualności.
+
+**Wykładowca / staff** (gdy konto nie jest studentem)
+
+- skróty: kursy wykładowcy, Plan (jeśli przysługuje), Sklep, aktualności.
+
+Home nie kopiuje intranetu i nie wymaga nowych endpointów poza tymi, które portal już wystawia.
 
 ### Tabs
 
-- `Kursy`
-- `Koszyk`
-- `Moje kursy`
-- `Profil`
+- `Home` — zawsze pierwsza, zawsze start,
+- `Moje kursy` — druga zakładka, tylko student,
+- `Sklep` — katalog publiczny,
+- `Plan` albo `Koszyk` — czwarta pozycja, zależnie od kontekstu,
+- `Profil`.
 
-### Kursy
+### Sklep
 
 Widok listy:
 
@@ -308,7 +381,11 @@ Widok listy:
 - CTA "Zaloguj i kup" dla niezalogowanego,
 - CTA "Kupuję" dla zalogowanego.
 
-Koszyk ma być natywny, czyli użytkownik wybiera kursy i widzi podsumowanie w aplikacji. Checkout też powinien startować z aplikacji, ale korzystać z tych samych endpointów portalu.
+Koszyk ma być natywny, czyli użytkownik wybiera kursy i widzi podsumowanie w aplikacji. Checkout też powinien startować z aplikacji, ale korzystać z tych samych endpointów portalu. Zakładka Koszyk jest dostępna dopiero w kontekście Sklepu.
+
+### Plan
+
+Tygodniowy harmonogram z `GET /api/schedule/me/week`. Widoczny jako zakładka poza Sklepem, dla konta studenta albo pracownika.
 
 ### Moje kursy
 
@@ -321,7 +398,10 @@ Koszyk ma być natywny, czyli użytkownik wybiera kursy i widzi podsumowanie w a
 - dane `CurrentUser`,
 - status ról,
 - przycisk logowania/wylogowania,
-- link do webowego profilu kupującego, jeśli profil nie jest jeszcze natywny.
+- link do webowego profilu kupującego, jeśli profil nie jest jeszcze natywny,
+- wejścia do zadań, ocen, planów studiów, powiadomień, aktualności i strefy wykładowcy.
+
+Poza tabami pozostają ekrany stack: szczegóły kursu sklepowego, LMS kursu studenta (spotkania, zadania, oceny, dziennik), plany studiów, powiadomienia, aktualności, strefa wykładowcy, callback logowania i powrót z płatności.
 
 ## Checkout i płatności
 
@@ -422,7 +502,7 @@ Zakres:
 
 - utworzyć projekt Expo z TypeScript,
 - dodać strukturę `api`, `auth`, `cart`, `courses`, `design`, `navigation`,
-- skonfigurować dolne taby: `Kursy`, `Koszyk`, `Moje kursy`, `Profil`,
+- skonfigurować dolne taby (historycznie MVP: `Kursy`, `Koszyk`, `Moje kursy`, `Profil`; docelowo: `Home`, `Moje kursy`, `Sklep`, `Plan`/`Koszyk`, `Profil`),
 - dodać wspólny klient API,
 - przygotować podstawowy theme i komponenty UI,
 - przygotować aplikację od początku pod konfigurację dev/test/prod przez env.
@@ -568,6 +648,42 @@ Zakres:
 
 Efekt końcowy: aplikacja jest gotowa do zgłoszenia do App Store i Google Play.
 
+### Etap 11: Home i nowa IA
+
+Cel: przejść z MVP na pełnego klienta portalu z dashboardem na starcie.
+
+Zakres:
+
+- start aplikacji na Home,
+- Moje kursy jako druga zakładka,
+- Koszyk tylko w kontekście Sklepu, w miejscu zakładki Plan,
+- dashboard Home zależny od roli, zasilany istniejącymi endpointami portalu,
+- powrót z web-loginu na Home.
+
+Efekt końcowy: użytkownik zaczyna od Home, a Sklep i Koszyk są ścieżką zakupową, nie domyślnym widokiem studenta.
+
+### Etap 12: Testy studenta, załączniki i deep linki powiadomień
+
+Cel: domknąć braki LMS, których Home nie zastąpi.
+
+Zakres:
+
+- testy studenta (lista, podejście, wynik),
+- załączniki plików przy oddawaniu zadań,
+- deep linki z powiadomień do konkretnego kursu, zadania albo testu.
+
+### Etap 13: Natywny profil kupującego
+
+Cel: uzupełnić dane kupującego bez wychodzenia do przeglądarki, nadal bez natywnej rejestracji i logowania.
+
+Zakres:
+
+- odczyt i zapis `GET/POST /api/buyer-profile/me` w aplikacji,
+- walidacja wymagana przed checkoutem,
+- logowanie i rejestracja zostają w webie.
+
+Prawdziwy operator płatności (Przelewy24, Stripe) zostaje osobną integracją na kontrakcie z Etapu 8. EAS, App Store i Google Play zostają w Etapach 9–10.
+
 ## Ustalone decyzje
 
 1. Mobilka ma działać także dla kupujących przed zakupem. Po zalogowaniu ma działać jak `Sklep.PortalWWW`: pobrać użytkownika, role i przydzielić odpowiedni widok.
@@ -590,4 +706,4 @@ Efekt końcowy: aplikacja jest gotowa do zgłoszenia do App Store i Google Play.
 
 ## Decyzja rekomendowana
 
-Robić Expo. Zakres MVP ograniczyć do portalu: kursy, natywny koszyk, web-login z powrotem przez deep link, checkout, moje kursy i widoki zależne od ról. Nie przenosić intranetu do aplikacji mobilnej. Rejestrację i logowanie zostawić w webie, żeby późniejsze Microsoft 365 / Azure AD nie wymagało przepisywania mobilki. Logowanie zrobić przez jednorazowy ticket wymieniany na JWT, a nie przez przekazanie tokenu w adresie deep linka.
+Robić Expo. MVP (etapy 0–8) jest zrobione. Pełna aplikacja startuje na Home, ma Moje kursy jako drugą zakładkę i pokazuje Koszyk tylko w kontekście Sklepu. Nie przenosić intranetu do aplikacji mobilnej. Rejestrację i logowanie zostawić w webie, żeby późniejsze Microsoft 365 / Azure AD nie wymagało przepisywania mobilki. Logowanie zrobić przez jednorazowy ticket wymieniany na JWT, a nie przez przekazanie tokenu w adresie deep linka.

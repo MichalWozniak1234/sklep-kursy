@@ -36,3 +36,33 @@ public class MyEnrollmentCourseTaskDetailDto
     public int SubmissionStatus { get; set; }
     public MyEnrollmentCourseTaskSubmissionDto? MySubmission { get; set; }
 }
+
+public class MyEnrollmentCourseTestListItemDto
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public string CourseTitle { get; set; } = string.Empty;
+    public string CourseCode { get; set; } = string.Empty;
+    public int? CourseDeliveryId { get; set; }
+    public string FormName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public DateTime? DueDate { get; set; }
+    public int SortOrder { get; set; }
+    public bool HasAttachment { get; set; }
+}
+
+public class MyEnrollmentCourseTestDetailDto
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public string CourseTitle { get; set; } = string.Empty;
+    public string CourseCode { get; set; } = string.Empty;
+    public int? CourseDeliveryId { get; set; }
+    public string FormName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public DateTime? DueDate { get; set; }
+    public int SortOrder { get; set; }
+    public string AttachmentFileName { get; set; } = string.Empty;
+    public string AttachmentUrl { get; set; } = string.Empty;
+}

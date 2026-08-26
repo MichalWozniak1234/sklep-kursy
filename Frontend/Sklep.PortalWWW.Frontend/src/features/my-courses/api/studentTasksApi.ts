@@ -4,8 +4,9 @@ import type { StudentCourseTaskDetail, StudentCourseTaskListItem } from "../type
 export type StudentGlobalTasksTab = "pending" | "recent" | "incomplete";
 
 export interface StudentGlobalTasksFilters {
-  studyPlanId: number | null;
-  programSemesterNumber: number | null;
+  academicSemesterId?: number | null;
+  studyPlanId?: number | null;
+  programSemesterNumber?: number | null;
   tab: StudentGlobalTasksTab;
 }
 
@@ -13,6 +14,7 @@ export const studentTasksApi = {
   async getGlobalTasks(filters: StudentGlobalTasksFilters): Promise<StudentCourseTaskListItem[]> {
     const response = await apiClient.get<StudentCourseTaskListItem[]>("/enrollments/me/tasks", {
       params: {
+        academicSemesterId: filters.academicSemesterId ?? undefined,
         studyPlanId: filters.studyPlanId ?? undefined,
         programSemesterNumber: filters.programSemesterNumber ?? undefined,
         tab: filters.tab,

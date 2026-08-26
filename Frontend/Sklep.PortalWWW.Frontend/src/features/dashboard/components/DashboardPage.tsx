@@ -41,7 +41,7 @@ export default function DashboardPage({ user, cartCount, courseCount }: Dashboar
         const metric = data.metrics[widgetId];
         return (
           <DashboardMetricTile
-            href={definition.href}
+            href={metric?.href ?? definition.href}
             metric={
               metric
                 ? { ...metric, isLoading: data.isLoading }

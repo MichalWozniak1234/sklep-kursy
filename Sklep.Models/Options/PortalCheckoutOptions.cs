@@ -15,6 +15,6 @@ public class PortalCheckoutOptions
     public string PaymentWebhookPath { get; set; } = "/api/payments/webhook/{provider}";
     public string StripeSecretKey { get; set; } = string.Empty;
     public string StripePublishableKey { get; set; } = string.Empty;
-    public string StripeSuccessUrl { get; set; } = "http://localhost:5174/#my-courses?checkout=success&orderNumber={ORDER_NUMBER}&sessionId={CHECKOUT_SESSION_ID}";
-    public string StripeCancelUrl { get; set; } = "http://localhost:5174/#cart?checkout=cancelled&orderNumber={ORDER_NUMBER}";
+    public string StripeSuccessUrl { get; set; } = "http://localhost:5174/order-confirmation?status=success&orderNumber={ORDER_NUMBER}&session_id={CHECKOUT_SESSION_ID}";
+    public string StripeCancelUrl { get; set; } = "http://localhost:5174/order-confirmation?status=cancelled&orderNumber={ORDER_NUMBER}";
 }

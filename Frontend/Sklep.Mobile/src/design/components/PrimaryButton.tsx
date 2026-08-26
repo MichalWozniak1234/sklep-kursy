@@ -1,30 +1,50 @@
 import { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  ViewStyle,
+} from 'react-native';
 
 import { AppText } from '@/design/components/AppText';
-import { colors, radii, spacing } from '@/design/theme';
+import { colors, hitSlop, radii, shadows, spacing } from '@/design/theme';
 
 type PrimaryButtonProps = PropsWithChildren<{
   onPress?: () => void;
   disabled?: boolean;
+  loading?: boolean;
   style?: ViewStyle;
 }>;
 
-export function PrimaryButton({ children, disabled, onPress, style }: PrimaryButtonProps) {
+export function PrimaryButton({ children, disabled, loading, onPress, style }: PrimaryButtonProps) {
+  const isDisabled = disabled || loading;
+
   return (
     <Pressable
-      disabled={disabled}
+      accessibilityRole="button"
+      disabled={isDisabled}
+      hitSlop={hitSlop}
+      android_ripple={
+        isDisabled
+          ? undefined
+          : { color: 'rgba(255,255,255,0.22)', foreground: true, borderless: false }
+      }
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        disabled ? styles.disabled : null,
-        pressed && !disabled ? styles.pressed : null,
+        isDisabled ? styles.disabled : null,
+        pressed && !isDisabled ? styles.pressed : null,
         style,
       ]}
     >
-      <AppText tone="primary" weight="bold">
-        {children}
-      </AppText>
+      {loading ? (
+        <ActivityIndicator color={colors.textOnAccent} />
+      ) : (
+        <AppText tone="onAccent" weight="bold" size="small">
+          {children}
+        </AppText>
+      )}
     </Pressable>
   );
 }
@@ -36,13 +56,18 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
+    overflow: 'hidden',
+    ...shadows.soft,
   },
   disabled: {
-    backgroundColor: colors.border,
+    backgroundColor: colors.borderStrong,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   pressed: {
-    opacity: 0.82,
+    backgroundColor: colors.accentDark,
+    transform: [{ translateY: Platform.OS === 'ios' ? 1 : 0 }, { scale: 0.985 }],
   },
 });

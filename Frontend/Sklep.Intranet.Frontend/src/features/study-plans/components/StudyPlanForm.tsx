@@ -31,8 +31,9 @@ import { getStudyPlansApiErrorMessage } from "@/features/study-plans/mappers/stu
 import type { StudyPlan, StudyPlanItem, StudyPlanStudentAssignment } from "@/features/study-plans/types/studyPlan";
 import type { EditableStudyPlanField, StudyPlanFormState } from "@/features/study-plans/types/studyPlanForm";
 import { STUDY_PLAN_STUDENT_SOURCE } from "@/features/study-plans/types/studyPlanForm";
+import { StudyPlanTuitionRates } from "@/features/student-billing/components/BillingAdminSections";
 
-type StudyPlanTab = "details" | "program" | "students";
+type StudyPlanTab = "details" | "program" | "students" | "tuition";
 
 interface StudyPlanFormProps {
   formState: StudyPlanFormState;
@@ -53,6 +54,7 @@ const tabs: { key: StudyPlanTab; label: string }[] = [
   { key: "details", label: "Dane planu" },
   { key: "program", label: "Program" },
   { key: "students", label: "Studenci" },
+  { key: "tuition", label: "Stawki czesnego" },
 ];
 
 export default function StudyPlanForm({
@@ -750,6 +752,10 @@ export default function StudyPlanForm({
             </div>
           </section>
         </>
+      ) : null}
+
+      {activeTab === "tuition" && formState.id ? (
+        <StudyPlanTuitionRates studyPlanId={formState.id} />
       ) : null}
 
       {activeTab !== "details" && !canEditExtras ? (

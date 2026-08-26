@@ -52,6 +52,14 @@ public class CoursesController : IntranetBaseController
     }
 
     [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("sync-statuses")]
+    public async Task<IActionResult> SyncStatuses()
+    {
+        var result = await _courseService.Value.SyncStatusesBySemesterAsync();
+        return Ok(result);
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<IActionResult> CreateCourse([FromBody] CreateCourseRequest request)
     {

@@ -95,6 +95,7 @@ public interface IPortalStudentTaskRepository
     Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
         string studentUserId,
         IReadOnlySet<int>? courseIds = null,
+        int? academicSemesterId = null,
         string? tab = null,
         int? limit = null);
 
@@ -112,4 +113,13 @@ public interface IPortalStudentTaskRepository
         string attachmentFileName);
 
     Task<int?> GetOrCreateSubmissionIdAsync(string studentUserId, int courseId, int taskId);
+
+    Task<IList<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(string studentUserId);
+
+    Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(string studentUserId, int courseId);
+
+    Task<MyEnrollmentCourseTestDetailDto?> GetTestDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int testId);
 }

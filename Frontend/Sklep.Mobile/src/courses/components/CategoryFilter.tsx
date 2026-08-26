@@ -1,22 +1,44 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/design/components/AppText';
-import { colors, radii, spacing } from '@/design/theme';
+import { Chip } from '@/design/components/Chip';
+import { spacing } from '@/design/theme';
 import type { CourseCategory } from '@/courses/types';
 
 type CategoryFilterProps = {
   categories: CourseCategory[];
   selectedCategoryId?: number;
   onSelect: (categoryId?: number) => void;
+  promotedOnly?: boolean;
+  onPromotedToggle?: () => void;
 };
 
-export function CategoryFilter({ categories, selectedCategoryId, onSelect }: CategoryFilterProps) {
+export function CategoryFilter({
+  categories,
+  selectedCategoryId,
+  onSelect,
+  promotedOnly = false,
+  onPromotedToggle,
+}: CategoryFilterProps) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    <ScrollView
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator={false}
+      style={styles.scroll}
+      contentContainerStyle={styles.content}
+    >
       <View style={styles.row}>
-        <FilterChip label="Wszystkie" selected={!selectedCategoryId} onPress={() => onSelect(undefined)} />
+        <Chip label="Wszystkie" selected={!selectedCategoryId} onPress={() => onSelect(undefined)} />
+        {onPromotedToggle ? (
+          <Chip
+            icon="star"
+            label="Promowane"
+            selected={promotedOnly}
+            onPress={onPromotedToggle}
+          />
+        ) : null}
         {categories.map((category) => (
-          <FilterChip
+          <Chip
             key={category.id}
             label={category.name}
             selected={selectedCategoryId === category.id}
@@ -28,37 +50,20 @@ export function CategoryFilter({ categories, selectedCategoryId, onSelect }: Cat
   );
 }
 
-type FilterChipProps = {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-};
-
-function FilterChip({ label, selected, onPress }: FilterChipProps) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, selected ? styles.chipSelected : null]}>
-      <AppText tone={selected ? 'primary' : 'secondary'} size="small" weight="bold">
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  content: {
+    flexGrow: 0,
+  },
   row: {
+    alignItems: 'center',
     flexDirection: 'row',
+    flexGrow: 0,
     gap: spacing.sm,
+    height: 40,
     paddingRight: spacing.xl,
-  },
-  chip: {
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.accent,
   },
 });

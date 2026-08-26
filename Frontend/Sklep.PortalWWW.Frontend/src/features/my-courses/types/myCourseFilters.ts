@@ -5,6 +5,8 @@ export interface MyAcademicSemester {
   academicYearStart: number;
   academicYearEnd: number;
   isCurrent: boolean;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface MyProgramSemester {
@@ -22,6 +24,9 @@ export interface MyCoursesContext {
   defaultProgramSemesterNumber: number | null;
   programSemesters: MyProgramSemester[];
   shopAcademicSemesters: MyAcademicSemester[];
+  defaultShopAcademicSemesterId: number | null;
+  academicSemesters: MyAcademicSemester[];
+  defaultAcademicSemesterId: number | null;
   selectedPlanFieldOfStudy: string;
   selectedPlanSpecializations: string;
 }
@@ -30,6 +35,7 @@ export interface MyCoursesFilterState {
   studyPlanId: number | null;
   programSemesterNumber: number | null;
   shopAcademicSemesterId: number | null;
+  academicSemesterId: number | null;
 }
 
 export const MY_COURSES_FILTERS_STORAGE_KEY = "portal-my-courses-filters";

@@ -147,6 +147,7 @@ public class PortalStudentTaskService : IPortalStudentTaskService
         string studentUserId,
         int? studyPlanId = null,
         int? programSemesterNumber = null,
+        int? academicSemesterId = null,
         string? tab = null,
         int? limit = null)
     {
@@ -162,6 +163,7 @@ public class PortalStudentTaskService : IPortalStudentTaskService
         return await _repository.GetGlobalTasksForStudentUserAsync(
             studentUserId,
             courseIds,
+            academicSemesterId,
             tab,
             limit);
     }
@@ -188,4 +190,18 @@ public class PortalStudentTaskService : IPortalStudentTaskService
 
     public Task<int?> GetOrCreateSubmissionIdAsync(string studentUserId, int courseId, int taskId) =>
         _repository.GetOrCreateSubmissionIdAsync(studentUserId, courseId, taskId);
+
+    public Task<IList<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(string studentUserId) =>
+        _repository.GetAllTestsForStudentUserAsync(studentUserId);
+
+    public Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(
+        string studentUserId,
+        int courseId) =>
+        _repository.GetTestsForStudentUserAsync(studentUserId, courseId);
+
+    public Task<MyEnrollmentCourseTestDetailDto?> GetTestDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int testId) =>
+        _repository.GetTestDetailForStudentUserAsync(studentUserId, courseId, testId);
 }

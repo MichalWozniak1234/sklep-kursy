@@ -14,4 +14,8 @@ describe("intranetModuleAccess", () => {
     expect(canAssignPortalFunctions(["Kadry"])).toBe(true);
     expect(canEditWorkerHrData(["Kadry"])).toBe(false);
   });
+
+  it("grants Admin access to syllabus template", () => {
+    expect(getAccessibleModuleKeysForRoles(["Admin"])).toContain("syllabus-template");
+  });
 });

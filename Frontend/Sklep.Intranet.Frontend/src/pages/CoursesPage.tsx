@@ -18,9 +18,11 @@ export default function CoursesPage() {
           activeFilter={coursePage.activeFilter}
           subjects={coursePage.subjectFilterItems}
           isCreateDisabled={coursePage.isSaving}
+          isSyncDisabled={coursePage.isSaving}
           onActiveFilterChange={coursePage.setActiveFilter}
           onCreate={coursePage.handleCreate}
           onRefresh={() => void coursePage.loadCourses()}
+          onSyncStatuses={() => void coursePage.handleSyncStatuses()}
           onSearchTextChange={coursePage.setSearchText}
           onSelectedSubjectIdChange={coursePage.setSelectedSubjectId}
           onSelectedSemesterIdChange={coursePage.setSelectedSemesterId}

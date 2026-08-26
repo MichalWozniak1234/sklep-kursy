@@ -1,5 +1,6 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
+using Sklep.Models;
 using Sklep.Models.DTO.Enrollments;
 
 namespace Sklep.Services.Services;
@@ -74,6 +75,7 @@ public class PortalMyCoursesService : IPortalMyCoursesService
         }
 
         var shopAcademicSemesters = await _enrollmentRepository.GetShopAcademicSemestersForStudentUserAsync(studentUserId);
+        var academicSemesters = await _enrollmentRepository.GetMyAcademicSemestersForStudentUserAsync(studentUserId);
         var planCardContext = selectedPlanId.HasValue
             ? await _portalStudyPlanRepository.GetMyStudyPlanCardContextAsync(studentUserId, selectedPlanId.Value)
             : (FieldOfStudy: string.Empty, Specializations: string.Empty);
@@ -84,6 +86,9 @@ public class PortalMyCoursesService : IPortalMyCoursesService
             DefaultProgramSemesterNumber = defaultProgramSemesterNumber,
             ProgramSemesters = programSemesters,
             ShopAcademicSemesters = shopAcademicSemesters,
+            DefaultShopAcademicSemesterId = AcademicSemesterDefaults.ResolveDefaultId(shopAcademicSemesters),
+            AcademicSemesters = academicSemesters,
+            DefaultAcademicSemesterId = AcademicSemesterDefaults.ResolveDefaultId(academicSemesters),
             SelectedPlanFieldOfStudy = planCardContext.FieldOfStudy,
             SelectedPlanSpecializations = planCardContext.Specializations
         };

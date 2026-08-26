@@ -3,6 +3,7 @@ import type {
   Course,
   CourseListItem,
   CoursePickerItem,
+  CourseStatusSyncResult,
   CreateCourseRequest,
   UpdateCourseRequest,
 } from "@/features/courses/types/course";
@@ -72,6 +73,11 @@ export const courseApi = {
 
   async generateCourseAiImage(courseId: number): Promise<Course> {
     const response = await apiClient.post<Course>(`/courses/${courseId}/ai-image`);
+    return response.data;
+  },
+
+  async syncStatuses(): Promise<CourseStatusSyncResult> {
+    const response = await apiClient.post<CourseStatusSyncResult>("/courses/sync-statuses");
     return response.data;
   },
 };

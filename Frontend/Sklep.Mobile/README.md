@@ -1,4 +1,4 @@
-# Sklep Kursy Mobile
+# MWsklep-kursy Mobile
 
 Expo + React Native client for `Sklep.PortalWWW`.
 
@@ -47,7 +47,7 @@ In Expo Go development, the app also tries to replace `localhost` with the Expo 
 Implemented baseline:
 
 - `expo-router` entrypoint and `app/` routes,
-- bottom tabs: `Kursy`, `Koszyk`, `Moje kursy`, `Profil`,
+- bottom tabs (current IA): `Home`, `Moje kursy`, `Sklep`, `Plan`/`Koszyk`, `Profil`,
 - `src/api` shared fetch-based API client,
 - `src/config` environment reader,
 - `src/auth`, `src/cart`, `src/courses` domain type folders,
@@ -127,3 +127,29 @@ Etap 8 is implemented:
 - a pending payment with `paymentRedirectUrl` opens the external operator URL,
 - `sklepkursy://payment/return` is handled by the mobile app,
 - the current demo checkout still works without a real payment provider.
+
+## Design system + Portal parity (Fazy 0–7)
+
+Implemented after MVP:
+
+- Portal-branded light design system (`src/design`) with Fraunces + Plus Jakarta Sans,
+- redesigned shop/cart/my-courses/profile tabs,
+- personal weekly schedule tab,
+- student LMS: course detail, meetings, tasks (submit), grades, journal,
+- global tasks, final grades, study plans,
+- notifications and published news,
+- lecturer area: courses, attendance editing, task submissions grading, tests.
+
+## Home + navigation (Etap 11)
+
+The app starts on **Home**. Tab order:
+
+- `Home` — always first, always the initial route,
+- `Moje kursy` — second tab, student accounts only,
+- `Sklep` — public catalog,
+- `Plan` outside the shop, swapped for `Koszyk` on `/shop`, `/cart` and `/course/{id}`,
+- `Profil`.
+
+Web-login callback returns to Home. Cart remains reachable with `router.push('/cart')` from course details; that path is shop context, so the Cart tab is visible.
+
+Home is a role-based dashboard (guest / buyer / student / lecturer) fed by existing portal endpoints: promoted courses, news, enrollments, pending tasks, notifications, weekly schedule.

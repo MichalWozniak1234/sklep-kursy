@@ -64,6 +64,7 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
     public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
         string studentUserId,
         IReadOnlySet<int>? courseIds = null,
+        int? academicSemesterId = null,
         string? tab = null,
         int? limit = null)
     {
@@ -77,6 +78,23 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
         if (courseIds is { Count: > 0 })
         {
             filteredCourseIds = accessibleCourseIds.Intersect(courseIds).ToHashSet();
+            if (filteredCourseIds.Count == 0)
+            {
+                return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
+            }
+        }
+
+        if (academicSemesterId is > 0)
+        {
+            var semesterCourseIds = await Context.Courses
+                .AsNoTracking()
+                .Where(course =>
+                    !course.IsDeleted &&
+                    course.SemesterId == academicSemesterId.Value &&
+                    filteredCourseIds.Contains(course.Id))
+                .Select(course => course.Id)
+                .ToListAsync();
+            filteredCourseIds = semesterCourseIds.ToHashSet();
             if (filteredCourseIds.Count == 0)
             {
                 return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
@@ -637,4 +655,96 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
         public int StudentProfileId { get; set; }
         public string[] OwnerUserIds { get; set; } = [];
     }
+
+    public async Task<IList<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(string studentUserId)
+    {
+        var courseIds = await GetAccessibleCourseIdsAsync(studentUserId);
+        if (courseIds.Count == 0)
+        {
+            return Array.Empty<MyEnrollmentCourseTestListItemDto>();
+        }
+
+        return await BuildTestListQuery()
+            .Where(test => courseIds.Contains(test.CourseId))
+            .ToListAsync();
+    }
+
+    public async Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(
+        string studentUserId,
+        int courseId)
+    {
+        if (!await StudentHasAccessToCourseAsync(studentUserId, courseId))
+        {
+            return Array.Empty<MyEnrollmentCourseTestListItemDto>();
+        }
+
+        return await BuildTestListQuery()
+            .Where(test => test.CourseId == courseId)
+            .ToListAsync();
+    }
+
+    public async Task<MyEnrollmentCourseTestDetailDto?> GetTestDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int testId)
+    {
+        if (!await StudentHasAccessToCourseAsync(studentUserId, courseId))
+        {
+            return null;
+        }
+
+        return await BuildTestDetailQuery()
+            .Where(test => test.CourseId == courseId && test.Id == testId)
+            .FirstOrDefaultAsync();
+    }
+
+    private IQueryable<MyEnrollmentCourseTestListItemDto> BuildTestListQuery() =>
+        Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted)
+            .OrderBy(test => test.DueDate ?? DateTime.MaxValue)
+            .ThenBy(test => test.Title)
+            .Select(test => new MyEnrollmentCourseTestListItemDto
+            {
+                Id = test.Id,
+                CourseId = test.CourseId,
+                CourseTitle = test.Course != null && test.Course.Subject != null
+                    ? test.Course.Subject.Title
+                    : string.Empty,
+                CourseCode = test.Course != null ? test.Course.Code : string.Empty,
+                CourseDeliveryId = test.CourseDeliveryId,
+                FormName = test.CourseDelivery != null &&
+                           test.CourseDelivery.CourseDeliveryForm != null
+                    ? test.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                Title = test.Title,
+                DueDate = test.DueDate,
+                SortOrder = test.SortOrder,
+                HasAttachment = !string.IsNullOrWhiteSpace(test.AttachmentUrl)
+            });
+
+    private IQueryable<MyEnrollmentCourseTestDetailDto> BuildTestDetailQuery() =>
+        Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted)
+            .Select(test => new MyEnrollmentCourseTestDetailDto
+            {
+                Id = test.Id,
+                CourseId = test.CourseId,
+                CourseTitle = test.Course != null && test.Course.Subject != null
+                    ? test.Course.Subject.Title
+                    : string.Empty,
+                CourseCode = test.Course != null ? test.Course.Code : string.Empty,
+                CourseDeliveryId = test.CourseDeliveryId,
+                FormName = test.CourseDelivery != null &&
+                           test.CourseDelivery.CourseDeliveryForm != null
+                    ? test.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                Title = test.Title,
+                Content = test.Content,
+                DueDate = test.DueDate,
+                SortOrder = test.SortOrder,
+                AttachmentFileName = test.AttachmentFileName,
+                AttachmentUrl = test.AttachmentUrl
+            });
 }

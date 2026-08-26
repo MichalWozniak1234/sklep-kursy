@@ -15,6 +15,7 @@ import {
   getTaskSubmissionStatusClass,
 } from "@/features/my-courses/types/studentTask";
 import { studentStudyPlanApi } from "@/features/study-plans/api/studentStudyPlanApi";
+import { studentTestsApi } from "@/features/my-courses/api/studentTestsApi";
 import type {
   DashboardData,
   DashboardNotificationItem,
@@ -242,7 +243,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
 
     async function loadStudentData() {
       try {
-        const [pendingTasks, coursesContext, studyPlans, dashboardContent, notifications] =
+        const [pendingTasks, coursesContext, studyPlans, dashboardContent, notifications, tests] =
           await Promise.all([
           studentTasksApi.getGlobalTasks({
             studyPlanId: null,
@@ -253,6 +254,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
           studentStudyPlanApi.getMyStudyPlans(),
           portalContentApi.getDashboardContent(),
           notificationsApi.getMyNotifications(10),
+          studentTestsApi.getMyTests(),
         ]);
 
         const primaryPlanId =
@@ -324,6 +326,11 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
                 value: "—",
                 caption: "semestralne",
                 href: "#student-grades",
+              },
+              tests: {
+                value: tests.length,
+                caption: "dostępne",
+                href: "#my-tests",
               },
             },
             recentTasks: taskItems,

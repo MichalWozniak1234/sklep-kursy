@@ -77,30 +77,15 @@ public class PortalScheduleService : IPortalScheduleService
         try
         {
             var courses = await _portalMyCoursesService.GetMyCoursesForStudentUserAsync(userId);
-            var items = await Task.WhenAll(
-                courses.Select(async course =>
-                {
-                    try
-                    {
-                        var meetings = await _portalStudentMeetingService.GetMeetingsForStudentUserAsync(
-                            userId,
-                            course.CourseId,
-                            null);
+            var courseById = courses
+                .GroupBy(course => course.CourseId)
+                .ToDictionary(group => group.Key, group => group.First());
+            var meetings = await _portalStudentMeetingService.GetMeetingsForStudentScheduleAsync(courseById.Keys);
 
-                        return meetings.Select(meeting => BuildStudentMeetingItem(meeting, course)).ToList();
-                    }
-                    catch (Exception exception)
-                    {
-                        _logger.LogWarning(
-                            exception,
-                            "Nie udało się wczytać harmonogramu studenckiego dla kursu {CourseId} użytkownika {UserId}.",
-                            course.CourseId,
-                            userId);
-                        return new List<PortalScheduleMeetingItemDto>();
-                    }
-                }));
-
-            return items.SelectMany(item => item).ToList();
+            return meetings
+                .Where(meeting => courseById.ContainsKey(meeting.CourseId))
+                .Select(meeting => BuildStudentMeetingItem(meeting, courseById[meeting.CourseId]))
+                .ToList();
         }
         catch (Exception exception)
         {

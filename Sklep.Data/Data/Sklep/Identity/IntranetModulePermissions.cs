@@ -12,6 +12,7 @@ public static class IntranetModulePermissions
     public const string ScheduleHolidays = "schedule-holidays";
     public const string ScheduleStandardBlocks = "schedule-standard-blocks";
     public const string Rooms = "rooms";
+    public const string SyllabusTemplate = "syllabus-template";
 
     private static readonly string[] AdminModules =
     [
@@ -42,6 +43,7 @@ public static class IntranetModulePermissions
         "semesters",
         "study-plans",
         "system-parameters",
+        SyllabusTemplate,
         Buyers,
         Orders,
         OrderItems,

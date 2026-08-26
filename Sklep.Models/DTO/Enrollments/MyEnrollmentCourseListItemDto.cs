@@ -15,4 +15,6 @@ public class MyEnrollmentCourseListItemDto
     public decimal ProgressPercentage { get; set; }
     public int? SemesterId { get; set; }
     public int Source { get; set; }
+    public IList<MyEnrollmentCourseDeliveryDto> Deliveries { get; set; } =
+        new List<MyEnrollmentCourseDeliveryDto>();
 }

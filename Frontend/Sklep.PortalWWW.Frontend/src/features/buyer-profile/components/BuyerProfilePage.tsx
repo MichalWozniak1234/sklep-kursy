@@ -3,6 +3,7 @@ import {
   createEmptyBuyerProfileFormState,
   genderOptions,
   identityDocumentTypeOptions,
+  invoiceBuyerKindOptions,
   toCreateMyBuyerProfileRequest,
   validateBuyerProfileForm,
   type BuyerProfileFieldErrors,
@@ -240,6 +241,48 @@ export default function BuyerProfilePage({
                 value={formState.identityDocumentNumber}
               />
             </Field>
+          </div>
+        </section>
+
+        <section className="buyer-profile-section">
+          <h2 className="buyer-profile-section-title">Dane do faktury</h2>
+          <div className="buyer-profile-grid">
+            <Field error={fieldErrors.invoiceBuyerKind} id="buyer-invoice-kind" label="Nabywca">
+              <select
+                className="buyer-profile-input"
+                id="buyer-invoice-kind"
+                onChange={(event) => updateField("invoiceBuyerKind", event.target.value)}
+                value={formState.invoiceBuyerKind}
+              >
+                {invoiceBuyerKindOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {formState.invoiceBuyerKind === "1" ? (
+              <>
+                <Field error={fieldErrors.companyName} id="buyer-company-name" label="Nazwa firmy" wide>
+                  <input
+                    className="buyer-profile-input"
+                    id="buyer-company-name"
+                    onChange={(event) => updateField("companyName", event.target.value)}
+                    value={formState.companyName}
+                  />
+                </Field>
+                <Field error={fieldErrors.nip} id="buyer-nip" label="NIP">
+                  <input
+                    className="buyer-profile-input"
+                    id="buyer-nip"
+                    inputMode="numeric"
+                    onChange={(event) => updateField("nip", event.target.value)}
+                    value={formState.nip}
+                  />
+                </Field>
+              </>
+            ) : null}
           </div>
         </section>
 

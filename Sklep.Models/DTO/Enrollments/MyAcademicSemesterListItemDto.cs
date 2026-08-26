@@ -8,4 +8,6 @@ public class MyAcademicSemesterListItemDto
     public int AcademicYearStart { get; set; }
     public int AcademicYearEnd { get; set; }
     public bool IsCurrent { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
 }

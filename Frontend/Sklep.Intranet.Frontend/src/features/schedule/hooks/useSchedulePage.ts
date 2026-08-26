@@ -1629,7 +1629,15 @@ export function useSchedulePage() {
             generatedMeetingToDraftRow(meeting, `generated-${tempKeyRef.current++}`)
           ),
         ]);
-        setSuccessMessage(`Dodano ${result.meetings.length} spotkan do podgladu. Zapisz, aby utrwalic zmiany.`);
+        if (result.blockingConflicts.length > 0) {
+          setErrorMessage(
+            `Dodano ${result.meetings.length} spotkan. Generator nie znalazl kompletu — sprawdz konflikty ponizej.`
+          );
+        } else {
+          setSuccessMessage(
+            `Dodano ${result.meetings.length} spotkan do podgladu. Zapisz, aby utrwalic zmiany.`
+          );
+        }
       } else if (result.blockingConflicts.length > 0) {
         setErrorMessage("Generator nie znalazl kompletu spotkan. Sprawdz konflikty ponizej.");
       } else {

@@ -10,9 +10,11 @@ import type { SubjectListItem } from "@/features/subjects/types/subject";
 interface CourseFiltersProps {
   activeFilter: string;
   isCreateDisabled?: boolean;
+  isSyncDisabled?: boolean;
   onActiveFilterChange: (value: string) => void;
   onCreate: () => void;
   onRefresh: () => void;
+  onSyncStatuses: () => void;
   onSearchTextChange: (value: string) => void;
   onSelectedSubjectIdChange: (value: string) => void;
   onSelectedSemesterIdChange: (value: string) => void;
@@ -28,9 +30,11 @@ interface CourseFiltersProps {
 export default function CourseFilters({
   activeFilter,
   isCreateDisabled = false,
+  isSyncDisabled = false,
   onActiveFilterChange,
   onCreate,
   onRefresh,
+  onSyncStatuses,
   onSearchTextChange,
   onSelectedSubjectIdChange,
   onSelectedSemesterIdChange,
@@ -122,6 +126,9 @@ export default function CourseFilters({
             Dodaj
           </Button>
           <div className="filters-actions-group">
+            <Button disabled={isSyncDisabled} onClick={onSyncStatuses}>
+              {isSyncDisabled ? "Aktualizowanie..." : "Aktualizuj statusy"}
+            </Button>
             <Button onClick={onRefresh}>Odswiez</Button>
           </div>
         </div>

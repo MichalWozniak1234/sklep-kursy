@@ -1,14 +1,19 @@
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { exchangeMobileLoginTicket, getCurrentUser, logout as revokeRefreshToken, refreshAuthTokens } from '@/auth/api';
 import { createPkcePair, createState } from '@/auth/pkce';
-import type { AuthSession } from '@/auth/types';
+import { registerAuthSessionBridge } from '@/auth/sessionBridge';
+import type { AuthResponse, AuthSession } from '@/auth/types';
 import { env } from '@/config/env';
 
+WebBrowser.maybeCompleteAuthSession();
+
 const authSessionStorageKey = 'sklep-kursy-mobile.auth-session.v1';
+const refreshLeadMs = 5 * 60 * 1000;
 
 type PendingLogin = {
   state: string;
@@ -65,14 +70,40 @@ function parseStoredSession(value: string | null) {
   }
 }
 
+function toAuthSession(response: AuthResponse): AuthSession {
+  return {
+    token: response.token,
+    expiresAtUtc: response.expiresAtUtc,
+    refreshToken: response.refreshToken,
+    refreshExpiresAtUtc: response.refreshExpiresAtUtc,
+    refreshIdleExpiresAtUtc: response.refreshIdleExpiresAtUtc,
+    user: response.user,
+  };
+}
+
+function shouldRefreshAccessToken(session: AuthSession | null) {
+  if (!session?.expiresAtUtc) {
+    return Boolean(session?.refreshToken);
+  }
+
+  const expiresAt = Date.parse(session.expiresAtUtc);
+  if (Number.isNaN(expiresAt)) {
+    return Boolean(session.refreshToken);
+  }
+
+  return expiresAt - Date.now() <= refreshLeadMs;
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sessionRef = useRef<AuthSession | null>(null);
 
   const persistSession = useCallback(async (nextSession: AuthSession | null) => {
+    sessionRef.current = nextSession;
     setSession(nextSession);
 
     try {
@@ -85,6 +116,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setError('Nie udalo sie zapisac sesji w bezpiecznym storage.');
     }
   }, []);
+
+  const refreshTokensQuietly = useCallback(async (current: AuthSession) => {
+    if (!current.refreshToken) {
+      return current;
+    }
+
+    const refreshed = await refreshAuthTokens(current.refreshToken);
+    const nextSession = toAuthSession(refreshed);
+    await persistSession(nextSession);
+    return nextSession;
+  }, [persistSession]);
+
+  useEffect(() => {
+    registerAuthSessionBridge({
+      getAccessToken: () => sessionRef.current?.token ?? null,
+      getRefreshToken: () => sessionRef.current?.refreshToken ?? null,
+      applyRefreshedSession: async (refreshed) => {
+        await persistSession(toAuthSession(refreshed));
+      },
+    });
+
+    return () => registerAuthSessionBridge(null);
+  }, [persistSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +164,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return;
       }
 
+      // Keep the user signed in immediately. Never clear the session on API errors.
+      if (!cancelled) {
+        sessionRef.current = storedSession;
+        setSession(storedSession);
+      }
+
       try {
         const currentUser = await getCurrentUser(storedSession.token);
         if (!cancelled) {
@@ -121,27 +181,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       } catch {
         if (!storedSession.refreshToken) {
           if (!cancelled) {
-            await persistSession(null);
+            setIsHydrated(true);
           }
           return;
         }
 
         try {
-          const refreshed = await refreshAuthTokens(storedSession.refreshToken);
-          if (!cancelled) {
-            await persistSession({
-              token: refreshed.token,
-              expiresAtUtc: refreshed.expiresAtUtc,
-              refreshToken: refreshed.refreshToken,
-              refreshExpiresAtUtc: refreshed.refreshExpiresAtUtc,
-              refreshIdleExpiresAtUtc: refreshed.refreshIdleExpiresAtUtc,
-              user: refreshed.user,
-            });
-          }
+          await refreshTokensQuietly(storedSession);
         } catch {
-          if (!cancelled) {
-            await persistSession(null);
-          }
+          // Stay logged in with the stored session until the user taps Wyloguj.
         }
       } finally {
         if (!cancelled) {
@@ -155,7 +203,44 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true;
     };
-  }, [persistSession]);
+  }, [persistSession, refreshTokensQuietly]);
+
+  useEffect(() => {
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    async function refreshIfNeeded() {
+      const current = sessionRef.current;
+      if (!current?.refreshToken || !shouldRefreshAccessToken(current)) {
+        return;
+      }
+
+      try {
+        await refreshTokensQuietly(current);
+      } catch {
+        // Keep the local session.
+      }
+    }
+
+    function handleAppState(nextState: AppStateStatus) {
+      if (nextState === 'active') {
+        void refreshIfNeeded();
+      }
+    }
+
+    void refreshIfNeeded();
+    intervalId = setInterval(() => {
+      void refreshIfNeeded();
+    }, 10 * 60 * 1000);
+
+    const subscription = AppState.addEventListener('change', handleAppState);
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+      subscription.remove();
+    };
+  }, [refreshTokensQuietly]);
 
   const completeMobileLogin = useCallback(
     async (code: string, state: string) => {
@@ -238,19 +323,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [persistSession, session]);
 
   const refreshSession = useCallback(async () => {
-    if (!session) {
+    const current = sessionRef.current;
+    if (!current) {
       return null;
     }
 
-    const currentUser = await getCurrentUser(session.token);
-    const nextSession = {
-      ...session,
-      user: currentUser,
-    };
-
-    await persistSession(nextSession);
-    return nextSession;
-  }, [persistSession, session]);
+    try {
+      const currentUser = await getCurrentUser(current.token);
+      const nextSession = {
+        ...current,
+        user: currentUser,
+      };
+      await persistSession(nextSession);
+      return nextSession;
+    } catch {
+      try {
+        return await refreshTokensQuietly(current);
+      } catch {
+        return current;
+      }
+    }
+  }, [persistSession, refreshTokensQuietly]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

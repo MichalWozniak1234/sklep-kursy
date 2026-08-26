@@ -42,5 +42,6 @@ export interface MyCourseDetail {
   progressPercentage: number;
   isCertified: boolean;
   isTranscriptAvailable: boolean;
+  hasSyllabus: boolean;
   deliveries: MyCourseDelivery[];
 }

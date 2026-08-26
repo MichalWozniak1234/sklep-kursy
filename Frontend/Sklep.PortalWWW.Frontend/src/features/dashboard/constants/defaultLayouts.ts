@@ -1,7 +1,7 @@
 import type { DashboardLayoutState, DashboardRoleKey, DashboardWidgetLayout } from "../types/dashboard";
 import { DASHBOARD_SPAN } from "./gridSizes";
 
-export const DASHBOARD_LAYOUT_VERSION = 3;
+export const DASHBOARD_LAYOUT_VERSION = 4;
 
 const { small, medium, large, full } = DASHBOARD_SPAN;
 
@@ -11,6 +11,7 @@ const STUDENT_LAYOUT: DashboardWidgetLayout[] = [
   { id: "my-courses", colStart: 3, colSpan: small, rowStart: 1, rowSpan: 1 },
   { id: "study-plans", colStart: 4, colSpan: small, rowStart: 1, rowSpan: 1 },
   { id: "grades", colStart: 5, colSpan: small, rowStart: 1, rowSpan: 1 },
+  { id: "tests", colStart: 6, colSpan: small, rowStart: 1, rowSpan: 1 },
   { id: "news", colStart: 1, colSpan: large, rowStart: 2, rowSpan: 2 },
   { id: "notifications", colStart: 4, colSpan: large, rowStart: 2, rowSpan: 2 },
   { id: "upcoming-meetings", colStart: 1, colSpan: medium, rowStart: 4, rowSpan: 1 },

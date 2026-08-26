@@ -8,6 +8,8 @@ public interface IPortalStudentMeetingService
         string studentUserId,
         int courseId,
         int? deliveryId);
+    Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentScheduleAsync(
+        IEnumerable<int> courseIds);
     Task<MyEnrollmentCourseMeetingDetailDto?> GetMeetingDetailForStudentUserAsync(
         string studentUserId,
         int courseId,

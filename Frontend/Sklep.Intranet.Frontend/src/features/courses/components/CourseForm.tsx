@@ -356,19 +356,21 @@ export default function CourseForm({
             />
           </div>
 
-          <Checkbox
-            checked={formState.isActive === "true"}
-            id="courseIsActive"
-            label="Kurs aktywny"
-            onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
-          />
+          <div className="form-checkbox-row">
+            <Checkbox
+              checked={formState.isActive === "true"}
+              id="courseIsActive"
+              label="Kurs aktywny"
+              onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
+            />
 
-          <Checkbox
-            checked={formState.isPromoted === "true"}
-            id="courseIsPromoted"
-            label="Promowany"
-            onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
-          />
+            <Checkbox
+              checked={formState.isPromoted === "true"}
+              id="courseIsPromoted"
+              label="Promowany"
+              onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
+            />
+          </div>
 
           <div className="field">
             <label htmlFor="courseImageUpload">Zdjecie kursu (opcjonalnie)</label>
@@ -497,7 +499,7 @@ export default function CourseForm({
             <p>Kurs dziedziczy formy i godziny dydaktyczne z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
           </div>
 
-          <div className="form-grid-2">
+          <div className="form-checkbox-row">
             <Checkbox
               checked={formState.isCertified === "true"}
               id="courseIsCertified"

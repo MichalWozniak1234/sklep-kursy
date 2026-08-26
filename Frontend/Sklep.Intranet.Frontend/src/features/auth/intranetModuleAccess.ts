@@ -33,7 +33,8 @@ export type IntranetModulePageKey =
   | "schedule"
   | "semesters"
   | "study-plans"
-  | "system-parameters";
+  | "system-parameters"
+  | "syllabus-template";
 
 const adminModules: IntranetModulePageKey[] = [
   "subjects",
@@ -64,6 +65,7 @@ const adminModules: IntranetModulePageKey[] = [
   "semesters",
   "study-plans",
   "system-parameters",
+  "syllabus-template",
 ];
 
 const salesModules: IntranetModulePageKey[] = [

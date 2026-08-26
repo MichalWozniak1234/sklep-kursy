@@ -42,3 +42,16 @@ export type CourseFilters = {
   promoted?: boolean;
   search?: string;
 };
+
+export type PublicCourseScheduleItem = {
+  id: number;
+  courseDeliveryId: number;
+  formName: string;
+  startAt: string;
+  endAt: string;
+  roomName: string;
+  lecturerFullName: string;
+  status: number;
+  statusLabel: string;
+  topic: string;
+};

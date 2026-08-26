@@ -2,7 +2,7 @@ import { formatPlanLessonHours } from '../utils/lessonHours';
 
 export function formatPrice(price: number) {
   if (price === 0) {
-    return 'Bezplatny';
+    return 'Bezpłatny';
   }
 
   return new Intl.NumberFormat('pl-PL', {

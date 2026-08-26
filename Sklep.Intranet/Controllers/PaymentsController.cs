@@ -9,10 +9,12 @@ namespace Sklep.Intranet.Controllers;
 public class PaymentsController : IntranetBaseController
 {
     private readonly IPaymentService _paymentService;
+    private readonly IInvoiceService _invoiceService;
 
-    public PaymentsController(IPaymentService paymentService)
+    public PaymentsController(IPaymentService paymentService, IInvoiceService invoiceService)
     {
         _paymentService = paymentService;
+        _invoiceService = invoiceService;
     }
 
     [HttpGet]
@@ -32,5 +34,37 @@ public class PaymentsController : IntranetBaseController
         }
 
         return Ok(payment);
+    }
+
+    [HttpGet("{id:int}/invoice")]
+    public async Task<IActionResult> DownloadInvoice(int id)
+    {
+        var file = await _invoiceService.GetPdfByPaymentIdAsync(id);
+        if (file is null)
+        {
+            return NotFound();
+        }
+
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [HttpPost("{id:int}/invoice")]
+    public async Task<IActionResult> IssueInvoice(int id)
+    {
+        try
+        {
+            var invoice = await _invoiceService.IssueInvoiceForPaymentAsync(id);
+            if (invoice is null)
+            {
+                return NotFound();
+            }
+
+            var payment = await _paymentService.GetPaymentForm(id);
+            return payment is null ? NotFound() : Ok(payment);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

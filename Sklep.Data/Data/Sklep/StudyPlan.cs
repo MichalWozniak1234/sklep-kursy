@@ -34,6 +34,9 @@ public class StudyPlan : Rekord
     public ICollection<StudyPlanUnlockRule> UnlockRules { get; set; } = new List<StudyPlanUnlockRule>();
     public ICollection<StudentStudyPlan> StudentStudyPlans { get; set; } = new List<StudentStudyPlan>();
     public ICollection<StudentGroup> StudentGroups { get; set; } = new List<StudentGroup>();
+    public ICollection<StudyPlanTuitionRate> TuitionRates { get; set; } = new List<StudyPlanTuitionRate>();
+    public ICollection<StudentBillingAgreement> BillingAgreements { get; set; } =
+        new List<StudentBillingAgreement>();
     public ICollection<StudyPlanSpecialization> StudyPlanSpecializations { get; set; } =
         new List<StudyPlanSpecialization>();
 }

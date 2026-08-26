@@ -16,19 +16,76 @@ public class OrdersController : PortalBaseController
 {
     private readonly IOrderService _orderService;
     private readonly IBuyerService _buyerService;
+    private readonly IInvoiceService _invoiceService;
     private readonly StripeCheckoutService _stripeCheckoutService;
     private readonly PortalCheckoutOptions _checkoutOptions;
 
     public OrdersController(
         IOrderService orderService,
         IBuyerService buyerService,
+        IInvoiceService invoiceService,
         StripeCheckoutService stripeCheckoutService,
         IOptions<PortalCheckoutOptions> checkoutOptions)
     {
         _orderService = orderService;
         _buyerService = buyerService;
+        _invoiceService = invoiceService;
         _stripeCheckoutService = stripeCheckoutService;
         _checkoutOptions = checkoutOptions.Value;
+    }
+
+    [HttpGet("{orderNumber}")]
+    public async Task<IActionResult> GetMyOrder(string orderNumber)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var order = await _orderService.GetOrderFormByOrderNumberAsync(orderNumber);
+        if (order is null || !string.Equals(order.UserId, userId, StringComparison.Ordinal))
+        {
+            return NotFound();
+        }
+
+        var invoice = await _invoiceService.GetSummaryByOrderIdAsync(order.Id);
+        return Ok(new MyOrderConfirmationDto
+        {
+            Id = order.Id,
+            OrderNumber = order.OrderNumber,
+            Status = order.Status,
+            StatusLabel = order.StatusLabel,
+            TotalAmount = order.TotalAmount,
+            Currency = order.Currency,
+            InvoiceNumber = invoice?.InvoiceNumber ?? string.Empty,
+            CanDownloadInvoice = invoice is not null,
+            Items = order.Items.Select(item => new MyOrderConfirmationItemDto
+            {
+                CourseTitle = item.CourseTitle,
+                CourseCode = item.CourseCode,
+                Quantity = item.Quantity,
+                LineTotal = item.LineTotal
+            }).ToList()
+        });
+    }
+
+    [HttpGet("{orderNumber}/invoice")]
+    public async Task<IActionResult> DownloadMyInvoice(string orderNumber)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var file = await _invoiceService.GetPdfByOrderNumberAsync(orderNumber, userId);
+        if (file is null)
+        {
+            return NotFound();
+        }
+
+        return File(file.Content, file.ContentType, file.FileName);
     }
 
     [HttpPost("checkout")]
@@ -82,11 +139,13 @@ public class OrdersController : PortalBaseController
             };
 
             var order = await _orderService.CreateOrderAsync(createOrderRequest);
-            var checkoutOrder = MapCheckoutOrder(order);
+            var checkoutOrder = MapCheckoutOrder(order, request.PaymentReturnUrl);
 
             if (ShouldUseStripeCheckout())
             {
-                var stripeCheckout = await _stripeCheckoutService.CreateCheckoutSessionAsync(order);
+                var successUrl = ResolveMobileReturnUrl(request.PaymentReturnUrl, order, "success");
+                var cancelUrl = ResolveMobileReturnUrl(request.PaymentReturnUrl, order, "cancelled");
+                var stripeCheckout = await _stripeCheckoutService.CreateCheckoutSessionAsync(order, successUrl, cancelUrl);
                 await _orderService.UpdateLatestPaymentIdentifiersAsync(
                     order.Id,
                     stripeCheckout.SessionId,
@@ -105,8 +164,11 @@ public class OrdersController : PortalBaseController
         }
     }
 
-    private CheckoutOrderDto MapCheckoutOrder(OrderFormDto order)
+    private CheckoutOrderDto MapCheckoutOrder(OrderFormDto order, string? clientReturnUrl)
     {
+        var paymentReturnUrl = ResolveMobileReturnUrl(clientReturnUrl, order, "success")
+            ?? BuildPaymentUrl(_checkoutOptions.PaymentReturnUrl, order);
+
         return new CheckoutOrderDto
         {
             Id = order.Id,
@@ -122,11 +184,45 @@ public class OrdersController : PortalBaseController
                 : BuildPaymentUrl(_checkoutOptions.PaymentRedirectUrl, order),
             PaymentStatus = order.PaymentStatus,
             PaymentStatusLabel = order.PaymentStatusLabel,
-            PaymentReturnUrl = BuildPaymentUrl(_checkoutOptions.PaymentReturnUrl, order),
+            PaymentReturnUrl = paymentReturnUrl,
             PaymentWebhookPath = _checkoutOptions.PaymentWebhookPath.Replace(
                 "{provider}",
                 Uri.EscapeDataString(order.PaymentProvider))
         };
+    }
+
+    private static string? ResolveMobileReturnUrl(string? clientReturnUrl, OrderFormDto order, string status)
+    {
+        if (!IsAllowedMobileReturnUrl(clientReturnUrl))
+        {
+            return null;
+        }
+
+        return AppendQuery(
+            clientReturnUrl!,
+            ("orderNumber", order.OrderNumber),
+            ("status", status)) + "&session_id={CHECKOUT_SESSION_ID}";
+    }
+
+    private static bool IsAllowedMobileReturnUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return uri.Scheme.Equals("sklepkursy", StringComparison.OrdinalIgnoreCase)
+            || uri.Scheme.Equals("exp", StringComparison.OrdinalIgnoreCase)
+            || uri.Scheme.Equals("exps", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string AppendQuery(string baseUrl, params (string Key, string Value)[] pairs)
+    {
+        var separator = baseUrl.Contains('?') ? "&" : "?";
+        var query = string.Join(
+            "&",
+            pairs.Select(pair => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));
+        return $"{baseUrl}{separator}{query}";
     }
 
     private bool ShouldUseStripeCheckout()

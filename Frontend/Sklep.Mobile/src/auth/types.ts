@@ -14,8 +14,13 @@ export type CurrentUser = {
   studentProfileId: number | null;
   hasStudentProfile: boolean;
   hasLinkedPortalStudentAccount: boolean;
+  workerId?: number | null;
+  hasWorkerProfile?: boolean;
+  lecturerId?: number | null;
+  hasLecturerProfile?: boolean;
   institutionalEmail: string;
   displayName: string;
+  portalFunctions?: string[];
 };
 
 export type AuthSession = {

@@ -21,6 +21,7 @@ public class IntranetModulePermissionsTests
 
         Assert.Contains(IntranetModulePermissions.Workers, modules);
         Assert.Contains(IntranetModulePermissions.Orders, modules);
+        Assert.Contains(IntranetModulePermissions.SyllabusTemplate, modules);
     }
 
     [Fact]

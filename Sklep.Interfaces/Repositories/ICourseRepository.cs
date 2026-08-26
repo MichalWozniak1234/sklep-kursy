@@ -21,4 +21,5 @@ public interface ICourseRepository
     Task<IList<PublicCourseScheduleItemDto>> GetPublicCourseScheduleByIdAsync(int id);
     Task<bool> UpdateCourseImageUrlAsync(int id, string? imageUrl);
     Task<CourseImageGenerationContextDto?> GetCourseImageGenerationContextAsync(int id);
+    Task<CourseStatusSyncResultDto> SyncStatusesBySemesterAsync();
 }

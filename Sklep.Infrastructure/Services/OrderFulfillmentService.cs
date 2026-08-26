@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Interfaces.Services;
@@ -15,6 +16,8 @@ public class OrderFulfillmentService : IOrderFulfillmentService
     private readonly IEmailNotificationService _emailNotificationService;
     private readonly IStudyPlanEnrollmentSyncService _studyPlanEnrollmentSyncService;
     private readonly IPortalNotificationService _portalNotificationService;
+    private readonly IInvoiceService _invoiceService;
+    private readonly ILogger<OrderFulfillmentService> _logger;
 
     public OrderFulfillmentService(
         SklepDbContext context,
@@ -23,7 +26,9 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         IInstitutionalAccountProvisioningService institutionalAccountProvisioningService,
         IEmailNotificationService emailNotificationService,
         IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService,
-        IPortalNotificationService portalNotificationService)
+        IPortalNotificationService portalNotificationService,
+        IInvoiceService invoiceService,
+        ILogger<OrderFulfillmentService> logger)
     {
         _context = context;
         _customerPromotionService = customerPromotionService;
@@ -32,6 +37,8 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         _emailNotificationService = emailNotificationService;
         _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
         _portalNotificationService = portalNotificationService;
+        _invoiceService = invoiceService;
+        _logger = logger;
     }
 
     public async Task OnOrderPaidAsync(int orderId)
@@ -85,6 +92,15 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         }
 
         await _portalNotificationService.NotifyPaidOrderAsync(orderId);
+
+        try
+        {
+            await _invoiceService.EnsureInvoiceForPaidOrderAsync(orderId);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Nie udało się wystawić faktury dla zamówienia {OrderId}.", orderId);
+        }
 
         if (promotionResult.ShouldSendCredentialsEmail &&
             !string.IsNullOrWhiteSpace(promotionResult.PortalLoginEmail) &&

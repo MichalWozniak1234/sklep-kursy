@@ -74,6 +74,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<CourseTaskSubmissionAttachment> CourseTaskSubmissionAttachments =>
         Set<CourseTaskSubmissionAttachment>();
     public DbSet<CourseTest> CourseTests => Set<CourseTest>();
+    public DbSet<CourseDeliveryMaterialFolder> CourseDeliveryMaterialFolders => Set<CourseDeliveryMaterialFolder>();
+    public DbSet<CourseDeliveryMaterial> CourseDeliveryMaterials => Set<CourseDeliveryMaterial>();
     public DbSet<CourseImageLibraryItem> CourseImageLibraryItems => Set<CourseImageLibraryItem>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Department> Departments => Set<Department>();
@@ -93,6 +95,8 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
     public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
     public DbSet<StudentGroup> StudentGroups => Set<StudentGroup>();
@@ -106,7 +110,16 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
     public DbSet<StudyPlanItemHour> StudyPlanItemHours => Set<StudyPlanItemHour>();
     public DbSet<StudyPlanUnlockRule> StudyPlanUnlockRules => Set<StudyPlanUnlockRule>();
     public DbSet<StudentStudyPlan> StudentStudyPlans => Set<StudentStudyPlan>();
+    public DbSet<StudyPlanTuitionRate> StudyPlanTuitionRates => Set<StudyPlanTuitionRate>();
+    public DbSet<StudentBillingAgreement> StudentBillingAgreements => Set<StudentBillingAgreement>();
+    public DbSet<StudentCharge> StudentCharges => Set<StudentCharge>();
+    public DbSet<TuitionDiscountRequest> TuitionDiscountRequests => Set<TuitionDiscountRequest>();
     public DbSet<SystemParameter> SystemParameters => Set<SystemParameter>();
+    public DbSet<SyllabusSectionDefinition> SyllabusSectionDefinitions => Set<SyllabusSectionDefinition>();
+    public DbSet<GradingScaleBand> GradingScaleBands => Set<GradingScaleBand>();
+    public DbSet<SyllabusDefaultRule> SyllabusDefaultRules => Set<SyllabusDefaultRule>();
+    public DbSet<CourseSyllabus> CourseSyllabi => Set<CourseSyllabus>();
+    public DbSet<CourseSyllabusSection> CourseSyllabusSections => Set<CourseSyllabusSection>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SecurityLog> SecurityLogs => Set<SecurityLog>();
     public DbSet<MobileLoginTicket> MobileLoginTickets => Set<MobileLoginTicket>();
@@ -201,6 +214,70 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         modelBuilder.Entity<Payment>()
             .Property(payment => payment.Amount)
             .HasPrecision(10, 2);
+
+        modelBuilder.Entity<StudyPlanTuitionRate>()
+            .Property(rate => rate.MonthlyGrossAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<StudentCharge>()
+            .Property(charge => charge.BaseAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<StudentCharge>()
+            .Property(charge => charge.DiscountValue)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<StudentCharge>()
+            .Property(charge => charge.FinalAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<TuitionDiscountRequest>()
+            .Property(request => request.RequestedValue)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<TuitionDiscountRequest>()
+            .Property(request => request.ApprovedValue)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.NetAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.VatAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.GrossAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.VatRate)
+            .HasPrecision(5, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.UnitNetAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.UnitGrossAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.LineNetAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.LineVatAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.LineGrossAmount)
+            .HasPrecision(10, 2);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.VatRate)
+            .HasPrecision(5, 2);
 
         modelBuilder.Entity<Enrollment>()
             .Property(enrollment => enrollment.ProgressPercentage)
@@ -758,6 +835,82 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(course => course.MainLecturerId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<SyllabusSectionDefinition>()
+            .Property(item => item.Key)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SyllabusSectionDefinition>()
+            .Property(item => item.Title)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<SyllabusSectionDefinition>()
+            .HasIndex(item => item.Key)
+            .IsUnique();
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.PointsFrom)
+            .HasPrecision(5, 2);
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.PointsTo)
+            .HasPrecision(5, 2);
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.GradeValue)
+            .HasPrecision(3, 1);
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.ShortLabel)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.EctsEquivalent)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<GradingScaleBand>()
+            .Property(item => item.NluEquivalent)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<SyllabusDefaultRule>()
+            .Property(item => item.Text)
+            .HasMaxLength(2000);
+
+        modelBuilder.Entity<CourseSyllabus>()
+            .Property(item => item.CreditForm)
+            .HasMaxLength(32);
+
+        modelBuilder.Entity<CourseSyllabus>()
+            .HasIndex(item => item.CourseId)
+            .IsUnique();
+
+        modelBuilder.Entity<Course>()
+            .HasOne(course => course.Syllabus)
+            .WithOne(syllabus => syllabus.Course)
+            .HasForeignKey<CourseSyllabus>(syllabus => syllabus.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseSyllabus>()
+            .HasOne(syllabus => syllabus.UpdatedByLecturer)
+            .WithMany()
+            .HasForeignKey(syllabus => syllabus.UpdatedByLecturerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseSyllabusSection>()
+            .HasOne(section => section.CourseSyllabus)
+            .WithMany(syllabus => syllabus.Sections)
+            .HasForeignKey(section => section.CourseSyllabusId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseSyllabusSection>()
+            .HasOne(section => section.SectionDefinition)
+            .WithMany(definition => definition.CourseSections)
+            .HasForeignKey(section => section.SectionDefinitionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseSyllabusSection>()
+            .HasIndex(section => new { section.CourseSyllabusId, section.SectionDefinitionId })
+            .IsUnique();
+
         modelBuilder.Entity<Lecturer>()
             .HasOne(lecturer => lecturer.LecturerTitle)
             .WithMany(lecturerTitle => lecturerTitle.Lecturers)
@@ -1098,6 +1251,50 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasForeignKey(test => test.CourseDeliveryId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<CourseDeliveryMaterialFolder>()
+            .HasOne(folder => folder.Course)
+            .WithMany()
+            .HasForeignKey(folder => folder.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryMaterialFolder>()
+            .HasOne(folder => folder.CourseDelivery)
+            .WithMany(delivery => delivery.MaterialFolders)
+            .HasForeignKey(folder => folder.CourseDeliveryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryMaterialFolder>()
+            .HasOne(folder => folder.ParentFolder)
+            .WithMany(folder => folder.ChildFolders)
+            .HasForeignKey(folder => folder.ParentFolderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryMaterialFolder>()
+            .Property(folder => folder.Name)
+            .HasMaxLength(120);
+
+        modelBuilder.Entity<CourseDeliveryMaterialFolder>()
+            .HasIndex(folder => new { folder.CourseDeliveryId, folder.ParentFolderId, folder.Name })
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseDeliveryMaterial>()
+            .HasOne(material => material.Course)
+            .WithMany()
+            .HasForeignKey(material => material.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryMaterial>()
+            .HasOne(material => material.CourseDelivery)
+            .WithMany(delivery => delivery.Materials)
+            .HasForeignKey(material => material.CourseDeliveryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CourseDeliveryMaterial>()
+            .HasOne(material => material.Folder)
+            .WithMany(folder => folder.Materials)
+            .HasForeignKey(material => material.FolderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<Address>()
             .HasOne(address => address.User)
             .WithMany(user => user.Addresses)
@@ -1138,7 +1335,173 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .HasOne(payment => payment.Order)
             .WithMany(order => order.Payments)
             .HasForeignKey(payment => payment.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Payment>()
+            .HasOne(payment => payment.StudentCharge)
+            .WithMany(charge => charge.Payments)
+            .HasForeignKey(payment => payment.StudentChargeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Payment>()
+            .ToTable(table => table.HasCheckConstraint(
+                "CK_Payments_ExactlyOneSource",
+                "([OrderId] IS NOT NULL AND [StudentChargeId] IS NULL) OR ([OrderId] IS NULL AND [StudentChargeId] IS NOT NULL)"));
+
+        modelBuilder.Entity<Payment>()
+            .HasIndex(payment => new { payment.StudentChargeId, payment.TransactionReference })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [StudentChargeId] IS NOT NULL");
+
+        modelBuilder.Entity<StudyPlanTuitionRate>()
+            .HasIndex(rate => new { rate.StudyPlanId, rate.ValidFrom })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentBillingAgreement>()
+            .HasIndex(agreement => new { agreement.StudentProfileId, agreement.Status })
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentCharge>()
+            .HasIndex(charge => new
+            {
+                charge.StudentBillingAgreementId,
+                charge.BillingYear,
+                charge.BillingMonth
+            })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<StudentCharge>()
+            .HasOne(charge => charge.StudentProfile)
+            .WithMany(student => student.Charges)
+            .HasForeignKey(charge => charge.StudentProfileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TuitionDiscountRequest>()
+            .HasIndex(request => new { request.StudentBillingAgreementId, request.Status })
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<TuitionDiscountRequest>()
+            .HasOne(request => request.StudentProfile)
+            .WithMany(student => student.TuitionDiscountRequests)
+            .HasForeignKey(request => request.StudentProfileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.InvoiceNumber)
+            .HasMaxLength(32);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.SellerName)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.SellerNip)
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.SellerAddress)
+            .HasMaxLength(500);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.SellerBankAccount)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.BuyerName)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.BuyerNip)
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.BuyerAddress)
+            .HasMaxLength(500);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.BuyerEmail)
+            .HasMaxLength(200);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.Currency)
+            .HasMaxLength(8);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.KsefNumber)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<Invoice>()
+            .Property(invoice => invoice.KsefReference)
+            .HasMaxLength(128);
+
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(invoice => invoice.OrderId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [OrderId] IS NOT NULL");
+
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(invoice => invoice.StudentChargeId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [StudentChargeId] IS NOT NULL");
+
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(invoice => invoice.InvoiceNumber)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(invoice => new { invoice.IssueYear, invoice.SequenceNumber })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        modelBuilder.Entity<Invoice>()
+            .HasOne(invoice => invoice.Order)
+            .WithOne(order => order.Invoice)
+            .HasForeignKey<Invoice>(invoice => invoice.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Invoice>()
+            .HasOne(invoice => invoice.StudentCharge)
+            .WithOne(charge => charge.Invoice)
+            .HasForeignKey<Invoice>(invoice => invoice.StudentChargeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Invoice>()
+            .ToTable(table => table.HasCheckConstraint(
+                "CK_Invoices_ExactlyOneSource",
+                "([OrderId] IS NOT NULL AND [StudentChargeId] IS NULL) OR ([OrderId] IS NULL AND [StudentChargeId] IS NOT NULL)"));
+
+        modelBuilder.Entity<Invoice>()
+            .HasOne(invoice => invoice.Payment)
+            .WithMany(payment => payment.Invoices)
+            .HasForeignKey(invoice => invoice.PaymentId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .Property(line => line.Name)
+            .HasMaxLength(512);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .HasOne(line => line.Invoice)
+            .WithMany(invoice => invoice.Lines)
+            .HasForeignKey(line => line.InvoiceId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<InvoiceLine>()
+            .HasOne(line => line.OrderItem)
+            .WithMany()
+            .HasForeignKey(line => line.OrderItemId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<BuyerProfile>()
+            .Property(profile => profile.CompanyName)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<BuyerProfile>()
+            .Property(profile => profile.Nip)
+            .HasMaxLength(20);
 
         modelBuilder.Entity<Enrollment>()
             .HasOne(enrollment => enrollment.User)
@@ -1538,8 +1901,15 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Order>(modelBuilder);
         ApplySoftDeleteQueryFilter<OrderItem>(modelBuilder);
         ApplySoftDeleteQueryFilter<Payment>(modelBuilder);
+        ApplySoftDeleteQueryFilter<Invoice>(modelBuilder);
+        ApplySoftDeleteQueryFilter<InvoiceLine>(modelBuilder);
         ApplySoftDeleteQueryFilter<Semester>(modelBuilder);
         ApplySoftDeleteQueryFilter<SystemParameter>(modelBuilder);
+        ApplySoftDeleteQueryFilter<SyllabusSectionDefinition>(modelBuilder);
+        ApplySoftDeleteQueryFilter<GradingScaleBand>(modelBuilder);
+        ApplySoftDeleteQueryFilter<SyllabusDefaultRule>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseSyllabus>(modelBuilder);
+        ApplySoftDeleteQueryFilter<CourseSyllabusSection>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudentProfile>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudentGroup>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudentGroupMember>(modelBuilder);
@@ -1549,6 +1919,10 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
         ApplySoftDeleteQueryFilter<Subject>(modelBuilder);
         ApplySoftDeleteQueryFilter<SubjectDelivery>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudyPlan>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudyPlanTuitionRate>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudentBillingAgreement>(modelBuilder);
+        ApplySoftDeleteQueryFilter<StudentCharge>(modelBuilder);
+        ApplySoftDeleteQueryFilter<TuitionDiscountRequest>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudyPlanSemester>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudyPlanItem>(modelBuilder);
         ApplySoftDeleteQueryFilter<StudyPlanItemHour>(modelBuilder);

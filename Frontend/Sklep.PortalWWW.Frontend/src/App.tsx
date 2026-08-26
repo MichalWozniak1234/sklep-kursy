@@ -24,6 +24,7 @@ import { buyerProfileApi } from "@/features/buyer-profile/api/buyerProfileApi";
 import BuyerProfilePage from "@/features/buyer-profile/components/BuyerProfilePage";
 import type { CreateMyBuyerProfileRequest } from "@/features/buyer-profile/types/buyerProfile";
 import StudentAccountPage from "@/features/student-account/components/StudentAccountPage";
+import StudentPaymentsPage from "@/features/student-payments/StudentPaymentsPage";
 import MyProfilePage from "@/features/account/components/MyProfilePage";
 import { categoryApi } from "@/features/categories/api/categoryApi";
 import { bootstrapLessonHourMinutes } from "@/features/schedule/api/scheduleSettingsApi";
@@ -36,7 +37,14 @@ import {
   PAYMENT_STATUS_PENDING,
   PAYMENT_STATUS_SUCCEEDED,
 } from "@/features/orders/types/order";
+import {
+  buildOrderConfirmationHash,
+  getCheckoutReturnFromLocation,
+  syncCheckoutReturnUrl,
+  type CheckoutStatus,
+} from "@/features/orders/utils/orderConfirmation";
 import CartPage from "@/pages/CartPage";
+import OrderConfirmationPage from "@/pages/OrderConfirmationPage";
 import CourseDetailPage from "@/pages/CourseDetailPage";
 import HomePage from "@/pages/HomePage";
 import MyCoursesPage from "@/pages/MyCoursesPage";
@@ -51,11 +59,14 @@ import LecturerTestsPage from "@/features/lecturer-courses/pages/LecturerTestsPa
 import StudentCourseTasksPage from "@/features/my-courses/pages/StudentCourseTasksPage";
 import StudentTaskDetailPage from "@/features/my-courses/pages/StudentTaskDetailPage";
 import StudentTasksGlobalPage from "@/features/my-courses/pages/StudentTasksGlobalPage";
+import StudentTestsGlobalPage from "@/features/my-courses/pages/StudentTestsGlobalPage";
 import StudentCourseMeetingsPage from "@/features/my-courses/pages/StudentCourseMeetingsPage";
 import StudentCourseJournalPage from "@/features/my-courses/pages/StudentCourseJournalPage";
 import StudentMeetingDetailPage from "@/features/my-courses/pages/StudentMeetingDetailPage";
 import LecturerCourseJournalPage from "@/features/lecturer-courses/pages/LecturerCourseJournalPage";
 import LecturerCourseFinalGradesPage from "@/features/lecturer-courses/pages/LecturerCourseFinalGradesPage";
+import LecturerCourseSyllabusPage from "@/features/lecturer-courses/pages/LecturerCourseSyllabusPage";
+import CourseMaterialsPage from "@/features/course-materials/pages/CourseMaterialsPage";
 import StudentFinalGradesPage from "@/features/my-courses/pages/StudentFinalGradesPage";
 import StudentStudyPlansListPage from "@/features/study-plans/pages/StudentStudyPlansListPage";
 import StudentStudyPlanDetailPage from "@/features/study-plans/pages/StudentStudyPlanDetailPage";
@@ -83,10 +94,12 @@ type AppPageKey =
   | "lecturerCourseMeetings"
   | "lecturerMeetingAttendance"
   | "courseTasks"
+  | "courseMaterials"
   | "studentTaskDetail"
   | "lecturerTaskSubmissions"
   | "studentTasks"
   | "studentGrades"
+  | "myTests"
   | "notifications"
   | "announcements"
   | "news"
@@ -95,14 +108,17 @@ type AppPageKey =
   | "studyPlanDetail"
   | "schedule"
   | "courseFinalGrades"
+  | "courseSyllabus"
   | "lecturerTests"
   | "courseJournal"
   | "courseDetail"
   | "cart"
+  | "orderConfirmation"
   | "login"
   | "register"
   | "buyerProfile"
   | "studentAccount"
+  | "studentPayments"
   | "myProfile"
   | "marketingAnnouncements"
   | "marketingNews";
@@ -118,6 +134,8 @@ interface AppRoute {
   deliveryId?: number;
   planId?: number;
   gradesView?: "semester" | "plan";
+  orderNumber?: string;
+  checkoutStatus?: CheckoutStatus;
 }
 
 const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
@@ -126,6 +144,16 @@ const STATIC_CATEGORY_ITEMS: CategoryNavItem[] = [
 ];
 
 function getRouteFromHash(): AppRoute {
+  const checkoutReturn = getCheckoutReturnFromLocation();
+  if (checkoutReturn) {
+    syncCheckoutReturnUrl(checkoutReturn.orderNumber, checkoutReturn.checkoutStatus);
+    return {
+      page: "orderConfirmation",
+      orderNumber: checkoutReturn.orderNumber,
+      checkoutStatus: checkoutReturn.checkoutStatus,
+    };
+  }
+
   const hash = window.location.hash.replace("#", "");
   const [path, queryString] = hash.split("?");
   const queryParams = new URLSearchParams(queryString ?? "");
@@ -143,6 +171,10 @@ function getRouteFromHash(): AppRoute {
 
   if (path === "student-profile") {
     return { page: "studentAccount" };
+  }
+
+  if (path === "student-payments") {
+    return { page: "studentPayments" };
   }
 
   if (path === "my-profile") {
@@ -214,8 +246,21 @@ function getRouteFromHash(): AppRoute {
     };
   }
 
+  const courseMaterialsMatch = path.match(/^my-courses\/(\d+)\/materials$/);
+  if (courseMaterialsMatch) {
+    return {
+      page: "courseMaterials",
+      courseId: Number(courseMaterialsMatch[1]),
+      deliveryId: Number.isFinite(deliveryId) ? deliveryId : undefined,
+    };
+  }
+
   if (path === "student-tasks") {
     return { page: "studentTasks" };
+  }
+
+  if (path === "my-tests") {
+    return { page: "myTests" };
   }
 
   if (path === "notifications") {
@@ -276,6 +321,14 @@ function getRouteFromHash(): AppRoute {
     return {
       page: "courseFinalGrades",
       courseId: Number(courseFinalGradesMatch[1]),
+    };
+  }
+
+  const courseSyllabusMatch = path.match(/^my-courses\/(\d+)\/syllabus$/);
+  if (courseSyllabusMatch) {
+    return {
+      page: "courseSyllabus",
+      courseId: Number(courseSyllabusMatch[1]),
     };
   }
 
@@ -382,6 +435,7 @@ export default function App() {
   const [isSubmittingRegister, setIsSubmittingRegister] = useState(false);
   const [isSubmittingBuyerProfile, setIsSubmittingBuyerProfile] = useState(false);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
+  const [isRefreshingCheckoutSession, setIsRefreshingCheckoutSession] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(getInitialAuthSession);
   const [mobileLoginParams, setMobileLoginParams] = useState<MobileLoginParams | null>(
     getMobileLoginParamsFromHash
@@ -396,6 +450,8 @@ export default function App() {
   const pendingCategorySelectionRef = useRef<string | null>(null);
   const lastCourseListPageRef = useRef<AppPageKey>("shop");
   const bootstrapStartedRef = useRef(false);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const cart = useCart();
 
   const activePage = activeRoute.page;
@@ -416,12 +472,16 @@ export default function App() {
           ? "studyPlans"
           : activePage === "newsDetail"
             ? "news"
+          : activePage === "orderConfirmation"
+            ? "cart"
           : activePage === "myCourseDetail" ||
             activePage === "lecturerCourseMeetings" ||
             activePage === "lecturerMeetingAttendance" ||
             activePage === "courseJournal" ||
             activePage === "courseFinalGrades" ||
+            activePage === "courseSyllabus" ||
             activePage === "courseTasks" ||
+            activePage === "courseMaterials" ||
             activePage === "studentTaskDetail" ||
             activePage === "lecturerTaskSubmissions"
           ? "myCourses"
@@ -585,7 +645,9 @@ export default function App() {
         activePage === "lecturerMeetingAttendance" ||
         activePage === "courseJournal" ||
         activePage === "courseFinalGrades" ||
+        activePage === "courseSyllabus" ||
         activePage === "courseTasks" ||
+        activePage === "courseMaterials" ||
         activePage === "studentTaskDetail" ||
         activePage === "lecturerTaskSubmissions") &&
       !session
@@ -595,7 +657,7 @@ export default function App() {
       return;
     }
 
-    if ((activePage === "studentTasks" || activePage === "studentGrades" || activePage === "studyPlans" || activePage === "studyPlanDetail" || activePage === "lecturerTests" || activePage === "announcements" || activePage === "notifications" || activePage === "news" || activePage === "newsDetail") && !session) {
+    if ((activePage === "studentTasks" || activePage === "studentPayments" || activePage === "studentGrades" || activePage === "myTests" || activePage === "studyPlans" || activePage === "studyPlanDetail" || activePage === "lecturerTests" || activePage === "announcements" || activePage === "notifications" || activePage === "news" || activePage === "newsDetail") && !session) {
       setActiveRoute({ page: "login" });
       window.history.replaceState(null, "", "#login");
       return;
@@ -617,7 +679,7 @@ export default function App() {
       window.history.replaceState(null, "", "#home");
     }
 
-    if (activePage === "studentTasks" && session && !canViewEnrolledCourses(session.user)) {
+    if ((activePage === "studentTasks" || activePage === "myTests") && session && !canViewEnrolledCourses(session.user)) {
       setActiveRoute({ page: "home" });
       window.history.replaceState(null, "", "#home");
     }
@@ -642,7 +704,9 @@ export default function App() {
         activePage === "lecturerMeetingAttendance" ||
         activePage === "courseJournal" ||
         activePage === "courseFinalGrades" ||
+        activePage === "courseSyllabus" ||
         activePage === "courseTasks" ||
+        activePage === "courseMaterials" ||
         activePage === "studentTaskDetail" ||
         activePage === "lecturerTaskSubmissions") &&
       session &&
@@ -679,6 +743,41 @@ export default function App() {
       window.clearTimeout(timeoutId);
     };
   }, [cartMessage, authMessage]);
+
+  useEffect(() => {
+    if (activePage !== "orderConfirmation" || activeRoute.checkoutStatus !== "success") {
+      setIsRefreshingCheckoutSession(false);
+      return;
+    }
+
+    const currentSession = sessionRef.current;
+    if (!currentSession) {
+      setIsRefreshingCheckoutSession(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRefreshingCheckoutSession(true);
+
+    void (async () => {
+      try {
+        const nextSession = await refreshAuthUser(currentSession);
+        if (!cancelled) {
+          setSession(nextSession);
+        }
+      } catch {
+        // Keep the current session if refresh after payment fails.
+      } finally {
+        if (!cancelled) {
+          setIsRefreshingCheckoutSession(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage, activeRoute.checkoutStatus, activeRoute.orderNumber]);
 
   const handleNavItemClick = (key: string) => {
     setActiveRoute({ page: key as AppPageKey });
@@ -835,6 +934,12 @@ export default function App() {
     }
   };
 
+  const navigateToOrderConfirmation = (orderNumber: string, status: CheckoutStatus) => {
+    setActiveRoute({ page: "orderConfirmation", orderNumber, checkoutStatus: status });
+    setNavSelection("menu");
+    window.history.pushState(null, "", buildOrderConfirmationHash(orderNumber, status));
+  };
+
   const handleCheckout = async () => {
     if (!session || cart.items.length === 0) {
       return;
@@ -851,41 +956,17 @@ export default function App() {
 
       cart.clear();
 
-      let nextSession = session;
       if (order.paymentRedirectUrl && order.paymentStatus === PAYMENT_STATUS_PENDING) {
-        setCartMessage(`Zamówienie ${order.orderNumber} złożone. Otwieram płatność ${order.paymentProvider}.`);
         window.location.href = order.paymentRedirectUrl;
-      } else if (order.status === ORDER_STATUS_PAID || order.paymentStatus === PAYMENT_STATUS_SUCCEEDED) {
-        nextSession = await refreshAuthUser(session);
-        setSession(nextSession);
-
-        if (canViewEnrolledCourses(nextSession.user)) {
-          setCartMessage(`Zamówienie ${order.orderNumber} opłacone. Kurs dodano do Twoich kursów.`);
-          setActiveRoute({ page: "myCourses" });
-          setNavSelection("menu");
-          window.history.pushState(null, "", "#my-courses");
-          return;
-        }
-
-        const institutionalEmail = nextSession.user.institutionalEmail?.trim();
-        if (institutionalEmail) {
-          setCartMessage(
-            nextSession.user.hasLinkedPortalStudentAccount
-              ? `Zamówienie ${order.orderNumber} opłacone. Zaloguj się kontem studenckim (${institutionalEmail}) w zakładce Kursy. Hasło tymczasowe wysłano na ${nextSession.user.email}.`
-              : `Zamówienie ${order.orderNumber} opłacone. Mail studencki: ${institutionalEmail}.`
-          );
-        } else if (nextSession.user.hasLinkedPortalStudentAccount) {
-          setCartMessage(
-            `Zamówienie ${order.orderNumber} opłacone. Sprawdź e-mail (${nextSession.user.email}) i zaloguj się kontem studenckim, aby zobaczyć kursy w zakładce Kursy.`
-          );
-        } else {
-          setCartMessage(`Zamówienie ${order.orderNumber} zostało opłacone.`);
-        }
-      } else {
-        setCartMessage(
-          `Zamówienie ${order.orderNumber} złożone. Oczekuje na płatność (${order.paymentStatusLabel.toLowerCase()}).`
-        );
+        return;
       }
+
+      const confirmationStatus: CheckoutStatus =
+        order.status === ORDER_STATUS_PAID || order.paymentStatus === PAYMENT_STATUS_SUCCEEDED
+          ? "success"
+          : "pending";
+
+      navigateToOrderConfirmation(order.orderNumber, confirmationStatus);
     } catch (error) {
       const status =
         typeof error === "object" &&
@@ -1119,6 +1200,30 @@ export default function App() {
         }
 
         return null;
+      case "courseMaterials":
+        if (session && canViewEnrolledCourses(session.user) && activeCourseId) {
+          return (
+            <CourseMaterialsPage
+              canManage={false}
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <CourseMaterialsPage
+              canManage
+              courseId={activeCourseId}
+              deliveryId={activeDeliveryId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        return null;
       case "lecturerTaskSubmissions":
         if (session && canViewEmployeeCourses(session.user) && activeCourseId && activeTaskId) {
           return (
@@ -1153,6 +1258,18 @@ export default function App() {
       case "studentTasks":
         if (session && canViewEnrolledCourses(session.user)) {
           return <StudentTasksGlobalPage />;
+        }
+
+        return null;
+      case "studentPayments":
+        if (session?.user.hasStudentProfile) {
+          return <StudentPaymentsPage />;
+        }
+
+        return null;
+      case "myTests":
+        if (session && canViewEnrolledCourses(session.user)) {
+          return <StudentTestsGlobalPage />;
         }
 
         return null;
@@ -1202,6 +1319,17 @@ export default function App() {
         if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
           return (
             <LecturerCourseFinalGradesPage
+              courseId={activeCourseId}
+              onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
+            />
+          );
+        }
+
+        return null;
+      case "courseSyllabus":
+        if (session && canViewEmployeeCourses(session.user) && activeCourseId) {
+          return (
+            <LecturerCourseSyllabusPage
               courseId={activeCourseId}
               onBackToCourse={() => handleBackToLecturerCourse(activeCourseId)}
             />
@@ -1309,6 +1437,15 @@ export default function App() {
             onCheckout={handleCheckout}
             onRemoveItem={cart.removeItem}
             total={cart.total}
+          />
+        );
+      case "orderConfirmation":
+        return (
+          <OrderConfirmationPage
+            currentUser={session?.user ?? null}
+            isRefreshing={isRefreshingCheckoutSession}
+            orderNumber={activeRoute.orderNumber}
+            status={activeRoute.checkoutStatus ?? "success"}
           />
         );
       case "buyerProfile":

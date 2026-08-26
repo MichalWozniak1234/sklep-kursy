@@ -153,6 +153,9 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
                 buyer.ApartmentNumber,
                 buyer.PostalCode,
                 buyer.PostOffice,
+                buyer.InvoiceBuyerKind,
+                buyer.CompanyName,
+                buyer.Nip,
                 OrderCount = buyer.Orders.Count(order => !order.IsDeleted),
                 TotalSpent = buyer.Orders
                     .Where(order => !order.IsDeleted)
@@ -193,6 +196,10 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             ApartmentNumber = buyer.ApartmentNumber,
             PostalCode = buyer.PostalCode,
             PostOffice = buyer.PostOffice,
+            InvoiceBuyerKind = (int)buyer.InvoiceBuyerKind,
+            InvoiceBuyerKindLabel = GetInvoiceBuyerKindLabel(buyer.InvoiceBuyerKind),
+            CompanyName = buyer.CompanyName,
+            Nip = buyer.Nip,
             OrderCount = buyer.OrderCount,
             TotalSpent = buyer.TotalSpent,
             Status = CalculateStatus(buyer.OrderCount, buyer.TotalSpent)
@@ -241,7 +248,10 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             HouseNumber = request.HouseNumber.Trim(),
             ApartmentNumber = request.ApartmentNumber.Trim(),
             PostalCode = request.PostalCode.Trim(),
-            PostOffice = request.PostOffice.Trim()
+            PostOffice = request.PostOffice.Trim(),
+            InvoiceBuyerKind = (InvoiceBuyerKind)request.InvoiceBuyerKind,
+            CompanyName = request.CompanyName.Trim(),
+            Nip = request.Nip.Trim()
         };
 
         Context.BuyerProfiles.Add(buyer);
@@ -294,7 +304,10 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             HouseNumber = request.HouseNumber.Trim(),
             ApartmentNumber = request.ApartmentNumber.Trim(),
             PostalCode = request.PostalCode.Trim(),
-            PostOffice = request.PostOffice.Trim()
+            PostOffice = request.PostOffice.Trim(),
+            InvoiceBuyerKind = (InvoiceBuyerKind)request.InvoiceBuyerKind,
+            CompanyName = request.CompanyName.Trim(),
+            Nip = request.Nip.Trim()
         };
 
         Context.BuyerProfiles.Add(buyer);
@@ -382,6 +395,9 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
         buyer.ApartmentNumber = request.ApartmentNumber.Trim();
         buyer.PostalCode = request.PostalCode.Trim();
         buyer.PostOffice = request.PostOffice.Trim();
+        buyer.InvoiceBuyerKind = (InvoiceBuyerKind)request.InvoiceBuyerKind;
+        buyer.CompanyName = request.CompanyName.Trim();
+        buyer.Nip = request.Nip.Trim();
 
         await Context.SaveChangesAsync();
 
@@ -518,5 +534,10 @@ public class BuyerRepository : BaseRepository, IBuyerRepository
             IdentityDocumentType.DrivingLicense => "Prawo jazdy",
             _ => "Inny"
         };
+    }
+
+    private static string GetInvoiceBuyerKindLabel(InvoiceBuyerKind kind)
+    {
+        return kind == InvoiceBuyerKind.Company ? "Firma" : "Osoba fizyczna";
     }
 }

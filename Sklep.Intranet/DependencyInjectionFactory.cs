@@ -21,6 +21,7 @@ public static class DependencyInjectionFactory
         services.Configure<CourseImageLibraryOptions>(configuration.GetSection(CourseImageLibraryOptions.SectionName));
         services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<InvoiceOptions>(configuration.GetSection(InvoiceOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<EmployeeEmailOptions>(configuration.GetSection(EmployeeEmailOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
@@ -39,6 +40,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IWorkerPortalAccountService, WorkerPortalAccountService>();
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IStudentBillingService, StudentBillingService>();
         services.AddScoped<IEmailNotificationService, LoggingEmailNotificationService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
@@ -59,8 +61,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderItemRepository, OrderItemRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<ISemesterRepository, SemesterRepository>();
         services.AddScoped<ISystemParameterRepository, SystemParameterRepository>();
+        services.AddScoped<ISyllabusTemplateRepository, SyllabusTemplateRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IStudentGroupRepository, StudentGroupRepository>();
         services.AddScoped<ISubjectRepository, SubjectRepository>();
@@ -71,6 +75,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IOrderItemService, OrderItemService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IEnrollmentService, EnrollmentService>();
         services.AddScoped<ICourseGroupService, CourseGroupService>();
         services.AddScoped<IStudentGroupService, StudentGroupService>();
@@ -83,6 +88,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IStudyPlanService, StudyPlanService>();
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<ISystemParameterService, SystemParameterService>();
+        services.AddScoped<ISyllabusTemplateService, SyllabusTemplateService>();
         services.AddScoped<IStudentService, StudentService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IDepartmentService, DepartmentService>();

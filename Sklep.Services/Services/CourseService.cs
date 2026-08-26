@@ -224,4 +224,9 @@ public class CourseService : ICourseService
         await _courseImageStorageService.TryDeleteCourseImageAsync(course.ImageUrl);
         return await _courseRepository.GetCourseFormByIdAsync(courseId);
     }
+
+    public async Task<CourseStatusSyncResultDto> SyncStatusesBySemesterAsync()
+    {
+        return await _courseRepository.SyncStatusesBySemesterAsync();
+    }
 }

@@ -1,11 +1,12 @@
 import { Text, TextProps, StyleSheet } from 'react-native';
 
-import { colors } from '@/design/theme';
+import { colors, fonts, typography } from '@/design/theme';
 
 type AppTextProps = TextProps & {
-  tone?: 'primary' | 'secondary' | 'muted' | 'accent';
-  size?: 'body' | 'small' | 'title' | 'headline';
-  weight?: 'regular' | 'bold';
+  tone?: 'primary' | 'secondary' | 'muted' | 'accent' | 'accentAlt' | 'onAccent';
+  size?: 'caption' | 'small' | 'body' | 'title' | 'headline' | 'display';
+  weight?: 'regular' | 'medium' | 'semibold' | 'bold';
+  variant?: 'body' | 'display' | 'mono';
 };
 
 const toneColor = {
@@ -13,6 +14,8 @@ const toneColor = {
   secondary: colors.textSecondary,
   muted: colors.textMuted,
   accent: colors.accent,
+  accentAlt: colors.accentAlt,
+  onAccent: colors.textOnAccent,
 };
 
 export function AppText({
@@ -21,15 +24,18 @@ export function AppText({
   tone = 'primary',
   size = 'body',
   weight = 'regular',
+  variant,
   ...props
 }: AppTextProps) {
+  const resolvedVariant = variant ?? (size === 'title' || size === 'headline' || size === 'display' ? 'display' : 'body');
+
   return (
     <Text
       {...props}
       style={[
         styles.base,
         sizeStyle[size],
-        { color: toneColor[tone], fontWeight: weight === 'bold' ? '700' : '400' },
+        { color: toneColor[tone], fontFamily: resolveFont(resolvedVariant, weight) },
         style,
       ]}
     >
@@ -38,31 +44,47 @@ export function AppText({
   );
 }
 
+function resolveFont(variant: 'body' | 'display' | 'mono', weight: AppTextProps['weight']) {
+  if (variant === 'mono') {
+    if (weight === 'bold') {
+      return fonts.monoBold;
+    }
+    if (weight === 'semibold' || weight === 'medium') {
+      return fonts.monoSemiBold;
+    }
+    return fonts.monoRegular;
+  }
+
+  if (variant === 'display') {
+    if (weight === 'bold' || weight === 'semibold' || weight === 'medium') {
+      return fonts.displayBold;
+    }
+    return fonts.displayRegular;
+  }
+
+  if (weight === 'bold') {
+    return fonts.bodyBold;
+  }
+  if (weight === 'semibold') {
+    return fonts.bodySemiBold;
+  }
+  if (weight === 'medium') {
+    return fonts.bodyMedium;
+  }
+  return fonts.bodyRegular;
+}
+
 const styles = StyleSheet.create({
   base: {
     letterSpacing: 0,
   },
-  body: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  small: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  title: {
-    fontSize: 22,
-    lineHeight: 28,
-  },
-  headline: {
-    fontSize: 28,
-    lineHeight: 34,
-  },
 });
 
 const sizeStyle = {
-  body: styles.body,
-  small: styles.small,
-  title: styles.title,
-  headline: styles.headline,
+  caption: typography.caption,
+  small: typography.small,
+  body: typography.body,
+  title: typography.title,
+  headline: typography.headline,
+  display: typography.display,
 };

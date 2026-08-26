@@ -27,5 +27,6 @@ namespace Sklep.Interfaces.Services
         Task<CourseFormDto?> SelectCourseImageFromLibraryAsync(int courseId, int imageId);
         Task<CourseFormDto?> RandomizeCourseImageFromSubjectCategoryAsync(int courseId);
         Task<CourseFormDto?> GenerateCourseAiImageAsync(int courseId);
+        Task<CourseStatusSyncResultDto> SyncStatusesBySemesterAsync();
     }
 }

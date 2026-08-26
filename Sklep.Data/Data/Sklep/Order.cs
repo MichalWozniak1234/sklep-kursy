@@ -20,4 +20,5 @@ public class Order : Rekord
     public DateTime? PaidAt { get; set; }
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+    public Invoice? Invoice { get; set; }
 }

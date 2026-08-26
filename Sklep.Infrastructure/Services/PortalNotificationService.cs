@@ -268,6 +268,10 @@ public class PortalNotificationService : IPortalNotificationService
             ? "kupione kursy"
             : string.Join(", ", order.Courses);
 
+        var buyerHasStudentProfile = await _context.StudentProfiles
+            .AsNoTracking()
+            .AnyAsync(profile => profile.UserId == order.UserId);
+
         var requests = new List<CreatePortalNotificationRequest>
         {
             new()
@@ -276,7 +280,7 @@ public class PortalNotificationService : IPortalNotificationService
                 Title = "Zakup opłacony",
                 Body = $"Zamówienie {order.OrderNumber} zostało opłacone: {courseList}.",
                 Type = "order",
-                LinkUrl = "#my-profile",
+                LinkUrl = buyerHasStudentProfile ? "#my-courses" : "#home",
                 SourceType = "Order",
                 SourceId = order.Id,
                 OrderId = order.Id

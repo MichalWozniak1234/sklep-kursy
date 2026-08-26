@@ -51,6 +51,7 @@ import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import StudyPlansPage from "./pages/StudyPlansPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
+import SyllabusTemplatePage from "./pages/SyllabusTemplatePage";
 import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
 
@@ -157,7 +158,7 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Platnosci",
+    label: "Rejestr wpłat",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -196,6 +197,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
   "system-parameters": {
     label: "Parametry systemu",
     render: () => <SystemParametersPage />,
+  },
+  "syllabus-template": {
+    label: "Szablon sylabusa",
+    render: () => <SyllabusTemplatePage />,
   },
 };
 
@@ -255,7 +260,8 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "schedule" ||
       hash === "semesters" ||
       hash === "study-plans" ||
-      hash === "system-parameters") &&
+      hash === "system-parameters" ||
+      hash === "syllabus-template") &&
     accessibleModules.has(hash)
   ) {
     return hash;
@@ -441,7 +447,7 @@ export default function App() {
     ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
-    addGroup("settings", "Ustawienia", ["system-parameters"]);
+    addGroup("settings", "Ustawienia", ["system-parameters", "syllabus-template"]);
     addGroup("dictionaries", "Slowniki", [
       "categories",
       "departments",

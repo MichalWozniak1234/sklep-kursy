@@ -2488,8 +2488,34 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   padding: 0 var(--field-control-padding-x);
 }
 
+.form-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.form-grid-2 + .form-checkbox-row {
+  margin-top: 20px;
+}
+
+.form-checkbox-row + .field,
 .editor-section .form-grid-2 + .field {
   margin-top: 8px;
+}
+
+.editor-section .checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-section .checkbox-field input[type="checkbox"] {
+  width: var(--field-checkbox-size);
+  height: var(--field-checkbox-size);
+  min-width: var(--field-checkbox-size);
+  min-height: var(--field-checkbox-size);
+  padding: 0;
 }
 
 .form-grid-2 > .field > input,
@@ -3274,6 +3300,24 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+
+.payment-register-summary {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(38, 63, 103, 0.12);
+  font-size: 0.95rem;
+}
+
+.billing-admin-summary { display: flex; gap: 24px; margin-bottom: 16px; padding: 14px; border-radius: 10px; background: var(--color-background); }
+.billing-admin-list { display: grid; gap: 8px; margin-top: 16px; }
+.billing-admin-list > div { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; }
+.billing-admin-list small { color: var(--color-text-muted); }
+.editor-section label:not(.checkbox-field) { display: grid; gap: 6px; color: var(--color-text-muted); font-size: 13px; }
+.editor-section label:not(.checkbox-field) input, .editor-section label select, .discount-queue select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); }
+.discount-queue { margin: 22px; padding: 22px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.discount-queue article { display: flex; justify-content: space-between; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+.discount-queue article div:last-child { display: flex; align-items: center; gap: 8px; }
+.discount-queue p { margin: 6px 0; }
 
 .summary-grid > .summary-card {
   min-width: 0;
@@ -4598,11 +4642,19 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   background: #fafbff;
 }
 
-.schedule-conflict-block {
+.schedule-conflict-block,
+.schedule-generator-conflict-block {
   margin-bottom: var(--space-3);
 }
 
 .schedule-warning-block {
+  border-top: 1px dashed var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.schedule-conflict-block + .schedule-warning-block,
+.schedule-generator-conflict-block + .schedule-conflict-block,
+.schedule-generator-conflict-block + .schedule-warning-block {
   border-top: 1px dashed var(--color-border);
   padding-top: var(--space-3);
 }
@@ -4615,6 +4667,7 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
 .schedule-conflict-list {
   margin: 0;
   padding-left: 1.2rem;
+  white-space: pre-line;
 }
 
 .schedule-meeting-modal .editor-footer-actions {

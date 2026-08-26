@@ -4,6 +4,7 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Models;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.CourseImages;
 using Sklep.Models.Requests.Course;
@@ -675,6 +676,70 @@ public class CourseRepository : BaseRepository, ICourseRepository
                     : course.Subject.Category.Name
             })
             .FirstOrDefaultAsync();
+    }
+
+    public async Task<CourseStatusSyncResultDto> SyncStatusesBySemesterAsync()
+    {
+        var now = DateTime.UtcNow;
+        var semesters = await Context.Semesters
+            .AsNoTracking()
+            .Where(semester => !semester.IsDeleted)
+            .Select(semester => new
+            {
+                semester.Id,
+                semester.StartDate,
+                semester.EndDate
+            })
+            .ToListAsync();
+
+        var classification = CourseSemesterStatusSyncRules.Classify(
+            semesters.Select(semester => new CourseSemesterWindow(
+                semester.Id,
+                semester.StartDate,
+                semester.EndDate)),
+            now);
+        var completedCount = await ApplyStatusAsync(
+            classification.CompletedSemesterIds,
+            CourseStatus.Completed);
+        var draftCount = await ApplyStatusAsync(
+            classification.DraftSemesterIds,
+            CourseStatus.Draft);
+
+        if (completedCount > 0 || draftCount > 0)
+        {
+            await Context.SaveChangesAsync();
+        }
+
+        return new CourseStatusSyncResultDto
+        {
+            CompletedCount = completedCount,
+            DraftCount = draftCount
+        };
+    }
+
+    private async Task<int> ApplyStatusAsync(IReadOnlySet<int> semesterIds, CourseStatus status)
+    {
+        if (semesterIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var ids = semesterIds.ToList();
+        var courses = await Context.Courses
+            .Where(course =>
+                !course.IsDeleted &&
+                ids.Contains(course.SemesterId) &&
+                course.Status != status &&
+                course.Status != CourseStatus.Cancelled &&
+                course.Status != CourseStatus.Archived)
+            .ToListAsync();
+
+        foreach (var course in courses)
+        {
+            course.Status = status;
+        }
+
+        return courses.Count;
     }
 
     private async Task<List<SubjectDelivery>> ValidateRequest(CreateCourseRequest request, Course? existingCourse = null)

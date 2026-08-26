@@ -35,4 +35,9 @@ public class StudentProfile : Rekord
     public ICollection<StudentGroupMember> StudentGroupMembers { get; set; } = new List<StudentGroupMember>();
     public ICollection<CourseGroupMember> CourseGroupMembers { get; set; } = new List<CourseGroupMember>();
     public ICollection<StudentStudyPlan> StudentStudyPlans { get; set; } = new List<StudentStudyPlan>();
+    public ICollection<StudentBillingAgreement> BillingAgreements { get; set; } =
+        new List<StudentBillingAgreement>();
+    public ICollection<StudentCharge> Charges { get; set; } = new List<StudentCharge>();
+    public ICollection<TuitionDiscountRequest> TuitionDiscountRequests { get; set; } =
+        new List<TuitionDiscountRequest>();
 }

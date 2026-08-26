@@ -11,6 +11,12 @@ public static class AuditPolicy
         [typeof(Order)] = AuditTrackingMode.Full,
         [typeof(OrderItem)] = AuditTrackingMode.Full,
         [typeof(Payment)] = AuditTrackingMode.Full,
+        [typeof(Invoice)] = AuditTrackingMode.Full,
+        [typeof(InvoiceLine)] = AuditTrackingMode.Full,
+        [typeof(StudyPlanTuitionRate)] = AuditTrackingMode.Full,
+        [typeof(StudentBillingAgreement)] = AuditTrackingMode.Full,
+        [typeof(StudentCharge)] = AuditTrackingMode.Full,
+        [typeof(TuitionDiscountRequest)] = AuditTrackingMode.Full,
         [typeof(Enrollment)] = AuditTrackingMode.Full,
         [typeof(User)] = AuditTrackingMode.Full,
         [typeof(Role)] = AuditTrackingMode.Full,
@@ -36,6 +42,11 @@ public static class AuditPolicy
         [typeof(Lecturer)] = AuditTrackingMode.Full,
         [typeof(Semester)] = AuditTrackingMode.Full,
         [typeof(Category)] = AuditTrackingMode.Full,
+        [typeof(SyllabusSectionDefinition)] = AuditTrackingMode.Full,
+        [typeof(GradingScaleBand)] = AuditTrackingMode.Full,
+        [typeof(SyllabusDefaultRule)] = AuditTrackingMode.Full,
+        [typeof(CourseSyllabus)] = AuditTrackingMode.Full,
+        [typeof(CourseSyllabusSection)] = AuditTrackingMode.Full,
     };
 
     public static bool IsTracked(Type entityType) => TrackedEntities.ContainsKey(entityType);

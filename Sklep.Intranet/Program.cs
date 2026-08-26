@@ -153,6 +153,7 @@ public class Program
         DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
         builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();
+        builder.Services.AddHostedService<StudentBillingHostedService>();
 
         return builder.Build();
     }
@@ -203,6 +204,7 @@ public class Program
             var context = services.GetRequiredService<SklepDbContext>();
             SystemParameterSeedData.Initialize(context);
             ScheduleStandardBlockSeedData.Initialize(context);
+            SyllabusTemplateSeedData.Initialize(context);
         }
         catch (Exception ex)
         {

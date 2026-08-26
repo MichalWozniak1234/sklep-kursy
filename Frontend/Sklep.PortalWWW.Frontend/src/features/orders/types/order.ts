@@ -1,5 +1,6 @@
 export interface CheckoutRequest {
   courseIds: number[];
+  paymentReturnUrl?: string;
 }
 
 export interface CheckoutOrder {

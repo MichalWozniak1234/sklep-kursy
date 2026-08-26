@@ -10,7 +10,7 @@ interface DashboardNewsWidgetProps {
 export default function DashboardNewsWidget({ items, isLoading = false }: DashboardNewsWidgetProps) {
   if (isLoading) {
     return (
-      <DashboardTileShell className="dashboard-tile--news">
+      <DashboardTileShell className="dashboard-tile--news" href="#news" title="Aktualności">
         <p>Ładowanie aktualności...</p>
       </DashboardTileShell>
     );
@@ -18,7 +18,7 @@ export default function DashboardNewsWidget({ items, isLoading = false }: Dashbo
 
   if (items.length === 0) {
     return (
-      <DashboardTileShell className="dashboard-tile--news">
+      <DashboardTileShell className="dashboard-tile--news" href="#news" title="Aktualności">
         <p>Brak opublikowanych aktualności.</p>
       </DashboardTileShell>
     );
@@ -30,7 +30,7 @@ export default function DashboardNewsWidget({ items, isLoading = false }: Dashbo
   const isHeroExternal = isExternalNewsHref(heroHref);
 
   return (
-    <DashboardTileShell className="dashboard-tile--news">
+    <DashboardTileShell className="dashboard-tile--news" href="#news" title="Aktualności">
       <div className="dashboard-news">
         <a
           className="dashboard-news-hero"
@@ -83,9 +83,6 @@ export default function DashboardNewsWidget({ items, isLoading = false }: Dashbo
             );
           })}
         </div>
-        <a className="dashboard-news-more" href="#news">
-          Więcej <i className="bi bi-arrow-right" aria-hidden="true" />
-        </a>
       </div>
     </DashboardTileShell>
   );

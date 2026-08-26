@@ -1,5 +1,11 @@
 import { apiRequest } from '@/api';
-import type { CourseCategory, CourseDetail, CourseFilters, CourseListItem } from '@/courses/types';
+import type {
+  CourseCategory,
+  CourseDetail,
+  CourseFilters,
+  CourseListItem,
+  PublicCourseScheduleItem,
+} from '@/courses/types';
 
 function buildCourseQuery(filters: CourseFilters = {}) {
   const query = new URLSearchParams();
@@ -27,6 +33,10 @@ export function getPublicCourses(filters?: CourseFilters) {
 
 export function getPublicCourseById(id: number) {
   return apiRequest<CourseDetail>(`/courses/public/${id}`);
+}
+
+export function getPublicCourseSchedule(id: number) {
+  return apiRequest<PublicCourseScheduleItem[]>(`/courses/public/${id}/schedule`);
 }
 
 export function getCategories() {

@@ -7,6 +7,8 @@ export interface PaymentFiltersState {
   statusFilter: string;
   orderFilter: string;
   buyerFilter: string;
+  paidFrom: string;
+  paidTo: string;
 }
 
 export type PaymentSortKey =
@@ -15,7 +17,11 @@ export type PaymentSortKey =
   | "buyerFullName"
   | "provider"
   | "statusLabel"
-  | "amount";
+  | "amount"
+  | "paidAt"
+  | "invoiceNumber"
+  | "sourceType"
+  | "billingPeriod";
 
 export type PaymentSortDirection = "asc" | "desc";
 
@@ -28,6 +34,8 @@ export const initialPaymentFiltersState: PaymentFiltersState = {
   statusFilter: "",
   orderFilter: "",
   buyerFilter: "",
+  paidFrom: "",
+  paidTo: "",
 };
 
 export const numericPaymentSortKeys: PaymentSortKey[] = ["id", "amount"];

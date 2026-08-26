@@ -50,13 +50,9 @@ function writeStoredFilters(filters: LecturerCoursesFilterState) {
 
 function resolveFilters(
   context: LecturerCoursesContext,
-  stored: LecturerCoursesFilterState | null,
+  _stored: LecturerCoursesFilterState | null,
 ): LecturerCoursesFilterState {
-  const validSemesterId =
-    stored?.semesterId &&
-    context.academicSemesters.some((semester) => semester.id === stored.semesterId)
-      ? stored.semesterId
-      : context.defaultSemesterId ?? context.academicSemesters[0]?.id ?? null;
+  const validSemesterId = context.defaultSemesterId ?? context.academicSemesters[0]?.id ?? null;
 
   return { semesterId: validSemesterId };
 }

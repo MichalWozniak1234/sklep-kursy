@@ -21,6 +21,11 @@ describe("filterValidationForCourse", () => {
         message: "Spotkanie w kursie CRS-0593 (Wyklad) ma termin poza blokiem.",
         meetingId: null,
       },
+      {
+        kind: "GeneratorRange",
+        message: "Brak zakresu dat semestru.",
+        meetingId: null,
+      },
     ],
     blockingConflicts: [
       {
@@ -35,6 +40,12 @@ describe("filterValidationForCourse", () => {
         meetingIdA: 303,
         meetingIdB: 404,
       },
+      {
+        kind: "GeneratorNoSlot",
+        message: "Nie znaleziono wolnego terminu dla formy Wyklad (135 min).",
+        meetingIdA: null,
+        meetingIdB: null,
+      },
     ],
   };
 
@@ -44,16 +55,26 @@ describe("filterValidationForCourse", () => {
     expect(filtered.warnings).toEqual([
       validation.warnings[0],
       validation.warnings[2],
+      validation.warnings[3],
     ]);
-    expect(filtered.blockingConflicts).toEqual([validation.blockingConflicts[0]]);
+    expect(filtered.blockingConflicts).toEqual([
+      validation.blockingConflicts[0],
+      validation.blockingConflicts[2],
+    ]);
     expect(filtered.canSave).toBe(false);
   });
 
-  it("returns empty lists when no course meetings match", () => {
+  it("keeps GeneratorNoSlot conflicts without meeting ids or course code", () => {
+    const filtered = filterValidationForCourse(validation, new Set([101]), "CRS-0593");
+
+    expect(filtered.blockingConflicts).toContainEqual(validation.blockingConflicts[2]);
+  });
+
+  it("returns empty overlap lists when no course meetings match but keeps generator conflicts", () => {
     const filtered = filterValidationForCourse(validation, new Set([999]), "CRS-9999");
 
-    expect(filtered.warnings).toEqual([]);
-    expect(filtered.blockingConflicts).toEqual([]);
-    expect(filtered.canSave).toBe(true);
+    expect(filtered.warnings).toEqual([validation.warnings[3]]);
+    expect(filtered.blockingConflicts).toEqual([validation.blockingConflicts[2]]);
+    expect(filtered.canSave).toBe(false);
   });
 });

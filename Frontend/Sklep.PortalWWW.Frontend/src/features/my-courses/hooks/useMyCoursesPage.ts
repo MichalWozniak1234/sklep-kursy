@@ -48,6 +48,8 @@ function readStoredFilters(): MyCoursesFilterState | null {
         typeof parsed.programSemesterNumber === "number" ? parsed.programSemesterNumber : null,
       shopAcademicSemesterId:
         typeof parsed.shopAcademicSemesterId === "number" ? parsed.shopAcademicSemesterId : null,
+      academicSemesterId:
+        typeof parsed.academicSemesterId === "number" ? parsed.academicSemesterId : null,
     };
   } catch {
     return null;
@@ -79,9 +81,9 @@ function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState 
         null;
 
   const validShopSemesterId =
-    stored?.shopAcademicSemesterId &&
-    context.shopAcademicSemesters.some((semester) => semester.id === stored.shopAcademicSemesterId)
-      ? stored.shopAcademicSemesterId
+    context.defaultShopAcademicSemesterId &&
+    context.shopAcademicSemesters.some((semester) => semester.id === context.defaultShopAcademicSemesterId)
+      ? context.defaultShopAcademicSemesterId
       : context.shopAcademicSemesters.find((semester) => semester.isCurrent)?.id ??
         context.shopAcademicSemesters[0]?.id ??
         null;
@@ -90,6 +92,7 @@ function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState 
     studyPlanId: validStudyPlanId,
     programSemesterNumber: validProgramSemesterNumber,
     shopAcademicSemesterId: validShopSemesterId,
+    academicSemesterId: stored?.academicSemesterId ?? null,
   };
 }
 
@@ -105,6 +108,7 @@ export function useMyCoursesPage(): MyCoursesPageState {
     studyPlanId: null,
     programSemesterNumber: null,
     shopAcademicSemesterId: null,
+    academicSemesterId: null,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isShopLoading, setIsShopLoading] = useState(true);
@@ -142,7 +146,12 @@ export function useMyCoursesPage(): MyCoursesPageState {
           setStudyPlans([]);
           setProgramSemesters([]);
           setShopAcademicSemesters([]);
-          setFilters({ studyPlanId: null, programSemesterNumber: null, shopAcademicSemesterId: null });
+          setFilters({
+            studyPlanId: null,
+            programSemesterNumber: null,
+            shopAcademicSemesterId: null,
+            academicSemesterId: null,
+          });
           setFiltersReady(true);
           setError("Nie udało się pobrać filtrów kursów.");
         }

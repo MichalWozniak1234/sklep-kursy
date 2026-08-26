@@ -8,7 +8,7 @@ export default function NotFoundScreen() {
     <Screen title="Nie znaleziono widoku">
       <AppText tone="muted">Ten ekran nie istnieje w aplikacji mobilnej.</AppText>
       <Link href="/">
-        <AppText weight="bold">Wroc do kursow</AppText>
+        <AppText weight="bold">Wroc do Home</AppText>
       </Link>
     </Screen>
   );

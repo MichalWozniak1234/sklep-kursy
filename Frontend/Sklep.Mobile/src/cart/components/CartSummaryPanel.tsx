@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatPrice } from '@/courses/formatters';
 import { AppText } from '@/design/components/AppText';
-import { colors, radii, spacing } from '@/design/theme';
+import { colors, radii, shadows, spacing } from '@/design/theme';
 
 type CartSummaryPanelProps = {
   totalItems: number;
@@ -13,13 +13,17 @@ export function CartSummaryPanel({ totalItems, totalPrice }: CartSummaryPanelPro
   return (
     <View style={styles.panel}>
       <View>
-        <AppText tone="secondary">Liczba kursow</AppText>
-        <AppText size="title" weight="bold">
+        <AppText size="small" tone="secondary">
+          Liczba kursów
+        </AppText>
+        <AppText size="title" weight="bold" variant="display">
           {totalItems}
         </AppText>
       </View>
       <View style={styles.totalBlock}>
-        <AppText tone="secondary">Suma</AppText>
+        <AppText size="small" tone="secondary">
+          Suma
+        </AppText>
         <AppText size="title" tone="accent" weight="bold">
           {formatPrice(totalPrice)}
         </AppText>
@@ -30,14 +34,15 @@ export function CartSummaryPanel({ totalItems, totalPrice }: CartSummaryPanelPro
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: spacing.lg,
     padding: spacing.lg,
+    ...shadows.soft,
   },
   totalBlock: {
     alignItems: 'flex-end',

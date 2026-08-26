@@ -3,8 +3,10 @@ using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
+using Sklep.Models;
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.DTO.LecturerCourses;
+using Sklep.Models.Syllabus;
 
 namespace Sklep.Infrastructure.Repositories;
 
@@ -128,15 +130,16 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                 Type = (int)semester.Type,
                 AcademicYearStart = semester.AcademicYearStart,
                 AcademicYearEnd = semester.AcademicYearEnd,
-                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow
+                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow,
+                StartDate = semester.StartDate,
+                EndDate = semester.EndDate
             })
             .ToListAsync();
 
         return new LecturerCoursesContextDto
         {
             AcademicSemesters = academicSemesters,
-            DefaultSemesterId = academicSemesters.FirstOrDefault(semester => semester.IsCurrent)?.Id
-                ?? academicSemesters.FirstOrDefault()?.Id
+            DefaultSemesterId = AcademicSemesterDefaults.ResolveDefaultId(academicSemesters)
         };
     }
 
@@ -215,6 +218,8 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
             return null;
         }
 
+        var hasSyllabus = await CourseHasVisibleSyllabusAsync(course.Id);
+
         return new MyLecturerCourseDetailDto
         {
             CourseId = course.Id,
@@ -228,6 +233,7 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
             EnrolledStudentsCount = course.EnrolledStudentsCount,
             IsCertified = course.IsCertified,
             IsTranscriptAvailable = course.IsTranscriptAvailable,
+            HasSyllabus = hasSyllabus,
             TeachingRoleLabel = course.MainLecturerId == lecturerId
                 ? "Prowadzący główny"
                 : "Prowadzący formy",
@@ -263,5 +269,25 @@ public class PortalLecturerCourseRepository : BaseRepository, IPortalLecturerCou
                 !worker.LecturerProfile.IsDeleted)
             .Select(worker => (int?)worker.LecturerProfile!.Id)
             .FirstOrDefaultAsync();
+    }
+
+    private async Task<bool> CourseHasVisibleSyllabusAsync(int courseId)
+    {
+        var sections = await Context.CourseSyllabusSections
+            .AsNoTracking()
+            .Where(section =>
+                section.CourseSyllabus != null &&
+                section.CourseSyllabus.CourseId == courseId &&
+                section.SectionDefinition != null &&
+                section.SectionDefinition.IsEnabled)
+            .Select(section => new
+            {
+                Kind = section.SectionDefinition!.Kind,
+                section.ContentJson
+            })
+            .ToListAsync();
+
+        return sections.Any(section =>
+            SyllabusContentRules.HasMeaningfulContent(section.Kind, section.ContentJson));
     }
 }

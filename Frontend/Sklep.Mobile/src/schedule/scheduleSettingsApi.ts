@@ -15,7 +15,7 @@ export interface ScheduleSettingsDto {
 }
 
 export async function fetchScheduleSettings(): Promise<ScheduleSettingsDto> {
-  const response = await fetch(`${env.apiBaseUrl}/schedule/settings`);
+  const response = await fetch(`${env.apiUrl}/schedule/settings`);
   if (!response.ok) {
     throw new Error('Failed to load schedule settings');
   }

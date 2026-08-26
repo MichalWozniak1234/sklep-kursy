@@ -121,6 +121,11 @@ export interface UpdateCourseRequest extends CreateCourseRequest {
   id: number;
 }
 
+export interface CourseStatusSyncResult {
+  completedCount: number;
+  draftCount: number;
+}
+
 export function isCourseAvailableForOrder(course: CoursePickerItem) {
   return course.isAvailableForOrder;
 }

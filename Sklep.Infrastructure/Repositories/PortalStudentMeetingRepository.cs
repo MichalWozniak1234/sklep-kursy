@@ -78,6 +78,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
             .Select(meeting => new
             {
                 meeting.Id,
+                meeting.CourseId,
                 meeting.CourseDeliveryId,
                 FormName = meeting.CourseDelivery != null &&
                            meeting.CourseDelivery.CourseDeliveryForm != null
@@ -102,6 +103,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                 return new MyEnrollmentCourseMeetingListItemDto
                 {
                     Id = meeting.Id,
+                    CourseId = meeting.CourseId,
                     CourseDeliveryId = meeting.CourseDeliveryId,
                     FormName = meeting.FormName,
                     StartAt = meeting.StartAt,
@@ -113,6 +115,58 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                     MyAttendanceStatus = attendance is null ? null : (int?)attendance.Status,
                     MyAttendanceNotes = attendance?.Notes ?? string.Empty
                 };
+            })
+            .ToList();
+    }
+
+    public async Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentScheduleAsync(
+        IEnumerable<int> courseIds)
+    {
+        var ids = courseIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return Array.Empty<MyEnrollmentCourseMeetingListItemDto>();
+        }
+
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                ids.Contains(meeting.CourseId))
+            .OrderBy(meeting => meeting.StartAt)
+            .Select(meeting => new
+            {
+                meeting.Id,
+                meeting.CourseId,
+                meeting.CourseDeliveryId,
+                FormName = meeting.CourseDelivery != null &&
+                           meeting.CourseDelivery.CourseDeliveryForm != null
+                    ? meeting.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                meeting.StartAt,
+                meeting.EndAt,
+                RoomName = meeting.Room != null ? meeting.Room.Name : string.Empty,
+                LecturerFullName = meeting.Lecturer != null
+                    ? $"{meeting.Lecturer.FirstName} {meeting.Lecturer.LastName}".Trim()
+                    : string.Empty,
+                meeting.Status,
+                meeting.Topic
+            })
+            .ToListAsync();
+
+        return meetings
+            .Select(meeting => new MyEnrollmentCourseMeetingListItemDto
+            {
+                Id = meeting.Id,
+                CourseId = meeting.CourseId,
+                CourseDeliveryId = meeting.CourseDeliveryId,
+                FormName = meeting.FormName,
+                StartAt = meeting.StartAt,
+                EndAt = meeting.EndAt,
+                RoomName = meeting.RoomName,
+                LecturerFullName = meeting.LecturerFullName,
+                MeetingStatus = (int)meeting.Status,
+                Topic = meeting.Topic
             })
             .ToList();
     }

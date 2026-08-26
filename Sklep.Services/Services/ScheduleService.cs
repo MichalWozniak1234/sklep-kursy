@@ -34,6 +34,12 @@ public class ScheduleService : IScheduleService
         int TotalBlocksInDelivery,
         DeliveryFormKind Kind);
 
+    private sealed class GeneratedSlotSearchOutcome
+    {
+        public (ScheduleMeetingSaveItemDto Item, ScheduleGeneratedMeetingDto Meeting)? Slot { get; init; }
+        public ScheduleGeneratorNoSlotDiagnostics Diagnostics { get; init; } = new();
+    }
+
     private readonly IScheduleRepository _repository;
     private readonly ITimeGridRepository _timeGridRepository;
     private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
@@ -360,13 +366,17 @@ public class ScheduleService : IScheduleService
         var semesterBounds = await _repository.GetSemesterUtcBoundsAsync(request.SemesterId);
         if (semesterBounds is null)
         {
-            AddGeneratorConflict(response, "GeneratorRange", "Brak zakresu dat semestru.");
+            AddGeneratorConflict(response, "GeneratorRange", "Brak zakresu dat semestru.", course.CourseCode);
             return response;
         }
 
         if (course.DefaultDeliveryModeId is null)
         {
-            AddGeneratorConflict(response, "GeneratorDeliveryMode", "Kurs nie ma ustawionego domyslnego trybu realizacji.");
+            AddGeneratorConflict(
+                response,
+                "GeneratorDeliveryMode",
+                "Kurs nie ma ustawionego domyslnego trybu realizacji.",
+                course.CourseCode);
             return response;
         }
 
@@ -379,7 +389,8 @@ public class ScheduleService : IScheduleService
             AddGeneratorConflict(
                 response,
                 "GeneratorRange",
-                $"Brak dostępnego zakresu przed ostatnimi dwoma tygodniami semestru. Zakres kursu: {course.CourseStartDate:dd-MM-yyyy} - {course.CourseEndDate:dd-MM-yyyy}, zakres semestru: {semesterStart:dd-MM-yyyy} - {semesterEnd:dd-MM-yyyy}, ostatnie dwa tygodnie zaczynają się {examPeriodStart:dd-MM-yyyy}.");
+                $"Brak dostępnego zakresu przed ostatnimi dwoma tygodniami semestru. Zakres kursu: {course.CourseStartDate:dd-MM-yyyy} - {course.CourseEndDate:dd-MM-yyyy}, zakres semestru: {semesterStart:dd-MM-yyyy} - {semesterEnd:dd-MM-yyyy}, ostatnie dwa tygodnie zaczynają się {examPeriodStart:dd-MM-yyyy}.",
+                course.CourseCode);
             return response;
         }
 
@@ -451,7 +462,8 @@ public class ScheduleService : IScheduleService
                 AddGeneratorConflict(
                     response,
                     "GeneratorLecturer",
-                    $"Forma {delivery.FormName} nie ma przypisanego prowadzacego.");
+                    $"Forma {delivery.FormName} nie ma przypisanego prowadzacego.",
+                    course.CourseCode);
                 continue;
             }
 
@@ -475,14 +487,16 @@ public class ScheduleService : IScheduleService
                     AddGeneratorConflict(
                         response,
                         "GeneratorRoomCapacity",
-                        "Brak sali o wystarczajacej liczbie miejsc. Czy chcesz kontynuowac i przypisac kolejna najwieksza dostepna sale dla danego kursu?");
+                        "Brak sali o wystarczajacej liczbie miejsc. Czy chcesz kontynuowac i przypisac kolejna najwieksza dostepna sale dla danego kursu?",
+                        course.CourseCode);
                     continue;
                 }
 
                 AddGeneratorConflict(
                     response,
                     "GeneratorRoom",
-                    $"Nie znaleziono aktywnej sali dla formy {delivery.FormName}.");
+                    $"Nie znaleziono aktywnej sali dla formy {delivery.FormName}.",
+                    course.CourseCode);
                 continue;
             }
 
@@ -526,7 +540,8 @@ public class ScheduleService : IScheduleService
                     AddGeneratorConflict(
                         response,
                         "GeneratorSequence",
-                        $"Nie mozna wygenerowac bloku {block.BlockIndex + 1} formy {block.Delivery.FormName}, bo najpierw musi byc wygenerowany wyklad {block.BlockIndex + 1}.");
+                        $"Nie mozna wygenerowac bloku {block.BlockIndex + 1} formy {block.Delivery.FormName}, bo najpierw musi byc wygenerowany wyklad {block.BlockIndex + 1}.",
+                        course.CourseCode);
                     continue;
                 }
 
@@ -535,8 +550,7 @@ public class ScheduleService : IScheduleService
 
             var lecturer = block.Delivery.Lecturers[block.BlockIndex % block.Delivery.Lecturers.Count];
             var acceptedItems = currentPlanItems.Concat(generatedItems).ToList();
-            var candidate = await FindGeneratedSlotAsync(
-                request.SemesterId,
+            var candidate = FindGeneratedSlot(
                 course,
                 block.Delivery,
                 lecturer,
@@ -556,29 +570,39 @@ public class ScheduleService : IScheduleService
                 activeUsers,
                 maxMembers,
                 defaultModes,
-                roomMeta,
-                standardBlocks,
-                standardBlockMinutes);
+                roomMeta);
 
-            if (candidate is null)
+            if (candidate.Slot is null)
             {
                 AddGeneratorConflict(
                     response,
                     "GeneratorNoSlot",
-                    $"Nie znaleziono wolnego terminu dla formy {block.Delivery.FormName} ({block.DurationMinutes} min).");
+                    candidate.Diagnostics.FormatMessage(
+                        course.CourseCode,
+                        block.Delivery.FormName,
+                        block.DurationMinutes),
+                    course.CourseCode);
                 continue;
             }
 
-            generatedItems.Add(candidate.Value.Item);
-            response.Meetings.Add(candidate.Value.Meeting);
+            generatedItems.Add(candidate.Slot.Value.Item);
+            response.Meetings.Add(candidate.Slot.Value.Meeting);
             if (block.Kind == DeliveryFormKind.Lecture)
             {
-                generatedLectureEndByIndex[block.BlockIndex] = candidate.Value.Item.EndAt;
+                generatedLectureEndByIndex[block.BlockIndex] = candidate.Slot.Value.Item.EndAt;
             }
         }
 
         if (generatedItems.Count > 0)
         {
+            var validationSnapshot = request.UseCurrentMeetings
+                ? ScheduleGeneratorSlotEvaluator.BuildExistingRows(
+                    snapshot,
+                    currentPlanItems.Where(item => item.Id is > 0),
+                    course,
+                    roomMeta,
+                    defaultModes)
+                : snapshot;
             var finalValidation = ScheduleOverlapValidator.Validate(
                 new ScheduleSaveRequest
                 {
@@ -586,7 +610,7 @@ public class ScheduleService : IScheduleService
                     AllowRoomCapacityOverride = request.AllowSmallerRooms,
                     Meetings = currentPlanItems.Concat(generatedItems).ToList()
                 },
-                snapshot,
+                validationSnapshot,
                 activeUsers,
                 maxMembers,
                 holidays,
@@ -1104,8 +1128,7 @@ public class ScheduleService : IScheduleService
         return result;
     }
 
-    private async Task<(ScheduleMeetingSaveItemDto Item, ScheduleGeneratedMeetingDto Meeting)?> FindGeneratedSlotAsync(
-        int semesterId,
+    private GeneratedSlotSearchOutcome FindGeneratedSlot(
         ScheduleCourseGenerationContextDto course,
         ScheduleCourseDeliveryGenerationDto delivery,
         ScheduleCourseDeliveryLecturerGenerationDto lecturer,
@@ -1125,10 +1148,9 @@ public class ScheduleService : IScheduleService
         IReadOnlyDictionary<int, HashSet<string>> activeUsers,
         IReadOnlyDictionary<int, int> maxMembers,
         IReadOnlyDictionary<int, string> defaultModes,
-        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMeta,
-        IReadOnlyList<ScheduleStandardBlockDto> standardBlocks,
-        int standardBlockMinutes)
+        IReadOnlyDictionary<int, ScheduleRoomMetaDto> roomMeta)
     {
+        var diagnostics = new ScheduleGeneratorNoSlotDiagnostics();
         var preferredDays = BuildPreferredDays(
             course.DefaultDeliveryModeName,
             formKind,
@@ -1137,31 +1159,47 @@ public class ScheduleService : IScheduleService
             generationStart,
             generationEnd);
         var startTimes = BuildGenerationStartTimes();
+        var existingRows = ScheduleGeneratorSlotEvaluator.BuildExistingRows(
+            snapshot,
+            acceptedItems,
+            course,
+            roomMeta,
+            defaultModes);
         var checkedSlots = 0;
 
         foreach (var day in preferredDays)
         {
             if (holidays.Contains(DateOnly.FromDateTime(day)))
             {
+                diagnostics.RecordSkip(ScheduleGeneratorNoSlotDiagnostics.HolidaySkip);
                 continue;
             }
 
+            var recordedSameFormOnDate = false;
             foreach (var time in startTimes)
             {
                 var start = day.Add(time);
                 var end = start.AddMinutes(durationMinutes);
                 if (start < generationStart || (notBefore.HasValue && start <= notBefore.Value) || end.Date != start.Date || end > generationEnd)
                 {
+                    diagnostics.RecordSkip(ScheduleGeneratorNoSlotDiagnostics.OutOfRange);
                     continue;
                 }
 
                 if (IsOnlineMode(course.DefaultDeliveryModeName) && !IsAllowedOnlineStart(start))
                 {
+                    diagnostics.RecordSkip(ScheduleGeneratorNoSlotDiagnostics.OnlineTimeNotAllowed);
                     continue;
                 }
 
                 if (HasSameCourseFormOnDate(course.CourseId, delivery.CourseDeliveryId, day, existingCourseMeetings, acceptedItems))
                 {
+                    if (!recordedSameFormOnDate)
+                    {
+                        diagnostics.RecordSkip(ScheduleGeneratorNoSlotDiagnostics.SameFormSameDay);
+                        recordedSameFormOnDate = true;
+                    }
+
                     continue;
                 }
 
@@ -1170,7 +1208,8 @@ public class ScheduleService : IScheduleService
                     checkedSlots++;
                     if (checkedSlots > GeneratorMaxSlotChecksPerBlock)
                     {
-                        return null;
+                        diagnostics.RecordSlotLimitHit();
+                        return new GeneratedSlotSearchOutcome { Diagnostics = diagnostics };
                     }
 
                     var item = new ScheduleMeetingSaveItemDto
@@ -1189,48 +1228,53 @@ public class ScheduleService : IScheduleService
                         RescheduledFromMeetingId = null
                     };
 
-                    var validation = ScheduleOverlapValidator.Validate(
-                        new ScheduleSaveRequest
-                        {
-                            SemesterId = semesterId,
-                            AllowRoomCapacityOverride = allowSmallerRooms,
-                            Meetings = acceptedItems.Append(item).ToList()
-                        },
-                        snapshot,
+                    var proposed = ScheduleGeneratorSlotEvaluator.CreateProposedMeeting(
+                        course,
+                        delivery,
+                        start,
+                        end,
+                        room.Id,
+                        lecturer.LecturerId,
+                        roomMeta);
+                    var conflicts = ScheduleGeneratorSlotEvaluator.EvaluateCandidate(
+                        proposed,
+                        existingRows,
                         activeUsers,
                         maxMembers,
                         holidays,
-                        defaultModes,
-                        roomMeta,
-                        standardBlocks,
-                        standardBlockMinutes);
+                        treatRoomCapacityAsBlocking: !allowSmallerRooms);
 
-                    if (!validation.CanSave)
+                    if (conflicts.Count > 0)
                     {
+                        diagnostics.RecordValidationConflicts(conflicts);
                         continue;
                     }
 
-                    return (item, new ScheduleGeneratedMeetingDto
+                    return new GeneratedSlotSearchOutcome
                     {
-                        CourseId = course.CourseId,
-                        CourseCode = course.CourseCode,
-                        CourseTitle = course.CourseTitle,
-                        CourseDeliveryId = delivery.CourseDeliveryId,
-                        CourseDeliveryFormName = delivery.FormName,
-                        RoomId = room.Id,
-                        RoomName = room.Name,
-                        LecturerId = lecturer.LecturerId,
-                        LecturerFullName = lecturer.LecturerFullName,
-                        DeliveryModeId = course.DefaultDeliveryModeId.Value,
-                        DeliveryModeName = course.DefaultDeliveryModeName,
-                        StartAt = start,
-                        EndAt = end
-                    });
+                        Slot = (item, new ScheduleGeneratedMeetingDto
+                        {
+                            CourseId = course.CourseId,
+                            CourseCode = course.CourseCode,
+                            CourseTitle = course.CourseTitle,
+                            CourseDeliveryId = delivery.CourseDeliveryId,
+                            CourseDeliveryFormName = delivery.FormName,
+                            RoomId = room.Id,
+                            RoomName = room.Name,
+                            LecturerId = lecturer.LecturerId,
+                            LecturerFullName = lecturer.LecturerFullName,
+                            DeliveryModeId = course.DefaultDeliveryModeId.Value,
+                            DeliveryModeName = course.DefaultDeliveryModeName,
+                            StartAt = start,
+                            EndAt = end
+                        }),
+                        Diagnostics = diagnostics
+                    };
                 }
             }
         }
 
-        return null;
+        return new GeneratedSlotSearchOutcome { Diagnostics = diagnostics };
     }
 
     private static List<ScheduleRoomCandidateDto> ChooseRoomCandidates(
@@ -1565,12 +1609,13 @@ public class ScheduleService : IScheduleService
     private static void AddGeneratorConflict(
         ScheduleGeneratePreviewResponseDto response,
         string kind,
-        string message)
+        string message,
+        string? courseCode = null)
     {
         response.BlockingConflicts.Add(new ScheduleConflictItemDto
         {
             Kind = kind,
-            Message = message
+            Message = ScheduleGeneratorNoSlotDiagnostics.AppendCourseCode(message, courseCode)
         });
     }
 

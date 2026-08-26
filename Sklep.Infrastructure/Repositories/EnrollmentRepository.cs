@@ -7,6 +7,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.Requests.Enrollments;
+using Sklep.Models.Syllabus;
 
 namespace Sklep.Infrastructure.Repositories;
 
@@ -90,7 +91,55 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 .ToList();
         }
 
+        await AttachCourseDeliveriesAsync(courses);
         return courses;
+    }
+
+    private async Task AttachCourseDeliveriesAsync(IList<MyEnrollmentCourseListItemDto> courses)
+    {
+        if (courses.Count == 0)
+        {
+            return;
+        }
+
+        var courseIds = courses.Select(course => course.CourseId).Distinct().ToList();
+        var deliveries = await Context.CourseDeliveries
+            .AsNoTracking()
+            .Where(delivery => !delivery.IsDeleted && courseIds.Contains(delivery.CourseId))
+            .OrderBy(delivery => delivery.SortOrder)
+            .Select(delivery => new
+            {
+                delivery.CourseId,
+                delivery.Id,
+                FormName = delivery.CourseDeliveryForm == null
+                    ? string.Empty
+                    : delivery.CourseDeliveryForm.Name,
+                delivery.DurationMinutes,
+                delivery.SortOrder
+            })
+            .ToListAsync();
+
+        var deliveriesByCourseId = deliveries
+            .GroupBy(delivery => delivery.CourseId)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .Select(delivery => new MyEnrollmentCourseDeliveryDto
+                    {
+                        Id = delivery.Id,
+                        FormName = delivery.FormName,
+                        DurationMinutes = delivery.DurationMinutes,
+                        SortOrder = delivery.SortOrder,
+                        Lecturers = new List<MyEnrollmentCourseDeliveryLecturerDto>()
+                    })
+                    .ToList());
+
+        foreach (var course in courses)
+        {
+            course.Deliveries = deliveriesByCourseId.TryGetValue(course.CourseId, out var courseDeliveries)
+                ? courseDeliveries
+                : new List<MyEnrollmentCourseDeliveryDto>();
+        }
     }
 
     public async Task<IList<MyAcademicSemesterListItemDto>> GetShopAcademicSemestersForStudentUserAsync(
@@ -133,7 +182,9 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 Type = (int)semester.Type,
                 AcademicYearStart = semester.AcademicYearStart,
                 AcademicYearEnd = semester.AcademicYearEnd,
-                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow
+                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow,
+                StartDate = semester.StartDate,
+                EndDate = semester.EndDate
             })
             .ToListAsync();
     }
@@ -141,64 +192,11 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
     public async Task<IList<MyAcademicSemesterListItemDto>> GetMyAcademicSemestersForStudentUserAsync(
         string studentUserId)
     {
-        var studentContext = await GetStudentPortalContextAsync(studentUserId);
-        if (studentContext is null)
-        {
-            return Array.Empty<MyAcademicSemesterListItemDto>();
-        }
-
-        var courseSemesterIds = await Context.Enrollments
-            .AsNoTracking()
-            .Where(enrollment =>
-                !enrollment.IsDeleted &&
-                studentContext.OwnerUserIds.Contains(enrollment.UserId) &&
-                (enrollment.Status == EnrollmentStatus.Active ||
-                 enrollment.Status == EnrollmentStatus.Completed) &&
-                enrollment.Course != null &&
-                enrollment.Course.SemesterId > 0)
-            .Select(enrollment => enrollment.Course!.SemesterId)
-            .Distinct()
-            .ToListAsync();
-
-        var groupCourseSemesterIds = await Context.CourseGroupMembers
-            .AsNoTracking()
-            .Where(member =>
-                !member.IsDeleted &&
-                member.IsActive &&
-                member.CourseGroup != null &&
-                !member.CourseGroup.IsDeleted &&
-                member.CourseGroup.IsActive &&
-                member.CourseGroup.Course != null &&
-                member.CourseGroup.Course.SemesterId > 0 &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
-            .Select(member => member.CourseGroup!.Course!.SemesterId)
-            .Distinct()
-            .ToListAsync();
-
-        var semesterIds = courseSemesterIds
-            .Concat(groupCourseSemesterIds)
-            .Distinct()
-            .ToList();
-
-        var currentSemesterId = await GetCurrentAcademicSemesterIdAsync();
-        if (currentSemesterId.HasValue && !semesterIds.Contains(currentSemesterId.Value))
-        {
-            semesterIds.Add(currentSemesterId.Value);
-        }
-
-        if (semesterIds.Count == 0)
-        {
-            return Array.Empty<MyAcademicSemesterListItemDto>();
-        }
-
+        _ = studentUserId;
         var utcNow = DateTime.UtcNow;
         return await Context.Semesters
             .AsNoTracking()
-            .Where(semester => !semester.IsDeleted && semesterIds.Contains(semester.Id))
+            .Where(semester => !semester.IsDeleted)
             .OrderByDescending(semester => semester.StartDate)
             .Select(semester => new MyAcademicSemesterListItemDto
             {
@@ -207,7 +205,9 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 Type = (int)semester.Type,
                 AcademicYearStart = semester.AcademicYearStart,
                 AcademicYearEnd = semester.AcademicYearEnd,
-                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow
+                IsCurrent = semester.StartDate <= utcNow && semester.EndDate >= utcNow,
+                StartDate = semester.StartDate,
+                EndDate = semester.EndDate
             })
             .ToListAsync();
     }
@@ -426,6 +426,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 ProgressPercentage = enrollment.ProgressPercentage,
                 IsCertified = enrollment.Course.IsCertified,
                 IsTranscriptAvailable = enrollment.Course.IsTranscriptAvailable,
+                HasSyllabus = await CourseHasVisibleSyllabusAsync(enrollment.CourseId),
                 Deliveries = enrollment.Course.Deliveries
                     .Select(delivery => new MyEnrollmentCourseDeliveryDto
                     {
@@ -552,6 +553,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             ProgressPercentage = 0,
             IsCertified = course.IsCertified,
             IsTranscriptAvailable = course.IsTranscriptAvailable,
+            HasSyllabus = await CourseHasVisibleSyllabusAsync(course.Id),
             Deliveries = course.Deliveries
                 .Select(delivery => new MyEnrollmentCourseDeliveryDto
                 {
@@ -785,15 +787,24 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         };
     }
 
-    private async Task<int?> GetCurrentAcademicSemesterIdAsync()
+    private async Task<bool> CourseHasVisibleSyllabusAsync(int courseId)
     {
-        var utcNow = DateTime.UtcNow;
-        return await Context.Semesters
+        var sections = await Context.CourseSyllabusSections
             .AsNoTracking()
-            .Where(semester => !semester.IsDeleted && semester.StartDate <= utcNow && semester.EndDate >= utcNow)
-            .OrderByDescending(semester => semester.StartDate)
-            .Select(semester => (int?)semester.Id)
-            .FirstOrDefaultAsync();
+            .Where(section =>
+                section.CourseSyllabus != null &&
+                section.CourseSyllabus.CourseId == courseId &&
+                section.SectionDefinition != null &&
+                section.SectionDefinition.IsEnabled)
+            .Select(section => new
+            {
+                Kind = section.SectionDefinition!.Kind,
+                section.ContentJson
+            })
+            .ToListAsync();
+
+        return sections.Any(section =>
+            SyllabusContentRules.HasMeaningfulContent(section.Kind, section.ContentJson));
     }
 
     private sealed class EnrollmentProjection

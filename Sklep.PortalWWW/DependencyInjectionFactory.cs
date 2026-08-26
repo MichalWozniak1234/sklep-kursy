@@ -25,6 +25,7 @@ public static class DependencyInjectionFactory
         services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<PortalCheckoutOptions>(configuration.GetSection(PortalCheckoutOptions.SectionName));
+        services.Configure<InvoiceOptions>(configuration.GetSection(InvoiceOptions.SectionName));
         services.Configure<PortalCorsOptions>(configuration.GetSection(PortalCorsOptions.SectionName));
         services.Configure<PortalSecurityOptions>(configuration.GetSection(PortalSecurityOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
@@ -47,6 +48,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IStudentEmailGenerator, StudentEmailGenerator>();
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IStudentBillingService, StudentBillingService>();
         services.AddScoped<IEmailNotificationService, OutboxEmailNotificationService>();
         services.AddScoped<StripeCheckoutService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
@@ -58,6 +60,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseImageLibraryRepository, CourseImageLibraryRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
         services.AddScoped<IPortalLecturerCourseRepository, PortalLecturerCourseRepository>();
         services.AddScoped<IPortalLecturerMeetingRepository, PortalLecturerMeetingRepository>();
@@ -67,6 +70,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerTaskRepository, PortalLecturerTaskRepository>();
         services.AddScoped<IPortalStudentTaskRepository, PortalStudentTaskRepository>();
         services.AddScoped<IPortalLecturerTestRepository, PortalLecturerTestRepository>();
+        services.AddScoped<IPortalCourseMaterialRepository, PortalCourseMaterialRepository>();
+        services.AddScoped<IPortalCourseSyllabusRepository, PortalCourseSyllabusRepository>();
         services.AddScoped<IPortalStudyPlanRepository, PortalStudyPlanRepository>();
         services.AddMemoryCache();
         services.AddScoped<ISystemParameterRepository, SystemParameterRepository>();
@@ -83,6 +88,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<ICourseImageLibraryService, CourseImageLibraryService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IPortalMyCoursesService, PortalMyCoursesService>();
         services.AddScoped<IPortalLecturerCoursesService, PortalLecturerCoursesService>();
         services.AddScoped<IPortalLecturerMeetingService, PortalLecturerMeetingService>();
@@ -93,6 +99,8 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerTaskService, PortalLecturerTaskService>();
         services.AddScoped<IPortalStudentTaskService, PortalStudentTaskService>();
         services.AddScoped<IPortalLecturerTestService, PortalLecturerTestService>();
+        services.AddScoped<IPortalCourseMaterialService, PortalCourseMaterialService>();
+        services.AddScoped<IPortalCourseSyllabusService, PortalCourseSyllabusService>();
         services.AddScoped<IPortalStudyPlanService, PortalStudyPlanService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));

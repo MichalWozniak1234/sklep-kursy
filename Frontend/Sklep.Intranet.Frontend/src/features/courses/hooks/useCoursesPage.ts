@@ -620,6 +620,44 @@ export function useCoursesPage() {
     }
   }, [executeCrudAction, formState.id, loadCourses, resetSelection]);
 
+  const handleSyncStatuses = useCallback(async () => {
+    const confirmed = window.confirm(
+      "Czy na pewno chcesz zaktualizowac statusy kursow wzgledem semestrow?"
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    const { data, wasSuccessful } = await executeCrudActionWithResult({
+      action: () => courseApi.syncStatuses(),
+      errorMessage: "Nie udalo sie zaktualizowac statusow kursow.",
+      getErrorMessage: (error) =>
+        getCoursesApiErrorMessage(error, "Nie udalo sie zaktualizowac statusow kursow."),
+      logLabel: "syncing course statuses",
+    });
+
+    if (!wasSuccessful || !data) {
+      return;
+    }
+
+    setSuccessMessage(
+      `Ustawiono ${data.completedCount} zakonczonych i ${data.draftCount} szkicow.`
+    );
+    await loadCourses();
+
+    if (selectedId == null) {
+      return;
+    }
+
+    try {
+      const courseDetails = await courseApi.getCourseFormById(selectedId);
+      setSelectedCourse(courseDetails);
+      selectEntity(courseDetails);
+    } catch (error) {
+      console.error("Error while reloading course details after status sync:", error);
+    }
+  }, [executeCrudActionWithResult, loadCourses, selectEntity, selectedId]);
+
   const handleUploadImage = useCallback(
     async (file: File) => {
       if (!formState.id) {
@@ -768,6 +806,7 @@ export function useCoursesPage() {
     handleSave,
     handleSortChange,
     handleSelectImageFromLibrary,
+    handleSyncStatuses,
     handleUploadImage,
     imageUploadError,
     imageLibraryItems,

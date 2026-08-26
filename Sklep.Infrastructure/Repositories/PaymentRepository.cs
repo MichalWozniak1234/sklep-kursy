@@ -20,26 +20,54 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
             {
                 Id = payment.Id,
                 OrderId = payment.OrderId,
+                StudentChargeId = payment.StudentChargeId,
                 OrderNumber = payment.Order != null ? payment.Order.OrderNumber : string.Empty,
+                StudentProfileId = payment.StudentCharge != null ? payment.StudentCharge.StudentProfileId : null,
+                BillingYear = payment.StudentCharge != null ? payment.StudentCharge.BillingYear : null,
+                BillingMonth = payment.StudentCharge != null ? payment.StudentCharge.BillingMonth : null,
                 BuyerProfileId = payment.Order != null ? payment.Order.BuyerProfileId : 0,
                 BuyerFirstName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.FirstName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.FirstName
+                        : string.Empty,
                 BuyerMiddleName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.MiddleName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.MiddleName
+                        : string.Empty,
                 BuyerLastName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.LastName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.LastName
+                        : string.Empty,
                 BuyerEmail = payment.Order != null && payment.Order.User != null
                     ? payment.Order.User.Email ?? string.Empty
                     : payment.Order != null && payment.Order.BuyerProfile != null
                         ? payment.Order.BuyerProfile.ContactEmail
-                        : string.Empty,
+                        : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                            ? payment.StudentCharge.StudentProfile.ContactEmail
+                            : string.Empty,
                 Provider = payment.Provider,
                 Amount = payment.Amount,
                 Currency = payment.Currency,
-                Status = payment.Status
+                Status = payment.Status,
+                PaidAt = payment.PaidAt,
+                InvoiceId = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.Id
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.Id
+                        : null,
+                InvoiceNumber = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.InvoiceNumber
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.InvoiceNumber
+                        : string.Empty,
+                KsefStatus = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.KsefStatus
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.KsefStatus
+                        : KsefStatus.None
             })
             .ToListAsync();
 
@@ -55,22 +83,34 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
             {
                 Id = payment.Id,
                 OrderId = payment.OrderId,
+                StudentChargeId = payment.StudentChargeId,
                 OrderNumber = payment.Order != null ? payment.Order.OrderNumber : string.Empty,
+                StudentProfileId = payment.StudentCharge != null ? payment.StudentCharge.StudentProfileId : null,
+                BillingYear = payment.StudentCharge != null ? payment.StudentCharge.BillingYear : null,
+                BillingMonth = payment.StudentCharge != null ? payment.StudentCharge.BillingMonth : null,
                 BuyerProfileId = payment.Order != null ? payment.Order.BuyerProfileId : 0,
                 BuyerFirstName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.FirstName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.FirstName
+                        : string.Empty,
                 BuyerMiddleName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.MiddleName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.MiddleName
+                        : string.Empty,
                 BuyerLastName = payment.Order != null && payment.Order.BuyerProfile != null
                     ? payment.Order.BuyerProfile.LastName
-                    : string.Empty,
+                    : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                        ? payment.StudentCharge.StudentProfile.LastName
+                        : string.Empty,
                 BuyerEmail = payment.Order != null && payment.Order.User != null
                     ? payment.Order.User.Email ?? string.Empty
                     : payment.Order != null && payment.Order.BuyerProfile != null
                         ? payment.Order.BuyerProfile.ContactEmail
-                        : string.Empty,
+                        : payment.StudentCharge != null && payment.StudentCharge.StudentProfile != null
+                            ? payment.StudentCharge.StudentProfile.ContactEmail
+                            : string.Empty,
                 Provider = payment.Provider,
                 ProviderPaymentId = payment.ProviderPaymentId,
                 TransactionReference = payment.TransactionReference,
@@ -78,7 +118,22 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
                 Currency = payment.Currency,
                 Status = payment.Status,
                 PaidAt = payment.PaidAt,
-                CreateDatetimeAt = payment.CreateDatetimeAt
+                CreateDatetimeAt = payment.CreateDatetimeAt,
+                InvoiceId = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.Id
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.Id
+                        : null,
+                InvoiceNumber = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.InvoiceNumber
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.InvoiceNumber
+                        : string.Empty,
+                KsefStatus = payment.Order != null && payment.Order.Invoice != null
+                    ? payment.Order.Invoice.KsefStatus
+                    : payment.StudentCharge != null && payment.StudentCharge.Invoice != null
+                        ? payment.StudentCharge.Invoice.KsefStatus
+                        : KsefStatus.None
             })
             .FirstOrDefaultAsync();
 
@@ -91,7 +146,11 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
         {
             Id = payment.Id,
             OrderId = payment.OrderId,
+            StudentChargeId = payment.StudentChargeId,
             OrderNumber = payment.OrderNumber,
+            SourceType = payment.StudentChargeId.HasValue ? "Czesne" : "Kurs",
+            BillingPeriod = FormatBillingPeriod(payment),
+            StudentProfileId = payment.StudentProfileId,
             BuyerProfileId = payment.BuyerProfileId,
             BuyerFullName = BuildBuyerFullName(payment),
             BuyerEmail = payment.BuyerEmail,
@@ -99,7 +158,10 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
             Amount = payment.Amount,
             Currency = payment.Currency,
             Status = (int)payment.Status,
-            StatusLabel = GetPaymentStatusLabel(payment.Status)
+            StatusLabel = GetPaymentStatusLabel(payment.Status),
+            PaidAt = payment.PaidAt,
+            InvoiceId = payment.InvoiceId,
+            InvoiceNumber = payment.InvoiceNumber
         };
     }
 
@@ -109,7 +171,11 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
         {
             Id = payment.Id,
             OrderId = payment.OrderId,
+            StudentChargeId = payment.StudentChargeId,
             OrderNumber = payment.OrderNumber,
+            SourceType = payment.StudentChargeId.HasValue ? "Czesne" : "Kurs",
+            BillingPeriod = FormatBillingPeriod(payment),
+            StudentProfileId = payment.StudentProfileId,
             BuyerProfileId = payment.BuyerProfileId,
             BuyerFullName = BuildBuyerFullName(payment),
             BuyerEmail = payment.BuyerEmail,
@@ -121,7 +187,11 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
             Status = (int)payment.Status,
             StatusLabel = GetPaymentStatusLabel(payment.Status),
             PaidAt = payment.PaidAt,
-            CreateDatetimeAt = payment.CreateDatetimeAt
+            CreateDatetimeAt = payment.CreateDatetimeAt,
+            InvoiceId = payment.InvoiceId,
+            InvoiceNumber = payment.InvoiceNumber,
+            KsefStatus = (int)payment.KsefStatus,
+            KsefStatusLabel = InvoiceRepository.GetKsefStatusLabel(payment.KsefStatus)
         };
     }
 
@@ -158,6 +228,11 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
                 .Select(value => value.Trim()));
     }
 
+    private static string FormatBillingPeriod(PaymentProjection payment) =>
+        payment.BillingYear.HasValue && payment.BillingMonth.HasValue
+            ? $"{payment.BillingYear:D4}-{payment.BillingMonth:D2}"
+            : string.Empty;
+
     private static string GetPaymentStatusLabel(PaymentStatus status)
     {
         return status switch
@@ -174,7 +249,11 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
     private sealed class PaymentProjection
     {
         public int Id { get; set; }
-        public int OrderId { get; set; }
+        public int? OrderId { get; set; }
+        public int? StudentChargeId { get; set; }
+        public int? StudentProfileId { get; set; }
+        public int? BillingYear { get; set; }
+        public int? BillingMonth { get; set; }
         public string OrderNumber { get; set; } = string.Empty;
         public int BuyerProfileId { get; set; }
         public string BuyerFirstName { get; set; } = string.Empty;
@@ -189,5 +268,8 @@ public class PaymentRepository : BaseRepository, IPaymentRepository
         public PaymentStatus Status { get; set; }
         public DateTime? PaidAt { get; set; }
         public DateTime CreateDatetimeAt { get; set; }
+        public int? InvoiceId { get; set; }
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public KsefStatus KsefStatus { get; set; }
     }
 }

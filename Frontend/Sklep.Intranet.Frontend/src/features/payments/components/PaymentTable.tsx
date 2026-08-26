@@ -5,7 +5,7 @@ import type {
   PaymentSortDirection,
   PaymentSortKey,
 } from "@/features/payments/types/paymentForm";
-import { formatMoney } from "@/utils/format";
+import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface PaymentTableProps {
   isLoading: boolean;
@@ -19,11 +19,21 @@ interface PaymentTableProps {
 
 const sortableColumns = [
   sortableColumn<PaymentListItem, PaymentSortKey>("id", "Id", (payment) => payment.id),
-  sortableColumn<PaymentListItem, PaymentSortKey>("orderNumber", "Zamowienie", (payment) =>
-    payment.orderNumber
+  sortableColumn<PaymentListItem, PaymentSortKey>("orderNumber", "Zamówienie", (payment) =>
+    payment.orderNumber || "-"
   ),
-  sortableColumn<PaymentListItem, PaymentSortKey>("buyerFullName", "Kupujacy", (payment) =>
+  sortableColumn<PaymentListItem, PaymentSortKey>("sourceType", "Źródło", (payment) => payment.sourceType),
+  sortableColumn<PaymentListItem, PaymentSortKey>("billingPeriod", "Okres", (payment) =>
+    payment.billingPeriod || "-"
+  ),
+  sortableColumn<PaymentListItem, PaymentSortKey>("buyerFullName", "Kupujący", (payment) =>
     payment.buyerFullName
+  ),
+  sortableColumn<PaymentListItem, PaymentSortKey>("paidAt", "Data wpłaty", (payment) =>
+    formatDateTime(payment.paidAt)
+  ),
+  sortableColumn<PaymentListItem, PaymentSortKey>("invoiceNumber", "Faktura", (payment) =>
+    payment.invoiceNumber || "-"
   ),
   sortableColumn<PaymentListItem, PaymentSortKey>("provider", "Provider", (payment) => payment.provider),
   sortableColumn<PaymentListItem, PaymentSortKey>("statusLabel", "Status", (payment) =>

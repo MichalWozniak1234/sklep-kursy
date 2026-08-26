@@ -6,6 +6,7 @@ import BuyerAccountPickerModal from "@/features/buyers/components/BuyerAccountPi
 import {
   genderOptions,
   identityDocumentTypeOptions,
+  invoiceBuyerKindOptions,
   type BuyerFormState,
   type BuyerTab,
   type EditableBuyerField,
@@ -184,6 +185,37 @@ export default function BuyerForm({
               onValueChange={(value) => onUpdateField("identityDocumentNumber", value)}
               value={formState.identityDocumentNumber}
             />
+            <Select
+              error={validationErrors.invoiceBuyerKind}
+              id="invoiceBuyerKind"
+              label="Nabywca na fakturze"
+              onValueChange={(value) => onUpdateField("invoiceBuyerKind", value)}
+              value={formState.invoiceBuyerKind}
+            >
+              {invoiceBuyerKindOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            {formState.invoiceBuyerKind === "1" ? (
+              <>
+                <Input
+                  error={validationErrors.companyName}
+                  id="companyName"
+                  label="Nazwa firmy"
+                  onValueChange={(value) => onUpdateField("companyName", value)}
+                  value={formState.companyName}
+                />
+                <Input
+                  error={validationErrors.nip}
+                  id="nip"
+                  label="NIP"
+                  onValueChange={(value) => onUpdateField("nip", value)}
+                  value={formState.nip}
+                />
+              </>
+            ) : null}
           </div>
         </section>
       ) : null}

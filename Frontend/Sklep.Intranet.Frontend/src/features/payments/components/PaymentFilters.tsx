@@ -10,9 +10,14 @@ interface PaymentFiltersProps {
   buyerId: string;
   buyers: BuyerPickerItem[];
   onBuyerIdChange: (value: string) => void;
+  onExportCsv: () => void;
+  onPaidFromChange: (value: string) => void;
+  onPaidToChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  paidFrom: string;
+  paidTo: string;
   searchText: string;
   status: string;
 }
@@ -21,9 +26,14 @@ export default function PaymentFilters({
   buyerId,
   buyers,
   onBuyerIdChange,
+  onExportCsv,
+  onPaidFromChange,
+  onPaidToChange,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
+  paidFrom,
+  paidTo,
   searchText,
   status,
 }: PaymentFiltersProps) {
@@ -39,7 +49,7 @@ export default function PaymentFilters({
             id="paymentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamówienia, kupujący, provider, referencja..."
+            placeholder="Numer zamówienia, kupujący, faktura, provider..."
             value={searchText}
           />
 
@@ -57,6 +67,22 @@ export default function PaymentFilters({
             ))}
           </Select>
 
+          <Input
+            id="paymentPaidFrom"
+            label="Data wpłaty od"
+            onValueChange={onPaidFromChange}
+            type="date"
+            value={paidFrom}
+          />
+
+          <Input
+            id="paymentPaidTo"
+            label="Data wpłaty do"
+            onValueChange={onPaidToChange}
+            type="date"
+            value={paidTo}
+          />
+
           <div className="field">
             <label htmlFor="paymentBuyerIdTrigger">Kupujący</label>
             <button
@@ -71,6 +97,9 @@ export default function PaymentFilters({
         </div>
 
         <div className="actions-row actions-row-end">
+          <Button onClick={onExportCsv} variant="secondary">
+            Eksport CSV
+          </Button>
           <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
@@ -85,4 +114,3 @@ export default function PaymentFilters({
     </>
   );
 }
-

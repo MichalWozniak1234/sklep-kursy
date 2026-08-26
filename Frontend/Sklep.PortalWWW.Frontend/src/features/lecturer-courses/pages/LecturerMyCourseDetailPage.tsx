@@ -6,7 +6,9 @@ import { lecturerTasksApi } from "@/features/lecturer-courses/api/lecturerTasksA
 import type { LecturerCourseDelivery, LecturerCourseDetail } from "@/features/lecturer-courses/types/lecturerCourse";
 import type { LecturerCourseMeetingListItem } from "@/features/lecturer-courses/types/lecturerMeeting";
 import { formatPlanLessonHours } from "@/utils/lessonHours";
-import { isRichTextEmpty } from "@/utils/richText";
+import SyllabusModal from "@/features/syllabus/components/SyllabusModal";
+import { syllabusApi } from "@/features/syllabus/api/syllabusApi";
+import type { CourseSyllabus } from "@/features/syllabus/types/syllabus";
 
 interface LecturerMyCourseDetailPageProps {
   courseId: number;
@@ -75,6 +77,9 @@ export default function LecturerMyCourseDetailPage({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showSyllabus, setShowSyllabus] = useState(false);
+  const [syllabus, setSyllabus] = useState<CourseSyllabus | null>(null);
+  const [isSyllabusLoading, setIsSyllabusLoading] = useState(false);
+  const [syllabusError, setSyllabusError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,8 +96,12 @@ export default function LecturerMyCourseDetailPage({
 
           const meetingsPerDelivery = await Promise.all(
             data.deliveries.map(async (delivery) => {
-              const meetings = await lecturerMeetingsApi.getMeetings(courseId, delivery.id);
-              return [delivery.id, meetings] as const;
+              try {
+                const meetings = await lecturerMeetingsApi.getMeetings(courseId, delivery.id);
+                return [delivery.id, meetings] as const;
+              } catch {
+                return [delivery.id, []] as const;
+              }
             }),
           );
 
@@ -165,6 +174,11 @@ export default function LecturerMyCourseDetailPage({
       return;
     }
 
+    if (actionLabel === "Materiały") {
+      window.location.hash = `#my-courses/${courseId}/materials?deliveryId=${delivery.id}`;
+      return;
+    }
+
     setActionMessage(`Funkcja „${actionLabel}” jest w przygotowaniu.`);
   };
 
@@ -187,7 +201,7 @@ export default function LecturerMyCourseDetailPage({
     );
   }
 
-  const hasSyllabus = !isRichTextEmpty(course.description);
+  const hasSyllabus = course.hasSyllabus;
   const infoValues: Record<(typeof INFO_ROWS)[number]["key"], string> = {
     subject: course.subjectTitle,
     code: course.code || "—",
@@ -263,24 +277,37 @@ export default function LecturerMyCourseDetailPage({
             </dl>
           </section>
 
-          {hasSyllabus ? (
+          <button
+            className="my-course-syllabus-btn"
+            onClick={() => {
+              setShowSyllabus(true);
+              if (!syllabus && !isSyllabusLoading) {
+                setIsSyllabusLoading(true);
+                setSyllabusError(null);
+                void syllabusApi
+                  .getLecturerSyllabus(courseId)
+                  .then(setSyllabus)
+                  .catch(() => setSyllabusError("Nie udało się wczytać sylabusa."))
+                  .finally(() => setIsSyllabusLoading(false));
+              }
+            }}
+            type="button"
+          >
+            <i className="bi bi-journal-bookmark-fill" aria-hidden="true" />
+            Pokaż syllabus
+          </button>
+
+          {course.isMainLecturer ? (
             <button
-              className="my-course-syllabus-btn"
-              onClick={() => setShowSyllabus((current) => !current)}
+              className="my-course-syllabus-btn my-course-syllabus-btn--secondary"
+              onClick={() => {
+                window.location.hash = `#my-courses/${courseId}/syllabus`;
+              }}
               type="button"
             >
-              <i className="bi bi-info-circle" aria-hidden="true" />
-              {showSyllabus ? "Ukryj syllabus" : "Pokaż syllabus"}
+              <i className="bi bi-pencil-square" aria-hidden="true" />
+              {hasSyllabus ? "Edytuj syllabus" : "Uzupełnij syllabus"}
             </button>
-          ) : null}
-
-          {showSyllabus ? (
-            <section className="my-course-syllabus-panel">
-              <div
-                className="my-course-syllabus-content"
-                dangerouslySetInnerHTML={{ __html: course.description }}
-              />
-            </section>
           ) : null}
         </aside>
 
@@ -352,6 +379,14 @@ export default function LecturerMyCourseDetailPage({
           )}
         </div>
       </div>
+
+      <SyllabusModal
+        error={syllabusError}
+        isLoading={isSyllabusLoading}
+        isOpen={showSyllabus}
+        onClose={() => setShowSyllabus(false)}
+        syllabus={syllabus}
+      />
     </div>
   );
 }
