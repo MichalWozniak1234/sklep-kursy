@@ -714,6 +714,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .IsUnique()
             .HasFilter("[StudentProfileId] IS NOT NULL AND [IsDeleted] = 0");
 
+        modelBuilder.Entity<StudentGroupMember>()
+            .HasIndex(member => new
+            {
+                member.StudentGroupId,
+                member.IsActive
+            })
+            .HasFilter("[IsDeleted] = 0");
+
         modelBuilder.Entity<CourseGroupStudentGroup>()
             .HasIndex(item => new
             {
@@ -740,6 +748,14 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             })
             .IsUnique()
             .HasFilter("[UserId] IS NOT NULL AND [UserId] <> '' AND [StudentProfileId] IS NULL AND [IsDeleted] = 0");
+
+        modelBuilder.Entity<CourseGroupMember>()
+            .HasIndex(member => new
+            {
+                member.CourseGroupId,
+                member.IsActive
+            })
+            .HasFilter("[IsDeleted] = 0");
 
         modelBuilder.Entity<CourseGroupMember>()
             .HasIndex(member => member.EnrollmentId)
@@ -1707,6 +1723,11 @@ public class SklepDbContext : IdentityDbContext<User, Role, string, IdentityUser
             .WithMany()
             .HasForeignKey(meeting => meeting.TimeGridId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<CourseMeeting>()
+            .HasIndex(meeting => new { meeting.StartAt, meeting.EndAt })
+            .HasDatabaseName("IX_CourseMeetings_StartAt_EndAt")
+            .HasFilter("[IsDeleted] = 0");
 
         modelBuilder.Entity<TimeGrid>()
             .HasOne(grid => grid.ParentTimeGrid)

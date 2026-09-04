@@ -1,10 +1,11 @@
 using Sklep.Models.DTO.Notifications;
+using Sklep.Models.Paging;
 
 namespace Sklep.Interfaces.Services;
 
 public interface IPortalNotificationService
 {
-    Task<IList<PortalNotificationDto>> GetForUserAsync(string userId, int take = 20);
+    Task<PagedResult<PortalNotificationDto>> GetForUserAsync(string userId, int page = 1, int pageSize = 20);
     Task<int> GetUnreadCountAsync(string userId);
     Task<bool> MarkAsReadAsync(string userId, int notificationId);
     Task MarkAllAsReadAsync(string userId);

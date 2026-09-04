@@ -17,9 +17,9 @@ public class CourseImageLibraryController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetList([FromQuery] int? categoryId)
+    public async Task<IActionResult> GetList([FromQuery] CourseImageLibraryListQuery query)
     {
-        var images = await _courseImageLibraryService.GetListAsync(categoryId);
+        var images = await _courseImageLibraryService.GetListAsync(query);
         return Ok(images);
     }
 

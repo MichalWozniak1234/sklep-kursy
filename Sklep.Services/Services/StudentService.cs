@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Students;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Students;
 
 namespace Sklep.Services.Services;
@@ -18,14 +19,14 @@ public class StudentService : IStudentService
         _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
     }
 
-    public async Task<IList<StudentListItemDto>> GetStudentList()
+    public Task<PagedResult<StudentListItemDto>> GetStudentList(StudentListQuery query)
     {
-        return await _studentRepository.GetStudentListAsync();
+        return _studentRepository.GetStudentListAsync(query);
     }
 
-    public async Task<IList<StudentPickerDto>> GetStudentPickerItems()
+    public Task<PagedResult<StudentPickerDto>> GetStudentPickerItems(StudentPickerListQuery query)
     {
-        return await _studentRepository.GetStudentPickerItemsAsync();
+        return _studentRepository.GetStudentPickerItemsAsync(query);
     }
 
     public async Task<StudentFormDto?> GetStudentForm(int id)

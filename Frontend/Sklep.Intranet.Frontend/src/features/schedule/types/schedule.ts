@@ -72,12 +72,16 @@ export interface ScheduleWeekResponseDto {
   weekStartUtc: string;
   weekEndUtc: string;
   meetings: ScheduleMeetingDto[];
+  truncated?: boolean;
+  totalCount?: number;
 }
 
 export interface ScheduleRangeResponseDto {
   dateFromUtc: string;
   dateToUtc: string;
   meetings: ScheduleMeetingDto[];
+  truncated?: boolean;
+  totalCount?: number;
 }
 
 export interface ScheduleExportRequest {
@@ -271,4 +275,67 @@ export interface ScheduleDraftRow {
   rescheduledFromMeetingId: number | null;
   topic: string;
   notes: string;
+}
+
+export interface ScheduleFilterCourseGroupDto {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  name: string;
+}
+
+export interface ScheduleFilterStudentGroupDto {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface ScheduleFilterOptionsDto {
+  courseGroups: ScheduleFilterCourseGroupDto[];
+  studentGroups: ScheduleFilterStudentGroupDto[];
+}
+
+export interface ScheduleStudentFilterOption {
+  id: number;
+  studentNumber: string;
+  fullName: string;
+}
+
+export interface ScheduleFilterOption {
+  id: number;
+  label: string;
+}
+
+export interface ScheduleRoomOccupancyDto {
+  meetingId: number;
+  roomId: number;
+  startAt: string;
+  endAt: string;
+  status: number;
+}
+
+export interface ScheduleCourseDeliveryLecturerContextDto {
+  lecturerId: number;
+  lecturerFullName: string;
+  sortOrder: number;
+}
+
+export interface ScheduleCourseDeliveryContextDto {
+  courseDeliveryId: number;
+  formName: string;
+  durationMinutes: number;
+  requiresComputerRoom: boolean;
+  lecturers: ScheduleCourseDeliveryLecturerContextDto[];
+}
+
+export interface ScheduleCourseContextDto {
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  semesterId: number;
+  courseStartDate: string;
+  courseEndDate: string;
+  defaultDeliveryModeId: number | null;
+  defaultDeliveryModeName: string;
+  deliveries: ScheduleCourseDeliveryContextDto[];
 }

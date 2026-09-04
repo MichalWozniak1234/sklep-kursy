@@ -33,7 +33,7 @@ export default function StudentFilters({
           id="studentSearch"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Album, imie, nazwisko albo e-mail"
+          placeholder="Od 3 znaków: album, imię, nazwisko, e-mail"
           value={searchText}
         />
         <Select

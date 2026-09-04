@@ -197,6 +197,8 @@ export type MyCoursesContext = {
   defaultShopAcademicSemesterId?: number | null;
   academicSemesters: MyAcademicSemester[];
   defaultAcademicSemesterId?: number | null;
+  selectedPlanFieldOfStudy?: string;
+  selectedPlanSpecializations?: string;
 };
 
 export type MyEnrollmentFinalGradeListItem = {
@@ -216,18 +218,18 @@ export type MyEnrollmentFinalGradeListItem = {
 
 export type MyStudyPlanListItem = {
   id: number;
-  type: string;
+  type: number;
   name: string;
   code: string;
   badgeLabel: string;
   isPrimary: boolean;
-  source: string;
+  source: number;
   displayLabel: string;
 };
 
 export type MyStudyPlanDetail = {
   id: number;
-  type: string;
+  type: number;
   name: string;
   code: string;
   badgeLabel: string;
@@ -240,10 +242,10 @@ export type MyStudyPlanDetail = {
   studyYearsStart: number | null;
   studyYearsEnd: number | null;
   facultyName: string;
-  specializations: string[];
+  specializations: string;
   advisorFullName: string | null;
   currentStudentYear: number | null;
-  semesters: { semesterNumber: number; label: string }[];
+  semesters: { semesterNumber: number; label: string; itemsCount?: number }[];
 };
 
 export type MyStudyPlanSemesterDetail = {
@@ -255,7 +257,7 @@ export type MyStudyPlanSemesterDetail = {
     subjectId: number;
     title: string;
     code: string;
-    ects: number;
+    ects: number | null;
     language: string;
     courseId: number | null;
     enrollmentStatus: string | null;

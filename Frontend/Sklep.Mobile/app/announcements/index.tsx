@@ -32,7 +32,8 @@ export default function AnnouncementsScreen() {
       else setIsLoading(true);
       setError(null);
       try {
-        setItems(await getMyAnnouncements(session.token));
+        const result = await getMyAnnouncements(session.token, { page: 1, pageSize: 20 });
+        setItems(result.items);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Nie udało się pobrać komunikatów.');
       } finally {

@@ -1,11 +1,12 @@
 using Sklep.Models.DTO.Users;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Users;
 
 namespace Sklep.Interfaces.Repositories;
 
 public interface IUserRepository
 {
-    Task<IList<UserListItemDto>> GetUserListAsync(bool includeDeleted = false);
+    Task<PagedResult<UserListItemDto>> GetUserListAsync(UserListQuery query);
     Task<UserFormDto?> GetUserFormByIdAsync(string id);
     Task<IList<string>> GetAvailableRolesAsync();
     Task<UserRolesDto?> GetRolesAsync(string id);

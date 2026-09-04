@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { portalContentApi } from "@/features/portal-content/api/portalContentApi";
+import {
+  ANNOUNCEMENT_PAGE_SIZE,
+  portalContentApi,
+} from "@/features/portal-content/api/portalContentApi";
 import type {
   CreatePortalAnnouncementRequest,
   PortalAnnouncement,
@@ -16,6 +19,10 @@ const emptyForm: CreatePortalAnnouncementRequest = {
 
 export function useMarketingAnnouncementsPage() {
   const [items, setItems] = useState<PortalAnnouncement[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [reloadToken, setReloadToken] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [formState, setFormState] = useState<CreatePortalAnnouncementRequest>(emptyForm);
   const [isLoading, setIsLoading] = useState(false);
@@ -23,36 +30,69 @@ export function useMarketingAnnouncementsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const loadItems = useCallback(async () => {
-    setIsLoading(true);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPage() {
+      setIsLoading(true);
+      setErrorMessage("");
+
+      try {
+        const data = await portalContentApi.getAnnouncements({
+          page,
+          pageSize: ANNOUNCEMENT_PAGE_SIZE,
+        });
+        if (cancelled) {
+          return;
+        }
+
+        setItems(data.items);
+        setTotalCount(data.totalCount);
+        setTotalPages(data.totalPages);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Error while loading announcements:", error);
+          setErrorMessage("Nie udalo sie pobrac komunikatow.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadPage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, reloadToken]);
+
+  const selectItem = useCallback(async (item: PortalAnnouncement) => {
+    setSelectedId(item.id);
+    setSuccessMessage("");
     setErrorMessage("");
 
     try {
-      const data = await portalContentApi.getAnnouncements();
-      setItems(data);
+      const detail = await portalContentApi.getAnnouncement(item.id);
+      setFormState({
+        title: detail.title,
+        body: detail.body,
+        imageUrl: detail.imageUrl,
+        isPublished: detail.isPublished,
+        targetAudience: detail.targetAudience,
+      });
     } catch (error) {
-      console.error("Error while loading announcements:", error);
-      setErrorMessage("Nie udalo sie pobrac komunikatow.");
-    } finally {
-      setIsLoading(false);
+      console.error("Error while loading announcement detail:", error);
+      setFormState({
+        title: item.title,
+        body: item.body,
+        imageUrl: item.imageUrl,
+        isPublished: item.isPublished,
+        targetAudience: item.targetAudience,
+      });
+      setErrorMessage("Nie udalo sie pobrac pelnej tresci komunikatu.");
     }
-  }, []);
-
-  useEffect(() => {
-    void loadItems();
-  }, [loadItems]);
-
-  const selectItem = useCallback((item: PortalAnnouncement) => {
-    setSelectedId(item.id);
-    setFormState({
-      title: item.title,
-      body: item.body,
-      imageUrl: item.imageUrl,
-      isPublished: item.isPublished,
-      targetAudience: item.targetAudience,
-    });
-    setSuccessMessage("");
-    setErrorMessage("");
   }, []);
 
   const startCreate = useCallback(() => {
@@ -65,11 +105,11 @@ export function useMarketingAnnouncementsPage() {
   const updateField = useCallback(
     <TKey extends keyof CreatePortalAnnouncementRequest>(
       field: TKey,
-      value: CreatePortalAnnouncementRequest[TKey]
+      value: CreatePortalAnnouncementRequest[TKey],
     ) => {
       setFormState((current) => ({ ...current, [field]: value }));
     },
-    []
+    [],
   );
 
   const save = useCallback(async () => {
@@ -85,14 +125,18 @@ export function useMarketingAnnouncementsPage() {
     try {
       if (selectedId === null) {
         const created = await portalContentApi.createAnnouncement(formState);
-        setItems((current) => [created, ...current]);
         setSelectedId(created.id);
         setSuccessMessage("Komunikat utworzony.");
+        if (page === 1) {
+          setReloadToken((token) => token + 1);
+        } else {
+          setPage(1);
+        }
       } else {
         const request: UpdatePortalAnnouncementRequest = { id: selectedId, ...formState };
-        const updated = await portalContentApi.updateAnnouncement(request);
-        setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        await portalContentApi.updateAnnouncement(request);
         setSuccessMessage("Komunikat zapisany.");
+        setReloadToken((token) => token + 1);
       }
     } catch (error) {
       console.error("Error while saving announcement:", error);
@@ -100,7 +144,7 @@ export function useMarketingAnnouncementsPage() {
     } finally {
       setIsSaving(false);
     }
-  }, [formState, selectedId]);
+  }, [formState, page, selectedId]);
 
   const attachImage = useCallback((file: File) => {
     const reader = new FileReader();
@@ -132,16 +176,20 @@ export function useMarketingAnnouncementsPage() {
 
     try {
       await portalContentApi.deleteAnnouncement(selectedId);
-      setItems((current) => current.filter((item) => item.id !== selectedId));
       startCreate();
       setSuccessMessage("Komunikat usuniety.");
+      if (items.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        setReloadToken((token) => token + 1);
+      }
     } catch (error) {
       console.error("Error while deleting announcement:", error);
       setErrorMessage("Nie udalo sie usunac komunikatu.");
     } finally {
       setIsSaving(false);
     }
-  }, [selectedId, startCreate]);
+  }, [items.length, page, selectedId, startCreate]);
 
   return {
     errorMessage,
@@ -151,13 +199,17 @@ export function useMarketingAnnouncementsPage() {
     isLoading,
     isSaving,
     items,
-    loadItems,
+    loadItems: () => setReloadToken((token) => token + 1),
+    page,
     remove,
     save,
     selectItem,
     selectedId,
+    setPage,
     startCreate,
     successMessage,
+    totalCount,
+    totalPages,
     updateField,
   };
 }

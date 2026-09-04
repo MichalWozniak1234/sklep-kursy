@@ -19,6 +19,20 @@ export const lecturerCoursesApi = {
     return response.data;
   },
 
+  async getActiveCoursesCount(): Promise<number> {
+    const response = await apiClient.get<{ activeCoursesCount: number }>(
+      "/lecturer-courses/me/active-courses-count",
+    );
+    return response.data.activeCoursesCount;
+  },
+
+  async getAvailableTestsCount(): Promise<number> {
+    const response = await apiClient.get<{ availableTestsCount: number }>(
+      "/lecturer-courses/me/available-tests-count",
+    );
+    return response.data.availableTestsCount;
+  },
+
   async getMyCourseDetail(courseId: number): Promise<LecturerCourseDetail> {
     const response = await apiClient.get<LecturerCourseDetail>(`/lecturer-courses/me/${courseId}`);
     return response.data;

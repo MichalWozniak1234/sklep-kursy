@@ -320,25 +320,24 @@ Dashboard zależny od roli, pionowy scroll, bez siatki widgetów z portalu WWW. 
 
 - powitanie i CTA logowania przez web,
 - promowane kursy: `GET /api/courses/public?promoted=true`,
-- aktualności: `GET /api/portal/published-news`,
-- skrót do Sklepu.
+- skrót do Sklepu (bez `published-news` — endpoint wymaga auth).
 
 **Kupujący**
 
 - kafelki Sklep i Koszyk (liczba sztuk z natywnego koszyka),
 - skróty: Sklep, Koszyk, profil kupującego w webie,
-- promowane kursy i aktualności.
+- promowane kursy; aktualności z `GET /api/portal/dashboard-content` po zalogowaniu.
 
-**Student**
+**Student** (wymaga `portalZone === Student` dla endpointów LMS)
 
 - powitanie z imieniem,
-- kafelki: moje kursy (`GET /api/enrollments/me`), zadania do zrobienia (`GET /api/enrollments/me/tasks?tab=pending`), nieprzeczytane powiadomienia (`GET /api/notifications/unread-count`),
-- nadchodzące zajęcia z `GET /api/schedule/me/week`,
+- kafelki: moje kursy (`GET /api/enrollments/me/program-courses-count` — kursy z zapisami w bieżącym semestrze akademickim wg dat / `IsCurrent`), zadania do zrobienia (`GET /api/enrollments/me/tasks?tab=pending`), nieprzeczytane powiadomienia (`GET /api/notifications/unread-count`),
+- nadchodzące zajęcia z `GET /api/schedule/me/semesters` + `GET /api/schedule/me/range?scope=my`,
 - lista 3–5 zadań pending,
-- 5 powiadomień,
-- aktualności.
+- powiadomienia,
+- aktualności z `GET /api/portal/dashboard-content`.
 
-**Wykładowca / staff** (gdy konto nie jest studentem)
+**Wykładowca / staff** (wymaga `portalZone === Employee` dla `/lecturer-courses`)
 
 - skróty: kursy wykładowcy, Plan (jeśli przysługuje), Sklep, aktualności.
 
@@ -385,7 +384,7 @@ Koszyk ma być natywny, czyli użytkownik wybiera kursy i widzi podsumowanie w a
 
 ### Plan
 
-Tygodniowy harmonogram z `GET /api/schedule/me/week`. Widoczny jako zakładka poza Sklepem, dla konta studenta albo pracownika.
+Tygodniowy / semestralny harmonogram: `GET /api/schedule/me/semesters` + `GET /api/schedule/me/range?scope=my` (opcjonalnie `GET /api/schedule/me/week` jako cienki wrapper). Widoczny jako zakładka poza Sklepem, dla konta studenta albo pracownika.
 
 ### Moje kursy
 

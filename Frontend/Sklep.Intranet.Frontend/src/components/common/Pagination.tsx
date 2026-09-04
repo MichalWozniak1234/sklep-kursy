@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEFAULT_PAGE_SIZE } from "@/types/paging";
 
 interface PaginationProps {
   currentPage: number;
@@ -6,6 +7,37 @@ interface PaginationProps {
   pageSize: number;
   totalItems: number;
   totalPages: number;
+}
+
+interface PickerPaginationProps {
+  currentPage: number;
+  onPageChange: (page: number) => void;
+  totalCount: number;
+  totalPages?: number;
+}
+
+export function PickerPagination({
+  currentPage,
+  onPageChange,
+  totalCount,
+  totalPages,
+}: PickerPaginationProps) {
+  const resolvedTotalPages =
+    totalPages && totalPages > 0
+      ? totalPages
+      : Math.max(1, Math.ceil(Math.max(0, totalCount) / DEFAULT_PAGE_SIZE));
+
+  return (
+    <div className="picker-modal-pagination">
+      <Pagination
+        currentPage={currentPage}
+        onPageChange={onPageChange}
+        pageSize={DEFAULT_PAGE_SIZE}
+        totalItems={totalCount}
+        totalPages={resolvedTotalPages}
+      />
+    </div>
+  );
 }
 
 export default function Pagination({

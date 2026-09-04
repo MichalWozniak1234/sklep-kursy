@@ -19,6 +19,21 @@ public class MyEnrollmentCourseTaskListItemDto
     public DateTime? GradedAt { get; set; }
 }
 
+public sealed class MyEnrollmentCourseTaskListResultDto
+{
+    public IList<MyEnrollmentCourseTaskListItemDto> Items { get; set; } =
+        new List<MyEnrollmentCourseTaskListItemDto>();
+
+    public int TotalCount { get; set; }
+
+    public int Page { get; set; } = 1;
+
+    public int PageSize { get; set; }
+
+    public int TotalPages =>
+        PageSize <= 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
+}
+
 public class MyEnrollmentCourseTaskDetailDto
 {
     public int Id { get; set; }

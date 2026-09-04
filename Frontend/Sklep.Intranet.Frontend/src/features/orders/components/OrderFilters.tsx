@@ -8,7 +8,6 @@ import { orderStatusOptions } from "@/features/orders/types/orderForm";
 
 interface OrderFiltersProps {
   buyerId: string;
-  buyers: BuyerPickerItem[];
   isCreateDisabled?: boolean;
   onBuyerIdChange: (value: string) => void;
   onCreate: () => void;
@@ -21,7 +20,6 @@ interface OrderFiltersProps {
 
 export default function OrderFilters({
   buyerId,
-  buyers,
   isCreateDisabled = false,
   onBuyerIdChange,
   onCreate,
@@ -32,7 +30,7 @@ export default function OrderFilters({
   status,
 }: OrderFiltersProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
-  const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
+  const [selectedBuyer, setSelectedBuyer] = useState<BuyerPickerItem | null>(null);
 
   return (
     <>
@@ -43,7 +41,7 @@ export default function OrderFilters({
             id="orderSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamówienia, kupujący, email..."
+            placeholder="Od 3 znaków: numer zamówienia, kupujący, e-mail"
             value={searchText}
           />
 
@@ -69,7 +67,11 @@ export default function OrderFilters({
               onClick={() => setIsBuyerModalOpen(true)}
               type="button"
             >
-              {selectedBuyer ? selectedBuyer.fullName : "Wszyscy"}
+              {selectedBuyer && String(selectedBuyer.id) === buyerId
+                ? selectedBuyer.fullName
+                : buyerId
+                  ? "Wybrany kupujący"
+                  : "Wszyscy"}
             </button>
           </div>
         </div>
@@ -85,13 +87,15 @@ export default function OrderFilters({
       </div>
 
       <EnrollmentBuyerFilterModal
-        buyers={buyers}
+        allowClear
         isOpen={isBuyerModalOpen}
         onClose={() => setIsBuyerModalOpen(false)}
-        onSelectBuyerId={onBuyerIdChange}
+        onSelectBuyer={(buyer) => {
+          setSelectedBuyer(buyer);
+          onBuyerIdChange(buyer ? String(buyer.id) : "");
+        }}
         selectedBuyerId={buyerId}
       />
     </>
   );
 }
-

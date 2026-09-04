@@ -4,6 +4,7 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Notifications;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Notifications;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -12,16 +13,24 @@ public class PortalNotificationRepository : BaseRepository, IPortalNotificationR
 {
     public PortalNotificationRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<PortalNotificationDto>> GetForUserAsync(string userId, int take = 20)
+    public async Task<PagedResult<PortalNotificationDto>> GetForUserAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20)
     {
-        var safeTake = Math.Clamp(take, 1, 100);
+        var resolvedPage = Math.Max(1, page);
+        var resolvedPageSize = Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100);
 
-        return await Context.PortalNotifications
+        var query = Context.PortalNotifications
             .AsNoTracking()
             .Where(item => item.RecipientUserId == userId)
             .OrderByDescending(item => item.CreatedAtUtc)
-            .ThenByDescending(item => item.Id)
-            .Take(safeTake)
+            .ThenByDescending(item => item.Id);
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .Skip((resolvedPage - 1) * resolvedPageSize)
+            .Take(resolvedPageSize)
             .Select(item => new PortalNotificationDto
             {
                 Id = item.Id,
@@ -39,6 +48,12 @@ public class PortalNotificationRepository : BaseRepository, IPortalNotificationR
                 ReadAtUtc = item.ReadAtUtc
             })
             .ToListAsync();
+
+        return PagedResult<PortalNotificationDto>.Create(
+            items,
+            resolvedPage,
+            resolvedPageSize,
+            totalCount);
     }
 
     public async Task<int> GetUnreadCountAsync(string userId)

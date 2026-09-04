@@ -34,12 +34,14 @@ export default function UsersPage() {
         <UserTable
           users={userPage.filteredUsers}
           isLoading={userPage.isLoading}
+          onPageChange={userPage.setPage}
           onSelectUser={userPage.handleSelectUser}
           onSortChange={userPage.handleSortChange}
-          resetToFirstPageKey={userPage.tableResetToFirstPageKey}
+          page={userPage.page}
           selectedUserId={userPage.selectedUserId}
           sortDirection={userPage.sortDirection}
           sortKey={userPage.sortKey}
+          totalCount={userPage.totalCount}
         />
       }
       details={

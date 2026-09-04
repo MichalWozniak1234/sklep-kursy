@@ -39,6 +39,19 @@ public class PortalUserAnnouncementDto
     public bool IsRead => ReadAtUtc.HasValue;
 }
 
+/// <summary>
+/// Strona listy komunikatów użytkownika + liczba nieodczytanych (do badge/summary).
+/// </summary>
+public sealed class PortalUserAnnouncementPagedResultDto
+{
+    public IReadOnlyList<PortalUserAnnouncementDto> Items { get; init; } = [];
+    public int Page { get; init; }
+    public int PageSize { get; init; }
+    public int TotalCount { get; init; }
+    public int TotalPages { get; init; }
+    public int UnreadCount { get; init; }
+}
+
 public class PortalNewsArticleListItemDto
 {
     public int Id { get; set; }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { studentApi } from "@/features/students/api/studentApi";
 import { studyPlanApi } from "@/features/study-plans/api/studyPlanApi";
 import type { StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
@@ -20,30 +20,25 @@ import {
 } from "@/features/students/types/studentForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const comparators: Record<StudentSortKey, (left: StudentListItem, right: StudentListItem) => number> = {
-  id: (left, right) => left.id - right.id,
-  studentNumber: (left, right) => left.studentNumber.localeCompare(right.studentNumber),
-  fullName: (left, right) => left.fullName.localeCompare(right.fullName),
-  email: (left, right) => left.email.localeCompare(right.email),
-  studyModeLabel: (left, right) => left.studyModeLabel.localeCompare(right.studyModeLabel),
-  statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
-  currentSemesterNumber: (left, right) => left.currentSemesterNumber - right.currentSemesterNumber,
-};
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useStudentsPage() {
   const [students, setStudents] = useState<StudentListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-  const [searchText, setSearchText] = useState("");
-  const [studyModeFilter, setStudyModeFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [searchText, setSearchTextState] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [studyModeFilter, setStudyModeFilterState] = useState("");
+  const [statusFilter, setStatusFilterState] = useState("");
+  const [sortKey, setSortKey] = useState<StudentSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [studyPlanOptions, setStudyPlanOptions] = useState<StudyPlanListItem[]>([]);
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
 
   const {
     formState,
@@ -63,53 +58,82 @@ export function useStudentsPage() {
     setSuccessMessage
   );
 
-  const filterStudent = useCallback(
-    (student: StudentListItem) => {
-      const haystack = `${student.studentNumber} ${student.fullName} ${student.email} ${student.studyModeLabel} ${student.statusLabel}`.toLowerCase();
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesMode = !studyModeFilter || student.studyMode === Number(studyModeFilter);
-      const matchesStatus = !statusFilter || student.status === Number(statusFilter);
-      return matchesText && matchesMode && matchesStatus;
-    },
-    [searchText, statusFilter, studyModeFilter]
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
+
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setStudyModeFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setStudyModeFilterState(value)),
+    [resetToFirstPage]
+  );
+  const setStatusFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setStatusFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredStudents,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<StudentListItem, StudentSortKey>({
-    compareMap: comparators,
-    filterItem: filterStudent,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: students,
-    numericKeys: numericStudentSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: StudentSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericStudentSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadStudents = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await studentApi.getStudentList();
-      setStudents(data);
-      return data;
+      const data = await studentApi.getStudentList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        studyMode: studyModeFilter === "" ? undefined : Number(studyModeFilter),
+        status: statusFilter === "" ? undefined : Number(statusFilter),
+        sortKey,
+        sortDirection,
+      });
+      setStudents(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading students:", error);
-      setErrorMessage("Nie udalo sie pobrac studentow z API.");
-      return [];
+      setStudents(emptyPagedResult<StudentListItem>().items);
+      setTotalCount(0);
+      setErrorMessage(getStudentsApiErrorMessage(error, "Nie udalo sie pobrac studentow z API."));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page, serverSearch, sortDirection, sortKey, statusFilter, studyModeFilter]);
 
   useEffect(() => {
     void loadStudents();
-    void studyPlanApi.getAll().then(setStudyPlanOptions).catch(() => undefined);
   }, [loadStudents]);
+
+  useEffect(() => {
+    void studyPlanApi.getPickerItems().then(setStudyPlanOptions).catch(() => undefined);
+  }, []);
 
   const updateField = useCallback(
     (field: EditableStudentField, value: string) => {
@@ -183,21 +207,18 @@ export function useStudentsPage() {
     }
 
     const saved = saveResult.data;
-    const listItem = toStudentListItem(saved);
-    setStudents((current) =>
-      isNewStudent
-        ? [listItem, ...current.filter((student) => student.id !== saved.id)]
-        : current.map((student) => (student.id === saved.id ? listItem : student))
-    );
     setSelectedStudent(saved);
-    selectEntity(listItem);
     setFormState(toStudentFormState(saved));
 
     if (isNewStudent) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
     }
-  }, [executeCrudActionWithResult, formState, selectEntity, setFormState, setSort]);
+
+    await loadStudents();
+    selectEntity(toStudentListItem(saved));
+  }, [executeCrudActionWithResult, formState, loadStudents, selectEntity, setFormState]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -226,7 +247,7 @@ export function useStudentsPage() {
 
   return {
     errorMessage,
-    filteredStudents,
+    filteredStudents: students,
     formState,
     handleCancel,
     handleCreate,
@@ -238,9 +259,11 @@ export function useStudentsPage() {
     isLoading,
     isSaving,
     loadStudents,
+    page,
     searchText,
     selectedStudent,
     selectedStudentId: selectedId,
+    setPage,
     setSearchText,
     setStatusFilter,
     setStudyModeFilter,
@@ -250,7 +273,7 @@ export function useStudentsPage() {
     studyModeFilter,
     studyPlanOptions,
     successMessage,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     validationErrors,
   };

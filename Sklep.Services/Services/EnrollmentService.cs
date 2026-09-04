@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Enrollments;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Services.Services;
@@ -14,9 +15,9 @@ public class EnrollmentService : IEnrollmentService
         _enrollmentRepository = enrollmentRepository;
     }
 
-    public async Task<IList<EnrollmentListItemDto>> GetEnrollmentList()
+    public Task<PagedResult<EnrollmentListItemDto>> GetEnrollmentList(EnrollmentListQuery query)
     {
-        return await _enrollmentRepository.GetEnrollmentListAsync();
+        return _enrollmentRepository.GetEnrollmentListAsync(query);
     }
 
     public async Task<EnrollmentFormDto?> GetEnrollmentForm(int id)

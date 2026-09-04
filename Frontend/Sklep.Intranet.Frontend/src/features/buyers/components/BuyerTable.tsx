@@ -9,12 +9,14 @@ import type {
 interface BuyerTableProps {
   buyers: BuyerListItem[];
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectBuyer: (buyer: BuyerListItem) => void;
   onSortChange: (sortKey: BuyerSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedBuyerId: number | null;
   sortDirection: BuyerSortDirection;
   sortKey: BuyerSortKey;
+  totalCount: number;
 }
 
 const sortableColumns = [
@@ -29,12 +31,14 @@ const sortableColumns = [
 export default function BuyerTable({
   buyers,
   isLoading,
+  onPageChange,
   onSelectBuyer,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedBuyerId,
   sortDirection,
   sortKey,
+  totalCount,
 }: BuyerTableProps) {
   return (
     <EntityTable
@@ -44,8 +48,10 @@ export default function BuyerTable({
       items={buyers}
       onSelectRow={onSelectBuyer}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedBuyerId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

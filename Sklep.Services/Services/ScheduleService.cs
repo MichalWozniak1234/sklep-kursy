@@ -2,6 +2,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Schedule;
 using Sklep.Services.Schedule;
 
@@ -71,7 +72,7 @@ public class ScheduleService : IScheduleService
             return null;
         }
 
-        var meetings = await _repository.GetMeetingsForWeekAsync(
+        var result = await _repository.GetMeetingsForWeekAsync(
             semesterId,
             weekStartUtc,
             courseIds,
@@ -87,7 +88,9 @@ public class ScheduleService : IScheduleService
         {
             WeekStartUtc = weekStartUtc,
             WeekEndUtc = weekStartUtc.AddDays(7),
-            Meetings = meetings
+            Meetings = result.Meetings,
+            Truncated = result.Truncated,
+            TotalCount = result.TotalCount
         };
     }
 
@@ -125,13 +128,15 @@ public class ScheduleService : IScheduleService
             {
                 DateFromUtc = clampedFrom,
                 DateToUtc = clampedTo,
-                Meetings = new List<ScheduleMeetingDto>()
+                Meetings = new List<ScheduleMeetingDto>(),
+                Truncated = false,
+                TotalCount = 0
             };
         }
 
         var resolvedTimeGridIds = ResolveTimeGridFilter(timeGridId, timeGridIds);
 
-        var meetings = await _repository.GetMeetingsForRangeAsync(
+        var result = await _repository.GetMeetingsForRangeAsync(
             semesterId,
             clampedFrom,
             clampedTo,
@@ -143,6 +148,10 @@ public class ScheduleService : IScheduleService
             roomIds,
             statuses,
             resolvedTimeGridIds);
+
+        var meetings = result.Meetings;
+        var truncated = result.Truncated;
+        var totalCount = result.TotalCount;
 
         var calendarGridId = timeGridId ?? (timeGridIds is { Length: 1 } ? timeGridIds[0] : null);
         if (calendarGridId.HasValue)
@@ -163,7 +172,9 @@ public class ScheduleService : IScheduleService
         {
             DateFromUtc = clampedFrom,
             DateToUtc = clampedTo,
-            Meetings = meetings
+            Meetings = meetings,
+            Truncated = truncated,
+            TotalCount = totalCount
         };
     }
 
@@ -180,14 +191,78 @@ public class ScheduleService : IScheduleService
     private static DateOnly ToUtcDateOnly(DateTime dateTime) =>
         DateOnly.FromDateTime(dateTime.Kind == DateTimeKind.Utc ? dateTime : dateTime.ToUniversalTime());
 
-    public async Task<IList<ScheduleCourseListItemDto>?> GetCoursesAsync(int semesterId)
+    public async Task<PagedResult<ScheduleCourseListItemDto>?> GetCoursesAsync(ScheduleCourseListQuery query)
+    {
+        if (!await _repository.SemesterExistsAsync(query.SemesterId))
+        {
+            return null;
+        }
+
+        return await _repository.GetCoursesBySemesterAsync(query);
+    }
+
+    public async Task<PagedResult<ScheduleFilterCourseGroupDto>?> GetScheduleCourseGroupsAsync(
+        ScheduleFilterListQuery query)
+    {
+        if (!await _repository.SemesterExistsAsync(query.SemesterId))
+        {
+            return null;
+        }
+
+        return await _repository.GetScheduleCourseGroupsAsync(query);
+    }
+
+    public async Task<PagedResult<ScheduleFilterStudentGroupDto>?> GetScheduleStudentGroupsAsync(
+        ScheduleFilterListQuery query)
+    {
+        if (!await _repository.SemesterExistsAsync(query.SemesterId))
+        {
+            return null;
+        }
+
+        return await _repository.GetScheduleStudentGroupsAsync(query);
+    }
+
+    public async Task<ScheduleCourseGenerationContextDto?> GetCourseContextAsync(int courseId)
+    {
+        var semesterId = await _repository.GetSemesterIdForCourseAsync(courseId);
+        if (semesterId is null)
+        {
+            return null;
+        }
+
+        return await _repository.GetCourseGenerationContextAsync(courseId, semesterId.Value);
+    }
+
+    public async Task<IList<ScheduleRoomOccupancyDto>?> GetRoomOccupancyAsync(
+        int semesterId,
+        DateTime dateFromUtc,
+        DateTime dateToUtc)
+    {
+        if (dateFromUtc >= dateToUtc || !await _repository.SemesterExistsAsync(semesterId))
+        {
+            return null;
+        }
+
+        return await _repository.GetRoomOccupancyAsync(semesterId, dateFromUtc, dateToUtc);
+    }
+
+    public async Task<IList<int>?> GetRelatedCourseIdsAsync(
+        int semesterId,
+        int[]? courseGroupIds,
+        int[]? studentGroupIds,
+        int[]? studentProfileIds)
     {
         if (!await _repository.SemesterExistsAsync(semesterId))
         {
             return null;
         }
 
-        return await _repository.GetCoursesBySemesterAsync(semesterId);
+        return await _repository.GetRelatedCourseIdsAsync(
+            semesterId,
+            courseGroupIds,
+            studentGroupIds,
+            studentProfileIds);
     }
 
     public async Task<IList<ScheduleMeetingDto>?> GetCourseMeetingsAsync(int courseId)
@@ -242,18 +317,33 @@ public class ScheduleService : IScheduleService
         }
 
         var rooms = await _repository.GetActiveRoomCandidatesAsync();
-        var orderedRoomIds = rooms
+        var orderedRooms = rooms
             .OrderBy(r => r.Id == source.RoomId ? 0 : 1)
             .ThenBy(r => r.SortOrder)
             .ThenBy(r => r.Name)
-            .Select(r => r.Id)
-            .Distinct()
             .ToList();
 
-        if (orderedRoomIds.Count == 0)
+        if (orderedRooms.Count == 0)
         {
             return null;
         }
+
+        var snapshot = await _repository.GetOverlapSnapshotAsync(
+            request.SemesterId,
+            searchStart,
+            examPeriodStart,
+            new[] { source.Id });
+        var activeRows = snapshot
+            .Where(meeting =>
+                meeting.Id != source.Id &&
+                meeting.Status is StatusScheduled or StatusCompleted)
+            .ToList();
+        var courseIds = new[] { source.CourseId };
+        var holidays = await _repository.GetActiveHolidayDatesAsync(
+            DateOnly.FromDateTime(searchStart),
+            DateOnly.FromDateTime(examPeriodStart.AddDays(-1)));
+        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(courseIds);
+        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(courseIds);
 
         var preferredStartTimes = BuildPreferredStartTimes(searchStart);
 
@@ -273,51 +363,36 @@ public class ScheduleService : IScheduleService
                     continue;
                 }
 
-                foreach (var roomId in orderedRoomIds)
+                foreach (var room in orderedRooms)
                 {
-                    var candidate = new ScheduleMeetingSaveItemDto
+                    var proposed = new ScheduleOverlapMeetingDto
                     {
-                        Id = null,
+                        Id = -1,
                         CourseId = source.CourseId,
+                        CourseCode = source.CourseCode,
+                        CourseTitle = source.CourseTitle,
+                        CourseDeliveryFormName = source.CourseDeliveryFormName,
                         CourseDeliveryId = source.CourseDeliveryId,
-                        RoomId = roomId,
+                        RoomId = room.Id,
+                        RoomAllowsConcurrentMeetings = room.AllowsConcurrentMeetings,
+                        RoomCapacity = room.Capacity,
                         LecturerId = source.LecturerId,
-                        DeliveryModeId = source.DeliveryModeId,
-                        TimeGridId = source.TimeGridId,
                         StartAt = start,
                         EndAt = end,
                         Status = StatusScheduled,
-                        CancellationReason = string.Empty,
-                        ChangeReason = string.Empty,
-                        RescheduledFromMeetingId = source.Id
+                        CourseDefaultDeliveryModeName = source.DeliveryModeName
                     };
 
-                    var validation = await ValidateRequestAsync(new ScheduleSaveRequest
-                    {
-                        SemesterId = request.SemesterId,
-                        Meetings =
-                        {
-                            new ScheduleMeetingSaveItemDto
-                            {
-                                Id = source.Id,
-                                CourseId = source.CourseId,
-                                CourseDeliveryId = source.CourseDeliveryId,
-                                RoomId = source.RoomId,
-                                LecturerId = source.LecturerId,
-                                DeliveryModeId = source.DeliveryModeId,
-                                TimeGridId = source.TimeGridId,
-                                StartAt = source.StartAt,
-                                EndAt = source.EndAt,
-                                Status = StatusRescheduled,
-                                CancellationReason = string.Empty,
-                                ChangeReason = source.ChangeReason,
-                                RescheduledFromMeetingId = source.RescheduledFromMeetingId
-                            },
-                            candidate
-                        }
-                    });
+                    var conflicts = ScheduleOverlapValidator.EvaluateProposedMeeting(
+                        proposed,
+                        activeRows,
+                        activeUsers,
+                        maxMembers,
+                        holidays,
+                        treatHolidayAsBlocking: true,
+                        treatRoomCapacityAsBlocking: true);
 
-                    if (!validation.CanSave)
+                    if (conflicts.Count > 0)
                     {
                         continue;
                     }
@@ -327,13 +402,13 @@ public class ScheduleService : IScheduleService
                         SourceMeetingId = source.Id,
                         CourseId = source.CourseId,
                         CourseDeliveryId = source.CourseDeliveryId,
-                        RoomId = roomId,
+                        RoomId = room.Id,
                         LecturerId = source.LecturerId,
                         DeliveryModeId = source.DeliveryModeId,
                         TimeGridId = source.TimeGridId,
                         StartAt = start,
                         EndAt = end,
-                        Message = roomId == source.RoomId
+                        Message = room.Id == source.RoomId
                             ? "Znaleziono najblizszy wolny termin z ta sama sala."
                             : "Znaleziono najblizszy wolny termin z inna sala."
                     };
@@ -399,7 +474,11 @@ public class ScheduleService : IScheduleService
             DateOnly.FromDateTime(generationEnd.AddDays(-1)));
         var rooms = await _repository.GetActiveRoomCandidatesAsync();
         var existingMeetings = await _repository.GetMeetingsForCourseAsync(courseId);
-        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+        var snapshot = await _repository.GetOverlapSnapshotAsync(
+            request.SemesterId,
+            generationStart,
+            generationEnd,
+            existingMeetings.Select(meeting => meeting.Id).ToList());
         if (request.UseCurrentMeetings)
         {
             snapshot = snapshot.Where(m => m.CourseId != courseId).ToList();
@@ -676,7 +755,35 @@ public class ScheduleService : IScheduleService
             return null;
         }
 
-        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+        DateTime? windowStart = null;
+        DateTime? windowEnd = null;
+        void ExpandWizardWindow(DateTime start, DateTime end)
+        {
+            windowStart = windowStart is null || start < windowStart ? start : windowStart;
+            windowEnd = windowEnd is null || end > windowEnd ? end : windowEnd;
+        }
+
+        foreach (var slot in request.Slots)
+        {
+            if (TryBuildSlotDateTime(slot.DateKey, slot.StartMinutes, slot.EndMinutes, out var startAt, out var endAt))
+            {
+                ExpandWizardWindow(startAt, endAt);
+            }
+        }
+
+        foreach (var planned in request.AlreadyPlanned)
+        {
+            if (TryBuildSlotDateTime(planned.DateKey, planned.StartMinutes, planned.EndMinutes, out var startAt, out var endAt))
+            {
+                ExpandWizardWindow(startAt, endAt);
+            }
+        }
+
+        var snapshot = await _repository.GetOverlapSnapshotAsync(
+            request.SemesterId,
+            windowStart,
+            windowEnd,
+            includeMeetingIds: null);
         var activeSnapshot = snapshot
             .Where(meeting => meeting.Status is StatusScheduled or StatusCompleted)
             .Select(CloneOverlapMeeting)
@@ -974,8 +1081,12 @@ public class ScheduleService : IScheduleService
         var holidayTo = DateOnly.FromDateTime(semEnd);
         var holidays = await _repository.GetActiveHolidayDatesAsync(holidayFrom, holidayTo);
 
-        var deleteMap = await _repository.GetMeetingIdToCourseIdAsync(request.DeletedMeetingIds.Distinct().ToList());
-        foreach (var deleteId in request.DeletedMeetingIds.Distinct())
+        var deleteIds = request.DeletedMeetingIds.Distinct().ToList();
+        var deleteMap = await _repository.GetMeetingIdToCourseIdAsync(deleteIds);
+        var requestCourseIds = request.Meetings.Select(item => item.CourseId).Concat(deleteMap.Values).Distinct().ToList();
+        var coursesInSemester = await _repository.GetCourseIdsInSemesterAsync(request.SemesterId, requestCourseIds);
+
+        foreach (var deleteId in deleteIds)
         {
             if (!deleteMap.TryGetValue(deleteId, out var courseId))
             {
@@ -988,7 +1099,7 @@ public class ScheduleService : IScheduleService
                 continue;
             }
 
-            if (!await _repository.CourseBelongsToSemesterAsync(courseId, request.SemesterId))
+            if (!coursesInSemester.Contains(courseId))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -999,9 +1110,25 @@ public class ScheduleService : IScheduleService
             }
         }
 
+        var deliveryIds = request.Meetings.Select(item => item.CourseDeliveryId).Distinct().ToList();
+        var deliveryPairs = await _repository.GetCourseDeliveryPairsAsync(deliveryIds);
+        var deliveryLecturerPairs = await _repository.GetCourseDeliveryLecturerPairsAsync(deliveryIds);
+        var roomIds = request.Meetings.Select(item => item.RoomId).Distinct().ToList();
+        var activeRoomIds = await _repository.GetActiveRoomIdsAsync(roomIds);
+        var lecturerIds = request.Meetings.Select(item => item.LecturerId).Distinct().ToList();
+        var existingLecturerIds = await _repository.GetExistingLecturerIdsAsync(lecturerIds);
+        var deliveryModeIds = request.Meetings.Select(item => item.DeliveryModeId).Distinct().ToList();
+        var existingDeliveryModeIds = await _repository.GetExistingDeliveryModeIdsAsync(deliveryModeIds);
+        var timeGridIds = request.Meetings
+            .Where(item => item.TimeGridId.HasValue)
+            .Select(item => item.TimeGridId!.Value)
+            .Distinct()
+            .ToList();
+        var activeTimeGridIds = await _repository.GetActiveTimeGridIdsAsync(timeGridIds);
+
         foreach (var item in request.Meetings)
         {
-            if (!await _repository.CourseBelongsToSemesterAsync(item.CourseId, request.SemesterId))
+            if (!coursesInSemester.Contains(item.CourseId))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1012,7 +1139,7 @@ public class ScheduleService : IScheduleService
                 continue;
             }
 
-            if (!await _repository.CourseDeliveryBelongsToCourseAsync(item.CourseDeliveryId, item.CourseId))
+            if (!deliveryPairs.Contains((item.CourseDeliveryId, item.CourseId)))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1022,7 +1149,7 @@ public class ScheduleService : IScheduleService
                 });
             }
 
-            if (!await _repository.ActiveRoomExistsAsync(item.RoomId))
+            if (!activeRoomIds.Contains(item.RoomId))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1032,7 +1159,7 @@ public class ScheduleService : IScheduleService
                 });
             }
 
-            if (!await _repository.LecturerExistsAsync(item.LecturerId))
+            if (!existingLecturerIds.Contains(item.LecturerId))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1041,7 +1168,7 @@ public class ScheduleService : IScheduleService
                     MeetingIdA = item.Id
                 });
             }
-            else if (!await _repository.LecturerBelongsToCourseDeliveryAsync(item.LecturerId, item.CourseDeliveryId))
+            else if (!deliveryLecturerPairs.Contains((item.CourseDeliveryId, item.LecturerId)))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1051,7 +1178,7 @@ public class ScheduleService : IScheduleService
                 });
             }
 
-            if (!await _repository.DeliveryModeExistsAsync(item.DeliveryModeId))
+            if (!existingDeliveryModeIds.Contains(item.DeliveryModeId))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1061,7 +1188,7 @@ public class ScheduleService : IScheduleService
                 });
             }
 
-            if (item.TimeGridId.HasValue && !await _repository.ActiveTimeGridExistsAsync(item.TimeGridId.Value))
+            if (item.TimeGridId.HasValue && !activeTimeGridIds.Contains(item.TimeGridId.Value))
             {
                 result.BlockingConflicts.Add(new ScheduleConflictItemDto
                 {
@@ -1088,24 +1215,44 @@ public class ScheduleService : IScheduleService
             return result;
         }
 
-        var snapshot = await _repository.GetSemesterMeetingsOverlapSnapshotAsync(request.SemesterId);
+        DateTime? windowStart = request.Meetings.Count > 0
+            ? request.Meetings.Min(item => item.StartAt)
+            : null;
+        DateTime? windowEnd = request.Meetings.Count > 0
+            ? request.Meetings.Max(item => item.EndAt)
+            : null;
+        var includeMeetingIds = request.Meetings
+            .Where(item => item.Id is > 0)
+            .Select(item => item.Id!.Value)
+            .Concat(deleteIds)
+            .Concat(request.Meetings
+                .Where(item => item.RescheduledFromMeetingId.HasValue)
+                .Select(item => item.RescheduledFromMeetingId!.Value))
+            .Distinct()
+            .ToList();
 
-        var courseIds = new HashSet<int>(snapshot.Select(m => m.CourseId));
+        var snapshot = await _repository.GetOverlapSnapshotAsync(
+            request.SemesterId,
+            windowStart,
+            windowEnd,
+            includeMeetingIds);
+
+        var snapshotCourseIds = new HashSet<int>(snapshot.Select(m => m.CourseId));
         foreach (var item in request.Meetings)
         {
-            courseIds.Add(item.CourseId);
+            snapshotCourseIds.Add(item.CourseId);
         }
 
-        var roomIds = new HashSet<int>(snapshot.Select(m => m.RoomId));
+        var snapshotRoomIds = new HashSet<int>(snapshot.Select(m => m.RoomId));
         foreach (var item in request.Meetings)
         {
-            roomIds.Add(item.RoomId);
+            snapshotRoomIds.Add(item.RoomId);
         }
 
-        var roomMeta = await _repository.GetRoomMetaByIdsAsync(roomIds.ToList());
-        var defaultModes = await _repository.GetCourseDefaultDeliveryModeNamesAsync(courseIds.ToList());
-        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(courseIds.ToList());
-        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(courseIds.ToList());
+        var roomMeta = await _repository.GetRoomMetaByIdsAsync(snapshotRoomIds.ToList());
+        var defaultModes = await _repository.GetCourseDefaultDeliveryModeNamesAsync(snapshotCourseIds.ToList());
+        var activeUsers = await _repository.GetActiveMemberUserIdsByCourseIdsAsync(snapshotCourseIds.ToList());
+        var maxMembers = await _repository.GetMaxActiveGroupMemberCountByCourseIdsAsync(snapshotCourseIds.ToList());
 
         var scheduleSettings = await _scheduleSettingsProvider.GetSettingsAsync();
         var standardBlocks = scheduleSettings.StandardBlocks.ToList();

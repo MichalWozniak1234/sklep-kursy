@@ -270,7 +270,10 @@ export function getLecturerTests(token: string, courseId?: number) {
       token,
     });
   }
-  return apiRequest<LecturerCourseTestListItem[]>('/lecturer-courses/me/tests', { token });
+  return apiRequest<{ items: LecturerCourseTestListItem[] }>(
+    '/lecturer-courses/me/tests?page=1&pageSize=40',
+    { token },
+  ).then((result) => result.items);
 }
 
 export function getLecturerTestDetail(token: string, courseId: number, testId: number) {

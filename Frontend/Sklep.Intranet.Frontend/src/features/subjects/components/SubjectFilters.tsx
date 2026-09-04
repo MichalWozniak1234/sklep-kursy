@@ -42,7 +42,7 @@ export default function SubjectFilters({
           id="subjectSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, nazwa, kategoria..."
+          placeholder="Od 3 znaków: kod, nazwa, kategoria"
           value={searchText}
         />
 

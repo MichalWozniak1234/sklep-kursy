@@ -64,6 +64,7 @@ export interface CreateStudentGroupRequest {
   specializationId: number | null;
   memberStudentProfileIds: number[];
   memberUserIds: string[];
+  removedMemberIds: number[];
 }
 
 export interface UpdateStudentGroupRequest extends CreateStudentGroupRequest {

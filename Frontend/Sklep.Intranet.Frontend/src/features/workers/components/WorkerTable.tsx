@@ -1,17 +1,20 @@
 import EntityTable from "@/components/common/EntityTable";
 import { sortableColumn } from "@/components/common/entityTableColumns";
 import type { WorkerListItem } from "@/features/workers/types/worker";
-import type { WorkerSortDirection, WorkerSortKey } from "@/features/workers/types/workerForm";
+import type { WorkerSortKey } from "@/features/workers/types/workerForm";
+import type { SortDirection } from "@/hooks/useSortableList";
 
 interface WorkerTableProps {
   isLoading: boolean;
-  workers: WorkerListItem[];
+  onPageChange: (page: number) => void;
   onSelectWorker: (worker: WorkerListItem) => void;
   onSortChange: (sortKey: WorkerSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedWorkerId: number | null;
-  sortDirection: WorkerSortDirection;
+  sortDirection: SortDirection;
   sortKey: WorkerSortKey;
+  totalCount: number;
+  workers: WorkerListItem[];
 }
 
 const sortableColumns = [
@@ -27,23 +30,25 @@ const sortableColumns = [
   sortableColumn<WorkerListItem, WorkerSortKey>("contactEmail", "Mail kontaktowy", (worker) =>
     worker.contactEmail || "-"
   ),
-  sortableColumn<WorkerListItem, WorkerSortKey>("fullName", "Mail uczelniany", (worker) =>
+  sortableColumn<WorkerListItem, WorkerSortKey>("institutionalEmail", "Mail uczelniany", (worker) =>
     worker.institutionalEmail || "-"
   ),
-  sortableColumn<WorkerListItem, WorkerSortKey>("fullName", "Konto portalu", (worker) =>
+  sortableColumn<WorkerListItem, WorkerSortKey>("hasPortalAccount", "Konto portalu", (worker) =>
     worker.hasPortalAccount ? "Tak" : "Brak"
   ),
 ];
 
 export default function WorkerTable({
   isLoading,
-  workers,
+  onPageChange,
   onSelectWorker,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedWorkerId,
   sortDirection,
   sortKey,
+  totalCount,
+  workers,
 }: WorkerTableProps) {
   return (
     <EntityTable
@@ -53,8 +58,10 @@ export default function WorkerTable({
       items={workers}
       onSelectRow={onSelectWorker}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedWorkerId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

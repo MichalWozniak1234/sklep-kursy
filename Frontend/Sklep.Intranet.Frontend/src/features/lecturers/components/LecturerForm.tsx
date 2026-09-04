@@ -1,23 +1,25 @@
+import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import RichTextField from "@/components/ui/RichTextField";
 import Select from "@/components/ui/Select";
 import type { LecturerTitle } from "@/features/lecturer-titles/types/lecturerTitle";
-import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
 import type {
   EditableLecturerField,
   LecturerFormState,
 } from "@/features/lecturers/types/lecturerForm";
+import WorkerPickerModal from "@/features/workers/components/WorkerPickerModal";
+import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
 
 interface LecturerFormProps {
   formState: LecturerFormState;
   isCreating: boolean;
   isSaving: boolean;
   lecturerTitles: LecturerTitle[];
-  workers: WorkerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
+  onSelectLinkedWorker: (worker: WorkerPickerItem | null) => void;
   onUpdateField: (field: EditableLecturerField, value: string) => void;
   validationErrors: Record<string, string>;
 }
@@ -27,13 +29,15 @@ export default function LecturerForm({
   isCreating,
   isSaving,
   lecturerTitles,
-  workers,
   onCancel,
   onDelete,
   onSave,
+  onSelectLinkedWorker,
   onUpdateField,
   validationErrors,
 }: LecturerFormProps) {
+  const [isWorkerModalOpen, setIsWorkerModalOpen] = useState(false);
+
   if (formState.id === null && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
@@ -42,19 +46,40 @@ export default function LecturerForm({
 
   return (
     <div className="details-form">
-      <Select
-        id="lecturerWorkerId"
+      <WorkerPickerModal
+        isOpen={isWorkerModalOpen}
+        onClose={() => setIsWorkerModalOpen(false)}
+        onSelectWorker={onSelectLinkedWorker}
+        selectedWorkerId={formState.workerId}
+      />
+
+      <Input
+        id="lecturerWorkerName"
         label="Powiazany pracownik"
-        onValueChange={(value) => onUpdateField("workerId", value)}
-        value={formState.workerId}
-      >
-        <option value="">Brak powiazania</option>
-        {workers.map((worker) => (
-          <option key={worker.id} value={worker.id}>
-            {worker.fullName} ({worker.departmentName})
-          </option>
-        ))}
-      </Select>
+        readOnly
+        value={formState.workerFullName || (isLinkedToWorker ? `Pracownik #${formState.workerId}` : "")}
+        placeholder="Brak powiazania"
+      />
+
+      <div className="actions-row">
+        <Button
+          onClick={() => setIsWorkerModalOpen(true)}
+          disabled={isSaving}
+          type="button"
+        >
+          Wybierz pracownika
+        </Button>
+        {isLinkedToWorker ? (
+          <Button
+            variant="secondary"
+            onClick={() => onSelectLinkedWorker(null)}
+            disabled={isSaving}
+            type="button"
+          >
+            Usun powiazanie
+          </Button>
+        ) : null}
+      </div>
 
       <Select
         id="lecturerTitleId"

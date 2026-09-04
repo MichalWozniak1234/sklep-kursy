@@ -28,7 +28,7 @@ export default function RoomFilters({
           id="roomSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Nazwa sali..."
+          placeholder="Od 3 znaków: nazwa sali"
           value={searchText}
         />
       </div>

@@ -1,5 +1,5 @@
 import type { CourseDelivery } from "@/features/courses/types/course";
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import type {
   ScheduleCourseListItemDto,
@@ -105,7 +105,7 @@ export function createPlannedEntryFromBlock(
 export function buildDraftRowsFromTimeGridPlan(
   plan: TimeGridWizardPlan,
   rooms: Room[],
-  lecturers: LecturerListItem[],
+  lecturers: LecturerPickerItem[],
   createKey: () => string
 ): ScheduleDraftRow[] {
   const rows: ScheduleDraftRow[] = [];

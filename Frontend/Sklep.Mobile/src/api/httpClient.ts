@@ -31,7 +31,7 @@ async function readResponse(response: Response) {
 }
 
 function resolveMessage(payload: unknown, status: number) {
-  if (typeof payload === 'string') {
+  if (typeof payload === 'string' && payload.trim()) {
     return payload;
   }
 
@@ -39,40 +39,69 @@ function resolveMessage(payload: unknown, status: number) {
     typeof payload === 'object' &&
     payload !== null &&
     'message' in payload &&
-    typeof payload.message === 'string'
+    typeof payload.message === 'string' &&
+    payload.message.trim()
   ) {
     return payload.message;
+  }
+
+  if (status === 401) {
+    return 'Sesja wygasła. Zaloguj się ponownie.';
   }
 
   return `API request failed with status ${status}`;
 }
 
-export async function apiRequest<TResponse>(path: string, options: RequestOptions = {}) {
-  const headers = new Headers(options.headers);
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+function shouldAttemptTokenRefresh(path: string) {
+  return ![
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+    '/auth/logout',
+    '/auth/mobile-login-exchange',
+  ].some((endpoint) => path === endpoint || path.startsWith(`${endpoint}?`));
+}
 
-  if (options.body !== undefined && !isFormData && !headers.has('Content-Type')) {
+async function clearSessionAfterAuthFailure() {
+  const bridge = getAuthSessionBridge();
+  if (!bridge) {
+    return;
+  }
+
+  try {
+    await bridge.clearSession();
+  } catch {
+    // Local clear is best-effort.
+  }
+}
+
+export async function apiRequest<TResponse>(path: string, options: RequestOptions = {}) {
+  const { token, _retried, body, headers: inputHeaders, ...fetchInit } = options;
+  const headers = new Headers(inputHeaders);
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
+  if (body !== undefined && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (options.token) {
-    headers.set('Authorization', `Bearer ${options.token}`);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const response = await fetch(`${env.apiUrl}${path}`, {
-    ...options,
+    ...fetchInit,
     headers,
     body:
-      options.body === undefined
+      body === undefined
         ? undefined
         : isFormData
-          ? (options.body as FormData)
-          : JSON.stringify(options.body),
+          ? (body as FormData)
+          : JSON.stringify(body),
   });
 
   const payload = await readResponse(response);
 
-  if (response.status === 401 && !options._retried && !path.startsWith('/auth/')) {
+  if (response.status === 401 && !_retried && shouldAttemptTokenRefresh(path)) {
     const bridge = getAuthSessionBridge();
     const refreshToken = bridge?.getRefreshToken();
 
@@ -87,9 +116,12 @@ export async function apiRequest<TResponse>(path: string, options: RequestOption
           _retried: true,
         });
       } catch {
-        // Keep the local session. Explicit logout is the only way to sign out.
+        await clearSessionAfterAuthFailure();
+        throw new ApiError('Sesja wygasła. Zaloguj się ponownie.', 401);
       }
     }
+
+    await clearSessionAfterAuthFailure();
   }
 
   if (!response.ok) {

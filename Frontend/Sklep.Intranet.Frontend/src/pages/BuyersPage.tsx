@@ -30,18 +30,19 @@ export default function BuyersPage() {
         <BuyerTable
           buyers={buyerPage.filteredBuyers}
           isLoading={buyerPage.isLoading}
+          onPageChange={buyerPage.setPage}
           onSelectBuyer={buyerPage.handleSelectBuyer}
           onSortChange={buyerPage.handleSortChange}
-          resetToFirstPageKey={buyerPage.tableResetToFirstPageKey}
+          page={buyerPage.page}
           selectedBuyerId={buyerPage.selectedBuyerId}
           sortDirection={buyerPage.sortDirection}
           sortKey={buyerPage.sortKey}
+          totalCount={buyerPage.totalCount}
         />
       }
       details={
         <BuyerForm
           activeTab={buyerPage.activeTab}
-          availableAccounts={buyerPage.availableAccounts}
           formState={buyerPage.formState}
           isCreating={buyerPage.isCreating}
           isSaving={buyerPage.isSaving}

@@ -41,6 +41,16 @@ export type CourseFilters = {
   categoryId?: number;
   promoted?: boolean;
   search?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type PagedResult<T> = {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
 };
 
 export type PublicCourseScheduleItem = {

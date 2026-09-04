@@ -23,27 +23,26 @@ export default function OrdersPage() {
           onStatusChange={orderPage.setStatusFilter}
           buyerId={orderPage.buyerFilter}
           onBuyerIdChange={orderPage.setBuyerFilter}
-          buyers={orderPage.buyers}
           onRefresh={() => void orderPage.loadOrders()}
         />
       }
       list={
         <OrderTable
           isLoading={orderPage.isLoading}
+          onPageChange={orderPage.setPage}
           onSelectOrder={orderPage.handleSelectOrder}
           onSortChange={orderPage.handleSortChange}
           orders={orderPage.filteredOrders}
-          resetToFirstPageKey={orderPage.tableResetToFirstPageKey}
+          page={orderPage.page}
           selectedOrderId={orderPage.selectedOrderId}
           sortDirection={orderPage.sortDirection}
           sortKey={orderPage.sortKey}
+          totalCount={orderPage.totalCount}
         />
       }
       details={
         <OrderForm
-          buyers={orderPage.buyers}
           canEnableEditMode={orderPage.canEnableEditMode}
-          courses={orderPage.courses}
           formState={orderPage.formState}
           hasLockedEnrollments={orderPage.hasLockedEnrollments}
           hasPayments={orderPage.hasPayments}

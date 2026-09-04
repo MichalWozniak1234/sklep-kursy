@@ -17,9 +17,16 @@ public class StudyPlansController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetStudyPlanList()
+    public async Task<IActionResult> GetStudyPlanList([FromQuery] StudyPlanListQuery query)
     {
-        var plans = await _studyPlanService.GetStudyPlanListAsync();
+        var plans = await _studyPlanService.GetStudyPlanListAsync(query);
+        return Ok(plans);
+    }
+
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetStudyPlanPickerItems()
+    {
+        var plans = await _studyPlanService.GetStudyPlanPickerItemsAsync();
         return Ok(plans);
     }
 
@@ -33,6 +40,42 @@ public class StudyPlansController : IntranetBaseController
         }
 
         return Ok(plan);
+    }
+
+    [HttpGet("{id:int}/semesters/{semesterNumber:int}/items")]
+    public async Task<IActionResult> GetStudyPlanSemesterItems(int id, int semesterNumber)
+    {
+        var items = await _studyPlanService.GetStudyPlanSemesterItemsAsync(id, semesterNumber);
+        if (items is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(items);
+    }
+
+    [HttpGet("{id:int}/unlock-rules")]
+    public async Task<IActionResult> GetStudyPlanUnlockRules(int id)
+    {
+        var rules = await _studyPlanService.GetStudyPlanUnlockRulesAsync(id);
+        if (rules is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(rules);
+    }
+
+    [HttpGet("{id:int}/students")]
+    public async Task<IActionResult> GetStudyPlanStudents(int id, [FromQuery] StudyPlanStudentListQuery query)
+    {
+        var students = await _studyPlanService.GetStudyPlanStudentsAsync(id, query);
+        if (students is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(students);
     }
 
     [Authorize(Roles = RoleNames.Admin)]

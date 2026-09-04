@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyerApi } from "@/features/buyers/api/buyerApi";
 import {
   getBuyersApiErrorMessage,
   getBuyerValidationResult,
-  toBuyerListItem,
   toBuyerFormState,
   toCreateBuyerRequest,
   toUpdateBuyerRequest,
@@ -14,40 +13,31 @@ import {
   initialBuyerFiltersState,
   numericBuyerSortKeys,
   type BuyerFormState,
+  type BuyerSortDirection,
   type BuyerSortKey,
   type BuyerTab,
   type EditableBuyerField,
 } from "@/features/buyers/types/buyerForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const buyerSortComparators: Record<BuyerSortKey, (left: BuyerListItem, right: BuyerListItem) => number> = {
-  id: (left, right) => left.id - right.id,
-  fullName: (left, right) => left.fullName.localeCompare(right.fullName),
-  email: (left, right) => left.email.localeCompare(right.email),
-  city: (left, right) => left.city.localeCompare(right.city),
-  status: (left, right) => left.status.localeCompare(right.status),
-  orderCount: (left, right) => left.orderCount - right.orderCount,
-  totalSpent: (left, right) => left.totalSpent - right.totalSpent,
-};
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useBuyersPage() {
   const [buyers, setBuyers] = useState<BuyerListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedBuyer, setSelectedBuyer] = useState<Buyer | null>(null);
-  const [availableAccounts, setAvailableAccounts] = useState<
-    import("@/features/buyers/api/buyerApi").BuyerAccountPickerItem[]
-  >([]);
   const [activeTab, setActiveTab] = useState<BuyerTab>("personal");
-  const [searchText, setSearchText] = useState(initialBuyerFiltersState.searchText);
-  const [statusFilter, setStatusFilter] = useState(
-    initialBuyerFiltersState.statusFilter
-  );
-  const [cityFilter, setCityFilter] = useState(initialBuyerFiltersState.cityFilter);
+  const [searchText, setSearchTextState] = useState(initialBuyerFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialBuyerFiltersState.searchText);
+  const [statusFilter, setStatusFilterState] = useState(initialBuyerFiltersState.statusFilter);
+  const [cityFilter, setCityFilterState] = useState(initialBuyerFiltersState.cityFilter);
+  const [debouncedCity, setDebouncedCity] = useState(initialBuyerFiltersState.cityFilter);
+  const [sortKey, setSortKey] = useState<BuyerSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<BuyerSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -68,75 +58,86 @@ export function useBuyersPage() {
     setSuccessMessage
   );
 
-  const filterBuyer = useCallback(
-    (buyer: BuyerListItem) => {
-      const haystack = [
-        buyer.fullName,
-        buyer.userName,
-        buyer.email,
-        buyer.city,
-        buyer.status,
-      ]
-        .join(" ")
-        .toLowerCase();
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesStatus = !statusFilter || buyer.status === statusFilter;
-      const matchesCity = buyer.city.toLowerCase().includes(cityFilter.toLowerCase());
-
-      return matchesText && matchesStatus && matchesCity;
-    },
-    [cityFilter, searchText, statusFilter]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setStatusFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setStatusFilterState(value)),
+    [resetToFirstPage]
   );
+  const setCityFilter = useCallback((value: string) => {
+    setCityFilterState(value);
+  }, []);
 
-  const {
-    items: filteredBuyers,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<BuyerListItem, BuyerSortKey>({
-    compareMap: buyerSortComparators,
-    filterItem: filterBuyer,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: buyers,
-    numericKeys: numericBuyerSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: BuyerSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericBuyerSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedCity(cityFilter);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [cityFilter]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadBuyers = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await buyerApi.getBuyerList();
-      setBuyers(data);
-      return data;
+      const data = await buyerApi.getBuyerList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        status: statusFilter || undefined,
+        city: debouncedCity.trim() || undefined,
+        sortKey,
+        sortDirection,
+      });
+      setBuyers(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading buyers:", error);
-      setErrorMessage("Nie udało się pobrać kupujących z API.");
-      return [];
+      setBuyers(emptyPagedResult<BuyerListItem>().items);
+      setTotalCount(0);
+      setErrorMessage(getBuyersApiErrorMessage(error, "Nie udało się pobrać kupujących z API."));
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-  const loadAvailableAccounts = useCallback(async () => {
-    try {
-      const accounts = await buyerApi.getAvailableAccounts();
-      setAvailableAccounts(accounts);
-    } catch (error) {
-      console.error("Error while loading available buyer accounts:", error);
-    }
-  }, []);
+  }, [debouncedCity, page, serverSearch, sortDirection, sortKey, statusFilter]);
 
   useEffect(() => {
     void loadBuyers();
   }, [loadBuyers]);
-
-  useEffect(() => {
-    void loadAvailableAccounts();
-  }, [loadAvailableAccounts]);
 
   const updateField = useCallback(
     <TField extends EditableBuyerField>(field: TField, value: BuyerFormState[TField]) => {
@@ -229,26 +230,17 @@ export function useBuyersPage() {
     }
 
     setValidationErrors({});
-    const savedBuyerListItem = toBuyerListItem(savedBuyer);
-    setBuyers((currentBuyers) =>
-      isNewBuyer
-        ? [savedBuyerListItem, ...currentBuyers.filter((buyer) => buyer.id !== savedBuyer.id)]
-        : currentBuyers.map((buyer) =>
-            buyer.id === savedBuyer.id ? savedBuyerListItem : buyer
-          )
-    );
-
-    if (isNewBuyer) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
-      setAvailableAccounts((currentAccounts) =>
-        currentAccounts.filter((account) => account.id !== savedBuyer.userId)
-      );
-    }
-
     setSelectedBuyer(savedBuyer);
     selectEntity(savedBuyer);
-  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
+
+    if (isNewBuyer) {
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
+    }
+
+    await loadBuyers();
+  }, [executeCrudActionWithResult, formState, loadBuyers, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -277,11 +269,10 @@ export function useBuyersPage() {
 
   return {
     activeTab,
-    availableAccounts,
     cityFilter,
     errorMessage,
     successMessage,
-    filteredBuyers,
+    filteredBuyers: buyers,
     formState,
     handleCancel,
     handleCreate,
@@ -293,17 +284,19 @@ export function useBuyersPage() {
     isLoading,
     isSaving,
     loadBuyers,
+    page,
     searchText,
     selectedBuyer,
     selectedBuyerId: selectedId,
     setActiveTab,
     setCityFilter,
+    setPage,
     setSearchText,
     setStatusFilter,
     sortDirection,
     sortKey,
     statusFilter,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     validationErrors,
   };

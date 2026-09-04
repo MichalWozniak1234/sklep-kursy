@@ -69,6 +69,9 @@ public class PortalStudentGradeService : IPortalStudentGradeService
         return grades;
     }
 
+    public Task<int> CountIssuedFinalGradesForStudentUserAsync(string studentUserId) =>
+        _portalStudentGradeRepository.CountIssuedFinalGradesForStudentUserAsync(studentUserId);
+
     public async Task<MyEnrollmentFinalGradesPlanSummaryDto?> GetFinalGradesPlanSummaryForStudentUserAsync(
         string studentUserId,
         int studyPlanId)

@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { userApi } from "@/features/users/api/userApi";
 import {
   getCreateUserValidationResult,
   getPasswordValidationResult,
-  getUserStatusLabel,
   getUserValidationResult,
   getUsersApiErrorMessage,
   toCreateUserRequest,
   toSetUserPasswordRequest,
-  toUserListItem,
   toUpdateUserRequest,
   toUserFormState,
 } from "@/features/users/mappers/userMappers";
@@ -18,6 +16,7 @@ import {
   numericUserSortKeys,
   type EditableUserField,
   type UserFormState,
+  type UserSortDirection,
   type UserSortKey,
   type UserTab,
 } from "@/features/users/types/userForm";
@@ -28,40 +27,34 @@ import {
 } from "@/features/users/utils/userRoleRules";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
-const userSortComparators: Record<UserSortKey, (left: UserListItem, right: UserListItem) => number> = {
-  id: (left, right) => left.id.localeCompare(right.id),
-  userName: (left, right) => left.userName.localeCompare(right.userName),
-  email: (left, right) => left.email.localeCompare(right.email),
-  rolesLabel: (left, right) => left.rolesLabel.localeCompare(right.rolesLabel),
-  emailConfirmationLabel: (left, right) =>
-    left.emailConfirmationLabel.localeCompare(right.emailConfirmationLabel),
-  createDatetimeAt: (left, right) =>
-    new Date(left.createDatetimeAt).getTime() - new Date(right.createDatetimeAt).getTime(),
-  status: (left, right) => getUserStatusLabel(left).localeCompare(getUserStatusLabel(right)),
-};
+const descendingDefaultSortKeys: UserSortKey[] = ["id", "createDatetimeAt", ...numericUserSortKeys];
 
 export function useUsersPage() {
   const [users, setUsers] = useState<UserListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<UserTab>("account");
-  const [searchText, setSearchText] = useState(initialUserFiltersState.searchText);
-  const [activityStatus, setActivityStatus] = useState(
+  const [searchText, setSearchTextState] = useState(initialUserFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialUserFiltersState.searchText);
+  const [activityStatus, setActivityStatusState] = useState(
     initialUserFiltersState.activityStatus
   );
-  const [emailStatus, setEmailStatus] = useState(initialUserFiltersState.emailStatus);
-  const [hasBuyerProfile, setHasBuyerProfile] = useState(
+  const [emailStatus, setEmailStatusState] = useState(initialUserFiltersState.emailStatus);
+  const [hasBuyerProfile, setHasBuyerProfileState] = useState(
     initialUserFiltersState.hasBuyerProfile
   );
-  const [includeDeleted, setIncludeDeleted] = useState(
+  const [includeDeleted, setIncludeDeletedState] = useState(
     initialUserFiltersState.includeDeleted
   );
+  const [sortKey, setSortKey] = useState<UserSortKey>("createDatetimeAt");
+  const [sortDirection, setSortDirection] = useState<UserSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -84,69 +77,91 @@ export function useUsersPage() {
   const { isSaving: isChangingPassword, executeCrudAction: executePasswordAction } =
     useCrudActions(setErrorMessage);
 
-  const filterUser = useCallback(
-    (user: UserListItem) => {
-      const haystack = [
-        user.userName,
-        user.email,
-        user.rolesLabel,
-        getUserStatusLabel(user),
-        user.emailConfirmationLabel,
-        user.buyerProfileFullName,
-      ]
-        .join(" ")
-        .toLowerCase();
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesActivity =
-        !activityStatus ||
-        (activityStatus === "active" && user.isActive) ||
-        (activityStatus === "inactive" && !user.isActive);
-      const matchesEmail =
-        !emailStatus ||
-        (emailStatus === "confirmed" && user.isEmailConfirmed) ||
-        (emailStatus === "unconfirmed" && !user.isEmailConfirmed);
-      const matchesBuyerProfile =
-        !hasBuyerProfile ||
-        (hasBuyerProfile === "yes" && user.hasBuyerProfile) ||
-        (hasBuyerProfile === "no" && !user.hasBuyerProfile);
-
-      return matchesText && matchesActivity && matchesEmail && matchesBuyerProfile;
-    },
-    [activityStatus, emailStatus, hasBuyerProfile, searchText]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setActivityStatus = useCallback(
+    (value: string) => resetToFirstPage(() => setActivityStatusState(value)),
+    [resetToFirstPage]
+  );
+  const setEmailStatus = useCallback(
+    (value: string) => resetToFirstPage(() => setEmailStatusState(value)),
+    [resetToFirstPage]
+  );
+  const setHasBuyerProfile = useCallback(
+    (value: string) => resetToFirstPage(() => setHasBuyerProfileState(value)),
+    [resetToFirstPage]
+  );
+  const setIncludeDeleted = useCallback(
+    (value: boolean) => resetToFirstPage(() => setIncludeDeletedState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredUsers,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<UserListItem, UserSortKey>({
-    compareMap: userSortComparators,
-    filterItem: filterUser,
-    initialSortDirection: "desc",
-    initialSortKey: "createDatetimeAt",
-    items: users,
-    numericKeys: numericUserSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: UserSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(descendingDefaultSortKeys.includes(nextSortKey) ? "desc" : "asc");
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await userApi.getUserList(includeDeleted);
-      setUsers(data);
-      return data;
+      const data = await userApi.getUserList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        activityStatus: activityStatus || undefined,
+        emailStatus: emailStatus || undefined,
+        hasBuyerProfile: hasBuyerProfile || undefined,
+        includeDeleted,
+        sortKey,
+        sortDirection,
+      });
+      setUsers(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading users:", error);
-      setErrorMessage("Nie udało się pobrać użtkowników z API.");
-      return [];
+      setUsers(emptyPagedResult<UserListItem>().items);
+      setTotalCount(0);
+      setErrorMessage(getUsersApiErrorMessage(error, "Nie udało się pobrać użtkowników z API."));
     } finally {
       setIsLoading(false);
     }
-  }, [includeDeleted]);
+  }, [
+    activityStatus,
+    emailStatus,
+    hasBuyerProfile,
+    includeDeleted,
+    page,
+    serverSearch,
+    sortDirection,
+    sortKey,
+  ]);
 
   const loadAvailableRoles = useCallback(async () => {
     try {
@@ -288,21 +303,17 @@ export function useUsersPage() {
     }
 
     setValidationErrors({});
-    const userListItem = toUserListItem(userToStore);
-    setUsers((currentUsers) =>
-      isNewUser
-        ? [userListItem, ...currentUsers.filter((user) => user.id !== userToStore.id)]
-        : currentUsers.map((user) => (user.id === userToStore.id ? userListItem : user))
-    );
-
-    if (isNewUser) {
-      setSort("createDatetimeAt", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
-    }
-
     setSelectedUser(userToStore);
     selectEntity(userToStore);
-  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
+
+    if (isNewUser) {
+      setSortKey("createDatetimeAt");
+      setSortDirection("desc");
+      setPage(1);
+    }
+
+    await loadUsers();
+  }, [executeCrudActionWithResult, formState, loadUsers, selectEntity]);
 
   const handleSetPassword = useCallback(async () => {
     if (formState.id === null) {
@@ -345,20 +356,31 @@ export function useUsersPage() {
       });
 
       if (wasSaved) {
-        const refreshedUsers = await loadUsers();
+        await loadUsers();
 
-        if (formState.id !== null && refreshedUsers.some((user) => user.id === formState.id)) {
-          const userDetails = await userApi.getUserFormById(formState.id);
-          setSelectedUser(userDetails);
-          selectEntity(userDetails);
+        if (formState.id === null) {
+          setSelectedUser(null);
+          resetSelection();
           return;
         }
 
-        setSelectedUser(null);
-        resetSelection();
+        try {
+          const userDetails = await userApi.getUserFormById(formState.id);
+          if (!includeDeleted && userDetails.isDeleted) {
+            setSelectedUser(null);
+            resetSelection();
+            return;
+          }
+
+          setSelectedUser(userDetails);
+          selectEntity(userDetails);
+        } catch {
+          setSelectedUser(null);
+          resetSelection();
+        }
       }
     },
-    [executeCrudAction, formState.id, loadUsers, resetSelection, selectEntity]
+    [executeCrudAction, formState.id, includeDeleted, loadUsers, resetSelection, selectEntity]
   );
 
   const handleActivate = useCallback(async () => {
@@ -441,7 +463,7 @@ export function useUsersPage() {
     emailStatus,
     errorMessage,
     successMessage,
-    filteredUsers,
+    filteredUsers: users,
     formState,
     handleActivate,
     handleCancel,
@@ -463,6 +485,7 @@ export function useUsersPage() {
     isLoading,
     isSaving,
     loadUsers,
+    page,
     searchText,
     selectedUser,
     selectedUserId: selectedId,
@@ -471,10 +494,11 @@ export function useUsersPage() {
     setEmailStatus,
     setHasBuyerProfile,
     setIncludeDeleted,
+    setPage,
     setSearchText,
     sortDirection,
     sortKey,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     validationErrors,
   };

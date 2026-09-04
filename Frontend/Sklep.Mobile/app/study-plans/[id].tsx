@@ -120,7 +120,7 @@ export default function StudyPlanDetailScreen() {
                   key={item.id}
                   icon="book-outline"
                   title={item.title}
-                  subtitle={`${item.code} · ${item.ects} ECTS`}
+                  subtitle={`${item.code} · ${item.ects ?? '—'} ECTS`}
                   badge={item.enrollmentStatus || undefined}
                   showChevron={false}
                 />

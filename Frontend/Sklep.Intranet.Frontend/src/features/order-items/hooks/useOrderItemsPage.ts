@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { courseApi } from "@/features/courses/api/courseApi";
-import type { CoursePickerItem } from "@/features/courses/types/course";
 import { orderItemApi } from "@/features/order-items/api/orderItemApi";
 import { toOrderItemDetailsFormState } from "@/features/order-items/mappers/orderItemMappers";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
@@ -9,35 +7,39 @@ import {
   initialOrderItemFiltersState,
   numericOrderItemSortKeys,
   type OrderItemDetailsFormState,
+  type OrderItemSortDirection,
   type OrderItemSortKey,
 } from "@/features/order-items/types/orderItemForm";
 import { orderApi } from "@/features/orders/api/orderApi";
+import { toOrderListItem } from "@/features/orders/mappers/orderMappers";
 import type { OrderListItem } from "@/features/orders/types/order";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
-const orderItemSortComparators: Record<
-  OrderItemSortKey,
-  (left: OrderItem, right: OrderItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  orderNumber: (left, right) => left.orderNumber.localeCompare(right.orderNumber),
-  courseCode: (left, right) => left.courseCode.localeCompare(right.courseCode),
-  courseTitle: (left, right) => left.courseTitle.localeCompare(right.courseTitle),
-  quantity: (left, right) => left.quantity - right.quantity,
-  lineTotal: (left, right) => left.lineTotal - right.lineTotal,
-};
+function parseOptionalId(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
 
 export function useOrderItemsPage() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
-  const [orders, setOrders] = useState<OrderListItem[]>([]);
-  const [courses, setCourses] = useState<CoursePickerItem[]>([]);
-  const [searchText, setSearchText] = useState(initialOrderItemFiltersState.searchText);
-  const [courseFilter, setCourseFilter] = useState(initialOrderItemFiltersState.courseFilter);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [selectedOrderItem, setSelectedOrderItem] = useState<OrderItem | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<OrderListItem | null>(null);
+  const [searchText, setSearchTextState] = useState(initialOrderItemFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialOrderItemFiltersState.searchText);
+  const [courseFilter, setCourseFilterState] = useState(initialOrderItemFiltersState.courseFilter);
+  const [sortKey, setSortKey] = useState<OrderItemSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<OrderItemSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const { selectEntity, selectedId, syncSelection } = useSelectedEntity<
+  const { selectEntity, selectedId } = useSelectedEntity<
     OrderItem,
     OrderItemDetailsFormState,
     number
@@ -47,106 +49,108 @@ export function useOrderItemsPage() {
     toFormState: toOrderItemDetailsFormState,
   });
 
-  const filterOrderItem = useCallback(
-    (item: OrderItem) => {
-      const haystack = [item.orderNumber, item.courseCode, item.courseTitle].join(" ").toLowerCase();
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesCourse = !courseFilter || item.courseId === Number(courseFilter);
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      return matchesText && matchesCourse;
-    },
-    [courseFilter, searchText]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setCourseFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setCourseFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredOrderItems,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-  } = useSortableList<OrderItem, OrderItemSortKey>({
-    compareMap: orderItemSortComparators,
-    filterItem: filterOrderItem,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: orderItems,
-    numericKeys: numericOrderItemSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: OrderItemSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(numericOrderItemSortKeys.includes(nextSortKey) ? "desc" : "asc");
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadOrderItems = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await orderItemApi.getAllOrderItems();
-      setOrderItems(data);
-      syncSelection(data);
+      const data = await orderItemApi.getAllOrderItems({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        courseId: parseOptionalId(courseFilter),
+        sortKey,
+        sortDirection,
+      });
+      setOrderItems(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading order items:", error);
-      setErrorMessage("Nie udalo sie pobrac pozycji zamowien z API.");
+      setOrderItems(emptyPagedResult<OrderItem>().items);
+      setTotalCount(0);
+      setErrorMessage("Nie udało się pobrać pozycji zamówień z API.");
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
-
-  const loadReferenceData = useCallback(async () => {
-    const [ordersResult, coursesResult] = await Promise.allSettled([
-      orderApi.getOrderList(),
-      courseApi.getCoursePickerItems(),
-    ]);
-
-    if (ordersResult.status === "fulfilled") {
-      setOrders(ordersResult.value);
-    } else {
-      console.error("Error while loading orders:", ordersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
-    }
-
-    if (coursesResult.status === "fulfilled") {
-      setCourses(coursesResult.value);
-    } else {
-      console.error("Error while loading courses:", coursesResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kursow z API.");
-    }
-  }, []);
+  }, [courseFilter, page, serverSearch, sortDirection, sortKey]);
 
   useEffect(() => {
     void loadOrderItems();
-    void loadReferenceData();
-  }, [loadOrderItems, loadReferenceData]);
+  }, [loadOrderItems]);
 
-  const selectedOrderItem = useMemo(
-    () => orderItems.find((item) => item.id === selectedId) ?? null,
-    [orderItems, selectedId]
-  );
+  const handleSelectOrderItem = useCallback(
+    async (orderItem: OrderItem) => {
+      setErrorMessage("");
+      setSelectedOrderItem(orderItem);
+      selectEntity(orderItem);
+      setSelectedOrder(null);
 
-  const selectedOrder = useMemo(
-    () => orders.find((order) => order.id === selectedOrderItem?.orderId) ?? null,
-    [orders, selectedOrderItem?.orderId]
-  );
-
-  const selectedCourse = useMemo(
-    () => courses.find((course) => course.id === selectedOrderItem?.courseId) ?? null,
-    [courses, selectedOrderItem?.courseId]
+      try {
+        const orderDetails = await orderApi.getOrderFormById(orderItem.orderId);
+        setSelectedOrder(toOrderListItem(orderDetails));
+      } catch (error) {
+        console.error("Error while loading order details:", error);
+        setErrorMessage("Nie udało się pobrać szczegółów zamówienia z API.");
+      }
+    },
+    [selectEntity]
   );
 
   return {
     courseFilter,
-    courses,
     errorMessage,
-    filteredOrderItems,
+    filteredOrderItems: orderItems,
     handleSortChange,
     isLoading,
     loadOrderItems,
-    onSelectOrderItem: selectEntity,
-    orders,
+    onSelectOrderItem: handleSelectOrderItem,
+    page,
     searchText,
-    selectedCourse,
     selectedOrder,
     selectedOrderItem,
     selectedOrderItemId: selectedId,
     setCourseFilter,
+    setPage,
     setSearchText,
     sortDirection,
     sortKey,
+    totalCount,
   };
 }

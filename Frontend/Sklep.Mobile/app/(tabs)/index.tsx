@@ -5,6 +5,8 @@ import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import {
+  canCallLecturerApis,
+  canCallStudentApis,
   canManageBuyerProfile,
   canViewEnrolledCourses,
   canViewLecturerCourses,
@@ -64,6 +66,8 @@ export default function HomeScreen() {
   const isBuyer = user ? canManageBuyerProfile(user) : false;
   const isLecturer = user ? canViewLecturerCourses(user) : false;
   const canViewSchedule = user ? canViewPersonalSchedule(user) : false;
+  const canLoadStudentData = user ? canCallStudentApis(user) : false;
+  const canLoadLecturerData = user ? canCallLecturerApis(user) : false;
   const needsBuyerProfile = user ? requiresBuyerProfile(user) && !user.hasStudentProfile : false;
   const profileUrl = `${env.webUrl}/#buyer-profile`;
   const wantsPromoted = !isStudent && !isLecturer;
@@ -94,8 +98,8 @@ export default function HomeScreen() {
       try {
         const result = await loadHomeDashboard({
           token: session?.token,
-          isStudent,
-          isLecturer,
+          isStudent: canLoadStudentData,
+          isLecturer: canLoadLecturerData,
           canViewSchedule,
           wantsPromoted,
         });
@@ -106,7 +110,7 @@ export default function HomeScreen() {
         setIsRefreshing(false);
       }
     },
-    [canViewSchedule, isLecturer, isStudent, session?.token, wantsPromoted],
+    [canLoadLecturerData, canLoadStudentData, canViewSchedule, session?.token, wantsPromoted],
   );
 
   useFocusEffect(

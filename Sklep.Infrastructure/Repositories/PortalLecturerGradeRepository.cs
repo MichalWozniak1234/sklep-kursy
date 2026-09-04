@@ -418,13 +418,18 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
     public async Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
         string userId,
         int courseId,
-        int deliveryId)
+        int deliveryId,
+        int page = 1,
+        int pageSize = 40)
     {
         if (!await HasLecturerAccessToCourseAsync(userId, courseId) ||
             !await DeliveryBelongsToCourseAsync(courseId, deliveryId))
         {
             return null;
         }
+
+        var resolvedPage = Math.Max(1, page);
+        var resolvedPageSize = Math.Clamp(pageSize <= 0 ? 40 : pageSize, 1, 100);
 
         var deliveryInfo = await Context.CourseDeliveries
             .AsNoTracking()
@@ -447,17 +452,26 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
         }
 
         var members = await LoadActiveMembersAsync(courseId);
-        if (members.Count == 0)
+        var totalCount = members.Count;
+        if (totalCount == 0)
         {
             return new LecturerCourseJournalDto
             {
                 CourseId = courseId,
                 CourseDeliveryId = deliveryInfo.Id,
-                FormName = deliveryInfo.FormName
+                FormName = deliveryInfo.FormName,
+                Page = resolvedPage,
+                PageSize = resolvedPageSize,
+                TotalCount = 0
             };
         }
 
-        var memberIds = members.Select(member => member.Id).ToList();
+        var pageMembers = members
+            .Skip((resolvedPage - 1) * resolvedPageSize)
+            .Take(resolvedPageSize)
+            .ToList();
+
+        var memberIds = pageMembers.Select(member => member.Id).ToList();
 
         var dbComponents = await Context.CourseGradeComponents
             .AsNoTracking()
@@ -477,7 +491,7 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             .ToListAsync();
 
         var componentIds = dbComponents.Select(component => component.Id).ToList();
-        var entries = componentIds.Count == 0
+        var entries = componentIds.Count == 0 || memberIds.Count == 0
             ? new List<CourseGradeEntry>()
             : await Context.CourseGradeEntries
                 .AsNoTracking()
@@ -512,7 +526,7 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             .ToListAsync();
 
         var meetingIds = meetings.Select(meeting => meeting.Id).ToList();
-        var attendances = meetingIds.Count == 0
+        var attendances = meetingIds.Count == 0 || memberIds.Count == 0
             ? new List<CourseMeetingAttendance>()
             : await Context.CourseMeetingAttendances
                 .AsNoTracking()
@@ -530,7 +544,7 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             component => component.Id,
             component => component.CourseTaskId);
 
-        var students = members
+        var students = pageMembers
             .Select(member =>
             {
                 entriesByMember.TryGetValue(member.Id, out var memberEntries);
@@ -623,7 +637,10 @@ public class PortalLecturerGradeRepository : BaseRepository, IPortalLecturerGrad
             CourseId = courseId,
             CourseDeliveryId = deliveryInfo.Id,
             FormName = deliveryInfo.FormName,
-            Students = students
+            Students = students,
+            Page = resolvedPage,
+            PageSize = resolvedPageSize,
+            TotalCount = totalCount
         };
     }
 

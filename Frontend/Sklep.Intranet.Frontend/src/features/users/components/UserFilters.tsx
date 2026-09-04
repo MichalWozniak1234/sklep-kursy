@@ -41,7 +41,7 @@ export default function UserFilters({
           id="userSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Login, e-mail, status, profil kupującego..."
+          placeholder="Od 3 znaków: login, e-mail, nazwisko, rola..."
           value={searchText}
         />
 

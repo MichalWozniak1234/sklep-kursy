@@ -1,6 +1,7 @@
 export interface LecturerFormState {
   id: number | null;
   workerId: string;
+  workerFullName: string;
   lecturerTitleId: string;
   firstName: string;
   lastName: string;
@@ -23,13 +24,18 @@ export type LecturerSortKey =
   | "lastName"
   | "email"
   | "phoneNumber"
-  | "fullName";
+  | "fullName"
+  | "workerFullName";
 export type LecturerSortDirection = "asc" | "desc";
-export type EditableLecturerField = Exclude<keyof LecturerFormState, "id">;
+export type EditableLecturerField = Exclude<
+  keyof LecturerFormState,
+  "id" | "workerFullName"
+>;
 
 export const emptyLecturerFormState: LecturerFormState = {
   id: null,
   workerId: "",
+  workerFullName: "",
   lecturerTitleId: "",
   firstName: "",
   lastName: "",

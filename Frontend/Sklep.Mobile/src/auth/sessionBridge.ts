@@ -4,6 +4,8 @@ type SessionBridge = {
   getAccessToken: () => string | null;
   getRefreshToken: () => string | null;
   applyRefreshedSession: (session: AuthResponse) => Promise<void>;
+  /** Clears local session after access+refresh both fail (stale token / DB wipe). */
+  clearSession: () => Promise<void>;
 };
 
 let bridge: SessionBridge | null = null;

@@ -39,5 +39,7 @@ public interface IPortalLecturerGradeService
     Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
         string userId,
         int courseId,
-        int deliveryId);
+        int deliveryId,
+        int page = 1,
+        int pageSize = 40);
 }

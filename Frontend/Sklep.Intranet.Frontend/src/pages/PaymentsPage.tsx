@@ -22,12 +22,12 @@ export default function PaymentsPage() {
           onStatusChange={paymentPage.setStatusFilter}
           buyerId={paymentPage.buyerFilter}
           onBuyerIdChange={paymentPage.setBuyerFilter}
-          buyers={paymentPage.buyers}
+          isExportDisabled={paymentPage.isExporting}
           paidFrom={paymentPage.paidFrom}
           paidTo={paymentPage.paidTo}
           onPaidFromChange={paymentPage.setPaidFrom}
           onPaidToChange={paymentPage.setPaidTo}
-          onExportCsv={paymentPage.handleExportCsv}
+          onExportCsv={() => void paymentPage.handleExportCsv()}
           onRefresh={() => void paymentPage.loadPayments()}
         />
       }
@@ -35,12 +35,15 @@ export default function PaymentsPage() {
         <>
           <PaymentTable
             isLoading={paymentPage.isLoading}
+            onPageChange={paymentPage.setPage}
             onSelectPayment={paymentPage.onSelectPayment}
             onSortChange={paymentPage.handleSortChange}
+            page={paymentPage.page}
             payments={paymentPage.filteredPayments}
             selectedPaymentId={paymentPage.selectedPaymentId}
             sortDirection={paymentPage.sortDirection}
             sortKey={paymentPage.sortKey}
+            totalCount={paymentPage.totalCount}
           />
           <div className="payment-register-summary">
             Suma opłaconych (po filtrach):{" "}

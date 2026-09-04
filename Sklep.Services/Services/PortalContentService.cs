@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.PortalContent;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.PortalContent;
 
 namespace Sklep.Services.Services;
@@ -19,9 +20,20 @@ public class PortalContentService : IPortalContentService
         return _portalContentRepository.GetDashboardContentAsync(portalZone);
     }
 
-    public Task<IList<PortalUserAnnouncementDto>> GetUserAnnouncementList(string portalZone, string userId)
+    public Task<PortalUserAnnouncementPagedResultDto> GetUserAnnouncementList(
+        string portalZone,
+        string userId,
+        PortalAnnouncementListQuery query)
     {
-        return _portalContentRepository.GetUserAnnouncementListAsync(portalZone, userId);
+        return _portalContentRepository.GetUserAnnouncementListAsync(portalZone, userId, query);
+    }
+
+    public Task<PortalUserAnnouncementDto?> GetUserAnnouncement(
+        string portalZone,
+        string userId,
+        int announcementId)
+    {
+        return _portalContentRepository.GetUserAnnouncementAsync(portalZone, userId, announcementId);
     }
 
     public Task<bool> MarkUserAnnouncementAsRead(string portalZone, string userId, int announcementId)
@@ -32,9 +44,9 @@ public class PortalContentService : IPortalContentService
             announcementId);
     }
 
-    public Task<IList<PortalAnnouncementListItemDto>> GetAnnouncementList()
+    public Task<PagedResult<PortalAnnouncementListItemDto>> GetAnnouncementList(PortalAnnouncementListQuery query)
     {
-        return _portalContentRepository.GetAnnouncementListAsync();
+        return _portalContentRepository.GetAnnouncementListAsync(query);
     }
 
     public Task<PortalAnnouncementFormDto?> GetAnnouncementForm(int id)
@@ -71,9 +83,10 @@ public class PortalContentService : IPortalContentService
         return _portalContentRepository.GetNewsArticleFormAsync(id);
     }
 
-    public Task<IList<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleList()
+    public Task<PagedResult<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleList(
+        PortalPublishedNewsListQuery query)
     {
-        return _portalContentRepository.GetPublishedNewsArticleListAsync();
+        return _portalContentRepository.GetPublishedNewsArticleListAsync(query);
     }
 
     public Task<PortalPublishedNewsArticleDto?> GetPublishedNewsArticle(int id)

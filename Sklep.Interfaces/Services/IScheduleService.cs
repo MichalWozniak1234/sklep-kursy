@@ -1,4 +1,5 @@
 using Sklep.Models.DTO.Schedule;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Schedule;
 
 namespace Sklep.Interfaces.Services;
@@ -31,9 +32,26 @@ public interface IScheduleService
         int? timeGridId,
         int[]? timeGridIds);
 
-    Task<IList<ScheduleCourseListItemDto>?> GetCoursesAsync(int semesterId);
+    Task<PagedResult<ScheduleCourseListItemDto>?> GetCoursesAsync(ScheduleCourseListQuery query);
+
+    Task<PagedResult<ScheduleFilterCourseGroupDto>?> GetScheduleCourseGroupsAsync(ScheduleFilterListQuery query);
+
+    Task<PagedResult<ScheduleFilterStudentGroupDto>?> GetScheduleStudentGroupsAsync(ScheduleFilterListQuery query);
+
+    Task<IList<int>?> GetRelatedCourseIdsAsync(
+        int semesterId,
+        int[]? courseGroupIds,
+        int[]? studentGroupIds,
+        int[]? studentProfileIds);
 
     Task<IList<ScheduleMeetingDto>?> GetCourseMeetingsAsync(int courseId);
+
+    Task<ScheduleCourseGenerationContextDto?> GetCourseContextAsync(int courseId);
+
+    Task<IList<ScheduleRoomOccupancyDto>?> GetRoomOccupancyAsync(
+        int semesterId,
+        DateTime dateFromUtc,
+        DateTime dateToUtc);
 
     Task<ScheduleRescheduleSuggestionDto?> SuggestRescheduleAsync(
         int meetingId,

@@ -108,6 +108,9 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
     async function loadCourse() {
       setIsLoading(true);
       setError(null);
+      setAttendanceStatsByDeliveryId({});
+      setTasksByDeliveryId({});
+      setGradeStatsByDeliveryId({});
 
       try {
         const data = await myCoursesApi.getMyCourseDetail(courseId);
@@ -116,63 +119,47 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
         }
 
         setCourse(data);
+        setIsLoading(false);
 
-        const statsEntries = await Promise.all(
+        // Badges in background — don't block the main course layout on per-delivery stats.
+        const deliveryLoads = await Promise.all(
           data.deliveries.map(async (delivery) => {
-            try {
-              const stats = await studentMeetingsApi.getAttendanceStats(courseId, delivery.id);
-              return [delivery.id, stats] as const;
-            } catch {
-              return [
-                delivery.id,
-                {
-                  meetingsCount: 0,
-                  presentCount: 0,
-                  absenceCount: 0,
-                  excusedCount: 0,
-                  unmarkedCount: 0,
-                },
-              ] as const;
-            }
-          }),
-        );
+            const emptyAttendance = {
+              meetingsCount: 0,
+              presentCount: 0,
+              absenceCount: 0,
+              excusedCount: 0,
+              unmarkedCount: 0,
+            };
+            const emptyGradeStats = {
+              componentsCount: 0,
+              totalEarned: 0,
+              totalMax: 0,
+              percentage: 0,
+              finalGrade: 0,
+              subjectEcts: null,
+            };
 
-        const taskEntries = await Promise.all(
-          data.deliveries.map(async (delivery) => {
-            try {
-              const tasks = await studentTasksApi.getTasks(courseId, delivery.id);
-              return [delivery.id, tasks] as const;
-            } catch {
-              return [delivery.id, []] as const;
-            }
-          }),
-        );
+            const [attendance, tasks, gradeStats] = await Promise.all([
+              studentMeetingsApi.getAttendanceStats(courseId, delivery.id).catch(() => emptyAttendance),
+              studentTasksApi.getTasks(courseId, delivery.id).catch(() => [] as StudentCourseTaskListItem[]),
+              studentGradesApi.getGradeStats(courseId, delivery.id).catch(() => emptyGradeStats),
+            ]);
 
-        const gradeStatsEntries = await Promise.all(
-          data.deliveries.map(async (delivery) => {
-            try {
-              const stats = await studentGradesApi.getGradeStats(courseId, delivery.id);
-              return [delivery.id, stats] as const;
-            } catch {
-              return [
-                delivery.id,
-                {
-                  componentsCount: 0,
-                  totalEarned: 0,
-                  totalMax: 0,
-                  percentage: 0,
-                  finalGrade: 0,
-                  subjectEcts: null,
-                },
-              ] as const;
-            }
+            return { deliveryId: delivery.id, attendance, tasks, gradeStats } as const;
           }),
         );
 
         if (!cancelled) {
-          setAttendanceStatsByDeliveryId(Object.fromEntries(statsEntries));
-          setTasksByDeliveryId(Object.fromEntries(taskEntries));
-          setGradeStatsByDeliveryId(Object.fromEntries(gradeStatsEntries));
+          setAttendanceStatsByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.attendance])),
+          );
+          setTasksByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.tasks])),
+          );
+          setGradeStatsByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.gradeStats])),
+          );
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -185,9 +172,6 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           } else {
             setError("Nie udało się pobrać szczegółów kursu.");
           }
-        }
-      } finally {
-        if (!cancelled) {
           setIsLoading(false);
         }
       }

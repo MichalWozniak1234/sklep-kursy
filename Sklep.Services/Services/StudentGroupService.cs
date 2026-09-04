@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.StudentGroups;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.StudentGroups;
 
 namespace Sklep.Services.Services;
@@ -18,9 +19,9 @@ public class StudentGroupService : IStudentGroupService
         _studyPlanGroupSyncService = studyPlanGroupSyncService;
     }
 
-    public async Task<IList<StudentGroupListItemDto>> GetStudentGroupList()
+    public async Task<PagedResult<StudentGroupListItemDto>> GetStudentGroupList(StudentGroupListQuery query)
     {
-        return await _studentGroupRepository.GetStudentGroupListAsync();
+        return await _studentGroupRepository.GetStudentGroupListAsync(query);
     }
 
     public async Task<StudentGroupFormDto?> GetStudentGroupForm(int id)
@@ -33,9 +34,11 @@ public class StudentGroupService : IStudentGroupService
         return await _studentGroupRepository.GetStudentGroupMembersAsync(studentGroupId);
     }
 
-    public async Task<IList<StudentGroupMemberPickerDto>> GetStudentGroupMemberPickerItems(int studentGroupId)
+    public async Task<PagedResult<StudentGroupMemberPickerDto>> GetStudentGroupMemberPickerItems(
+        int studentGroupId,
+        StudentGroupMemberPickerListQuery query)
     {
-        return await _studentGroupRepository.GetStudentGroupMemberPickerItemsAsync(studentGroupId);
+        return await _studentGroupRepository.GetStudentGroupMemberPickerItemsAsync(studentGroupId, query);
     }
 
     public async Task<StudentGroupFormDto> CreateStudentGroup(CreateStudentGroupRequest request)
@@ -52,14 +55,17 @@ public class StudentGroupService : IStudentGroupService
 
     public async Task<StudentGroupFormDto?> UpdateStudentGroup(UpdateStudentGroupRequest request)
     {
-        var before = await _studentGroupRepository.GetStudentGroupFormByIdAsync(request.Id);
-        var previousStudyPlanId = before?.StudyPlanId;
-
+        var previousStudyPlanId = await _studentGroupRepository.GetStudentGroupStudyPlanIdAsync(request.Id);
         var updated = await _studentGroupRepository.UpdateStudentGroupAsync(request);
         if (updated is null)
         {
             return null;
         }
+
+        var hasMemberChanges =
+            request.MemberStudentProfileIds.Any(id => id > 0) ||
+            request.RemovedMemberIds.Any(id => id > 0) ||
+            request.MemberUserIds.Any(userId => !string.IsNullOrWhiteSpace(userId));
 
         if (previousStudyPlanId != updated.StudyPlanId)
         {
@@ -73,13 +79,12 @@ public class StudentGroupService : IStudentGroupService
                 await _studyPlanGroupSyncService.SyncGroupToStudyPlanAsync(updated.Id);
             }
         }
-        else if (updated.StudyPlanId is > 0)
+        else if (hasMemberChanges && updated.StudyPlanId is > 0)
         {
             await _studyPlanGroupSyncService.SyncGroupToStudyPlanAsync(updated.Id);
         }
 
-        return await _studentGroupRepository.GetStudentGroupFormByIdAsync(updated.Id)
-            ?? updated;
+        return updated;
     }
 
     public async Task<StudentGroupMemberListItemDto?> AddStudentGroupMember(int studentGroupId, AddStudentGroupMemberRequest request)

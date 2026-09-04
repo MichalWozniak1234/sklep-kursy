@@ -87,14 +87,21 @@ export function getAttendanceStats(token: string, courseId: number, deliveryId?:
 
 export function getGlobalTasks(
   token: string,
-  params?: { studyPlanId?: number; programSemesterNumber?: number; academicSemesterId?: number; tab?: string },
+  params?: {
+    studyPlanId?: number;
+    programSemesterNumber?: number;
+    academicSemesterId?: number;
+    tab?: string;
+    limit?: number;
+  },
 ) {
-  return apiRequest<StudentCourseTaskListItem[]>(
+  return apiRequest<{ items: StudentCourseTaskListItem[]; totalCount: number }>(
     `/enrollments/me/tasks${query({
       studyPlanId: params?.studyPlanId,
       programSemesterNumber: params?.programSemesterNumber,
       academicSemesterId: params?.academicSemesterId,
       tab: params?.tab,
+      limit: params?.limit ?? (params?.tab === 'recent' ? 10 : undefined),
     })}`,
     { token },
   );
@@ -151,7 +158,10 @@ export function uploadTaskAttachment(
 }
 
 export function getMyTests(token: string) {
-  return apiRequest<StudentCourseTestListItem[]>('/enrollments/me/tests', { token });
+  return apiRequest<{ items: StudentCourseTestListItem[] }>(
+    '/enrollments/me/tests?page=1&pageSize=40',
+    { token },
+  ).then((result) => result.items);
 }
 
 export function getCourseTests(token: string, courseId: number) {
@@ -199,6 +209,14 @@ export function getMyCoursesContext(token: string, studyPlanId?: number) {
     `/enrollments/me/courses-context${query({ studyPlanId })}`,
     { token },
   );
+}
+
+export async function getProgramCoursesCount(token: string) {
+  const payload = await apiRequest<{ programCoursesCount: number }>(
+    '/enrollments/me/program-courses-count',
+    { token },
+  );
+  return payload.programCoursesCount;
 }
 
 export function pickCourseDeliveryId(

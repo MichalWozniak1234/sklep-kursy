@@ -14,11 +14,15 @@ services:
         condition: service_healthy
       intranet-api:
         condition: service_started
+    # Ulatwia polaczenie z baza perf na hoscie (MSSQL_DOCKER_SERVER=host.docker.internal,1435).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       APPLY_MIGRATIONS: "false"
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      # Przelacznik w .env: MSSQL_DOCKER_SERVER / MSSQL_DOCKER_DATABASE / MSSQL_DOCKER_PASSWORD
+      ConnectionStrings__SklepDBContext: Server=${MSSQL_DOCKER_SERVER:-db,1433};Database=${MSSQL_DOCKER_DATABASE:-${MSSQL_DATABASE:-SklepDb}};User Id=sa;Password=${MSSQL_DOCKER_PASSWORD:-${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env}};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
       Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.PortalWWW
       Jwt__Audience: Sklep.Frontend
@@ -66,10 +70,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      # Przelacznik w .env: MSSQL_DOCKER_SERVER / MSSQL_DOCKER_DATABASE / MSSQL_DOCKER_PASSWORD
+      ConnectionStrings__SklepDBContext: Server=${MSSQL_DOCKER_SERVER:-db,1433};Database=${MSSQL_DOCKER_DATABASE:-${MSSQL_DATABASE:-SklepDb}};User Id=sa;Password=${MSSQL_DOCKER_PASSWORD:-${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env}};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
       Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.Intranet
       Jwt__Audience: Sklep.Frontend

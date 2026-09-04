@@ -136,7 +136,7 @@ export default function GlobalTasksScreen() {
           return;
         }
 
-        setItems(tasks);
+        setItems(tasks.items);
       } catch (err) {
         if (requestId !== requestIdRef.current) {
           return;

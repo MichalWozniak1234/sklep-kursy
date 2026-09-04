@@ -78,6 +78,43 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
         return orderedPlans;
     }
 
+    public async Task<int> CountMyStudyPlansAsync(string userId)
+    {
+        var studentProfileId = await ResolveStudentProfileIdAsync(userId);
+        if (studentProfileId is null)
+        {
+            return 0;
+        }
+
+        var assignedCount = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .CountAsync(assignment => assignment.StudentProfileId == studentProfileId.Value);
+
+        var unlockedCourseIds = await GetActiveEnrollmentCourseIdsAsync(userId, studentProfileId.Value);
+        if (unlockedCourseIds.Count == 0)
+        {
+            return assignedCount;
+        }
+
+        var assignedPlanIds = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .Where(assignment => assignment.StudentProfileId == studentProfileId.Value)
+            .Select(assignment => assignment.StudyPlanId)
+            .ToListAsync();
+
+        var assignedPlanIdSet = assignedPlanIds.ToHashSet();
+        var shopPlanIds = await Context.StudyPlanUnlockRules
+            .AsNoTracking()
+            .Where(rule => unlockedCourseIds.Contains(rule.CourseId))
+            .Select(rule => rule.StudyPlan!)
+            .Where(plan => plan.Type == StudyPlanType.ShopBundle && plan.IsActive)
+            .Select(plan => plan.Id)
+            .Distinct()
+            .ToListAsync();
+
+        return assignedCount + shopPlanIds.Count(planId => !assignedPlanIdSet.Contains(planId));
+    }
+
     public async Task<HashSet<int>> GetAccessibleCourseIdsForPlanAsync(
         string userId,
         int planId,

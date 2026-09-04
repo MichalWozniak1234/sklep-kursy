@@ -22,6 +22,17 @@ public class PortalLecturerMeetingService : IPortalLecturerMeetingService
         return _portalLecturerMeetingRepository.GetMeetingsForLecturerUserAsync(userId, courseId, deliveryId);
     }
 
+    public Task<IList<LecturerCourseMeetingListItemDto>> GetMeetingsForLecturerScheduleAsync(
+        IEnumerable<int> courseIds,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc)
+    {
+        return _portalLecturerMeetingRepository.GetMeetingsForLecturerScheduleAsync(
+            courseIds,
+            rangeStartUtc,
+            rangeEndUtc);
+    }
+
     public Task<LecturerCourseMeetingAttendanceSheetDto?> GetAttendanceSheetForLecturerUserAsync(
         string userId,
         int courseId,

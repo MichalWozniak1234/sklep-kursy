@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+using Sklep.Models.Requests.OrderItems;
 
 namespace Sklep.Intranet.Controllers;
 
@@ -16,9 +17,9 @@ public class OrderItemsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] OrderItemListQuery query)
     {
-        var items = await _orderItemService.GetAllOrderItems();
+        var items = await _orderItemService.GetAllOrderItems(query);
         return Ok(items);
     }
 

@@ -4,13 +4,12 @@ import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import type { Room } from "@/features/rooms/types/room";
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
-import type { ScheduleDraftRow, ScheduleMeetingDto } from "@/features/schedule/types/schedule";
-import { toDatetimeLocalValue } from "@/features/schedule/utils/scheduleDatetime";
+import type { ScheduleDraftRow, ScheduleRoomOccupancyDto } from "@/features/schedule/types/schedule";
+import { toDatetimeLocalValue, toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import {
   STATUS_CANCELLED,
   STATUS_RESCHEDULED,
 } from "@/features/schedule/utils/scheduleSaveMapper";
-import { startOfLocalWeekMonday } from "@/features/schedule/utils/weekStart";
 
 export interface ScheduleRoomPickerSlotRange {
   endAt: string;
@@ -63,9 +62,7 @@ export default function ScheduleRoomPickerModal({
 }: ScheduleRoomPickerModalProps) {
   const [pendingRoomId, setPendingRoomId] = useState<number | null>(selectedRoomId);
   const [searchText, setSearchText] = useState("");
-  const [weekMeetingsByKey, setWeekMeetingsByKey] = useState<Record<string, ScheduleMeetingDto[]>>(
-    {}
-  );
+  const [occupancy, setOccupancy] = useState<ScheduleRoomOccupancyDto[]>([]);
   const [loadError, setLoadError] = useState("");
   const [loadedForKey, setLoadedForKey] = useState<string | null>(null);
 
@@ -87,18 +84,25 @@ export default function ScheduleRoomPickerModal({
     return [];
   }, [endAt, slotRanges, startAt]);
 
-  const weekStarts = useMemo(() => {
-    const unique = new Set<string>();
-    for (const range of effectiveRanges) {
-      const weekStart = startOfLocalWeekMonday(new Date(range.startAt)).toISOString();
-      unique.add(weekStart);
+  const occupancyRange = useMemo(() => {
+    if (effectiveRanges.length === 0) {
+      return null;
     }
-    return [...unique];
+
+    const starts = effectiveRanges.map((range) => new Date(range.startAt).getTime());
+    const ends = effectiveRanges.map((range) => new Date(range.endAt).getTime());
+    const from = Math.min(...starts);
+    const to = Math.max(...ends);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
+      return null;
+    }
+
+    return { from: new Date(from), to: new Date(to) };
   }, [effectiveRanges]);
 
   const desiredLoadKey =
-    isOpen && effectiveRanges.length > 0 && semesterId > 0
-      ? `${semesterId}:${weekStarts.join("|")}`
+    isOpen && occupancyRange && semesterId > 0
+      ? `${semesterId}:${occupancyRange.from.toISOString()}:${occupancyRange.to.toISOString()}`
       : null;
   const isLoading = desiredLoadKey !== null && desiredLoadKey !== loadedForKey;
   const excludeDraftKeySet = useMemo(() => new Set(excludeDraftKeys), [excludeDraftKeys]);
@@ -121,27 +125,24 @@ export default function ScheduleRoomPickerModal({
     let cancelled = false;
     const requestKey = desiredLoadKey;
 
-    void Promise.all(
-      weekStarts.map((weekStartUtc) =>
-        scheduleApi.getWeekMeetings({ semesterId, weekStartUtc: new Date(weekStartUtc) })
-      )
-    )
-      .then((responses) => {
+    void scheduleApi
+      .getRoomOccupancy({
+        semesterId,
+        dateFromUtc: toLocalDateTimeString(occupancyRange!.from),
+        dateToUtc: toLocalDateTimeString(occupancyRange!.to),
+      })
+      .then((data) => {
         if (cancelled) {
           return;
         }
 
-        const nextMeetings: Record<string, ScheduleMeetingDto[]> = {};
-        weekStarts.forEach((weekStartUtc, index) => {
-          nextMeetings[weekStartUtc] = responses[index]?.meetings ?? [];
-        });
-        setWeekMeetingsByKey(nextMeetings);
+        setOccupancy(data);
         setLoadError("");
         setLoadedForKey(requestKey);
       })
       .catch(() => {
         if (!cancelled) {
-          setWeekMeetingsByKey({});
+          setOccupancy([]);
           setLoadError("Nie udalo sie pobrac rezerwacji sal dla wybranego terminu.");
           setLoadedForKey(requestKey);
         }
@@ -150,11 +151,11 @@ export default function ScheduleRoomPickerModal({
     return () => {
       cancelled = true;
     };
-  }, [desiredLoadKey, semesterId, weekStarts]);
+  }, [desiredLoadKey, occupancyRange, semesterId]);
 
   const unavailableRoomIds = new Set<number>();
   if (effectiveRanges.length > 0 && loadedForKey === desiredLoadKey) {
-    const allMeetings = Object.values(weekMeetingsByKey).flat();
+    const allMeetings = occupancy;
 
     for (const range of effectiveRanges) {
       const rangeStart = new Date(range.startAt);

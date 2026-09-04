@@ -9,12 +9,14 @@ import type {
 interface StudentGroupTableProps {
   groups: StudentGroupListItem[];
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectGroup: (group: StudentGroupListItem) => void;
   onSortChange: (sortKey: StudentGroupSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedGroupId: number | null;
   sortDirection: StudentGroupSortDirection;
   sortKey: StudentGroupSortKey;
+  totalCount: number;
 }
 
 const columns = [
@@ -39,12 +41,14 @@ const columns = [
 export default function StudentGroupTable({
   groups,
   isLoading,
+  onPageChange,
   onSelectGroup,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedGroupId,
   sortDirection,
   sortKey,
+  totalCount,
 }: StudentGroupTableProps) {
   return (
     <EntityTable
@@ -54,8 +58,10 @@ export default function StudentGroupTable({
       items={groups}
       onSelectRow={onSelectGroup}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedGroupId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

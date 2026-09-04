@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.LecturerCourses;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.LecturerCourses;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -20,17 +21,45 @@ public class PortalLecturerTestRepository : BaseRepository, IPortalLecturerTestR
 
     public PortalLecturerTestRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(string userId)
+    public async Task<PagedResult<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20)
+    {
+        var resolvedPage = Math.Max(1, page);
+        var resolvedPageSize = Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100);
+        var courseIds = await GetAccessibleCourseIdsAsync(userId);
+        if (courseIds.Count == 0)
+        {
+            return PagedResult<LecturerCourseTestListItemDto>.Create([], resolvedPage, resolvedPageSize, 0);
+        }
+
+        var query = BuildTestListQuery().Where(test => courseIds.Contains(test.CourseId));
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .Skip((resolvedPage - 1) * resolvedPageSize)
+            .Take(resolvedPageSize)
+            .ToListAsync();
+
+        return PagedResult<LecturerCourseTestListItemDto>.Create(
+            items,
+            resolvedPage,
+            resolvedPageSize,
+            totalCount);
+    }
+
+    public async Task<int> CountAllTestsForLecturerUserAsync(string userId)
     {
         var courseIds = await GetAccessibleCourseIdsAsync(userId);
         if (courseIds.Count == 0)
         {
-            return Array.Empty<LecturerCourseTestListItemDto>();
+            return 0;
         }
 
-        return await BuildTestListQuery()
-            .Where(test => courseIds.Contains(test.CourseId))
-            .ToListAsync();
+        return await Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted && courseIds.Contains(test.CourseId))
+            .CountAsync();
     }
 
     public async Task<IList<LecturerCourseTestListItemDto>> GetTestsForCourseAsync(string userId, int courseId)

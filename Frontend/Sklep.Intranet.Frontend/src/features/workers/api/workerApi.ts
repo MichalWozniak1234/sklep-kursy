@@ -6,16 +6,49 @@ import type {
   WorkerListItem,
   UpdateWorkerRequest,
 } from "@/features/workers/types/worker";
+import type { WorkerSortKey } from "@/features/workers/types/workerForm";
 import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface WorkerListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  firstName?: string;
+  lastName?: string;
+  departmentId?: number;
+  sortKey?: WorkerSortKey;
+  sortDirection?: SortDirection;
+}
 
 export const workerApi = {
-  async getWorkerList(): Promise<WorkerListItem[]> {
-    const response = await apiClient.get<WorkerListItem[]>("/workers");
+  async getWorkerList(query: WorkerListQuery = {}): Promise<PagedResult<WorkerListItem>> {
+    const response = await apiClient.get<PagedResult<WorkerListItem>>("/workers", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        firstName: query.firstName || undefined,
+        lastName: query.lastName || undefined,
+        departmentId: query.departmentId,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
     return response.data;
   },
 
-  async getWorkerPickerItems(): Promise<WorkerPickerItem[]> {
-    const response = await apiClient.get<WorkerPickerItem[]>("/workers/picker");
+  async getWorkerPickerItems(
+    query: { page?: number; pageSize?: number; search?: string } = {}
+  ): Promise<PagedResult<WorkerPickerItem>> {
+    const response = await apiClient.get<PagedResult<WorkerPickerItem>>("/workers/picker", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+      },
+    });
     return response.data;
   },
 

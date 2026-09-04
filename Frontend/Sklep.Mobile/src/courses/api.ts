@@ -4,8 +4,10 @@ import type {
   CourseDetail,
   CourseFilters,
   CourseListItem,
+  PagedResult,
   PublicCourseScheduleItem,
 } from '@/courses/types';
+import { COURSE_LIST_PAGE_SIZE } from '@/courses/constants';
 
 function buildCourseQuery(filters: CourseFilters = {}) {
   const query = new URLSearchParams();
@@ -23,12 +25,15 @@ function buildCourseQuery(filters: CourseFilters = {}) {
     query.set('search', search);
   }
 
+  query.set('page', String(filters.page ?? 1));
+  query.set('pageSize', String(filters.pageSize ?? COURSE_LIST_PAGE_SIZE));
+
   const queryString = query.toString();
   return queryString ? `?${queryString}` : '';
 }
 
 export function getPublicCourses(filters?: CourseFilters) {
-  return apiRequest<CourseListItem[]>(`/courses/public${buildCourseQuery(filters)}`);
+  return apiRequest<PagedResult<CourseListItem>>(`/courses/public${buildCourseQuery(filters)}`);
 }
 
 export function getPublicCourseById(id: number) {

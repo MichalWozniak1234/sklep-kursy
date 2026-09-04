@@ -28,13 +28,15 @@ export default function SubjectsPage() {
       list={
         <SubjectTable
           isLoading={subjectPage.isLoading}
+          onPageChange={subjectPage.setPage}
           onSelectSubject={subjectPage.onSelectSubject}
           onSortChange={subjectPage.handleSortChange}
-          resetToFirstPageKey={subjectPage.tableResetToFirstPageKey}
+          page={subjectPage.page}
           selectedSubjectId={subjectPage.selectedSubjectId}
           sortDirection={subjectPage.sortDirection}
           sortKey={subjectPage.sortKey}
           subjects={subjectPage.filteredSubjects}
+          totalCount={subjectPage.totalCount}
         />
       }
       details={

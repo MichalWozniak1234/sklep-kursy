@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
-import { studentTestsApi } from "@/features/my-courses/api/studentTestsApi";
+import Pagination from "@/components/common/Pagination";
+import {
+  STUDENT_TESTS_PAGE_SIZE,
+  studentTestsApi,
+} from "@/features/my-courses/api/studentTestsApi";
 import StudentGlobalTestRow from "@/features/my-courses/components/StudentGlobalTestRow";
 import type { StudentCourseTestListItem } from "@/features/my-courses/types/studentTest";
 
 export default function StudentTestsGlobalPage() {
   const [tests, setTests] = useState<StudentCourseTestListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,9 +22,14 @@ export default function StudentTestsGlobalPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const items = await studentTestsApi.getMyTests();
+        const result = await studentTestsApi.getMyTests({
+          page,
+          pageSize: STUDENT_TESTS_PAGE_SIZE,
+        });
         if (!cancelled) {
-          setTests(items);
+          setTests(result.items);
+          setTotalCount(result.totalCount);
+          setTotalPages(result.totalPages);
         }
       } catch {
         if (!cancelled) {
@@ -35,7 +47,7 @@ export default function StudentTestsGlobalPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page]);
 
   return (
     <div className="page-layout my-courses-page student-tasks-global-page">
@@ -60,11 +72,20 @@ export default function StudentTestsGlobalPage() {
             <p className="home-section-subtitle">Gdy wykładowca doda test do kursu, pojawi się tutaj.</p>
           </div>
         ) : (
-          <div className="student-global-task-list">
-            {tests.map((test) => (
-              <StudentGlobalTestRow key={`${test.courseId}-${test.id}`} test={test} />
-            ))}
-          </div>
+          <>
+            <div className="student-global-task-list">
+              {tests.map((test) => (
+                <StudentGlobalTestRow key={`${test.courseId}-${test.id}`} test={test} />
+              ))}
+            </div>
+            <Pagination
+              currentPage={page}
+              onPageChange={setPage}
+              pageSize={STUDENT_TESTS_PAGE_SIZE}
+              totalItems={totalCount}
+              totalPages={totalPages}
+            />
+          </>
         )}
       </div>
     </div>

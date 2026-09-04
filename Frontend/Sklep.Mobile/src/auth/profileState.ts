@@ -47,16 +47,27 @@ export function isStaffUser(user: CurrentUser) {
   );
 }
 
+/** Matches PortalWWW + RequirePortalZone(Employee): zone or Employee role, not lecturer profile alone. */
 export function canViewEmployeeCourses(user: CurrentUser) {
-  return hasPortalZone(user, 'Employee') || hasRole(user, 'Employee') || Boolean(user.hasLecturerProfile);
+  return hasPortalZone(user, 'Employee') || hasRole(user, 'Employee');
 }
 
 export function canViewLecturerCourses(user: CurrentUser) {
-  return canViewEmployeeCourses(user) || Boolean(user.lecturerId) || Boolean(user.hasLecturerProfile);
+  return canViewEmployeeCourses(user);
 }
 
 export function canViewPersonalSchedule(user: CurrentUser) {
   return canViewEnrolledCourses(user) || canViewEmployeeCourses(user);
+}
+
+/** True only when API Student zone will accept the call (exact portalZone). */
+export function canCallStudentApis(user: CurrentUser) {
+  return hasPortalZone(user, 'Student');
+}
+
+/** True only when API Employee zone will accept the call (exact portalZone). */
+export function canCallLecturerApis(user: CurrentUser) {
+  return hasPortalZone(user, 'Employee');
 }
 
 export function getPortalViewKind(user: CurrentUser): PortalViewKind {

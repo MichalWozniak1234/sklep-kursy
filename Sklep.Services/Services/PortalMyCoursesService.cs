@@ -94,6 +94,23 @@ public class PortalMyCoursesService : IPortalMyCoursesService
         };
     }
 
+    public async Task<int> CountMyProgramCoursesAsync(string studentUserId)
+    {
+        var academicSemesters = await _enrollmentRepository.GetMyAcademicSemestersForStudentUserAsync(studentUserId);
+        var academicSemesterId = AcademicSemesterDefaults.ResolveDefaultId(academicSemesters);
+        if (academicSemesterId is null)
+        {
+            return 0;
+        }
+
+        // Current academic semester; exclude CourseStatus.Completed (Zakończone = 5).
+        const int completedCourseStatus = 5;
+        var courses = await GetMyCoursesForStudentUserAsync(
+            studentUserId,
+            academicSemesterId: academicSemesterId);
+        return courses.Count(course => course.CourseStatus != completedCourseStatus);
+    }
+
     public Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(
         string studentUserId,
         int courseId)

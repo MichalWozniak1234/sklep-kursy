@@ -16,7 +16,6 @@ import { useState } from "react";
 
 interface BuyerFormProps {
   activeTab: BuyerTab;
-  availableAccounts: import("@/features/buyers/api/buyerApi").BuyerAccountPickerItem[];
   formState: BuyerFormState;
   isCreating: boolean;
   isSaving: boolean;
@@ -41,7 +40,6 @@ const tabs: { key: BuyerTab; label: string }[] = [
 
 export default function BuyerForm({
   activeTab,
-  availableAccounts,
   formState,
   isCreating,
   isSaving,
@@ -290,7 +288,6 @@ export default function BuyerForm({
           </div>
 
           <BuyerAccountPickerModal
-            accounts={availableAccounts}
             isOpen={isAccountModalOpen}
             onClose={() => setIsAccountModalOpen(false)}
             onSelectAccount={(account) => {

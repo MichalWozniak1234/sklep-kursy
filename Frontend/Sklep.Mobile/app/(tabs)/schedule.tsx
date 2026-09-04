@@ -12,19 +12,22 @@ import { ListRow } from '@/design/components/ListRow';
 import { LoadingState } from '@/design/components/LoadingState';
 import { PrimaryButton } from '@/design/components/PrimaryButton';
 import { Screen } from '@/design/components/Screen';
+import { SelectField } from '@/design/components/SelectField';
 import { AppText } from '@/design/components/AppText';
 import { colors, spacing } from '@/design/theme';
 import { ScheduleCalendar, type ScheduleCalendarHandle } from '@/schedule/components/ScheduleCalendar';
 import { getScheduleMeetingRoute } from '@/schedule/meetingRoute';
-import { getMyScheduleWeek, type PortalScheduleMeetingItem } from '@/schedule/portalScheduleApi';
+import {
+  loadMyScheduleScope,
+  type PortalScheduleMeetingItem,
+  type PortalScheduleSemester,
+} from '@/schedule/portalScheduleApi';
 import {
   addDays,
   calendarDayUtc,
   formatDayLabel,
   formatTimeRange,
-  getMonthGridWeeks,
   startOfWeekUtc,
-  toIsoDate,
   utcDateKey,
 } from '@/utils/dates';
 
@@ -40,43 +43,13 @@ function meetingIdentity(item: PortalScheduleMeetingItem) {
   return `${item.sourceKinds.join('-')}-${item.id}`;
 }
 
-function allMeetingsFromCache(weekCache: Record<string, PortalScheduleMeetingItem[]>) {
-  const seen = new Set<string>();
-  const items: PortalScheduleMeetingItem[] = [];
-  for (const list of Object.values(weekCache)) {
-    if (!list) {
-      continue;
-    }
-    for (const item of list) {
-      const key = meetingIdentity(item);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      items.push(item);
-    }
+function semesterLabel(semester: PortalScheduleSemester) {
+  const trimmed = semester.name.trim();
+  if (trimmed) {
+    return trimmed;
   }
-  return items;
-}
-
-function focusDateForMeetings(meetings: PortalScheduleMeetingItem[], today: Date) {
-  const todayKey = utcDateKey(today);
-  if (meetings.some((item) => meetingDateKey(item.startAt) === todayKey)) {
-    return null;
-  }
-
-  const timed = meetings
-    .map((item) => ({ item, time: new Date(item.startAt).getTime() }))
-    .filter((row) => !Number.isNaN(row.time))
-    .sort((a, b) => a.time - b.time);
-
-  if (timed.length === 0) {
-    return null;
-  }
-
-  const now = today.getTime();
-  const next = timed.find((row) => row.time >= now) ?? timed[timed.length - 1];
-  return calendarDayUtc(new Date(next.item.startAt));
+  const typeLabel = semester.type === 1 ? 'letni' : 'zimowy';
+  return `${typeLabel} ${semester.academicYearStart}/${semester.academicYearEnd}`;
 }
 
 export default function ScheduleScreen() {
@@ -86,19 +59,16 @@ export default function ScheduleScreen() {
   const canView = user ? canViewPersonalSchedule(user) : false;
   const [selectedDate, setSelectedDate] = useState(() => calendarDayUtc());
   const [monthExpanded, setMonthExpanded] = useState(false);
-  const [weekCache, setWeekCache] = useState<Record<string, PortalScheduleMeetingItem[]>>({});
+  const [semesters, setSemesters] = useState<PortalScheduleSemester[]>([]);
+  const [semesterId, setSemesterId] = useState<number | null>(null);
+  const [meetings, setMeetings] = useState<PortalScheduleMeetingItem[]>([]);
   const calendarRef = useRef<ScheduleCalendarHandle>(null);
-  const weekCacheRef = useRef(weekCache);
-  const didAutoFocusRef = useRef(false);
-  const initialDateKeyRef = useRef(utcDateKey(calendarDayUtc()));
-  weekCacheRef.current = weekCache;
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const weekStart = useMemo(() => startOfWeekUtc(selectedDate), [selectedDate]);
   const selectedKey = utcDateKey(selectedDate);
-  const selectedWeekKey = utcDateKey(weekStart);
 
   const monthYearLabel = useMemo(() => {
     const anchor = monthExpanded ? selectedDate : addDays(weekStart, 3);
@@ -110,68 +80,42 @@ export default function ScheduleScreen() {
     return label.charAt(0).toUpperCase() + label.slice(1);
   }, [monthExpanded, selectedDate, weekStart]);
 
-  const weekKeysToLoad = useMemo(() => {
-    const weeks = monthExpanded ? getMonthGridWeeks(selectedDate) : [[weekStart]];
-    return weeks.map((week) => utcDateKey(week[0]));
-  }, [monthExpanded, selectedDate, weekStart]);
-
-  const allMeetings = useMemo(() => allMeetingsFromCache(weekCache), [weekCache]);
-
   const daysWithMeetings = useMemo(() => {
     const keys = new Set<string>();
-    for (const item of allMeetings) {
+    for (const item of meetings) {
       keys.add(meetingDateKey(item.startAt));
     }
     return keys;
-  }, [allMeetings]);
+  }, [meetings]);
 
   const dayItems = useMemo(
     () =>
-      allMeetings
+      meetings
         .filter((item) => meetingDateKey(item.startAt) === selectedKey)
         .sort((left, right) => left.startAt.localeCompare(right.startAt)),
-    [allMeetings, selectedKey],
+    [meetings, selectedKey],
   );
 
   const load = useCallback(
-    async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+    async (mode: 'initial' | 'refresh' = 'initial', nextSemesterId?: number | null) => {
       if (!session || !canView) {
-        setWeekCache({});
+        setMeetings([]);
+        setSemesters([]);
         return;
       }
 
-      const cache = weekCacheRef.current;
-      const missingKeys = weekKeysToLoad.filter((key) => cache[key] === undefined);
-      const keysToFetch = mode === 'refresh' ? weekKeysToLoad : missingKeys;
-      const selectedMissing = cache[selectedWeekKey] === undefined;
-
       if (mode === 'refresh') {
         setIsRefreshing(true);
-      } else if (mode === 'initial' || (selectedMissing && keysToFetch.length > 0)) {
+      } else {
         setIsLoading(true);
       }
       setError(null);
 
-      if (keysToFetch.length === 0) {
-        setIsLoading(false);
-        setIsRefreshing(false);
-        return;
-      }
-
       try {
-        const results = await Promise.all(
-          keysToFetch.map(async (key) => {
-            const week = await getMyScheduleWeek(session.token, toIsoDate(new Date(`${key}T00:00:00.000Z`)));
-            return [key, week.items] as const;
-          }),
-        );
-        setWeekCache((current) => {
-          const next = { ...current };
-          for (const [key, items] of results) {
-            next[key] = items;
-          }
-          return next;
-        });
+        const result = await loadMyScheduleScope(session.token, nextSemesterId ?? semesterId);
+        setSemesters(result.semesters);
+        setSemesterId(result.semesterId);
+        setMeetings(result.items);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Nie udało się pobrać harmonogramu.');
       } finally {
@@ -179,30 +123,34 @@ export default function ScheduleScreen() {
         setIsRefreshing(false);
       }
     },
-    [canView, selectedWeekKey, session, weekKeysToLoad],
+    [canView, semesterId, session],
   );
 
   useEffect(() => {
-    void load('silent');
-  }, [load]);
-
-  useEffect(() => {
-    if (didAutoFocusRef.current || allMeetings.length === 0) {
-      return;
-    }
-    didAutoFocusRef.current = true;
-    if (utcDateKey(selectedDate) !== initialDateKeyRef.current) {
-      return;
-    }
-    const nextDate = focusDateForMeetings(allMeetings, calendarDayUtc());
-    if (nextDate && utcDateKey(nextDate) !== utcDateKey(selectedDate)) {
-      setSelectedDate(nextDate);
-    }
-  }, [allMeetings, selectedDate]);
+    void load('initial');
+    // Initial / session change only — semester changes go through SelectField.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canView, session?.token]);
 
   return (
     <Screen title="Harmonogram" scroll={false}>
       <View style={styles.page}>
+        {canView && semesters.length > 0 ? (
+          <SelectField
+            label="Semestr akademicki"
+            options={semesters.map((semester) => ({
+              id: semester.id,
+              label: semesterLabel(semester),
+            }))}
+            selectedId={semesterId}
+            onSelect={(id) => {
+              setSemesterId(id);
+              // Zostaw dzisiejszą datę — pusty tydzień w luce między semestrami jest OK.
+              void load('initial', id);
+            }}
+            placeholder="Wybierz semestr"
+          />
+        ) : null}
         <View style={styles.weekHeader}>
           <View style={styles.weekNav}>
             <IconButton
@@ -249,7 +197,7 @@ export default function ScheduleScreen() {
           />
         ) : error ? (
           <InlineNotice tone="danger" title="Błąd harmonogramu" description={error} />
-        ) : isLoading && weekCache[selectedWeekKey] === undefined ? (
+        ) : isLoading ? (
           <LoadingState rows={4} />
         ) : (
           <ScrollView

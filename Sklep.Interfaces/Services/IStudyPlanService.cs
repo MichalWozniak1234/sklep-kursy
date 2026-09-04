@@ -1,12 +1,19 @@
 using Sklep.Models.DTO.StudyPlans;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.StudyPlans;
 
 namespace Sklep.Interfaces.Services;
 
 public interface IStudyPlanService
 {
-    Task<IList<StudyPlanListItemDto>> GetStudyPlanListAsync();
+    Task<PagedResult<StudyPlanListItemDto>> GetStudyPlanListAsync(StudyPlanListQuery query);
+    Task<IList<StudyPlanListItemDto>> GetStudyPlanPickerItemsAsync();
     Task<StudyPlanFormDto?> GetStudyPlanFormByIdAsync(int id);
+    Task<IList<StudyPlanItemDto>?> GetStudyPlanSemesterItemsAsync(int studyPlanId, int semesterNumber);
+    Task<IList<StudyPlanUnlockRuleDto>?> GetStudyPlanUnlockRulesAsync(int studyPlanId);
+    Task<PagedResult<StudyPlanStudentAssignmentDto>?> GetStudyPlanStudentsAsync(
+        int studyPlanId,
+        StudyPlanStudentListQuery query);
     Task<StudyPlanFormDto> CreateStudyPlanAsync(CreateStudyPlanRequest request);
     Task<StudyPlanFormDto?> UpdateStudyPlanAsync(UpdateStudyPlanRequest request);
     Task DeleteStudyPlanAsync(int id);

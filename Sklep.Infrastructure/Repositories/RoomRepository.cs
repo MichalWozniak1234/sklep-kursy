@@ -4,6 +4,7 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Rooms;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Rooms;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -12,6 +13,31 @@ public class RoomRepository : BaseRepository, IRoomRepository
 {
     public RoomRepository(SklepDbContext context) : base(context)
     {
+    }
+
+    public async Task<PagedResult<RoomDto>> GetListAsync(RoomListQuery query)
+    {
+        query.Normalize();
+
+        var filtered = ApplyRoomListFilters(Context.Rooms.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var items = await ApplyRoomListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(room => new RoomDto
+            {
+                Id = room.Id,
+                Name = room.Name,
+                Capacity = room.Capacity,
+                IsOnline = room.IsOnline,
+                IsComputerRoom = room.IsComputerRoom,
+                AllowsConcurrentMeetings = room.AllowsConcurrentMeetings,
+                IsActive = room.IsActive,
+                SortOrder = room.SortOrder,
+            })
+            .ToListAsync();
+
+        return PagedResult<RoomDto>.Create(items, query.Page, query.PageSize, totalCount);
     }
 
     public async Task<IList<RoomDto>> GetAllAsync()
@@ -228,5 +254,37 @@ public class RoomRepository : BaseRepository, IRoomRepository
         await Context.SaveChangesAsync();
 
         return await GetByIdAsync(roomId);
+    }
+
+    private static IQueryable<Room> ApplyRoomListFilters(IQueryable<Room> rooms, RoomListQuery query)
+    {
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return rooms;
+        }
+
+        return rooms.Where(room => room.Name.Contains(search));
+    }
+
+    private static IQueryable<Room> ApplyRoomListSort(IQueryable<Room> rooms, RoomListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "name" => descending
+                ? rooms.OrderByDescending(room => room.Name)
+                : rooms.OrderBy(room => room.Name),
+            "capacity" => descending
+                ? rooms.OrderByDescending(room => room.Capacity)
+                : rooms.OrderBy(room => room.Capacity),
+            "sortorder" => descending
+                ? rooms.OrderByDescending(room => room.SortOrder)
+                : rooms.OrderBy(room => room.SortOrder),
+            _ => descending
+                ? rooms.OrderByDescending(room => room.Id)
+                : rooms.OrderBy(room => room.Id)
+        };
     }
 }

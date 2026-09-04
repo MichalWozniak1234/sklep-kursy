@@ -30,12 +30,14 @@ export default function StudentsPage() {
         <StudentTable
           students={page.filteredStudents}
           isLoading={page.isLoading}
+          onPageChange={page.setPage}
           onSelectStudent={(student) => void page.handleSelectStudent(student)}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           selectedStudentId={page.selectedStudentId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
         />
       }
       details={

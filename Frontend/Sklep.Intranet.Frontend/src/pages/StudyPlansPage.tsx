@@ -27,13 +27,15 @@ export default function StudyPlansPage() {
       list={
         <StudyPlanTable
           isLoading={studyPlanPage.isLoading}
+          onPageChange={studyPlanPage.setPage}
           onSelectPlan={studyPlanPage.onSelectPlan}
           onSortChange={studyPlanPage.handleSortChange}
-          resetToFirstPageKey={studyPlanPage.tableResetToFirstPageKey}
+          page={studyPlanPage.page}
           selectedPlanId={studyPlanPage.selectedPlanId}
           plans={studyPlanPage.filteredPlans}
           sortDirection={studyPlanPage.sortDirection}
           sortKey={studyPlanPage.sortKey}
+          totalCount={studyPlanPage.totalCount}
         />
       }
       details={

@@ -3,6 +3,7 @@ using Sklep.Data.Data;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Notifications;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Notifications;
 
 namespace Sklep.Infrastructure.Services;
@@ -20,8 +21,11 @@ public class PortalNotificationService : IPortalNotificationService
         _portalNotificationRepository = portalNotificationRepository;
     }
 
-    public Task<IList<PortalNotificationDto>> GetForUserAsync(string userId, int take = 20) =>
-        _portalNotificationRepository.GetForUserAsync(userId, take);
+    public Task<PagedResult<PortalNotificationDto>> GetForUserAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20) =>
+        _portalNotificationRepository.GetForUserAsync(userId, page, pageSize);
 
     public Task<int> GetUnreadCountAsync(string userId) =>
         _portalNotificationRepository.GetUnreadCountAsync(userId);

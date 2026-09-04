@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
+import Pagination from "@/components/common/Pagination";
 import { lecturerCoursesApi } from "@/features/lecturer-courses/api/lecturerCoursesApi";
-import { lecturerTestsApi } from "@/features/lecturer-courses/api/lecturerTasksApi";
+import {
+  LECTURER_TESTS_PAGE_SIZE,
+  lecturerTestsApi,
+} from "@/features/lecturer-courses/api/lecturerTasksApi";
 import type { LecturerCourseListItem } from "@/features/lecturer-courses/types/lecturerCourse";
 import type {
   LecturerCourseTestDetail,
@@ -22,6 +26,9 @@ function createEmptyDraft(): TestDraft {
 
 export default function LecturerTestsPage() {
   const [tests, setTests] = useState<LecturerCourseTestListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [courses, setCourses] = useState<LecturerCourseListItem[]>([]);
   const [editingTest, setEditingTest] = useState<LecturerCourseTestDetail | null>(null);
   const [draft, setDraft] = useState<TestDraft>(createEmptyDraft());
@@ -32,9 +39,15 @@ export default function LecturerTestsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
-  const reloadTests = async () => {
-    const data = await lecturerTestsApi.getAllTests();
-    setTests(data);
+  const reloadTests = async (pageToLoad = page) => {
+    const data = await lecturerTestsApi.getAllTests({
+      page: pageToLoad,
+      pageSize: LECTURER_TESTS_PAGE_SIZE,
+    });
+    setTests(data.items);
+    setPage(data.page);
+    setTotalCount(data.totalCount);
+    setTotalPages(data.totalPages);
   };
 
   useEffect(() => {
@@ -46,11 +59,13 @@ export default function LecturerTestsPage() {
 
       try {
         const [testsData, coursesData] = await Promise.all([
-          lecturerTestsApi.getAllTests(),
+          lecturerTestsApi.getAllTests({ page, pageSize: LECTURER_TESTS_PAGE_SIZE }),
           lecturerCoursesApi.getMyCourses(),
         ]);
         if (!cancelled) {
-          setTests(testsData);
+          setTests(testsData.items);
+          setTotalCount(testsData.totalCount);
+          setTotalPages(testsData.totalPages);
           setCourses(coursesData);
         }
       } catch {
@@ -70,7 +85,7 @@ export default function LecturerTestsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     if (!message) {
@@ -284,42 +299,51 @@ export default function LecturerTestsPage() {
             <p className="home-section-subtitle">Dodaj pierwszy test przypisany do kursu.</p>
           </div>
         ) : (
-          <div className="course-task-list">
-            {tests.map((test) => (
-              <article className="course-task-list-item course-task-list-item-static" key={test.id}>
-                <div className="course-task-list-item-icon" aria-hidden="true">
-                  <i className="bi bi-journal-check" />
-                </div>
-                <div className="course-task-list-item-main">
-                  <strong className="course-task-list-item-title">{test.title}</strong>
-                  <span className="course-task-list-item-meta">
-                    {test.courseTitle} · {test.formName || "Cały kurs"}
-                  </span>
-                  <span className="course-task-list-item-meta">
-                    Termin: {formatTaskDueDate(test.dueDate)}
-                  </span>
-                </div>
-                <div className="course-task-list-item-actions">
-                  <button
-                    className="btn btn-outline"
-                    disabled={isSaving}
-                    onClick={() => void handleEdit(test.courseId, test.id)}
-                    type="button"
-                  >
-                    Edytuj
-                  </button>
-                  <button
-                    className="btn btn-outline"
-                    disabled={isSaving}
-                    onClick={() => void handleDelete(test.courseId, test.id)}
-                    type="button"
-                  >
-                    Usuń
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+          <>
+            <div className="course-task-list">
+              {tests.map((test) => (
+                <article className="course-task-list-item course-task-list-item-static" key={test.id}>
+                  <div className="course-task-list-item-icon" aria-hidden="true">
+                    <i className="bi bi-journal-check" />
+                  </div>
+                  <div className="course-task-list-item-main">
+                    <strong className="course-task-list-item-title">{test.title}</strong>
+                    <span className="course-task-list-item-meta">
+                      {test.courseTitle} · {test.formName || "Cały kurs"}
+                    </span>
+                    <span className="course-task-list-item-meta">
+                      Termin: {formatTaskDueDate(test.dueDate)}
+                    </span>
+                  </div>
+                  <div className="course-task-list-item-actions">
+                    <button
+                      className="btn btn-outline"
+                      disabled={isSaving}
+                      onClick={() => void handleEdit(test.courseId, test.id)}
+                      type="button"
+                    >
+                      Edytuj
+                    </button>
+                    <button
+                      className="btn btn-outline"
+                      disabled={isSaving}
+                      onClick={() => void handleDelete(test.courseId, test.id)}
+                      type="button"
+                    >
+                      Usuń
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <Pagination
+              currentPage={page}
+              onPageChange={setPage}
+              pageSize={LECTURER_TESTS_PAGE_SIZE}
+              totalItems={totalCount}
+              totalPages={totalPages}
+            />
+          </>
         )}
       </div>
     </div>

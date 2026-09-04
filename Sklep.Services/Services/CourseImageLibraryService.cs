@@ -1,6 +1,8 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.CourseImages;
+using Sklep.Models.Paging;
+using Sklep.Models.Requests.CourseImages;
 
 namespace Sklep.Services.Services;
 
@@ -17,9 +19,9 @@ public class CourseImageLibraryService : ICourseImageLibraryService
         _storageService = storageService;
     }
 
-    public async Task<IList<CourseImageLibraryItemDto>> GetListAsync(int? categoryId)
+    public async Task<PagedResult<CourseImageLibraryItemDto>> GetListAsync(CourseImageLibraryListQuery query)
     {
-        return await _repository.GetListAsync(categoryId);
+        return await _repository.GetListAsync(query);
     }
 
     public async Task<CourseImageLibraryItemDto> UploadAsync(

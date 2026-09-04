@@ -108,26 +108,15 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
             return;
         }
 
-        var targetGroup = await _context.CourseGroups
-            .AsNoTracking()
-            .Where(group => group.CourseId == enrollment.CourseId && group.IsActive)
-            .Select(group => new
-            {
-                group.Id,
-                ActiveMemberCount = group.Members.Count(member => !member.IsDeleted && member.IsActive)
-            })
-            .OrderBy(group => group.ActiveMemberCount)
-            .ThenBy(group => group.Id)
-            .FirstOrDefaultAsync();
-
-        if (targetGroup is null)
+        var targetGroupId = await PickLeastLoadedCourseGroupIdAsync(enrollment.CourseId);
+        if (targetGroupId is null)
         {
             return;
         }
 
         _context.CourseGroupMembers.Add(new CourseGroupMember
         {
-            CourseGroupId = targetGroup.Id,
+            CourseGroupId = targetGroupId.Value,
             StudentProfileId = studentProfile?.Id,
             UserId = targetUserId,
             EnrollmentId = enrollment.Id,
@@ -156,6 +145,42 @@ public class CourseGroupAssignmentService : ICourseGroupAssignmentService
         {
             await AssignEnrollmentToCourseGroupAsync(enrollmentId);
         }
+    }
+
+    private async Task<int?> PickLeastLoadedCourseGroupIdAsync(int courseId)
+    {
+        var candidateGroupIds = await _context.CourseGroups
+            .AsNoTracking()
+            .Where(group => group.CourseId == courseId && group.IsActive)
+            .Select(group => group.Id)
+            .ToListAsync();
+
+        if (candidateGroupIds.Count == 0)
+        {
+            return null;
+        }
+
+        if (candidateGroupIds.Count == 1)
+        {
+            return candidateGroupIds[0];
+        }
+
+        var memberCounts = await _context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member => candidateGroupIds.Contains(member.CourseGroupId) && member.IsActive)
+            .GroupBy(member => member.CourseGroupId)
+            .Select(group => new
+            {
+                CourseGroupId = group.Key,
+                Count = group.Count()
+            })
+            .ToListAsync();
+
+        var countByGroupId = memberCounts.ToDictionary(item => item.CourseGroupId, item => item.Count);
+        return candidateGroupIds
+            .OrderBy(id => countByGroupId.GetValueOrDefault(id))
+            .ThenBy(id => id)
+            .First();
     }
 
     private static void ApplyEnrollment(

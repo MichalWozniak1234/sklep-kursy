@@ -7,12 +7,18 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models;
 using Sklep.Models.DTO.Schedule;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Schedule;
 
 namespace Sklep.Infrastructure.Repositories;
 
 public class ScheduleRepository : BaseRepository, IScheduleRepository
 {
+    /// <summary>
+    /// Siatka tygodnia nie jest w stanie narysować dziesiątek tysięcy spotkań (JSON + React).
+    /// </summary>
+    public const int MaxReturnedMeetings = 2500;
+
     private readonly IScheduleSettingsProvider _scheduleSettingsProvider;
 
     public ScheduleRepository(
@@ -44,75 +50,297 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             .Select(c => (int?)c.SemesterId)
             .FirstOrDefaultAsync();
 
-    public async Task<IList<ScheduleCourseListItemDto>> GetCoursesBySemesterAsync(int semesterId)
+    public async Task<PagedResult<ScheduleCourseListItemDto>> GetCoursesBySemesterAsync(
+        ScheduleCourseListQuery query)
     {
-        var courses = await Context.Courses
-            .AsNoTracking()
-            .Where(c => c.SemesterId == semesterId)
-            .OrderBy(c => c.Code)
-            .Select(c => new ScheduleCourseListItemDto
+        query.Normalize();
+
+        var courses = Context.Courses.AsNoTracking().Where(course => course.SemesterId == query.SemesterId);
+        if (query.DeliveryModeId is int deliveryModeId)
+        {
+            courses = courses.Where(course => course.DefaultDeliveryModeId == deliveryModeId);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length >= 3)
+        {
+            courses = courses.Where(course =>
+                course.Code.Contains(search) ||
+                (course.Subject != null && course.Subject.Title.Contains(search)));
+        }
+
+        IReadOnlySet<int>? missingHourCourseIds = null;
+        if (query.OnlyMissingHours)
+        {
+            missingHourCourseIds = await GetMissingHourCourseIdsAsync(query.SemesterId);
+            courses = courses.Where(course => missingHourCourseIds.Contains(course.Id));
+        }
+
+        var totalCount = await courses.CountAsync();
+        var items = await ApplyScheduleCourseSort(courses, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(course => new ScheduleCourseListItemDto
             {
-                Id = c.Id,
-                Code = c.Code,
-                SubjectTitle = c.Subject != null ? c.Subject.Title : string.Empty,
-                SemesterId = c.SemesterId,
-                SemesterName = c.Semester != null ? c.Semester.Name : string.Empty,
-                DeliveryModeId = c.DefaultDeliveryModeId,
-                DeliveryModeName = c.DefaultDeliveryMode != null ? c.DefaultDeliveryMode.Name : string.Empty,
-                HasMissingHours = false,
+                Id = course.Id,
+                Code = course.Code,
+                SubjectTitle = course.Subject != null ? course.Subject.Title : string.Empty,
+                SemesterId = course.SemesterId,
+                SemesterName = course.Semester != null ? course.Semester.Name : string.Empty,
+                DeliveryModeId = course.DefaultDeliveryModeId,
+                DeliveryModeName = course.DefaultDeliveryMode != null
+                    ? course.DefaultDeliveryMode.Name
+                    : string.Empty,
+                HasMissingHours = false
             })
             .ToListAsync();
 
-        if (courses.Count == 0)
+        await AttachHasMissingHoursAsync(items, query.SemesterId, missingHourCourseIds);
+        return PagedResult<ScheduleCourseListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    public async Task<PagedResult<ScheduleFilterCourseGroupDto>> GetScheduleCourseGroupsAsync(
+        ScheduleFilterListQuery query)
+    {
+        query.Normalize();
+
+        var groups = Context.CourseGroups
+            .AsNoTracking()
+            .Where(group => group.IsActive && group.Course != null && group.Course.SemesterId == query.SemesterId);
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length >= 3)
         {
-            return courses;
+            groups = groups.Where(group =>
+                group.Name.Contains(search) ||
+                (group.Course != null && group.Course.Code.Contains(search)));
         }
 
-        var courseIds = courses.Select(c => c.Id).ToList();
+        var totalCount = await groups.CountAsync();
+        var items = await groups
+            .OrderBy(group => group.Course!.Code)
+            .ThenBy(group => group.Name)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(group => new ScheduleFilterCourseGroupDto
+            {
+                Id = group.Id,
+                CourseId = group.CourseId,
+                CourseCode = group.Course != null ? group.Course.Code : string.Empty,
+                Name = group.Name
+            })
+            .ToListAsync();
 
+        return PagedResult<ScheduleFilterCourseGroupDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    public async Task<PagedResult<ScheduleFilterStudentGroupDto>> GetScheduleStudentGroupsAsync(
+        ScheduleFilterListQuery query)
+    {
+        query.Normalize();
+
+        var groups = Context.StudentGroups
+            .AsNoTracking()
+            .Where(group =>
+                group.IsActive &&
+                group.CourseGroups.Any(link =>
+                    link.CourseGroup != null &&
+                    link.CourseGroup.IsActive &&
+                    link.CourseGroup.Course != null &&
+                    link.CourseGroup.Course.SemesterId == query.SemesterId));
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length >= 3)
+        {
+            groups = groups.Where(group => group.Code.Contains(search) || group.Name.Contains(search));
+        }
+
+        var totalCount = await groups.CountAsync();
+        var items = await groups
+            .OrderBy(group => group.Code)
+            .ThenBy(group => group.Name)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(group => new ScheduleFilterStudentGroupDto
+            {
+                Id = group.Id,
+                Code = group.Code,
+                Name = group.Name
+            })
+            .ToListAsync();
+
+        return PagedResult<ScheduleFilterStudentGroupDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<Course> ApplyScheduleCourseSort(
+        IQueryable<Course> courses,
+        ScheduleCourseListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "id" => descending ? courses.OrderByDescending(course => course.Id) : courses.OrderBy(course => course.Id),
+            "subjecttitle" => descending
+                ? courses.OrderByDescending(course => course.Subject != null ? course.Subject.Title : string.Empty)
+                : courses.OrderBy(course => course.Subject != null ? course.Subject.Title : string.Empty),
+            "deliverymodename" => descending
+                ? courses.OrderByDescending(course =>
+                    course.DefaultDeliveryMode != null ? course.DefaultDeliveryMode.Name : string.Empty)
+                : courses.OrderBy(course =>
+                    course.DefaultDeliveryMode != null ? course.DefaultDeliveryMode.Name : string.Empty),
+            _ => descending
+                ? courses.OrderByDescending(course => course.Code)
+                : courses.OrderBy(course => course.Code)
+        };
+    }
+
+    private async Task<IReadOnlySet<int>> GetMissingHourCourseIdsAsync(int semesterId)
+    {
         var deliveries = await Context.CourseDeliveries
             .AsNoTracking()
-            .Where(d => courseIds.Contains(d.CourseId))
-            .Select(d => new { d.CourseId, d.Id, d.DurationMinutes })
+            .Where(delivery => delivery.Course != null && delivery.Course.SemesterId == semesterId)
+            .Select(delivery => new { delivery.CourseId, delivery.Id, delivery.DurationMinutes })
             .ToListAsync();
 
-        var meetings = await Context.CourseMeetings
+        if (deliveries.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var plannedMinutesByDelivery = await GetPlannedMinutesByDeliveryAsync(
+            semesterId,
+            deliveries.Select(delivery => delivery.Id).ToList());
+        var lessonHourMinutes = await _scheduleSettingsProvider.GetLessonHourMinutesAsync();
+
+        return deliveries
+            .GroupBy(delivery => delivery.CourseId)
+            .Where(group => group.Any(delivery =>
+            {
+                var plannedMinutes = plannedMinutesByDelivery.GetValueOrDefault(delivery.Id, 0);
+                var requiredMinutes = LessonHourConstants.ToRequiredMeetingMinutes(
+                    delivery.DurationMinutes,
+                    lessonHourMinutes);
+                return requiredMinutes > plannedMinutes;
+            }))
+            .Select(group => group.Key)
+            .ToHashSet();
+    }
+
+    private async Task AttachHasMissingHoursAsync(
+        IList<ScheduleCourseListItemDto> courses,
+        int semesterId,
+        IReadOnlySet<int>? knownMissingHourCourseIds)
+    {
+        if (courses.Count == 0)
+        {
+            return;
+        }
+
+        if (knownMissingHourCourseIds is not null)
+        {
+            foreach (var course in courses)
+            {
+                course.HasMissingHours = knownMissingHourCourseIds.Contains(course.Id);
+            }
+
+            return;
+        }
+
+        var courseIds = courses.Select(course => course.Id).ToList();
+        var deliveries = await Context.CourseDeliveries
             .AsNoTracking()
-            .Where(m => courseIds.Contains(m.CourseId))
-            .Where(m => m.Status == CourseMeetingStatus.Scheduled || m.Status == CourseMeetingStatus.Completed)
-            .Select(m => new { m.CourseDeliveryId, m.StartAt, m.EndAt })
+            .Where(delivery => courseIds.Contains(delivery.CourseId))
+            .Select(delivery => new { delivery.CourseId, delivery.Id, delivery.DurationMinutes })
             .ToListAsync();
 
-        var plannedMinutesByDelivery = meetings
-            .GroupBy(m => m.CourseDeliveryId)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Sum(m => (int)Math.Max(0, (m.EndAt - m.StartAt).TotalMinutes)));
-
-        var scheduleLessonHourMinutes = await _scheduleSettingsProvider.GetLessonHourMinutesAsync();
+        var plannedMinutesByDelivery = await GetPlannedMinutesByDeliveryAsync(
+            semesterId,
+            deliveries.Select(delivery => delivery.Id).ToList());
+        var lessonHourMinutes = await _scheduleSettingsProvider.GetLessonHourMinutesAsync();
 
         var missingHoursByCourse = deliveries
-            .GroupBy(d => d.CourseId)
+            .GroupBy(delivery => delivery.CourseId)
             .ToDictionary(
                 group => group.Key,
                 group => group.Any(delivery =>
                 {
                     var plannedMinutes = plannedMinutesByDelivery.GetValueOrDefault(delivery.Id, 0);
-                    var requiredMeetingMinutes = LessonHourConstants.ToRequiredMeetingMinutes(
+                    var requiredMinutes = LessonHourConstants.ToRequiredMeetingMinutes(
                         delivery.DurationMinutes,
-                        scheduleLessonHourMinutes);
-                    return requiredMeetingMinutes > plannedMinutes;
+                        lessonHourMinutes);
+                    return requiredMinutes > plannedMinutes;
                 }));
 
         foreach (var course in courses)
         {
             course.HasMissingHours = missingHoursByCourse.GetValueOrDefault(course.Id, false);
         }
-
-        return courses;
     }
 
-    public Task<IList<ScheduleMeetingDto>> GetMeetingsForWeekAsync(
+    private async Task<Dictionary<int, int>> GetPlannedMinutesByDeliveryAsync(
+        int semesterId,
+        IReadOnlyCollection<int> deliveryIds)
+    {
+        if (deliveryIds.Count == 0)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        return await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting => !meeting.IsDeleted)
+            .Where(meeting => meeting.Course != null && meeting.Course.SemesterId == semesterId)
+            .Where(meeting => deliveryIds.Contains(meeting.CourseDeliveryId))
+            .Where(meeting =>
+                meeting.Status == CourseMeetingStatus.Scheduled ||
+                meeting.Status == CourseMeetingStatus.Completed)
+            .GroupBy(meeting => meeting.CourseDeliveryId)
+            .Select(group => new
+            {
+                DeliveryId = group.Key,
+                Minutes = group.Sum(meeting => EF.Functions.DateDiffMinute(meeting.StartAt, meeting.EndAt))
+            })
+            .ToDictionaryAsync(row => row.DeliveryId, row => Math.Max(0, row.Minutes));
+    }
+
+    public async Task<IList<int>> GetRelatedCourseIdsAsync(
+        int semesterId,
+        IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? studentGroupIds,
+        IReadOnlyList<int>? studentProfileIds)
+    {
+        var query = Context.CourseGroups
+            .AsNoTracking()
+            .Where(group => group.IsActive && group.Course != null && group.Course.SemesterId == semesterId);
+
+        if (courseGroupIds is { Count: > 0 })
+        {
+            query = query.Where(group => courseGroupIds.Contains(group.Id));
+        }
+
+        if (studentGroupIds is { Count: > 0 })
+        {
+            query = query.Where(group =>
+                group.StudentGroups.Any(item => studentGroupIds.Contains(item.StudentGroupId)));
+        }
+
+        if (studentProfileIds is { Count: > 0 })
+        {
+            query = query.Where(group =>
+                group.Members.Any(member =>
+                    member.IsActive &&
+                    member.StudentProfileId.HasValue &&
+                    studentProfileIds.Contains(member.StudentProfileId.Value)));
+        }
+
+        return await query
+            .Select(group => group.CourseId)
+            .Distinct()
+            .ToListAsync();
+    }
+
+    public Task<ScheduleMeetingsQueryResult> GetMeetingsForWeekAsync(
         int semesterId,
         DateTime weekStartUtc,
         IReadOnlyList<int>? courseIds,
@@ -136,7 +364,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             statuses,
             timeGridIds);
 
-    public async Task<IList<ScheduleMeetingDto>> GetMeetingsForRangeAsync(
+    public async Task<ScheduleMeetingsQueryResult> GetMeetingsForRangeAsync(
         int semesterId,
         DateTime rangeStartUtc,
         DateTime rangeEndUtc,
@@ -155,35 +383,38 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             .Where(m => m.Course != null && m.Course.SemesterId == semesterId)
             .Where(m => m.StartAt < rangeEndUtc && m.EndAt > rangeStartUtc);
 
-        if (courseIds is { Count: > 0 })
-        {
-            query = query.Where(m => courseIds.Contains(m.CourseId));
-        }
+        var hasAudienceCourseFilter =
+            courseIds is { Count: > 0 }
+            || courseGroupIds is { Count: > 0 }
+            || studentGroupIds is { Count: > 0 }
+            || studentProfileIds is { Count: > 0 };
 
-        if (courseGroupIds is { Count: > 0 })
+        if (hasAudienceCourseFilter)
         {
-            query = query.Where(m =>
-                m.Course != null &&
-                m.Course.CourseGroups.Any(g => courseGroupIds.Contains(g.Id)));
-        }
+            IReadOnlyList<int> resolvedCourseIds = courseIds ?? Array.Empty<int>();
+            if (courseGroupIds is { Count: > 0 } || studentGroupIds is { Count: > 0 } || studentProfileIds is { Count: > 0 })
+            {
+                var relatedCourseIds = await GetRelatedCourseIdsAsync(
+                    semesterId,
+                    courseGroupIds,
+                    studentGroupIds,
+                    studentProfileIds);
+                resolvedCourseIds = resolvedCourseIds.Count > 0
+                    ? resolvedCourseIds.Intersect(relatedCourseIds).ToList()
+                    : relatedCourseIds.ToList();
+            }
 
-        if (studentGroupIds is { Count: > 0 })
-        {
-            query = query.Where(m =>
-                m.Course != null &&
-                m.Course.CourseGroups.Any(g =>
-                    g.StudentGroups.Any(sg => studentGroupIds.Contains(sg.StudentGroupId))));
-        }
+            if (resolvedCourseIds.Count == 0)
+            {
+                return new ScheduleMeetingsQueryResult
+                {
+                    Meetings = new List<ScheduleMeetingDto>(),
+                    Truncated = false,
+                    TotalCount = 0
+                };
+            }
 
-        if (studentProfileIds is { Count: > 0 })
-        {
-            query = query.Where(m =>
-                m.Course != null &&
-                m.Course.CourseGroups.Any(g =>
-                    g.Members.Any(member =>
-                        member.IsActive &&
-                        member.StudentProfileId.HasValue &&
-                        studentProfileIds.Contains(member.StudentProfileId.Value))));
+            query = query.Where(m => resolvedCourseIds.Contains(m.CourseId));
         }
 
         if (lecturerIds is { Count: > 0 })
@@ -206,14 +437,58 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             query = query.Where(m => m.TimeGridId.HasValue && timeGridIds.Contains(m.TimeGridId.Value));
         }
 
-        return await ProjectToScheduleMeetingDto(query.OrderBy(m => m.StartAt)).ToListAsync();
+        var sampleCount = await query.Take(MaxReturnedMeetings + 1).CountAsync();
+        var truncated = sampleCount > MaxReturnedMeetings;
+        var hasNarrowFilter = HasNarrowingAudienceFilter(
+            courseIds,
+            courseGroupIds,
+            studentGroupIds,
+            studentProfileIds,
+            lecturerIds,
+            roomIds);
+
+        if (truncated && !hasNarrowFilter)
+        {
+            return new ScheduleMeetingsQueryResult
+            {
+                Meetings = new List<ScheduleMeetingDto>(),
+                Truncated = true,
+                TotalCount = sampleCount
+            };
+        }
+
+        var meetings = await ProjectToScheduleMeetingDto(
+                query.OrderBy(m => m.StartAt).Take(MaxReturnedMeetings))
+            .ToListAsync();
+
+        return new ScheduleMeetingsQueryResult
+        {
+            Meetings = meetings,
+            Truncated = truncated,
+            TotalCount = truncated ? sampleCount : meetings.Count
+        };
     }
+
+    private static bool HasNarrowingAudienceFilter(
+        IReadOnlyList<int>? courseIds,
+        IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? studentGroupIds,
+        IReadOnlyList<int>? studentProfileIds,
+        IReadOnlyList<int>? lecturerIds,
+        IReadOnlyList<int>? roomIds) =>
+        courseIds is { Count: > 0 }
+        || courseGroupIds is { Count: > 0 }
+        || studentGroupIds is { Count: > 0 }
+        || studentProfileIds is { Count: > 0 }
+        || lecturerIds is { Count: > 0 }
+        || roomIds is { Count: > 0 };
 
     public async Task<IList<ScheduleMeetingDto>> GetMeetingsForCourseAsync(int courseId)
     {
         return await ProjectToScheduleMeetingDto(
                 Context.CourseMeetings
                     .AsNoTracking()
+                    .Where(m => !m.IsDeleted)
                     .Where(m => m.CourseId == courseId)
                     .OrderBy(m => m.StartAt))
             .ToListAsync();
@@ -224,6 +499,7 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         return await ProjectToScheduleMeetingDto(
                 Context.CourseMeetings
                     .AsNoTracking()
+                    .Where(m => !m.IsDeleted)
                     .Where(m => m.Id == meetingId))
             .FirstOrDefaultAsync();
     }
@@ -290,65 +566,77 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             .ToListAsync();
     }
 
-    public async Task<IList<ScheduleOverlapMeetingDto>> GetOverlapMeetingsInWindowAsync(
+    public Task<IList<ScheduleOverlapMeetingDto>> GetOverlapMeetingsInWindowAsync(
         int semesterId,
         DateTime windowStartUtc,
-        DateTime windowEndUtc)
+        DateTime windowEndUtc) =>
+        GetOverlapSnapshotAsync(semesterId, windowStartUtc, windowEndUtc, includeMeetingIds: null);
+
+    public async Task<IList<ScheduleOverlapMeetingDto>> GetOverlapSnapshotAsync(
+        int semesterId,
+        DateTime? windowStartUtc,
+        DateTime? windowEndUtc,
+        IReadOnlyCollection<int>? includeMeetingIds)
     {
-        return await Context.CourseMeetings
+        var query = Context.CourseMeetings
             .AsNoTracking()
-            .Where(m => m.Course != null && m.Course.SemesterId == semesterId)
-            .Where(m => m.Status != CourseMeetingStatus.Cancelled && m.Status != CourseMeetingStatus.Rescheduled)
-            .Where(m => m.StartAt < windowEndUtc && m.EndAt > windowStartUtc)
-            .Select(m => new ScheduleOverlapMeetingDto
-            {
-                Id = m.Id,
-                CourseId = m.CourseId,
-                CourseCode = m.Course != null ? m.Course.Code : string.Empty,
-                CourseTitle = m.Course != null && m.Course.Subject != null ? m.Course.Subject.Title : string.Empty,
-                CourseDeliveryFormName = m.CourseDelivery != null && m.CourseDelivery.CourseDeliveryForm != null
-                    ? m.CourseDelivery.CourseDeliveryForm.Name
-                    : string.Empty,
-                CourseDeliveryId = m.CourseDeliveryId,
-                RoomId = m.RoomId,
-                RoomAllowsConcurrentMeetings = m.Room != null && m.Room.AllowsConcurrentMeetings,
-                RoomCapacity = m.Room != null ? m.Room.Capacity : 0,
-                LecturerId = m.LecturerId,
-                StartAt = m.StartAt,
-                EndAt = m.EndAt,
-                Status = (int)m.Status,
-                CourseDefaultDeliveryModeName = m.Course != null && m.Course.DefaultDeliveryMode != null
-                    ? m.Course.DefaultDeliveryMode.Name
-                    : string.Empty
-            })
-            .ToListAsync();
+            .Where(m => !m.IsDeleted)
+            .Where(m => m.Course != null && m.Course.SemesterId == semesterId);
+
+        var hasWindow = windowStartUtc.HasValue && windowEndUtc.HasValue && windowStartUtc.Value < windowEndUtc.Value;
+        var hasIds = includeMeetingIds is { Count: > 0 };
+
+        if (hasWindow && hasIds)
+        {
+            var from = windowStartUtc!.Value;
+            var to = windowEndUtc!.Value;
+            query = query.Where(m =>
+                includeMeetingIds!.Contains(m.Id) ||
+                (m.Status != CourseMeetingStatus.Cancelled &&
+                 m.Status != CourseMeetingStatus.Rescheduled &&
+                 m.StartAt < to &&
+                 m.EndAt > from));
+        }
+        else if (hasWindow)
+        {
+            var from = windowStartUtc!.Value;
+            var to = windowEndUtc!.Value;
+            query = query.Where(m =>
+                m.Status != CourseMeetingStatus.Cancelled &&
+                m.Status != CourseMeetingStatus.Rescheduled &&
+                m.StartAt < to &&
+                m.EndAt > from);
+        }
+        else if (hasIds)
+        {
+            query = query.Where(m => includeMeetingIds!.Contains(m.Id));
+        }
+        else
+        {
+            return new List<ScheduleOverlapMeetingDto>();
+        }
+
+        return await ProjectToOverlapMeetingDto(query).ToListAsync();
     }
 
-    public async Task<IList<ScheduleOverlapMeetingDto>> GetSemesterMeetingsOverlapSnapshotAsync(int semesterId)
+    public async Task<IList<ScheduleRoomOccupancyDto>> GetRoomOccupancyAsync(
+        int semesterId,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc)
     {
         return await Context.CourseMeetings
             .AsNoTracking()
+            .Where(m => !m.IsDeleted)
             .Where(m => m.Course != null && m.Course.SemesterId == semesterId)
-            .Select(m => new ScheduleOverlapMeetingDto
+            .Where(m => m.Status != CourseMeetingStatus.Cancelled && m.Status != CourseMeetingStatus.Rescheduled)
+            .Where(m => m.StartAt < rangeEndUtc && m.EndAt > rangeStartUtc)
+            .Select(m => new ScheduleRoomOccupancyDto
             {
-                Id = m.Id,
-                CourseId = m.CourseId,
-                CourseCode = m.Course != null ? m.Course.Code : string.Empty,
-                CourseTitle = m.Course != null && m.Course.Subject != null ? m.Course.Subject.Title : string.Empty,
-                CourseDeliveryFormName = m.CourseDelivery != null && m.CourseDelivery.CourseDeliveryForm != null
-                    ? m.CourseDelivery.CourseDeliveryForm.Name
-                    : string.Empty,
-                CourseDeliveryId = m.CourseDeliveryId,
+                MeetingId = m.Id,
                 RoomId = m.RoomId,
-                RoomAllowsConcurrentMeetings = m.Room != null && m.Room.AllowsConcurrentMeetings,
-                RoomCapacity = m.Room != null ? m.Room.Capacity : 0,
-                LecturerId = m.LecturerId,
                 StartAt = m.StartAt,
                 EndAt = m.EndAt,
-                Status = (int)m.Status,
-                CourseDefaultDeliveryModeName = m.Course != null && m.Course.DefaultDeliveryMode != null
-                    ? m.Course.DefaultDeliveryMode.Name
-                    : string.Empty
+                Status = (int)m.Status
             })
             .ToListAsync();
     }
@@ -445,14 +733,13 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
         var members = await Context.CourseGroupMembers
             .AsNoTracking()
             .Where(m => m.IsActive && m.CourseGroup != null && courseIds.Contains(m.CourseGroup.CourseId))
-            .Select(m => new { m.CourseGroup!.CourseId, m.CourseGroupId })
+            .GroupBy(m => new { m.CourseGroup!.CourseId, m.CourseGroupId })
+            .Select(group => new { group.Key.CourseId, Count = group.Count() })
             .ToListAsync();
 
         return members
-            .GroupBy(m => m.CourseId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.GroupBy(x => x.CourseGroupId).Select(cg => cg.Count()).DefaultIfEmpty(0).Max());
+            .GroupBy(item => item.CourseId)
+            .ToDictionary(group => group.Key, group => group.Max(item => item.Count));
     }
 
     public async Task<IReadOnlySet<DateOnly>> GetActiveHolidayDatesAsync(DateOnly fromInclusive, DateOnly toInclusive)
@@ -464,6 +751,115 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
             .ToListAsync();
 
         return dates.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<int>> GetCourseIdsInSemesterAsync(
+        int semesterId,
+        IReadOnlyCollection<int> courseIds)
+    {
+        if (courseIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await Context.Courses
+            .AsNoTracking()
+            .Where(course => course.SemesterId == semesterId && courseIds.Contains(course.Id))
+            .Select(course => course.Id)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<int>> GetActiveRoomIdsAsync(IReadOnlyCollection<int> roomIds)
+    {
+        if (roomIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await Context.Rooms
+            .AsNoTracking()
+            .Where(room => room.IsActive && roomIds.Contains(room.Id))
+            .Select(room => room.Id)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<int>> GetExistingLecturerIdsAsync(IReadOnlyCollection<int> lecturerIds)
+    {
+        if (lecturerIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await Context.Lecturers
+            .AsNoTracking()
+            .Where(lecturer => lecturerIds.Contains(lecturer.Id))
+            .Select(lecturer => lecturer.Id)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<int>> GetExistingDeliveryModeIdsAsync(IReadOnlyCollection<int> deliveryModeIds)
+    {
+        if (deliveryModeIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await Context.DeliveryModes
+            .AsNoTracking()
+            .Where(mode => deliveryModeIds.Contains(mode.Id))
+            .Select(mode => mode.Id)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<int>> GetActiveTimeGridIdsAsync(IReadOnlyCollection<int> timeGridIds)
+    {
+        if (timeGridIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await Context.TimeGrids
+            .AsNoTracking()
+            .Where(grid => grid.IsActive && timeGridIds.Contains(grid.Id))
+            .Select(grid => grid.Id)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<(int CourseDeliveryId, int CourseId)>> GetCourseDeliveryPairsAsync(
+        IReadOnlyCollection<int> courseDeliveryIds)
+    {
+        if (courseDeliveryIds.Count == 0)
+        {
+            return new HashSet<(int, int)>();
+        }
+
+        var pairs = await Context.CourseDeliveries
+            .AsNoTracking()
+            .Where(delivery => courseDeliveryIds.Contains(delivery.Id))
+            .Select(delivery => new { delivery.Id, delivery.CourseId })
+            .ToListAsync();
+        return pairs.Select(pair => (pair.Id, pair.CourseId)).ToHashSet();
+    }
+
+    public async Task<IReadOnlySet<(int CourseDeliveryId, int LecturerId)>> GetCourseDeliveryLecturerPairsAsync(
+        IReadOnlyCollection<int> courseDeliveryIds)
+    {
+        if (courseDeliveryIds.Count == 0)
+        {
+            return new HashSet<(int, int)>();
+        }
+
+        var pairs = await Context.CourseDeliveryLecturers
+            .AsNoTracking()
+            .Where(link => courseDeliveryIds.Contains(link.CourseDeliveryId))
+            .Select(link => new { link.CourseDeliveryId, link.LecturerId })
+            .ToListAsync();
+        return pairs.Select(pair => (pair.CourseDeliveryId, pair.LecturerId)).ToHashSet();
     }
 
     public Task<bool> CourseBelongsToSemesterAsync(int courseId, int semesterId) =>
@@ -493,6 +889,12 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
     {
         await using var transaction = await Context.Database.BeginTransactionAsync();
 
+        var meetingCourseIds = request.Meetings.Select(item => item.CourseId).Distinct().ToList();
+        var validCourseIds = await GetCourseIdsInSemesterAsync(request.SemesterId, meetingCourseIds);
+        var deliveryIds = request.Meetings.Select(item => item.CourseDeliveryId).Distinct().ToList();
+        var deliveryPairs = await GetCourseDeliveryPairsAsync(deliveryIds);
+        var deliveryLecturerPairs = await GetCourseDeliveryLecturerPairsAsync(deliveryIds);
+
         foreach (var deleteId in request.DeletedMeetingIds.Distinct())
         {
             var toDelete = await Context.CourseMeetings.FirstOrDefaultAsync(m => m.Id == deleteId);
@@ -501,7 +903,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 continue;
             }
 
-            if (!await CourseBelongsToSemesterAsync(toDelete.CourseId, request.SemesterId))
+            if (!validCourseIds.Contains(toDelete.CourseId) &&
+                !await CourseBelongsToSemesterAsync(toDelete.CourseId, request.SemesterId))
             {
                 throw new InvalidOperationException($"Spotkanie {deleteId} nie należy do podanego semestru.");
             }
@@ -511,18 +914,18 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
 
         foreach (var item in request.Meetings)
         {
-            if (!await CourseBelongsToSemesterAsync(item.CourseId, request.SemesterId))
+            if (!validCourseIds.Contains(item.CourseId))
             {
                 throw new InvalidOperationException($"Kurs {item.CourseId} nie należy do semestru {request.SemesterId}.");
             }
 
-            if (!await CourseDeliveryBelongsToCourseAsync(item.CourseDeliveryId, item.CourseId))
+            if (!deliveryPairs.Contains((item.CourseDeliveryId, item.CourseId)))
             {
                 throw new InvalidOperationException(
                     $"Forma realizacji {item.CourseDeliveryId} nie należy do kursu {item.CourseId}.");
             }
 
-            if (!await LecturerBelongsToCourseDeliveryAsync(item.LecturerId, item.CourseDeliveryId))
+            if (!deliveryLecturerPairs.Contains((item.CourseDeliveryId, item.LecturerId)))
             {
                 throw new InvalidOperationException(
                     $"Prowadzacy {item.LecturerId} nie jest przypisany do formy realizacji {item.CourseDeliveryId}.");
@@ -540,7 +943,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                             $"Nie znaleziono spotkania zrodlowego {item.RescheduledFromMeetingId.Value} dla nastepcy.");
                     }
 
-                    if (!await CourseBelongsToSemesterAsync(source.CourseId, request.SemesterId))
+                    if (!validCourseIds.Contains(source.CourseId) &&
+                        !await CourseBelongsToSemesterAsync(source.CourseId, request.SemesterId))
                     {
                         throw new InvalidOperationException(
                             $"Spotkanie zrodlowe {source.Id} nie nalezy do podanego semestru.");
@@ -580,7 +984,8 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                 throw new InvalidOperationException($"Nie znaleziono spotkania o Id {item.Id}.");
             }
 
-            if (!await CourseBelongsToSemesterAsync(existing.CourseId, request.SemesterId))
+            if (!validCourseIds.Contains(existing.CourseId) &&
+                !await CourseBelongsToSemesterAsync(existing.CourseId, request.SemesterId))
             {
                 throw new InvalidOperationException($"Spotkanie {item.Id} nie należy do podanego semestru.");
             }
@@ -702,6 +1107,32 @@ public class ScheduleRepository : BaseRepository, IScheduleRepository
                || existing.RoomId != item.RoomId
                || existing.LecturerId != item.LecturerId
                || existing.CourseDeliveryId != item.CourseDeliveryId;
+    }
+
+    private static IQueryable<ScheduleOverlapMeetingDto> ProjectToOverlapMeetingDto(
+        IQueryable<CourseMeeting> query)
+    {
+        return query.Select(m => new ScheduleOverlapMeetingDto
+        {
+            Id = m.Id,
+            CourseId = m.CourseId,
+            CourseCode = m.Course != null ? m.Course.Code : string.Empty,
+            CourseTitle = m.Course != null && m.Course.Subject != null ? m.Course.Subject.Title : string.Empty,
+            CourseDeliveryFormName = m.CourseDelivery != null && m.CourseDelivery.CourseDeliveryForm != null
+                ? m.CourseDelivery.CourseDeliveryForm.Name
+                : string.Empty,
+            CourseDeliveryId = m.CourseDeliveryId,
+            RoomId = m.RoomId,
+            RoomAllowsConcurrentMeetings = m.Room != null && m.Room.AllowsConcurrentMeetings,
+            RoomCapacity = m.Room != null ? m.Room.Capacity : 0,
+            LecturerId = m.LecturerId,
+            StartAt = m.StartAt,
+            EndAt = m.EndAt,
+            Status = (int)m.Status,
+            CourseDefaultDeliveryModeName = m.Course != null && m.Course.DefaultDeliveryMode != null
+                ? m.Course.DefaultDeliveryMode.Name
+                : string.Empty
+        });
     }
 
     private IQueryable<ScheduleMeetingDto> ProjectToScheduleMeetingDto(IQueryable<CourseMeeting> query)

@@ -1,5 +1,7 @@
 import Button from "@/components/ui/Button";
 import FormStatusToast from "@/components/common/FormStatusToast";
+import Pagination from "@/components/common/Pagination";
+import { ANNOUNCEMENT_PAGE_SIZE } from "@/features/portal-content/api/portalContentApi";
 import { PORTAL_CONTENT_TARGET_AUDIENCE_OPTIONS } from "@/features/portal-content/types/portalContent";
 import { useMarketingAnnouncementsPage } from "@/features/portal-content/hooks/useMarketingAnnouncementsPage";
 
@@ -28,7 +30,7 @@ function getPreview(value: string, maxLength = 70) {
 
 export default function MarketingAnnouncementsPage() {
   const page = useMarketingAnnouncementsPage();
-  const selectedItem = page.items.find((item) => item.id === page.selectedId);
+  const isEditing = page.selectedId !== null;
 
   return (
     <div className="page-layout marketing-announcements-page">
@@ -57,7 +59,7 @@ export default function MarketingAnnouncementsPage() {
           <div className="marketing-admin-panel__head">
             <div>
               <h2>Lista komunikatów</h2>
-              <p>{page.items.length} wpisów</p>
+              <p>{page.totalCount} wpisów</p>
             </div>
             {page.isLoading ? <span className="marketing-admin-loader">Ładowanie...</span> : null}
           </div>
@@ -82,7 +84,7 @@ export default function MarketingAnnouncementsPage() {
                     page.selectedId === item.id ? " is-active" : ""
                   }`}
                   key={item.id}
-                  onClick={() => page.selectItem(item)}
+                  onClick={() => void page.selectItem(item)}
                   type="button"
                 >
                   <span className="marketing-announcements-row__title">
@@ -107,13 +109,21 @@ export default function MarketingAnnouncementsPage() {
               ))
             )}
           </div>
+
+          <Pagination
+            currentPage={page.page}
+            onPageChange={page.setPage}
+            pageSize={ANNOUNCEMENT_PAGE_SIZE}
+            totalItems={page.totalCount}
+            totalPages={page.totalPages}
+          />
         </section>
 
         <section className="marketing-admin-panel marketing-admin-form-panel">
           <div className="marketing-admin-panel__head">
             <div>
-              <h2>{selectedItem ? "Edytuj komunikat" : "Nowy komunikat"}</h2>
-              <p>{selectedItem ? selectedItem.title : "Uzupełnij treść i odbiorców"}</p>
+              <h2>{isEditing ? "Edytuj komunikat" : "Nowy komunikat"}</h2>
+              <p>{isEditing ? page.formState.title || "Edycja" : "Uzupełnij treść i odbiorców"}</p>
             </div>
           </div>
 

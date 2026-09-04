@@ -59,6 +59,19 @@ public class LecturerCoursesController : PortalBaseController
         return Ok(context);
     }
 
+    [HttpGet("me/active-courses-count")]
+    public async Task<IActionResult> GetMyActiveCoursesCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalLecturerCoursesService.CountMyActiveCoursesForLecturerUserAsync(userId);
+        return Ok(new { activeCoursesCount = count });
+    }
+
     [HttpGet("me")]
     public async Task<IActionResult> GetMyCourses([FromQuery] int? semesterId)
     {
@@ -370,7 +383,11 @@ public class LecturerCoursesController : PortalBaseController
     }
 
     [HttpGet("me/{courseId:int}/journal")]
-    public async Task<IActionResult> GetMyCourseJournal(int courseId, [FromQuery] int deliveryId)
+    public async Task<IActionResult> GetMyCourseJournal(
+        int courseId,
+        [FromQuery] int deliveryId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 40)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -381,7 +398,9 @@ public class LecturerCoursesController : PortalBaseController
         var journal = await _portalLecturerGradeService.GetJournalForLecturerUserAsync(
             userId,
             courseId,
-            deliveryId);
+            deliveryId,
+            page,
+            pageSize);
         if (journal is null)
         {
             return NotFound();
@@ -459,8 +478,8 @@ public class LecturerCoursesController : PortalBaseController
         return Ok(stats);
     }
 
-    [HttpGet("me/tests")]
-    public async Task<IActionResult> GetMyTests()
+    [HttpGet("me/available-tests-count")]
+    public async Task<IActionResult> GetMyAvailableTestsCount()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -468,7 +487,20 @@ public class LecturerCoursesController : PortalBaseController
             return Unauthorized();
         }
 
-        var tests = await _portalLecturerTestService.GetAllTestsForLecturerUserAsync(userId);
+        var count = await _portalLecturerTestService.CountAllTestsForLecturerUserAsync(userId);
+        return Ok(new { availableTestsCount = count });
+    }
+
+    [HttpGet("me/tests")]
+    public async Task<IActionResult> GetMyTests([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var tests = await _portalLecturerTestService.GetAllTestsForLecturerUserAsync(userId, page, pageSize);
         return Ok(tests);
     }
 

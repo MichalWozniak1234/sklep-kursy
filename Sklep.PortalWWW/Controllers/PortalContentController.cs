@@ -35,7 +35,9 @@ public class PortalContentController : PortalBaseController
     }
 
     [HttpGet("my-announcements")]
-    public async Task<IActionResult> GetMyAnnouncements([FromServices] PortalZoneContext portalZoneContext)
+    public async Task<IActionResult> GetMyAnnouncements(
+        [FromQuery] PortalAnnouncementListQuery query,
+        [FromServices] PortalZoneContext portalZoneContext)
     {
         var userId = ResolveUserId();
         if (userId is null)
@@ -45,8 +47,27 @@ public class PortalContentController : PortalBaseController
 
         var announcements = await _portalContentService.GetUserAnnouncementList(
             portalZoneContext.Zone,
-            userId);
+            userId,
+            query);
         return Ok(announcements);
+    }
+
+    [HttpGet("my-announcements/{id:int}")]
+    public async Task<IActionResult> GetMyAnnouncement(
+        int id,
+        [FromServices] PortalZoneContext portalZoneContext)
+    {
+        var userId = ResolveUserId();
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var announcement = await _portalContentService.GetUserAnnouncement(
+            portalZoneContext.Zone,
+            userId,
+            id);
+        return announcement is null ? NotFound() : Ok(announcement);
     }
 
     [HttpPost("my-announcements/{id:int}/read")]
@@ -70,9 +91,9 @@ public class PortalContentController : PortalBaseController
     [HttpGet("announcements")]
     [RequirePortalZone(PortalZoneNames.Employee)]
     [RequirePortalFunction(PortalFunctionCodes.Marketing)]
-    public async Task<IActionResult> GetAnnouncements()
+    public async Task<IActionResult> GetAnnouncements([FromQuery] PortalAnnouncementListQuery query)
     {
-        var announcements = await _portalContentService.GetAnnouncementList();
+        var announcements = await _portalContentService.GetAnnouncementList(query);
         return Ok(announcements);
     }
 
@@ -142,9 +163,9 @@ public class PortalContentController : PortalBaseController
     }
 
     [HttpGet("published-news")]
-    public async Task<IActionResult> GetPublishedNewsArticles()
+    public async Task<IActionResult> GetPublishedNewsArticles([FromQuery] PortalPublishedNewsListQuery query)
     {
-        var articles = await _portalContentService.GetPublishedNewsArticleList();
+        var articles = await _portalContentService.GetPublishedNewsArticleList(query);
         return Ok(articles);
     }
 

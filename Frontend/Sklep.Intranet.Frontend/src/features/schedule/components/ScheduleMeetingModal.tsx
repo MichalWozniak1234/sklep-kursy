@@ -2,39 +2,36 @@ import { useEffect, useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/common/Modal";
-import { courseApi } from "@/features/courses/api/courseApi";
-import type { Course } from "@/features/courses/types/course";
+import type { CourseDelivery } from "@/features/courses/types/course";
+import CoursePickerModal from "@/features/courses/components/CoursePickerModal";
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import type { TimeGrid } from "@/features/time-grids/types/timeGrid";
 import { scheduleApi } from "@/features/schedule/api/scheduleApi";
+import ScheduleLecturerPickerModal from "@/features/schedule/components/ScheduleLecturerPickerModal";
+import { mapScheduleContextDeliveries } from "@/features/schedule/mappers/scheduleCourseContext";
 import { formatPlanLessonHours } from "@/utils/lessonHours";
 import {
   isCoursesScheduleMode,
-  type ScheduleCourseListItemDto,
   type ScheduleDraftRow,
-  type ScheduleMeetingDto,
   type ScheduleMode,
+  type ScheduleRoomOccupancyDto,
 } from "@/features/schedule/types/schedule";
-import { fromDatetimeLocalValue, toDatetimeLocalValue } from "@/features/schedule/utils/scheduleDatetime";
+import { fromDatetimeLocalValue, toDatetimeLocalValue, toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import {
   STATUS_CANCELLED,
   STATUS_COMPLETED,
   STATUS_RESCHEDULED,
   STATUS_SCHEDULED,
 } from "@/features/schedule/utils/scheduleSaveMapper";
-import { startOfLocalWeekMonday } from "@/features/schedule/utils/weekStart";
 
 interface ScheduleMeetingModalProps {
   isOpen: boolean;
   mode: ScheduleMode;
   row: ScheduleDraftRow | null;
-  courseList: ScheduleCourseListItemDto[];
   selectedCourseId: number | null;
   semesterId: string;
   rooms: Room[];
-  lecturers: LecturerListItem[];
   deliveryModes: DeliveryMode[];
   timeGrids: TimeGrid[];
   draftRows: ScheduleDraftRow[];
@@ -57,11 +54,9 @@ export default function ScheduleMeetingModal({
   isOpen,
   mode,
   row,
-  courseList,
   selectedCourseId,
   semesterId,
   rooms,
-  lecturers,
   deliveryModes,
   timeGrids,
   draftRows,
@@ -74,10 +69,12 @@ export default function ScheduleMeetingModal({
   onApplyCourse,
   onApplyDelivery,
 }: ScheduleMeetingModalProps) {
-  const [courseForm, setCourseForm] = useState<Course | null>(null);
+  const [courseDeliveries, setCourseDeliveries] = useState<CourseDelivery[]>([]);
+  const [isCoursePickerOpen, setIsCoursePickerOpen] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [isRoomPickerOpen, setIsRoomPickerOpen] = useState(false);
-  const [weekMeetings, setWeekMeetings] = useState<ScheduleMeetingDto[]>([]);
+  const [isLecturerPickerOpen, setIsLecturerPickerOpen] = useState(false);
+  const [occupancy, setOccupancy] = useState<ScheduleRoomOccupancyDto[]>([]);
   const [roomLoadError, setRoomLoadError] = useState("");
   const [loadedForKey, setLoadedForKey] = useState<string | null>(null);
   const [pendingRoomId, setPendingRoomId] = useState<number | null>(null);
@@ -87,11 +84,11 @@ export default function ScheduleMeetingModal({
   // Sledzimy aktualnie zaladowane `courseId`; gdy zmienia sie wymagane
   // `courseId`, czyscimy `courseForm` i `loadError` zanim wystartuje
   // ponowne pobranie w `useEffect` ponizej.
-  const requestedCourseId = isOpen && row ? row.courseId : null;
+  const requestedCourseId = isOpen && row && row.courseId > 0 ? row.courseId : null;
   const [loadedCourseId, setLoadedCourseId] = useState<number | null>(null);
   if (loadedCourseId !== requestedCourseId) {
     setLoadedCourseId(requestedCourseId);
-    setCourseForm(null);
+    setCourseDeliveries([]);
     setLoadError("");
   }
 
@@ -102,17 +99,17 @@ export default function ScheduleMeetingModal({
 
     let cancelled = false;
 
-    void courseApi
-      .getCourseFormById(requestedCourseId)
-      .then((c) => {
+    void scheduleApi
+      .getCourseContext(requestedCourseId)
+      .then((context) => {
         if (!cancelled) {
-          setCourseForm(c);
+          setCourseDeliveries(mapScheduleContextDeliveries(context));
         }
       })
       .catch(() => {
         if (!cancelled) {
           setLoadError("Nie udalo sie pobrac kursu (formy realizacji).");
-          setCourseForm(null);
+          setCourseDeliveries([]);
         }
       });
 
@@ -122,16 +119,23 @@ export default function ScheduleMeetingModal({
   }, [requestedCourseId]);
 
   const selectedDelivery = row
-    ? courseForm?.deliveries.find((delivery) => delivery.id === row.courseDeliveryId)
+    ? courseDeliveries.find((delivery) => delivery.id === row.courseDeliveryId)
     : undefined;
   const assignedLecturerIds = useMemo(
     () => new Set((selectedDelivery?.lecturers ?? []).map((lecturer) => lecturer.lecturerId)),
     [selectedDelivery?.lecturers]
   );
-  const lecturerOptions =
-    assignedLecturerIds.size > 0
-      ? lecturers.filter((lecturer) => assignedLecturerIds.has(lecturer.id))
-      : lecturers;
+  const lecturerOptions = useMemo(
+    () =>
+      (selectedDelivery?.lecturers ?? [])
+        .slice()
+        .sort((left, right) => left.sortOrder - right.sortOrder)
+        .map((lecturer) => ({
+          id: lecturer.lecturerId,
+          fullName: lecturer.lecturerFullName,
+        })),
+    [selectedDelivery?.lecturers]
+  );
 
   useEffect(() => {
     if (!row || assignedLecturerIds.size === 0 || assignedLecturerIds.has(row.lecturerId)) {
@@ -143,7 +147,10 @@ export default function ScheduleMeetingModal({
       .sort((a, b) => a.sortOrder - b.sortOrder)[0];
 
     if (firstAssignedLecturer) {
-      onApplyPatch(row.key, { lecturerId: firstAssignedLecturer.lecturerId });
+      onApplyPatch(row.key, {
+        lecturerId: firstAssignedLecturer.lecturerId,
+        lecturerFullName: firstAssignedLecturer.lecturerFullName,
+      });
     }
   }, [assignedLecturerIds, onApplyPatch, row, selectedDelivery?.lecturers]);
 
@@ -181,8 +188,8 @@ export default function ScheduleMeetingModal({
     : loadedForKey === desiredLoadKey
       ? roomLoadError
       : "";
-  const effectiveWeekMeetings =
-    isSemesterValid && loadedForKey === desiredLoadKey ? weekMeetings : [];
+  const effectiveOccupancy =
+    isSemesterValid && loadedForKey === desiredLoadKey ? occupancy : [];
 
   useEffect(() => {
     if (desiredLoadKey === null || !row) {
@@ -193,20 +200,21 @@ export default function ScheduleMeetingModal({
     const requestKey = desiredLoadKey;
 
     void scheduleApi
-      .getWeekMeetings({
+      .getRoomOccupancy({
         semesterId: parsedSemesterId,
-        weekStartUtc: startOfLocalWeekMonday(new Date(row.startAt)),
+        dateFromUtc: toLocalDateTimeString(new Date(row.startAt)),
+        dateToUtc: toLocalDateTimeString(new Date(row.endAt)),
       })
       .then((data) => {
         if (!cancelled) {
-          setWeekMeetings(data.meetings);
+          setOccupancy(data);
           setRoomLoadError("");
           setLoadedForKey(requestKey);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setWeekMeetings([]);
+          setOccupancy([]);
           setRoomLoadError("Nie udalo sie pobrac rezerwacji sal dla wybranego terminu.");
           setLoadedForKey(requestKey);
         }
@@ -238,9 +246,9 @@ export default function ScheduleMeetingModal({
   const unavailableRoomIds = new Set<number>();
 
   if (hasValidRoomRange) {
-    for (const meeting of effectiveWeekMeetings) {
+    for (const meeting of effectiveOccupancy) {
       if (
-        meeting.id !== row.serverId &&
+        meeting.meetingId !== row.serverId &&
         meeting.status !== STATUS_CANCELLED &&
         meeting.status !== STATUS_RESCHEDULED &&
         overlapsRow(meeting.startAt, meeting.endAt)
@@ -278,23 +286,16 @@ export default function ScheduleMeetingModal({
         {!lockCourse ? (
           <div className="field">
             <label htmlFor="scheduleModalCourse">Kurs</label>
-            <select
+            <button
+              className="field-trigger-button"
               id="scheduleModalCourse"
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                const c = courseList.find((x) => x.id === id);
-                if (c) {
-                  onApplyCourse(row.key, c.id, c.code, c.subjectTitle);
-                }
-              }}
-              value={row.courseId}
+              onClick={() => setIsCoursePickerOpen(true)}
+              type="button"
             >
-              {courseList.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} — {c.subjectTitle}
-                </option>
-              ))}
-            </select>
+              {row.courseCode
+                ? `${row.courseCode} — ${row.courseTitle}`
+                : "Wybierz kurs"}
+            </button>
           </div>
         ) : (
           <div className="field">
@@ -311,7 +312,7 @@ export default function ScheduleMeetingModal({
             id="scheduleModalDelivery"
             onChange={(e) => {
               const id = Number(e.target.value);
-              const d = courseForm?.deliveries.find((x) => x.id === id);
+              const d = courseDeliveries.find((x) => x.id === id);
               if (d) {
                 const firstLecturer = d.lecturers
                   .slice()
@@ -327,7 +328,7 @@ export default function ScheduleMeetingModal({
             value={row.courseDeliveryId || ""}
           >
             <option value="">— wybierz —</option>
-            {(courseForm?.deliveries ?? []).map((d) => (
+            {courseDeliveries.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.courseDeliveryFormName} ({formatPlanLessonHours(d.durationMinutes)} godz. dyd.)
               </option>
@@ -380,18 +381,40 @@ export default function ScheduleMeetingModal({
         </div>
 
         <div className="field">
-          <label htmlFor="scheduleModalLecturer">Prowadzacy</label>
-          <select
-            id="scheduleModalLecturer"
-            onChange={(e) => onApplyPatch(row.key, { lecturerId: Number(e.target.value) })}
-            value={row.lecturerId}
-          >
-            {lecturerOptions.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.fullName}
-              </option>
-            ))}
-          </select>
+          <span>Prowadzacy</span>
+          {lecturerOptions.length > 0 ? (
+            <select
+              id="scheduleModalLecturer"
+              onChange={(e) => {
+                const lecturerId = Number(e.target.value);
+                const lecturer = lecturerOptions.find((item) => item.id === lecturerId);
+                onApplyPatch(row.key, {
+                  lecturerId,
+                  lecturerFullName: lecturer?.fullName ?? "",
+                });
+              }}
+              value={row.lecturerId}
+            >
+              {lecturerOptions.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.fullName}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="schedule-room-picker-summary">
+              <div>
+                <strong>{row.lecturerFullName || "Nie wybrano prowadzacego"}</strong>
+              </div>
+              <Button
+                onClick={() => setIsLecturerPickerOpen(true)}
+                type="button"
+                variant="secondary"
+              >
+                Wybierz prowadzacego
+              </Button>
+            </div>
+          )}
         </div>
 
         <div className="field">
@@ -564,6 +587,29 @@ export default function ScheduleMeetingModal({
           </div>
         </div>
       </Modal>
+
+      <CoursePickerModal
+        isOpen={isCoursePickerOpen}
+        onClose={() => setIsCoursePickerOpen(false)}
+        onSelectCourse={(course) => {
+          if (course) {
+            onApplyCourse(row.key, course.id, course.code, course.subjectTitle);
+          }
+        }}
+        selectedCourseId={row.courseId > 0 ? String(row.courseId) : ""}
+        semesterId={parsedSemesterId}
+      />
+      <ScheduleLecturerPickerModal
+        isOpen={isLecturerPickerOpen}
+        onClose={() => setIsLecturerPickerOpen(false)}
+        onSelect={(lecturer) => {
+          onApplyPatch(row.key, {
+            lecturerId: lecturer.id,
+            lecturerFullName: lecturer.fullName,
+          });
+        }}
+        selectedLecturerId={row.lecturerId > 0 ? row.lecturerId : null}
+      />
     </Modal>
   );
 }

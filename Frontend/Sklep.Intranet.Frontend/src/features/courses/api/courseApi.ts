@@ -7,10 +7,41 @@ import type {
   CreateCourseRequest,
   UpdateCourseRequest,
 } from "@/features/courses/types/course";
+import type { CourseSortDirection, CourseSortKey } from "@/features/courses/types/courseForm";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface CourseListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  subjectId?: number;
+  semesterId?: number;
+  status?: number;
+  isActive?: boolean;
+  sortKey?: CourseSortKey;
+  sortDirection?: CourseSortDirection;
+}
 
 export const courseApi = {
-  async getCourseList(): Promise<CourseListItem[]> {
-    const response = await apiClient.get<CourseListItem[]>("/courses");
+  async getCourseList(query: CourseListQuery = {}): Promise<PagedResult<CourseListItem>> {
+    const response = await apiClient.get<PagedResult<CourseListItem>>("/courses", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        subjectId: query.subjectId,
+        semesterId: query.semesterId,
+        status: query.status,
+        isActive: query.isActive,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
+    return response.data;
+  },
+
+  async getCourseLookupList(): Promise<CourseListItem[]> {
+    const response = await apiClient.get<CourseListItem[]>("/courses/lookup");
     return response.data;
   },
 

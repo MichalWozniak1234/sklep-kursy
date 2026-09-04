@@ -1,5 +1,7 @@
 import type { Payment, PaymentListItem } from "@/features/payments/types/payment";
+import type { PaymentSortDirection, PaymentSortKey } from "@/features/payments/types/paymentForm";
 import { apiClient } from "@/api/axios";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
 
 function getFileNameFromContentDisposition(value: unknown, fallback: string): string {
   if (typeof value !== "string") {
@@ -27,9 +29,48 @@ function triggerBlobDownload(blob: Blob, fileName: string) {
   URL.revokeObjectURL(blobUrl);
 }
 
+export interface PaymentListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: number;
+  buyerProfileId?: number;
+  paidFrom?: string;
+  paidTo?: string;
+  sortKey?: PaymentSortKey;
+  sortDirection?: PaymentSortDirection;
+}
+
+export interface PaymentListPage extends PagedResult<PaymentListItem> {
+  succeededAmount: number;
+}
+
+function toPaymentListParams(query: PaymentListQuery) {
+  return {
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+    search: query.search || undefined,
+    status: query.status,
+    buyerProfileId: query.buyerProfileId,
+    paidFrom: query.paidFrom || undefined,
+    paidTo: query.paidTo || undefined,
+    sortKey: query.sortKey,
+    sortDirection: query.sortDirection,
+  };
+}
+
 export const paymentApi = {
-  async getPaymentList(): Promise<PaymentListItem[]> {
-    const response = await apiClient.get<PaymentListItem[]>("/payments");
+  async getPaymentList(query: PaymentListQuery = {}): Promise<PaymentListPage> {
+    const response = await apiClient.get<PaymentListPage>("/payments", {
+      params: toPaymentListParams(query),
+    });
+    return response.data;
+  },
+
+  async exportPaymentList(query: PaymentListQuery = {}): Promise<PaymentListItem[]> {
+    const response = await apiClient.get<PaymentListItem[]>("/payments/export", {
+      params: toPaymentListParams(query),
+    });
     return response.data;
   },
 

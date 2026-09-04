@@ -8,6 +8,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -26,11 +27,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
         _orderFulfillmentService = orderFulfillmentService;
     }
 
-    public async Task<IList<OrderListItemDto>> GetOrderListAsync()
+    public async Task<PagedResult<OrderListItemDto>> GetOrderListAsync(OrderListQuery query)
     {
-        var orders = await Context.Orders
-            .AsNoTracking()
-            .OrderByDescending(order => order.OrderedAt)
+        query.Normalize();
+
+        var filtered = ApplyOrderListFilters(Context.Orders.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var pageOrders = await ApplyOrderListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(order => new
             {
                 order.Id,
@@ -58,7 +63,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
             })
             .ToListAsync();
 
-        return orders
+        var items = pageOrders
             .Select(order => new OrderListItemDto
             {
                 Id = order.Id,
@@ -80,6 +85,87 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 PaymentStatusLabel = GetPaymentStatusLabel(order.LatestPayment?.Status ?? PaymentStatus.Pending)
             })
             .ToList();
+
+        return PagedResult<OrderListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<Order> ApplyOrderListFilters(IQueryable<Order> orders, OrderListQuery query)
+    {
+        if (query.Status is int status)
+        {
+            var orderStatus = (OrderStatus)status;
+            orders = orders.Where(order => order.Status == orderStatus);
+        }
+
+        if (query.BuyerProfileId is int buyerProfileId && buyerProfileId > 0)
+        {
+            orders = orders.Where(order => order.BuyerProfileId == buyerProfileId);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return orders;
+        }
+
+        var matchingStatuses = Enum.GetValues<OrderStatus>()
+            .Where(status => GetOrderStatusLabel(status).StartsWith(search, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return orders.Where(order =>
+                order.OrderNumber.StartsWith(search) ||
+                matchingStatuses.Contains(order.Status) ||
+                (order.User != null && order.User.Email != null && order.User.Email.StartsWith(search)) ||
+                (order.BuyerProfile != null && order.BuyerProfile.ContactEmail.StartsWith(search)) ||
+                (order.BuyerProfile != null &&
+                    ((order.BuyerProfile.FirstName.StartsWith(firstToken) && order.BuyerProfile.LastName.StartsWith(lastToken)) ||
+                     (order.BuyerProfile.FirstName.StartsWith(lastToken) && order.BuyerProfile.LastName.StartsWith(firstToken)))));
+        }
+
+        return orders.Where(order =>
+            order.OrderNumber.StartsWith(search) ||
+            matchingStatuses.Contains(order.Status) ||
+            (order.User != null && order.User.Email != null && order.User.Email.StartsWith(search)) ||
+            (order.BuyerProfile != null && (
+                order.BuyerProfile.LastName.StartsWith(search) ||
+                order.BuyerProfile.FirstName.StartsWith(search) ||
+                order.BuyerProfile.ContactEmail.StartsWith(search))));
+    }
+
+    private static IQueryable<Order> ApplyOrderListSort(IQueryable<Order> orders, OrderListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "ordernumber" => descending
+                ? orders.OrderByDescending(order => order.OrderNumber)
+                : orders.OrderBy(order => order.OrderNumber),
+            "buyerfullname" => descending
+                ? orders
+                    .OrderByDescending(order => order.BuyerProfile == null ? string.Empty : order.BuyerProfile.LastName)
+                    .ThenByDescending(order => order.BuyerProfile == null ? string.Empty : order.BuyerProfile.FirstName)
+                : orders
+                    .OrderBy(order => order.BuyerProfile == null ? string.Empty : order.BuyerProfile.LastName)
+                    .ThenBy(order => order.BuyerProfile == null ? string.Empty : order.BuyerProfile.FirstName),
+            "statuslabel" => descending
+                ? orders.OrderByDescending(order => order.Status)
+                : orders.OrderBy(order => order.Status),
+            "orderedat" => descending
+                ? orders.OrderByDescending(order => order.OrderedAt)
+                : orders.OrderBy(order => order.OrderedAt),
+            "totalamount" => descending
+                ? orders.OrderByDescending(order => order.TotalAmount)
+                : orders.OrderBy(order => order.TotalAmount),
+            _ => descending
+                ? orders.OrderByDescending(order => order.Id)
+                : orders.OrderBy(order => order.Id)
+        };
     }
 
     public async Task<OrderFormDto?> GetOrderFormByIdAsync(int id)
@@ -300,13 +386,13 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return true;
     }
 
-    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrderAsync(
-        int buyerProfileId,
-        int? excludedOrderId = null)
+    public async Task<PagedResult<CoursePickerDto>> GetCoursePickerItemsForOrderAsync(OrderCoursePickerListQuery query)
     {
+        query.Normalize();
+
         var buyer = await Context.BuyerProfiles
             .AsNoTracking()
-            .Where(item => item.Id == buyerProfileId && !item.IsDeleted)
+            .Where(item => item.Id == query.BuyerProfileId && !item.IsDeleted)
             .Select(item => new { item.Id, item.UserId })
             .FirstOrDefaultAsync();
 
@@ -315,131 +401,285 @@ public class OrderRepository : BaseRepository, IOrderRepository
             throw new InvalidOperationException("Wybrany kupujacy nie istnieje.");
         }
 
-        var blockedCourseIdsFromOrdersQuery = Context.OrderItems
+        var excludedOrderId = query.ExcludedOrderId;
+        var excludedCourseIds = query.ExcludedCourseIds
+            .Where(id => id > 0)
+            .Distinct()
+            .ToHashSet();
+
+        var blockedFromOrders = await LoadBlockedCourseIdsFromBuyerOrdersAsync(buyer.Id, excludedOrderId);
+        var blockedFromEnrollments = await LoadBlockedCourseIdsFromBuyerEnrollmentsAsync(buyer.UserId, excludedOrderId);
+        var currentOrderCourseIds = excludedOrderId.HasValue
+            ? await LoadCurrentOrderCourseIdsAsync(excludedOrderId.Value)
+            : new HashSet<int>();
+
+        var blockedCourseIds = blockedFromOrders
+            .Concat(blockedFromEnrollments)
+            .ToHashSet();
+
+        var courses = BuildOrderCoursePickerCandidatesQuery(query.Search);
+        var eligibleCourses = courses.Where(course =>
+            currentOrderCourseIds.Contains(course.Id) ||
+            (!blockedCourseIds.Contains(course.Id) && !excludedCourseIds.Contains(course.Id)));
+
+        var pageRows = await LoadAvailableOrderCoursePickerPageAsync(
+            eligibleCourses,
+            currentOrderCourseIds,
+            excludedOrderId,
+            query.Skip,
+            query.PageSize);
+        var totalCount = await eligibleCourses.CountAsync();
+
+        var items = pageRows
+            .Select(MapOrderCoursePickerProjection)
+            .ToList();
+
+        return PagedResult<CoursePickerDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private IQueryable<Course> BuildOrderCoursePickerCandidatesQuery(string? searchText)
+    {
+        var courses = Context.Courses
             .AsNoTracking()
+            .Where(course =>
+                !course.IsDeleted &&
+                course.IsActive &&
+                course.Status != CourseStatus.Archived &&
+                course.Status != CourseStatus.Cancelled);
+
+        var search = searchText?.Trim() ?? string.Empty;
+        if (search.Length >= 3)
+        {
+            courses = courses.Where(course =>
+                course.Code.StartsWith(search) ||
+                (course.Subject != null &&
+                 (course.Subject.Code.StartsWith(search) || course.Subject.Title.StartsWith(search))) ||
+                (course.Semester != null && course.Semester.Name.StartsWith(search)));
+        }
+
+        return courses;
+    }
+
+    private async Task<HashSet<int>> LoadBlockedCourseIdsFromBuyerOrdersAsync(int buyerProfileId, int? excludedOrderId)
+    {
+        var orderItems = Context.OrderItems.AsNoTracking()
             .Where(item =>
                 !item.IsDeleted &&
                 item.Order != null &&
                 !item.Order.IsDeleted &&
-                item.Order.BuyerProfileId == buyer.Id &&
+                item.Order.BuyerProfileId == buyerProfileId &&
                 (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed));
 
         if (excludedOrderId.HasValue)
         {
-            blockedCourseIdsFromOrdersQuery = blockedCourseIdsFromOrdersQuery
-                .Where(item => item.OrderId != excludedOrderId.Value);
+            orderItems = orderItems.Where(item => item.OrderId != excludedOrderId.Value);
         }
 
-        var blockedCourseIdsFromOrders = await blockedCourseIdsFromOrdersQuery
+        var courseIds = await orderItems
             .Select(item => item.CourseId)
+            .Distinct()
             .ToListAsync();
 
-        var blockedCourseIdsFromEnrollmentsQuery = Context.Enrollments
+        return courseIds.ToHashSet();
+    }
+
+    private async Task<HashSet<int>> LoadBlockedCourseIdsFromBuyerEnrollmentsAsync(string buyerUserId, int? excludedOrderId)
+    {
+        var enrollments = Context.Enrollments
             .AsNoTracking()
             .Where(item =>
                 !item.IsDeleted &&
-                item.UserId == buyer.UserId &&
+                item.UserId == buyerUserId &&
                 (item.Status == EnrollmentStatus.Active ||
                  item.Status == EnrollmentStatus.Completed ||
                  item.Status == EnrollmentStatus.Blocked));
 
         if (excludedOrderId.HasValue)
         {
-            blockedCourseIdsFromEnrollmentsQuery = blockedCourseIdsFromEnrollmentsQuery
-                .Where(item =>
-                    item.OrderItem == null ||
-                    item.OrderItem.OrderId != excludedOrderId.Value);
+            enrollments = enrollments.Where(item =>
+                item.OrderItem == null ||
+                item.OrderItem.OrderId != excludedOrderId.Value);
         }
 
-        var blockedCourseIdsFromEnrollments = await blockedCourseIdsFromEnrollmentsQuery
+        var courseIds = await enrollments
             .Select(item => item.CourseId)
+            .Distinct()
             .ToListAsync();
 
-        var blockedCourseIds = blockedCourseIdsFromOrders
-            .Concat(blockedCourseIdsFromEnrollments)
-            .ToHashSet();
+        return courseIds.ToHashSet();
+    }
 
-        var currentOrderCourseIds = excludedOrderId.HasValue
-            ? await Context.OrderItems
-                .AsNoTracking()
-                .Where(item => item.OrderId == excludedOrderId.Value && !item.IsDeleted)
-                .Select(item => item.CourseId)
-                .ToListAsync()
-            : new List<int>();
-        var currentOrderCourseIdSet = currentOrderCourseIds.ToHashSet();
-
-        var courses = await Context.Courses
+    private async Task<HashSet<int>> LoadCurrentOrderCourseIdsAsync(int orderId)
+    {
+        var courseIds = await Context.OrderItems
             .AsNoTracking()
-            .Where(course => !course.IsDeleted)
-            .OrderByDescending(course => course.Id)
-            .Select(course => new
-            {
-                course.Id,
-                course.Code,
-                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
-                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
-                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
-                MainLecturerTitleName = course.MainLecturer == null
-                    ? null
-                    : course.MainLecturer.LecturerTitle == null
-                        ? null
-                        : course.MainLecturer.LecturerTitle.Name,
-                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
-                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
-                course.Price,
-                course.Capacity,
-                course.IsActive,
-                course.Status,
-                OccupiedSeats = course.OrderItems
-                    .Where(item =>
-                        !item.IsDeleted &&
-                        item.Order != null &&
-                        !item.Order.IsDeleted &&
-                        (!excludedOrderId.HasValue || item.OrderId != excludedOrderId.Value) &&
-                        (item.Order.Status == OrderStatus.Paid ||
-                         item.Order.Status == OrderStatus.Completed))
-                    .Sum(item => (int?)item.Quantity) ?? 0
-            })
+            .Where(item => item.OrderId == orderId && !item.IsDeleted)
+            .Select(item => item.CourseId)
+            .Distinct()
             .ToListAsync();
 
-        return courses
-            .Select(course =>
+        return courseIds.ToHashSet();
+    }
+
+    private async Task<Dictionary<int, int>> GetOccupiedSeatsByCourseIdsAsync(
+        IReadOnlyCollection<int> courseIds,
+        int? excludedOrderId)
+    {
+        if (courseIds.Count == 0)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        var occupiedSeatsQuery = Context.OrderItems
+            .AsNoTracking()
+            .Where(item =>
+                courseIds.Contains(item.CourseId) &&
+                !item.IsDeleted &&
+                item.Order != null &&
+                !item.Order.IsDeleted &&
+                (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed));
+
+        if (excludedOrderId.HasValue)
+        {
+            occupiedSeatsQuery = occupiedSeatsQuery
+                .Where(item => item.OrderId != excludedOrderId.Value);
+        }
+
+        return await occupiedSeatsQuery
+            .GroupBy(item => item.CourseId)
+            .Select(group => new
             {
-                var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
-                var isAvailableForOrder =
-                    course.IsActive &&
-                    course.Status != CourseStatus.Archived &&
-                    course.Status != CourseStatus.Cancelled &&
-                    availableSeats > 0;
-                var isCurrentOrderCourse = currentOrderCourseIdSet.Contains(course.Id);
+                CourseId = group.Key,
+                OccupiedSeats = group.Sum(item => item.Quantity)
+            })
+            .ToDictionaryAsync(item => item.CourseId, item => item.OccupiedSeats);
+    }
 
-                if (!isCurrentOrderCourse &&
-                    (!isAvailableForOrder || blockedCourseIds.Contains(course.Id)))
-                {
-                    return null;
-                }
+    private async Task<List<OrderCoursePickerProjection>> LoadAvailableOrderCoursePickerPageAsync(
+        IQueryable<Course> eligibleCourses,
+        HashSet<int> currentOrderCourseIds,
+        int? excludedOrderId,
+        int skipAvailable,
+        int pageSize)
+    {
+        const int batchSize = 120;
+        const int maxScannedCourses = 5000;
 
-                return new CoursePickerDto
+        var results = new List<OrderCoursePickerProjection>(pageSize);
+        var availableSkipped = 0;
+        var rawOffset = 0;
+        var scannedCourses = 0;
+
+        while (results.Count < pageSize && scannedCourses < maxScannedCourses)
+        {
+            var batch = await eligibleCourses
+                .OrderByDescending(course => course.Id)
+                .Skip(rawOffset)
+                .Take(batchSize)
+                .Select(course => new OrderCoursePickerProjection
                 {
                     Id = course.Id,
                     Code = course.Code,
-                    SubjectCode = course.SubjectCode,
-                    SubjectTitle = course.SubjectTitle,
-                    SemesterName = course.SemesterName,
-                    MainLecturerFullName = BuildLecturerFullName(
-                        course.MainLecturerTitleName,
-                        course.MainLecturerFirstName,
-                        course.MainLecturerLastName),
+                    SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                    SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                    SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                    MainLecturerTitleName = course.MainLecturer == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle == null
+                            ? null
+                            : course.MainLecturer.LecturerTitle.Name,
+                    MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                    MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
                     Price = course.Price,
-                    AvailableSeats = availableSeats,
-                    IsAvailableForOrder = isAvailableForOrder,
-                    Status = (int)course.Status,
-                    StatusLabel = GetCourseStatusLabel(course.Status)
-                };
-            })
-            .Where(course => course is not null)
-            .Select(course => course!)
-            .ToList();
+                    Capacity = course.Capacity,
+                    IsActive = course.IsActive,
+                    Status = course.Status
+                })
+                .ToListAsync();
+
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            rawOffset += batch.Count;
+            scannedCourses += batch.Count;
+
+            var occupiedSeats = await GetOccupiedSeatsByCourseIdsAsync(
+                batch.Select(course => course.Id).ToList(),
+                excludedOrderId);
+
+            foreach (var course in batch)
+            {
+                course.OccupiedSeats = occupiedSeats.GetValueOrDefault(course.Id);
+                var isCurrentOrderCourse = currentOrderCourseIds.Contains(course.Id);
+                var hasAvailableSeats = course.Capacity - course.OccupiedSeats > 0;
+
+                if (!isCurrentOrderCourse && !hasAvailableSeats)
+                {
+                    continue;
+                }
+
+                if (availableSkipped < skipAvailable)
+                {
+                    availableSkipped++;
+                    continue;
+                }
+
+                results.Add(course);
+                if (results.Count >= pageSize)
+                {
+                    break;
+                }
+            }
+        }
+
+        return results;
+    }
+
+    private static CoursePickerDto MapOrderCoursePickerProjection(OrderCoursePickerProjection course)
+    {
+        var availableSeats = Math.Max(course.Capacity - course.OccupiedSeats, 0);
+        var isAvailableForOrder =
+            course.IsActive &&
+            course.Status != CourseStatus.Archived &&
+            course.Status != CourseStatus.Cancelled &&
+            availableSeats > 0;
+
+        return new CoursePickerDto
+        {
+            Id = course.Id,
+            Code = course.Code,
+            SubjectCode = course.SubjectCode,
+            SubjectTitle = course.SubjectTitle,
+            SemesterName = course.SemesterName,
+            MainLecturerFullName = BuildLecturerFullName(
+                course.MainLecturerTitleName,
+                course.MainLecturerFirstName,
+                course.MainLecturerLastName),
+            Price = course.Price,
+            AvailableSeats = availableSeats,
+            IsAvailableForOrder = isAvailableForOrder,
+            Status = (int)course.Status,
+            StatusLabel = GetCourseStatusLabel(course.Status)
+        };
+    }
+
+    private sealed class OrderCoursePickerProjection
+    {
+        public int Id { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string SubjectCode { get; init; } = string.Empty;
+        public string SubjectTitle { get; init; } = string.Empty;
+        public string SemesterName { get; init; } = string.Empty;
+        public string? MainLecturerTitleName { get; init; }
+        public string? MainLecturerFirstName { get; init; }
+        public string? MainLecturerLastName { get; init; }
+        public decimal Price { get; init; }
+        public int Capacity { get; init; }
+        public int OccupiedSeats { get; set; }
+        public bool IsActive { get; init; }
+        public CourseStatus Status { get; init; }
     }
 
     public async Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request)

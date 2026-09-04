@@ -24,6 +24,8 @@ export interface StudyPlanItem {
   subjectTitle: string;
   courseId: number | null;
   courseTitle: string | null;
+  courseSemesterId?: number | null;
+  courseSemesterName?: string | null;
   sortOrder: number;
   language: string;
   ectsOverride: number | null;
@@ -136,6 +138,7 @@ export interface UpdateStudyPlanUnlockRulesRequest {
 export interface AssignStudentsToStudyPlanRequest {
   studyPlanId: number;
   studentProfileIds: number[];
+  removedStudentProfileIds?: number[];
   primaryStudentProfileId: number | null;
 }
 

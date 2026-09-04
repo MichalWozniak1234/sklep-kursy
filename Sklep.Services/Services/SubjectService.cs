@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Subject;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Subject;
 
 namespace Sklep.Services.Services;
@@ -14,9 +15,9 @@ public class SubjectService : ISubjectService
         _subjectRepository = subjectRepository;
     }
 
-    public async Task<IList<SubjectListItemDto>> GetSubjectListAsync()
+    public Task<PagedResult<SubjectListItemDto>> GetSubjectListAsync(SubjectListQuery query)
     {
-        return await _subjectRepository.GetSubjectListAsync();
+        return _subjectRepository.GetSubjectListAsync(query);
     }
 
     public async Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync()

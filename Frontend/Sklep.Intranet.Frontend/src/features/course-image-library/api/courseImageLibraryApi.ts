@@ -3,16 +3,31 @@ import type {
   CourseImageLibraryItem,
   UpdateCourseImageLibraryItemRequest,
 } from "@/features/course-image-library/types/courseImageLibrary";
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface CourseImageLibraryListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  categoryId?: number | null;
+  isActive?: boolean;
+  sortKey?: string;
+  sortDirection?: SortDirection;
+}
 
 export const courseImageLibraryApi = {
-  async getList(categoryId?: number | null): Promise<CourseImageLibraryItem[]> {
-    const params: Record<string, string> = {};
-    if (categoryId) {
-      params.categoryId = String(categoryId);
-    }
-
-    const response = await apiClient.get<CourseImageLibraryItem[]>("/CourseImageLibrary", {
-      params,
+  async getList(query: CourseImageLibraryListQuery = {}): Promise<PagedResult<CourseImageLibraryItem>> {
+    const response = await apiClient.get<PagedResult<CourseImageLibraryItem>>("/CourseImageLibrary", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        categoryId: query.categoryId || undefined,
+        isActive: query.isActive,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
     });
     return response.data;
   },

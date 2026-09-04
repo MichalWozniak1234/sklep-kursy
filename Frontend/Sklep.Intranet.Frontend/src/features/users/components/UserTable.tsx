@@ -13,12 +13,14 @@ import { formatDateTime } from "@/utils/format";
 
 interface UserTableProps {
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectUser: (user: UserListItem) => void;
   onSortChange: (sortKey: UserSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedUserId: string | null;
   sortDirection: UserSortDirection;
   sortKey: UserSortKey;
+  totalCount: number;
   users: UserListItem[];
 }
 
@@ -46,12 +48,14 @@ const sortableColumns = [
 
 export default function UserTable({
   isLoading,
+  onPageChange,
   onSelectUser,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedUserId,
   sortDirection,
   sortKey,
+  totalCount,
   users,
 }: UserTableProps) {
   return (
@@ -62,8 +66,10 @@ export default function UserTable({
       items={users}
       onSelectRow={onSelectUser}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedUserId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

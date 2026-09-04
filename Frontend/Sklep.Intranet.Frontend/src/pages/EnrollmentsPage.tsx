@@ -25,8 +25,6 @@ export default function EnrollmentsPage() {
           semester={enrollmentPage.semesterFilter}
           semesters={enrollmentPage.semesters}
           onSemesterChange={enrollmentPage.setSemesterFilter}
-          buyers={enrollmentPage.buyers}
-          subjects={enrollmentPage.subjects}
           onRefresh={() => void enrollmentPage.loadEnrollments()}
         />
       }
@@ -36,9 +34,12 @@ export default function EnrollmentsPage() {
           isLoading={enrollmentPage.isLoading}
           onSelectEnrollment={enrollmentPage.onSelectEnrollment}
           onSortChange={enrollmentPage.handleSortChange}
+          onPageChange={enrollmentPage.setPage}
+          page={enrollmentPage.page}
           selectedEnrollmentId={enrollmentPage.selectedEnrollmentId}
           sortDirection={enrollmentPage.sortDirection}
           sortKey={enrollmentPage.sortKey}
+          totalCount={enrollmentPage.totalCount}
         />
       }
       details={

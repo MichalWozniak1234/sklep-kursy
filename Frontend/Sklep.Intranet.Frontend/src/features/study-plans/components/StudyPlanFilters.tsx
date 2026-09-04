@@ -29,7 +29,7 @@ export default function StudyPlanFilters({
           id="studyPlanSearch"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Nazwa lub kod..."
+          placeholder="Od 3 znaków: nazwa lub kod"
           value={searchText}
         />
         <Select

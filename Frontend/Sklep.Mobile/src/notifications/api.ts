@@ -17,8 +17,19 @@ export type PortalNotification = {
   isRead: boolean;
 };
 
+export type PortalNotificationPagedResult = {
+  items: PortalNotification[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+};
+
 export function getMyNotifications(token: string, take = 30) {
-  return apiRequest<PortalNotification[]>(`/notifications?take=${take}`, { token });
+  return apiRequest<PortalNotificationPagedResult>(
+    `/notifications?take=${take}&page=1&pageSize=${take}`,
+    { token },
+  );
 }
 
 export function getUnreadNotificationsCount(token: string) {

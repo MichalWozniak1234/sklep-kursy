@@ -9,6 +9,10 @@ public interface IPortalLecturerMeetingService
         string userId,
         int courseId,
         int? deliveryId);
+    Task<IList<LecturerCourseMeetingListItemDto>> GetMeetingsForLecturerScheduleAsync(
+        IEnumerable<int> courseIds,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc);
     Task<LecturerCourseMeetingAttendanceSheetDto?> GetAttendanceSheetForLecturerUserAsync(
         string userId,
         int courseId,

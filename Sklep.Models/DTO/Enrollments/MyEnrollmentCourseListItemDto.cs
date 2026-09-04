@@ -11,6 +11,8 @@ public class MyEnrollmentCourseListItemDto
     public int DurationMinutes { get; set; }
     public int Status { get; set; }
     public string StatusLabel { get; set; } = string.Empty;
+    /// <summary>Course.Status (not enrollment status). Completed = 5 (Zakończone).</summary>
+    public int CourseStatus { get; set; }
     public DateTime ActivatedAt { get; set; }
     public decimal ProgressPercentage { get; set; }
     public int? SemesterId { get; set; }

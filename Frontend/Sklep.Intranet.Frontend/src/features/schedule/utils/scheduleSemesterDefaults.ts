@@ -8,8 +8,8 @@ export function getWeekStartAlignedToSemester(semester: Semester): Date {
 }
 
 /**
- * Semestr obejmujący dzisiejszą datę (wg startDate/endDate z API).
- * Gdy brak dopasowania — ostatnio rozpoczęty semestr z listy.
+ * Semestr obejmujący dziś; w luce między semestrami — ostatnio rozpoczęty (właśnie zakończony).
+ * Zgodne z backendowym {@code AcademicSemesterDefaults.ResolveDefaultId}.
  */
 export function getDefaultSemesterId(semesters: Semester[]): string {
   if (semesters.length === 0) {
@@ -17,15 +17,24 @@ export function getDefaultSemesterId(semesters: Semester[]): string {
   }
 
   const now = Date.now();
-  const current = semesters.find(
-    (s) => new Date(s.startDate).getTime() <= now && new Date(s.endDate).getTime() >= now
-  );
+  const started = semesters.filter((s) => new Date(s.startDate).getTime() <= now);
+
+  const current = [...started]
+    .filter((s) => new Date(s.endDate).getTime() >= now)
+    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
   if (current) {
     return String(current.id);
   }
 
-  const sorted = [...semesters].sort(
+  const lastStarted = [...started].sort(
     (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-  );
-  return sorted[0] ? String(sorted[0].id) : "";
+  )[0];
+  if (lastStarted) {
+    return String(lastStarted.id);
+  }
+
+  const earliest = [...semesters].sort(
+    (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+  )[0];
+  return earliest ? String(earliest.id) : "";
 }

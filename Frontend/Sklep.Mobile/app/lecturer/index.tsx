@@ -4,7 +4,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { canViewLecturerCourses } from '@/auth/profileState';
+import { canCallLecturerApis, canViewLecturerCourses } from '@/auth/profileState';
 import { EmptyState } from '@/design/components/EmptyState';
 import { SelectField } from '@/design/components/SelectField';
 import { InlineNotice } from '@/design/components/InlineNotice';
@@ -26,6 +26,7 @@ export default function LecturerCoursesScreen() {
   const { isHydrated, isSigningIn, session, signInWithWeb } = useAuth();
   const user = session?.user;
   const canView = user ? canViewLecturerCourses(user) : false;
+  const canCall = user ? canCallLecturerApis(user) : false;
   const [semesters, setSemesters] = useState<MyAcademicSemester[]>([]);
   const [semesterId, setSemesterId] = useState<number | null>(null);
   const [items, setItems] = useState<LecturerCourseListItem[]>([]);
@@ -35,7 +36,7 @@ export default function LecturerCoursesScreen() {
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial', nextSemesterId?: number | null) => {
-      if (!session || !canView) {
+      if (!session || !canView || !canCall) {
         setItems([]);
         return;
       }
@@ -60,18 +61,18 @@ export default function LecturerCoursesScreen() {
         setIsRefreshing(false);
       }
     },
-    [canView, semesterId, session],
+    [canCall, canView, semesterId, session],
   );
 
   useEffect(() => {
     void load();
-  }, [canView, session]);
+  }, [canCall, canView, session]);
 
   return (
     <Screen
       title="Kursy wykładowcy"
       refreshControl={
-        canView ? (
+        canView && canCall ? (
           <RefreshControl
             refreshing={isRefreshing}
             tintColor={colors.accent}
@@ -92,6 +93,12 @@ export default function LecturerCoursesScreen() {
         </>
       ) : !canView ? (
         <EmptyState icon="lock-closed-outline" title="Brak dostępu" description="Ten widok jest dla wykładowców." />
+      ) : !canCall ? (
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Zła strefa konta"
+          description="API prowadzącego wymaga aktywnej strefy Employee. Przełącz strefę w portalu."
+        />
       ) : (
         <>
           {semesters.length > 0 ? (

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/common/Modal";
-import { courseApi } from "@/features/courses/api/courseApi";
+import { scheduleApi } from "@/features/schedule/api/scheduleApi";
+import { mapScheduleContextDeliveries } from "@/features/schedule/mappers/scheduleCourseContext";
 import type { Course, CourseDelivery } from "@/features/courses/types/course";
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import { timeGridApi } from "@/features/time-grids/api/timeGridApi";
 import type { TimeGrid, TimeGridCalendarDto } from "@/features/time-grids/types/timeGrid";
-import { scheduleApi } from "@/features/schedule/api/scheduleApi";
 import ScheduleDaySlotPanel from "@/features/schedule/components/ScheduleDaySlotPanel";
 import ScheduleLecturerPickerModal from "@/features/schedule/components/ScheduleLecturerPickerModal";
 import ScheduleRoomListPickerModal from "@/features/schedule/components/ScheduleRoomListPickerModal";
@@ -141,14 +141,12 @@ interface ScheduleTimeGridAddMeetingsWizardProps {
   axis: ScheduleGridAxis;
   course?: ScheduleCourseListItemDto | null;
   coursePickerMode?: "fixed" | "selectable";
-  courses?: ScheduleCourseListItemDto[];
   createDraftKey: () => string;
   deliveryModes: DeliveryMode[];
   draftRows: ScheduleDraftRow[];
   existingPlannedRows?: ScheduleDraftRow[];
   initialTimeGridId?: number;
   isOpen: boolean;
-  lecturers: LecturerListItem[];
   lessonHourMinutes: number;
   onClose: () => void;
   onConfirm: (rows: ScheduleDraftRow[]) => void | Promise<boolean | void>;
@@ -163,17 +161,10 @@ function buildBulkUnlockKey(blockIndex: number): string {
   return `bulk:${blockIndex}`;
 }
 
-function defaultLecturerId(
-  lecturers: LecturerListItem[],
-  delivery?: CourseDelivery
-): number {
-  const assigned = delivery?.lecturers
-    .slice()
-    .sort((a, b) => a.sortOrder - b.sortOrder)[0]?.lecturerId;
-  if (assigned && lecturers.some((lecturer) => lecturer.id === assigned)) {
-    return assigned;
-  }
-  return lecturers[0]?.id ?? 0;
+function defaultLecturerId(delivery?: CourseDelivery): number {
+  return (
+    delivery?.lecturers.slice().sort((a, b) => a.sortOrder - b.sortOrder)[0]?.lecturerId ?? 0
+  );
 }
 
 function WizardSection({
@@ -204,14 +195,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   axis,
   course = null,
   coursePickerMode = "fixed",
-  courses = [],
   createDraftKey,
   deliveryModes,
   draftRows,
   existingPlannedRows = draftRows,
   initialTimeGridId = 0,
   isOpen,
-  lecturers,
   lessonHourMinutes,
   onClose,
   onConfirm,
@@ -222,7 +211,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   timeGrids,
 }: ScheduleTimeGridAddMeetingsWizardProps) {
   const isCourseSelectable = coursePickerMode === "selectable";
-  const [selectedCourseId, setSelectedCourseId] = useState(0);
+  const [pickedCourse, setPickedCourse] = useState<ScheduleCourseListItemDto | null>(null);
   const [courseForm, setCourseForm] = useState<Course | null>(null);
   const [courseDeliveryId, setCourseDeliveryId] = useState<number>(0);
   const [timeGridId, setTimeGridId] = useState<number>(0);
@@ -236,7 +225,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   const [previewedBulkManualEntryIds, setPreviewedBulkManualEntryIds] = useState<Set<string>>(
     new Set()
   );
-  const [bulkLecturerId, setBulkLecturerId] = useState<number>(defaultLecturerId(lecturers));
+  const [bulkLecturerId, setBulkLecturerId] = useState<number>(0);
   const [bulkRoomId, setBulkRoomId] = useState(0);
   const [pendingBlockRoomPick, setPendingBlockRoomPick] = useState<PendingBlockRoomPick | null>(
     null
@@ -254,12 +243,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
   const [isBulkRoomPickerOpen, setIsBulkRoomPickerOpen] = useState(false);
   const availabilityRequestRef = useRef(0);
 
-  const effectiveCourse = useMemo(() => {
-    if (isCourseSelectable) {
-      return courses.find((item) => item.id === selectedCourseId) ?? null;
-    }
-    return course;
-  }, [course, courses, isCourseSelectable, selectedCourseId]);
+  const effectiveCourse = isCourseSelectable ? pickedCourse : course;
 
   const activeTimeGrids = useMemo(
     () => timeGrids.filter((grid) => grid.isActive && grid.semesterId === semesterId),
@@ -306,7 +290,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
 
   useEffect(() => {
     if (!isOpen) {
-      setSelectedCourseId(0);
+      setPickedCourse(null);
       setTimeGridId(0);
       setCalendar(null);
       setSelectedDates([]);
@@ -348,16 +332,52 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     setIsLoadingCourse(true);
     setLoadError("");
 
-    void courseApi
-      .getCourseFormById(effectiveCourse.id)
-      .then((loaded) => {
+    void scheduleApi
+      .getCourseContext(effectiveCourse.id)
+      .then((context) => {
         if (cancelled) {
           return;
         }
-        setCourseForm(loaded);
-        const firstDelivery = loaded.deliveries[0];
+        const deliveries = mapScheduleContextDeliveries(context);
+        setCourseForm({
+          id: context.courseId,
+          subjectId: 0,
+          subjectCode: "",
+          subjectTitle: context.courseTitle,
+          semesterId: context.semesterId,
+          code: context.courseCode,
+          semesterName: "",
+          mainLecturerId: null,
+          mainLecturerFullName: "",
+          isPromoted: false,
+          price: 0,
+          capacity: 0,
+          enrollmentStartAt: null,
+          enrollmentEndAt: null,
+          defaultDeliveryModeId: context.defaultDeliveryModeId,
+          defaultDeliveryModeName: context.defaultDeliveryModeName,
+          defaultLocation: "",
+          imageUrl: null,
+          startDate: context.courseStartDate,
+          endDate: context.courseEndDate,
+          isActive: true,
+          status: 0,
+          statusLabel: "",
+          isCertified: false,
+          isTranscriptAvailable: false,
+          isSubsidized: false,
+          totalDurationMinutes: 0,
+          deliveries,
+          meetingCount: 0,
+          orderItemCount: 0,
+          enrollmentCount: 0,
+          occupiedSeats: 0,
+          availableSeats: 0,
+          isSoldOut: false,
+        });
+        const firstDelivery = deliveries[0];
         setCourseDeliveryId(firstDelivery?.id ?? 0);
-        setBulkLecturerId(defaultLecturerId(lecturers, firstDelivery));
+        setBulkLecturerId(defaultLecturerId(firstDelivery));
       })
       .catch(() => {
         if (!cancelled) {
@@ -374,7 +394,7 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     return () => {
       cancelled = true;
     };
-  }, [effectiveCourse?.id, isOpen, lecturers]);
+  }, [effectiveCourse?.id, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -384,10 +404,10 @@ export default function ScheduleTimeGridAddMeetingsWizard({
       return;
     }
     setBulkLecturerId((current) => {
-      const preferred = defaultLecturerId(lecturers, selectedDelivery);
+      const preferred = defaultLecturerId(selectedDelivery);
       return preferred || current;
     });
-  }, [isOpen, lecturers, selectedDelivery]);
+  }, [isOpen, selectedDelivery]);
 
   useEffect(() => {
     if (!isOpen || timeGridId <= 0) {
@@ -898,7 +918,11 @@ export default function ScheduleTimeGridAddMeetingsWizard({
         dayPlans: effectiveDayPlans.filter((plan) => plan.entries.length > 0),
       },
       rooms,
-      lecturers,
+      (selectedDelivery.lecturers ?? []).map((lecturer) => ({
+        id: lecturer.lecturerId,
+        fullName: lecturer.lecturerFullName,
+        lecturerTitleName: "",
+      })),
       createDraftKey
     );
 
@@ -944,17 +968,20 @@ export default function ScheduleTimeGridAddMeetingsWizard({
     setPendingBlockRoomPick({ kind: "bulk", block });
   };
 
-  const lecturerOptions = useMemo(() => {
-    const assignedIds = new Set(
-      (selectedDelivery?.lecturers ?? []).map((lecturer) => lecturer.lecturerId)
-    );
-    if (assignedIds.size === 0) {
-      return lecturers;
-    }
-    return lecturers.filter((lecturer) => assignedIds.has(lecturer.id));
-  }, [lecturers, selectedDelivery?.lecturers]);
+  const lecturerOptions = useMemo<LecturerPickerItem[]>(
+    () =>
+      (selectedDelivery?.lecturers ?? [])
+        .slice()
+        .sort((left, right) => left.sortOrder - right.sortOrder)
+        .map((lecturer) => ({
+          id: lecturer.lecturerId,
+          fullName: lecturer.lecturerFullName,
+          lecturerTitleName: "",
+        })),
+    [selectedDelivery?.lecturers],
+  );
 
-  const selectedBulkLecturer = lecturers.find((lecturer) => lecturer.id === bulkLecturerId);
+  const selectedBulkLecturer = lecturerOptions.find((lecturer) => lecturer.id === bulkLecturerId);
   const selectedBulkRoom = rooms.find((room) => room.id === bulkRoomId);
 
   const pendingRoomPickerSlotRanges = useMemo(() => {
@@ -1094,10 +1121,12 @@ export default function ScheduleTimeGridAddMeetingsWizard({
                 <span id="wizardCourseLabel">Kurs</span>
                 {isCourseSelectable ? (
                   <ScheduleWizardCoursePickerField
-                    courses={courses}
                     disabled={isBusy}
-                    onChange={setSelectedCourseId}
-                    selectedCourseId={selectedCourseId}
+                    onChange={(_courseId, nextCourse) => {
+                      setPickedCourse(nextCourse ?? null);
+                    }}
+                    selectedCourse={pickedCourse}
+                    semesterId={semesterId}
                   />
                 ) : (
                   <input
@@ -1420,9 +1449,8 @@ export default function ScheduleTimeGridAddMeetingsWizard({
 
       <ScheduleLecturerPickerModal
         isOpen={isBulkLecturerPickerOpen}
-        lecturers={lecturerOptions}
         onClose={() => setIsBulkLecturerPickerOpen(false)}
-        onSelect={setBulkLecturerId}
+        onSelect={(lecturer) => setBulkLecturerId(lecturer.id)}
         selectedLecturerId={bulkLecturerId}
       />
 

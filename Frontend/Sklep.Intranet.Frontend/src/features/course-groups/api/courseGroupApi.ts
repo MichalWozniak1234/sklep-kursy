@@ -9,10 +9,40 @@ import type {
   ImportCourseGroupMembersRequest,
   UpdateCourseGroupRequest,
 } from "@/features/course-groups/types/courseGroup";
+import type {
+  CourseGroupSortDirection,
+  CourseGroupSortKey,
+} from "@/features/course-groups/types/courseGroupForm";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface CourseGroupListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  courseId?: number;
+  isActive?: boolean;
+  sortKey?: CourseGroupSortKey;
+  sortDirection?: CourseGroupSortDirection;
+}
 
 export const courseGroupApi = {
-  async getCourseGroupList(courseId?: string): Promise<CourseGroupListItem[]> {
-    const response = await apiClient.get<CourseGroupListItem[]>("/coursegroups", {
+  async getCourseGroupList(query: CourseGroupListQuery = {}): Promise<PagedResult<CourseGroupListItem>> {
+    const response = await apiClient.get<PagedResult<CourseGroupListItem>>("/coursegroups", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        courseId: query.courseId,
+        isActive: query.isActive,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
+    return response.data;
+  },
+
+  async getCourseGroupLookupList(courseId?: number): Promise<CourseGroupListItem[]> {
+    const response = await apiClient.get<CourseGroupListItem[]>("/coursegroups/lookup", {
       params: courseId ? { courseId } : undefined,
     });
     return response.data;
@@ -23,13 +53,37 @@ export const courseGroupApi = {
     return response.data;
   },
 
+  async getCourseGroupMembers(
+    courseGroupId: number,
+    query: { page?: number; pageSize?: number; search?: string } = {}
+  ): Promise<PagedResult<CourseGroupMemberListItem>> {
+    const response = await apiClient.get<PagedResult<CourseGroupMemberListItem>>(
+      `/coursegroups/${courseGroupId}/members`,
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: query.search || undefined,
+        },
+      }
+    );
+    return response.data;
+  },
+
   async getMemberPickerItems(
     courseGroupId: number,
-    courseId?: string
-  ): Promise<CourseGroupMemberPickerItem[]> {
-    const response = await apiClient.get<CourseGroupMemberPickerItem[]>(
+    query: { page?: number; pageSize?: number; search?: string; courseId?: string } = {}
+  ): Promise<PagedResult<CourseGroupMemberPickerItem>> {
+    const response = await apiClient.get<PagedResult<CourseGroupMemberPickerItem>>(
       `/coursegroups/${courseGroupId}/member-picker`,
-      { params: courseId ? { courseId } : undefined }
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: query.search || undefined,
+          courseId: query.courseId ? Number(query.courseId) : undefined,
+        },
+      }
     );
     return response.data;
   },

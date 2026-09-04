@@ -5,12 +5,16 @@ import { courseImageLibraryApi } from "@/features/course-image-library/api/cours
 import { getCourseImageLibraryApiErrorMessage } from "@/features/course-image-library/mappers/courseImageLibraryMappers";
 import type { CourseImageLibraryItem } from "@/features/course-image-library/types/courseImageLibrary";
 import { useCrudActions } from "@/hooks/useCrudActions";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useCourseImageLibraryPage() {
   const [images, setImages] = useState<CourseImageLibraryItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [searchText, setSearchText] = useState("");
+  const [selectedCategoryId, setSelectedCategoryIdState] = useState("");
+  const [searchText, setSearchTextState] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedImage, setSelectedImage] = useState<CourseImageLibraryItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -22,26 +26,56 @@ export function useCourseImageLibraryPage() {
     setSuccessMessage
   );
 
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
+
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+
+  const setSelectedCategoryId = useCallback(
+    (value: string) => resetToFirstPage(() => setSelectedCategoryIdState(value)),
+    [resetToFirstPage]
+  );
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
+  const categoryId = selectedCategoryId ? Number(selectedCategoryId) : null;
+
   const loadImages = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const categoryId = selectedCategoryId ? Number(selectedCategoryId) : null;
-      const data = await courseImageLibraryApi.getList(categoryId);
-      setImages(data);
-      setSelectedImage((current) =>
-        current ? data.find((image) => image.id === current.id) ?? null : null
-      );
-      return data;
+      const data = await courseImageLibraryApi.getList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        categoryId,
+        sortKey: "id",
+        sortDirection: "desc",
+      });
+      setImages(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading course image library:", error);
+      setImages(emptyPagedResult<CourseImageLibraryItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac galerii zdjec kursow.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCategoryId]);
+  }, [categoryId, page, serverSearch]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -61,23 +95,9 @@ export function useCourseImageLibraryPage() {
     void loadImages();
   }, [loadImages]);
 
-  const filteredImages = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase();
-    if (!normalizedSearch) {
-      return images;
-    }
-
-    return images.filter((image) =>
-      [image.fileName, image.categoryName]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedSearch)
-    );
-  }, [images, searchText]);
-
   const handleUpload = useCallback(
-    async (file: File, categoryId: string) => {
-      const parsedCategoryId = Number(categoryId);
+    async (file: File, uploadCategoryId: string) => {
+      const parsedCategoryId = Number(uploadCategoryId);
       if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
         setErrorMessage("Wybierz kategorie zdjecia.");
         return;
@@ -89,9 +109,11 @@ export function useCourseImageLibraryPage() {
 
       try {
         const uploadedImage = await courseImageLibraryApi.upload(parsedCategoryId, file);
-        setImages((current) => [uploadedImage, ...current]);
         setSelectedImage(uploadedImage);
+        setSelectedCategoryIdState(String(parsedCategoryId));
+        setPage(1);
         setSuccessMessage("Zdjecie zostalo dodane do galerii.");
+        await loadImages();
       } catch (error) {
         setErrorMessage(
           getCourseImageLibraryApiErrorMessage(error, "Nie udalo sie dodac zdjecia.")
@@ -100,7 +122,7 @@ export function useCourseImageLibraryPage() {
         setIsUploading(false);
       }
     },
-    []
+    [loadImages]
   );
 
   const handleDelete = useCallback(async () => {
@@ -123,18 +145,22 @@ export function useCourseImageLibraryPage() {
     });
 
     if (deleted) {
-      setImages((current) => current.filter((image) => image.id !== selectedImage.id));
       setSelectedImage(null);
+      if (images.length <= 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await loadImages();
+      }
     }
-  }, [executeCrudAction, selectedImage]);
+  }, [executeCrudAction, images.length, loadImages, page, selectedImage]);
 
   const handleSave = useCallback(
-    async (categoryId: string, isActive: boolean) => {
+    async (nextCategoryId: string, isActive: boolean) => {
       if (!selectedImage) {
         return;
       }
 
-      const parsedCategoryId = Number(categoryId);
+      const parsedCategoryId = Number(nextCategoryId);
       if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
         setErrorMessage("Wybierz kategorie zdjecia.");
         return;
@@ -169,7 +195,7 @@ export function useCourseImageLibraryPage() {
   return {
     categories,
     errorMessage,
-    filteredImages,
+    images,
     handleDelete,
     handleSave,
     handleUpload,
@@ -177,12 +203,15 @@ export function useCourseImageLibraryPage() {
     isSaving,
     isUploading,
     loadImages,
+    page,
     searchText,
     selectedCategoryId,
     selectedImage,
+    setPage,
     setSearchText,
     setSelectedCategoryId,
     setSelectedImage,
     successMessage,
+    totalCount,
   };
 }

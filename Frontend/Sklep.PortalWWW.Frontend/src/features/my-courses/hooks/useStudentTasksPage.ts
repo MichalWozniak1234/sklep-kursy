@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import { myCoursesApi } from "../api/myCoursesApi";
 import {
   studentTasksApi,
+  STUDENT_TASKS_PAGE_SIZE,
   type StudentGlobalTasksTab,
 } from "../api/studentTasksApi";
 import {
@@ -24,8 +25,13 @@ export interface StudentTasksPageState {
   isLoading: boolean;
   isFiltersLoading: boolean;
   error: string | null;
+  page: number;
+  totalCount: number;
+  totalPages: number;
+  pageSize: number;
   setAcademicSemesterId: (value: number | null) => void;
   setActiveTab: (tab: StudentGlobalTasksTab) => void;
+  setPage: (page: number) => void;
 }
 
 function readStoredFilters(): MyCoursesFilterState | null {
@@ -96,20 +102,20 @@ function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState 
   };
 }
 
-function getListBarTitle(tab: StudentGlobalTasksTab, taskCount: number): string {
+function getListBarTitle(tab: StudentGlobalTasksTab, totalCount: number): string {
   if (tab === "recent") {
     return "Ostatnie 10 ocenionych zadań";
   }
 
   if (tab === "incomplete") {
-    return taskCount === 1
+    return totalCount === 1
       ? "1 niezrealizowane zadanie"
-      : `${taskCount} niezrealizowanych zadań`;
+      : `${totalCount} niezrealizowanych zadań`;
   }
 
-  return taskCount === 1
+  return totalCount === 1
     ? "1 zadanie do zaliczenia lub oceny"
-    : `${taskCount} zadań do zaliczenia lub oceny`;
+    : `${totalCount} zadań do zaliczenia lub oceny`;
 }
 
 export function useStudentTasksPage(): StudentTasksPageState {
@@ -121,7 +127,10 @@ export function useStudentTasksPage(): StudentTasksPageState {
     shopAcademicSemesterId: null,
     academicSemesterId: null,
   });
-  const [activeTab, setActiveTab] = useState<StudentGlobalTasksTab>("pending");
+  const [activeTab, setActiveTabState] = useState<StudentGlobalTasksTab>("pending");
+  const [page, setPageState] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isFiltersLoading, setIsFiltersLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -186,6 +195,8 @@ export function useStudentTasksPage(): StudentTasksPageState {
     async function loadTasks() {
       if (!filters.academicSemesterId) {
         setTasks([]);
+        setTotalCount(0);
+        setTotalPages(0);
         setIsLoading(false);
         return;
       }
@@ -197,13 +208,20 @@ export function useStudentTasksPage(): StudentTasksPageState {
         const data = await studentTasksApi.getGlobalTasks({
           academicSemesterId: filters.academicSemesterId,
           tab: activeTab,
+          page: activeTab === "recent" ? 1 : page,
+          pageSize: STUDENT_TASKS_PAGE_SIZE,
+          limit: activeTab === "recent" ? 10 : undefined,
         });
         if (!cancelled) {
-          setTasks(data);
+          setTasks(data.items);
+          setTotalCount(data.totalCount);
+          setTotalPages(data.totalPages);
         }
       } catch (loadError) {
         if (!cancelled) {
           setTasks([]);
+          setTotalCount(0);
+          setTotalPages(0);
           if (isAxiosError(loadError)) {
             setError("Nie udało się pobrać listy zadań.");
           }
@@ -220,10 +238,20 @@ export function useStudentTasksPage(): StudentTasksPageState {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, filters.academicSemesterId, filtersReady]);
+  }, [activeTab, filters.academicSemesterId, filtersReady, page]);
 
   const setAcademicSemesterId = useCallback((value: number | null) => {
+    setPageState(1);
     setFilters((current) => ({ ...current, academicSemesterId: value }));
+  }, []);
+
+  const setActiveTab = useCallback((tab: StudentGlobalTasksTab) => {
+    setPageState(1);
+    setActiveTabState(tab);
+  }, []);
+
+  const setPage = useCallback((nextPage: number) => {
+    setPageState(nextPage);
   }, []);
 
   const selectedAcademicSemester = useMemo(
@@ -231,7 +259,7 @@ export function useStudentTasksPage(): StudentTasksPageState {
     [academicSemesters, filters.academicSemesterId],
   );
 
-  const listBarTitle = useMemo(() => getListBarTitle(activeTab, tasks.length), [activeTab, tasks.length]);
+  const listBarTitle = useMemo(() => getListBarTitle(activeTab, totalCount), [activeTab, totalCount]);
 
   return {
     tasks,
@@ -245,7 +273,12 @@ export function useStudentTasksPage(): StudentTasksPageState {
     isLoading,
     isFiltersLoading,
     error,
+    page,
+    totalCount,
+    totalPages,
+    pageSize: STUDENT_TASKS_PAGE_SIZE,
     setAcademicSemesterId,
     setActiveTab,
+    setPage,
   };
 }

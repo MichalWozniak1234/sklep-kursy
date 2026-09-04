@@ -46,6 +46,15 @@ export interface PortalUserAnnouncement {
   isRead: boolean;
 }
 
+export interface PortalUserAnnouncementPagedResult {
+  items: PortalUserAnnouncement[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  unreadCount: number;
+}
+
 export interface PortalNewsArticle {
   id: number;
   title: string;

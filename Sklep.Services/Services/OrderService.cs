@@ -2,6 +2,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Services.Services;
@@ -15,9 +16,9 @@ public class OrderService : IOrderService
         _orderRepository = orderRepository;
     }
 
-    public async Task<IList<OrderListItemDto>> GetOrderListAsync()
+    public async Task<PagedResult<OrderListItemDto>> GetOrderListAsync(OrderListQuery query)
     {
-        return await _orderRepository.GetOrderListAsync();
+        return await _orderRepository.GetOrderListAsync(query);
     }
 
     public async Task<OrderFormDto?> GetOrderFormByIdAsync(int id)
@@ -30,11 +31,9 @@ public class OrderService : IOrderService
         return await _orderRepository.GetOrderFormByOrderNumberAsync(orderNumber);
     }
 
-    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrder(
-        int buyerProfileId,
-        int? excludedOrderId = null)
+    public async Task<PagedResult<CoursePickerDto>> GetCoursePickerItemsForOrder(OrderCoursePickerListQuery query)
     {
-        return await _orderRepository.GetCoursePickerItemsForOrderAsync(buyerProfileId, excludedOrderId);
+        return await _orderRepository.GetCoursePickerItemsForOrderAsync(query);
     }
 
     public async Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request)

@@ -2,6 +2,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.DTO.LecturerCourses;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 using Sklep.Models.Requests.LecturerCourses;
 
@@ -79,8 +80,14 @@ public class PortalLecturerTestService : IPortalLecturerTestService
         _repository = repository;
     }
 
-    public Task<IList<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(string userId) =>
-        _repository.GetAllTestsForLecturerUserAsync(userId);
+    public Task<PagedResult<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20) =>
+        _repository.GetAllTestsForLecturerUserAsync(userId, page, pageSize);
+
+    public Task<int> CountAllTestsForLecturerUserAsync(string userId) =>
+        _repository.CountAllTestsForLecturerUserAsync(userId);
 
     public Task<IList<LecturerCourseTestListItemDto>> GetTestsForCourseAsync(string userId, int courseId) =>
         _repository.GetTestsForCourseAsync(userId, courseId);
@@ -143,13 +150,15 @@ public class PortalStudentTaskService : IPortalStudentTaskService
     public Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(string studentUserId) =>
         _repository.GetAllTasksForStudentUserAsync(studentUserId);
 
-    public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+    public async Task<MyEnrollmentCourseTaskListResultDto> GetGlobalTasksForStudentUserAsync(
         string studentUserId,
         int? studyPlanId = null,
         int? programSemesterNumber = null,
         int? academicSemesterId = null,
         string? tab = null,
-        int? limit = null)
+        int? limit = null,
+        int page = 1,
+        int pageSize = 20)
     {
         HashSet<int>? courseIds = null;
         if (studyPlanId.HasValue && programSemesterNumber.HasValue)
@@ -165,7 +174,9 @@ public class PortalStudentTaskService : IPortalStudentTaskService
             courseIds,
             academicSemesterId,
             tab,
-            limit);
+            limit,
+            page,
+            pageSize);
     }
 
     public Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
@@ -191,8 +202,14 @@ public class PortalStudentTaskService : IPortalStudentTaskService
     public Task<int?> GetOrCreateSubmissionIdAsync(string studentUserId, int courseId, int taskId) =>
         _repository.GetOrCreateSubmissionIdAsync(studentUserId, courseId, taskId);
 
-    public Task<IList<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(string studentUserId) =>
-        _repository.GetAllTestsForStudentUserAsync(studentUserId);
+    public Task<PagedResult<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(
+        string studentUserId,
+        int page = 1,
+        int pageSize = 20) =>
+        _repository.GetAllTestsForStudentUserAsync(studentUserId, page, pageSize);
+
+    public Task<int> CountAllTestsForStudentUserAsync(string studentUserId) =>
+        _repository.CountAllTestsForStudentUserAsync(studentUserId);
 
     public Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(
         string studentUserId,

@@ -17,16 +17,16 @@ public class WorkersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetWorkerList()
+    public async Task<IActionResult> GetWorkerList([FromQuery] WorkerListQuery query)
     {
-        var workers = await _workerService.GetWorkerList();
+        var workers = await _workerService.GetWorkerList(query);
         return Ok(workers);
     }
 
     [HttpGet("picker")]
-    public async Task<IActionResult> GetWorkerPickerItems()
+    public async Task<IActionResult> GetWorkerPickerItems([FromQuery] WorkerPickerListQuery query)
     {
-        var workers = await _workerService.GetWorkerPickerItems();
+        var workers = await _workerService.GetWorkerPickerItems(query);
         return Ok(workers);
     }
 

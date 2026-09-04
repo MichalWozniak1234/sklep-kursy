@@ -5,7 +5,9 @@ import type {
   CreateBuyerRequest,
   UpdateBuyerRequest,
 } from "@/features/buyers/types/buyer";
+import type { BuyerSortDirection, BuyerSortKey } from "@/features/buyers/types/buyerForm";
 import { apiClient } from "@/api/axios";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
 
 export interface BuyerAccountPickerItem {
   id: string;
@@ -15,19 +17,70 @@ export interface BuyerAccountPickerItem {
   isActive: boolean;
 }
 
+export interface BuyerListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+  city?: string;
+  sortKey?: BuyerSortKey;
+  sortDirection?: BuyerSortDirection;
+}
+
+export interface BuyerPickerListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}
+
+export interface BuyerAccountListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}
+
 export const buyerApi = {
-  async getBuyerList(): Promise<BuyerListItem[]> {
-    const response = await apiClient.get<BuyerListItem[]>("/buyers");
+  async getBuyerList(query: BuyerListQuery = {}): Promise<PagedResult<BuyerListItem>> {
+    const response = await apiClient.get<PagedResult<BuyerListItem>>("/buyers", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        status: query.status || undefined,
+        city: query.city || undefined,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
     return response.data;
   },
 
-  async getBuyerPickerItems(): Promise<BuyerPickerItem[]> {
-    const response = await apiClient.get<BuyerPickerItem[]>("/buyers/picker");
+  async getBuyerPickerItems(
+    query: BuyerPickerListQuery = {}
+  ): Promise<PagedResult<BuyerPickerItem>> {
+    const response = await apiClient.get<PagedResult<BuyerPickerItem>>("/buyers/picker", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+      },
+    });
     return response.data;
   },
 
-  async getAvailableAccounts(): Promise<BuyerAccountPickerItem[]> {
-    const response = await apiClient.get<BuyerAccountPickerItem[]>("/buyers/accounts/available");
+  async getAvailableAccounts(
+    query: BuyerAccountListQuery = {}
+  ): Promise<PagedResult<BuyerAccountPickerItem>> {
+    const response = await apiClient.get<PagedResult<BuyerAccountPickerItem>>(
+      "/buyers/accounts/available",
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: query.search || undefined,
+        },
+      }
+    );
     return response.data;
   },
 

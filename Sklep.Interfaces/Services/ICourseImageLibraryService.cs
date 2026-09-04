@@ -1,10 +1,12 @@
 using Sklep.Models.DTO.CourseImages;
+using Sklep.Models.Paging;
+using Sklep.Models.Requests.CourseImages;
 
 namespace Sklep.Interfaces.Services;
 
 public interface ICourseImageLibraryService
 {
-    Task<IList<CourseImageLibraryItemDto>> GetListAsync(int? categoryId);
+    Task<PagedResult<CourseImageLibraryItemDto>> GetListAsync(CourseImageLibraryListQuery query);
     Task<CourseImageLibraryItemDto> UploadAsync(
         int categoryId,
         Stream content,

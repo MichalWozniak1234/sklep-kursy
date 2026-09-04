@@ -6,12 +6,36 @@ import type {
   User,
   UserListItem,
 } from "@/features/users/types/user";
+import type { UserSortDirection, UserSortKey } from "@/features/users/types/userForm";
 import { apiClient } from "@/api/axios";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface UserListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  activityStatus?: string;
+  emailStatus?: string;
+  hasBuyerProfile?: string;
+  includeDeleted?: boolean;
+  sortKey?: UserSortKey;
+  sortDirection?: UserSortDirection;
+}
 
 export const userApi = {
-  async getUserList(includeDeleted = false): Promise<UserListItem[]> {
-    const response = await apiClient.get<UserListItem[]>("/users", {
-      params: { includeDeleted },
+  async getUserList(query: UserListQuery = {}): Promise<PagedResult<UserListItem>> {
+    const response = await apiClient.get<PagedResult<UserListItem>>("/users", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        activityStatus: query.activityStatus || undefined,
+        emailStatus: query.emailStatus || undefined,
+        hasBuyerProfile: query.hasBuyerProfile || undefined,
+        includeDeleted: query.includeDeleted ?? false,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
     });
     return response.data;
   },

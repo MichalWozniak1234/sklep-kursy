@@ -3,10 +3,10 @@ import type { CurrentUser } from "@/features/auth/types/auth";
 import { hasIntranetAccess } from "@/features/auth/utils/backofficeAccess";
 import { portalContentApi } from "@/features/portal-content/api/portalContentApi";
 import { lecturerCoursesApi } from "@/features/lecturer-courses/api/lecturerCoursesApi";
-import { studentTasksApi } from "@/features/my-courses/api/studentTasksApi";
 import { myCoursesApi } from "@/features/my-courses/api/myCoursesApi";
-import { notificationsApi } from "@/features/notifications/api/notificationsApi";
-import type { PortalNotification } from "@/features/notifications/types/notification";
+import { studentFinalGradesApi } from "@/features/my-courses/api/studentFinalGradesApi";
+import { studentTasksApi } from "@/features/my-courses/api/studentTasksApi";
+import { studentTestsApi } from "@/features/my-courses/api/studentTestsApi";
 import {
   formatTaskDueDateIso,
   formatTaskDateShort,
@@ -14,13 +14,16 @@ import {
   getTaskSubmissionStatusLabel,
   getTaskSubmissionStatusClass,
 } from "@/features/my-courses/types/studentTask";
+import { notificationsApi } from "@/features/notifications/api/notificationsApi";
+import type { PortalNotification } from "@/features/notifications/types/notification";
 import { studentStudyPlanApi } from "@/features/study-plans/api/studentStudyPlanApi";
-import { studentTestsApi } from "@/features/my-courses/api/studentTestsApi";
 import type {
   DashboardData,
+  DashboardMetricValue,
   DashboardNotificationItem,
   DashboardShortcutItem,
   DashboardTaskListItem,
+  DashboardWidgetId,
 } from "../types/dashboard";
 import { getDashboardRoleKey, hasRole } from "../utils/dashboardRole";
 
@@ -242,181 +245,368 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
     let cancelled = false;
 
     async function loadStudentData() {
-      try {
-        const [pendingTasks, coursesContext, studyPlans, dashboardContent, notifications, tests] =
-          await Promise.all([
-          studentTasksApi.getGlobalTasks({
-            studyPlanId: null,
-            programSemesterNumber: null,
-            tab: "pending",
-          }),
-          myCoursesApi.getMyCoursesContext(),
-          studentStudyPlanApi.getMyStudyPlans(),
-          portalContentApi.getDashboardContent(),
-          notificationsApi.getMyNotifications(10),
-          studentTestsApi.getMyTests(),
-        ]);
+      const failures: string[] = [];
+      let pending = 7;
 
-        const primaryPlanId =
-          coursesContext.studyPlans.find((plan) => plan.isPrimary)?.id ??
-          coursesContext.studyPlans[0]?.id ??
-          null;
-        const semesterNumber =
-          coursesContext.defaultProgramSemesterNumber ??
-          coursesContext.programSemesters[0]?.semesterNumber ??
-          null;
-
-        let courseCountValue = 0;
-        if (primaryPlanId && semesterNumber) {
-          const courses = await myCoursesApi.getProgramCourses({
-            studyPlanId: primaryPlanId,
-            programSemesterNumber: semesterNumber,
-          });
-          courseCountValue = courses.length;
-        }
-
-        const taskItems: DashboardTaskListItem[] = pendingTasks.slice(0, 6).map((task) => {
-          const pointsLabel = formatTaskPointsLabel(task.earnedPoints, task.maxPoints);
-          const dueDate = task.dueDate ? formatTaskDueDateIso(task.dueDate) : null;
-          const deliveryQuery = task.courseDeliveryId ? `?deliveryId=${task.courseDeliveryId}` : "";
-          const metaParts = [
-            pointsLabel ? `Punkty: ${pointsLabel}` : null,
-            task.courseTitle ? `Przedmiot: ${task.courseTitle}` : null,
-            dueDate ? `Termin: ${dueDate}` : null,
-          ].filter(Boolean);
-
-          return {
-            id: task.id,
-            dateLabel: formatTaskDateShort(task.dueDate ?? task.submittedAt),
-            title: task.title,
-            subject: task.courseTitle,
-            href: `#my-courses/${task.courseId}/tasks/${task.id}${deliveryQuery}`,
-            accentVariant: mapTaskAccent(
-              getTaskSubmissionStatusClass(task.submissionStatus, task.isPassed),
-            ),
-            badge: getTaskSubmissionStatusLabel(task.submissionStatus, task.isPassed).toUpperCase(),
-            meta: metaParts.join("  "),
-          };
-        });
-
-        if (!cancelled) {
-          setData({
-            metrics: {
-              communications: {
-                value: dashboardContent.announcementCount,
-                caption: "wszystkie",
-                href: "#announcements",
-              },
-              "tasks-pending": {
-                value: pendingTasks.length,
-                caption: "do oddania",
-                href: "#student-tasks",
-              },
-              "my-courses": {
-                value: courseCountValue,
-                caption: "aktywne",
-                href: "#my-courses",
-              },
-              "study-plans": {
-                value: studyPlans.length,
-                caption: "przypisane",
-                href: "#study-plans",
-              },
-              grades: {
-                value: "—",
-                caption: "semestralne",
-                href: "#student-grades",
-              },
-              tests: {
-                value: tests.length,
-                caption: "dostępne",
-                href: "#my-tests",
-              },
-            },
-            recentTasks: taskItems,
-            notifications: notifications.map(mapDashboardNotification),
-            shortcuts: buildShortcuts(user),
-            news: dashboardContent.news,
-            isLoading: false,
-            error: null,
-          });
-        }
-      } catch (error) {
-        if (!cancelled) {
+      const finishOne = () => {
+        pending -= 1;
+        if (pending <= 0 && !cancelled) {
           setData((current) => ({
             ...current,
             isLoading: false,
-            error: error instanceof Error ? error.message : "Nie udało się załadować danych pulpitu.",
+            error:
+              failures.length === 0
+                ? null
+                : failures.length >= 7
+                  ? "Nie udało się załadować danych pulpitu."
+                  : `Nie udało się załadować: ${failures.join(", ")}.`,
           }));
         }
-      }
+      };
+
+      const patchMetric = (id: DashboardWidgetId, value: DashboardMetricValue) => {
+        if (cancelled) {
+          return;
+        }
+        setData((current) => ({
+          ...current,
+          metrics: {
+            ...current.metrics,
+            [id]: { ...value, isLoading: false },
+          },
+        }));
+      };
+
+      setData((current) => ({
+        ...current,
+        metrics: {
+          communications: { value: "—", caption: "wszystkie", href: "#announcements", isLoading: true },
+          "tasks-pending": { value: "—", caption: "do oddania", href: "#student-tasks", isLoading: true },
+          "my-courses": { value: "—", caption: "aktywne", href: "#my-courses", isLoading: true },
+          "study-plans": { value: "—", caption: "przypisane", href: "#study-plans", isLoading: true },
+          grades: { value: "—", caption: "semestralne", href: "#student-grades", isLoading: true },
+          tests: { value: "—", caption: "dostępne", href: "#my-tests", isLoading: true },
+        },
+        recentTasks: [],
+        notifications: [],
+        news: [],
+        isLoading: true,
+        error: null,
+      }));
+
+      void portalContentApi
+        .getDashboardContent()
+        .then((content) => {
+          if (cancelled) {
+            return;
+          }
+          patchMetric("communications", {
+            value: content.announcementCount,
+            caption: "wszystkie",
+            href: "#announcements",
+          });
+          setData((current) => ({
+            ...current,
+            news: content.news,
+          }));
+        })
+        .catch(() => {
+          failures.push("aktualności");
+          patchMetric("communications", {
+            value: "—",
+            caption: "wszystkie",
+            href: "#announcements",
+          });
+        })
+        .finally(finishOne);
+
+      void studentTasksApi
+        .getGlobalTasks({
+          studyPlanId: null,
+          programSemesterNumber: null,
+          tab: "pending",
+          limit: 6,
+        })
+        .then((result) => {
+          if (cancelled) {
+            return;
+          }
+          const taskItems: DashboardTaskListItem[] = result.items.map((task) => {
+            const pointsLabel = formatTaskPointsLabel(task.earnedPoints, task.maxPoints);
+            const dueDate = task.dueDate ? formatTaskDueDateIso(task.dueDate) : null;
+            const deliveryQuery = task.courseDeliveryId ? `?deliveryId=${task.courseDeliveryId}` : "";
+            const metaParts = [
+              pointsLabel ? `Punkty: ${pointsLabel}` : null,
+              task.courseTitle ? `Przedmiot: ${task.courseTitle}` : null,
+              dueDate ? `Termin: ${dueDate}` : null,
+            ].filter(Boolean);
+
+            return {
+              id: task.id,
+              dateLabel: formatTaskDateShort(task.dueDate ?? task.submittedAt),
+              title: task.title,
+              subject: task.courseTitle,
+              href: `#my-courses/${task.courseId}/tasks/${task.id}${deliveryQuery}`,
+              accentVariant: mapTaskAccent(
+                getTaskSubmissionStatusClass(task.submissionStatus, task.isPassed),
+              ),
+              badge: getTaskSubmissionStatusLabel(task.submissionStatus, task.isPassed).toUpperCase(),
+              meta: metaParts.join("  "),
+            };
+          });
+
+          patchMetric("tasks-pending", {
+            value: result.totalCount,
+            caption: "do oddania",
+            href: "#student-tasks",
+          });
+          setData((current) => ({
+            ...current,
+            recentTasks: taskItems,
+          }));
+        })
+        .catch(() => {
+          failures.push("zadania");
+          patchMetric("tasks-pending", {
+            value: "—",
+            caption: "do oddania",
+            href: "#student-tasks",
+          });
+        })
+        .finally(finishOne);
+
+      void myCoursesApi
+        .getProgramCoursesCount()
+        .then((count) => {
+          patchMetric("my-courses", {
+            value: count,
+            caption: "aktywne",
+            href: "#my-courses",
+          });
+        })
+        .catch(() => {
+          failures.push("liczbę kursów");
+          patchMetric("my-courses", {
+            value: "—",
+            caption: "aktywne",
+            href: "#my-courses",
+          });
+        })
+        .finally(finishOne);
+
+      void studentStudyPlanApi
+        .getStudyPlansCount()
+        .then((count) => {
+          patchMetric("study-plans", {
+            value: count,
+            caption: "przypisane",
+            href: "#study-plans",
+          });
+        })
+        .catch(() => {
+          failures.push("plany studiów");
+          patchMetric("study-plans", {
+            value: "—",
+            caption: "przypisane",
+            href: "#study-plans",
+          });
+        })
+        .finally(finishOne);
+
+      void studentFinalGradesApi
+        .getIssuedFinalGradesCount()
+        .then((count) => {
+          patchMetric("grades", {
+            value: count,
+            caption: "wystawione",
+            href: "#student-grades",
+          });
+        })
+        .catch(() => {
+          failures.push("oceny");
+          patchMetric("grades", {
+            value: "—",
+            caption: "semestralne",
+            href: "#student-grades",
+          });
+        })
+        .finally(finishOne);
+
+      void studentTestsApi
+        .getAvailableTestsCount()
+        .then((count) => {
+          patchMetric("tests", {
+            value: count,
+            caption: "dostępne",
+            href: "#my-tests",
+          });
+        })
+        .catch(() => {
+          failures.push("testy");
+          patchMetric("tests", {
+            value: "—",
+            caption: "dostępne",
+            href: "#my-tests",
+          });
+        })
+        .finally(finishOne);
+
+      void notificationsApi
+        .getMyNotifications({ take: 10 })
+        .then((result) => {
+          if (cancelled) {
+            return;
+          }
+          setData((current) => ({
+            ...current,
+            notifications: result.items.map(mapDashboardNotification),
+          }));
+        })
+        .catch(() => {
+          failures.push("powiadomienia");
+        })
+        .finally(finishOne);
     }
 
     async function loadEmployeeData() {
-      try {
-        const [coursesContext, courses, dashboardContent, notifications] = await Promise.all([
-          lecturerCoursesApi.getCoursesContext(),
-          lecturerCoursesApi.getMyCourses(),
-          portalContentApi.getDashboardContent(),
-          notificationsApi.getMyNotifications(10),
-        ]);
+      const failures: string[] = [];
+      let pending = 4;
 
-        const semesterId =
-          coursesContext.defaultSemesterId ?? coursesContext.academicSemesters[0]?.id ?? null;
-        const filteredCourses =
-          semesterId != null
-            ? courses.filter((course) => course.semesterId === semesterId)
-            : courses;
-
-        if (!cancelled) {
-          setData({
-            metrics: {
-              communications: {
-                value: dashboardContent.announcementCount,
-                caption: "wszystkie",
-                href: "#announcements",
-              },
-              "my-courses": {
-                value: filteredCourses.length,
-                caption: "aktywne",
-                href: "#my-courses",
-              },
-              tests: {
-                value: "—",
-                caption: "dostępne",
-                href: "#tests",
-              },
-              ...(hasIntranetAccess(user)
-                ? {
-                    intranet: {
-                      value: 1,
-                      caption: "panel",
-                      href: INTRANET_URL,
-                    },
-                  }
-                : {}),
-            },
-            recentTasks: [],
-            notifications: notifications.map(mapDashboardNotification),
-            shortcuts: buildShortcuts(user),
-            news: dashboardContent.news,
-            isLoading: false,
-            error: null,
-          });
-        }
-      } catch (error) {
-        if (!cancelled) {
+      const finishOne = () => {
+        pending -= 1;
+        if (pending <= 0 && !cancelled) {
           setData((current) => ({
             ...current,
             isLoading: false,
-            error: error instanceof Error ? error.message : "Nie udało się załadować danych pulpitu.",
+            error:
+              failures.length === 0
+                ? null
+                : failures.length >= 4
+                  ? "Nie udało się załadować danych pulpitu."
+                  : `Nie udało się załadować: ${failures.join(", ")}.`,
           }));
         }
-      }
+      };
+
+      const patchMetric = (id: DashboardWidgetId, value: DashboardMetricValue) => {
+        if (cancelled) {
+          return;
+        }
+        setData((current) => ({
+          ...current,
+          metrics: {
+            ...current.metrics,
+            [id]: { ...value, isLoading: false },
+          },
+        }));
+      };
+
+      setData((current) => ({
+        ...current,
+        metrics: {
+          communications: { value: "—", caption: "wszystkie", href: "#announcements", isLoading: true },
+          "my-courses": { value: "—", caption: "aktywne", href: "#my-courses", isLoading: true },
+          tests: { value: "—", caption: "dostępne", href: "#tests", isLoading: true },
+          ...(hasIntranetAccess(user)
+            ? {
+                intranet: {
+                  value: 1,
+                  caption: "panel",
+                  href: INTRANET_URL,
+                },
+              }
+            : {}),
+        },
+        recentTasks: [],
+        notifications: [],
+        news: [],
+        isLoading: true,
+        error: null,
+      }));
+
+      void portalContentApi
+        .getDashboardContent()
+        .then((content) => {
+          if (cancelled) {
+            return;
+          }
+          patchMetric("communications", {
+            value: content.announcementCount,
+            caption: "wszystkie",
+            href: "#announcements",
+          });
+          setData((current) => ({
+            ...current,
+            news: content.news,
+          }));
+        })
+        .catch(() => {
+          failures.push("aktualności");
+          patchMetric("communications", {
+            value: "—",
+            caption: "wszystkie",
+            href: "#announcements",
+          });
+        })
+        .finally(finishOne);
+
+      void lecturerCoursesApi
+        .getActiveCoursesCount()
+        .then((count) => {
+          patchMetric("my-courses", {
+            value: count,
+            caption: "aktywne",
+            href: "#my-courses",
+          });
+        })
+        .catch(() => {
+          failures.push("liczbę kursów");
+          patchMetric("my-courses", {
+            value: "—",
+            caption: "aktywne",
+            href: "#my-courses",
+          });
+        })
+        .finally(finishOne);
+
+      void lecturerCoursesApi
+        .getAvailableTestsCount()
+        .then((count) => {
+          patchMetric("tests", {
+            value: count,
+            caption: "dostępne",
+            href: "#tests",
+          });
+        })
+        .catch(() => {
+          failures.push("testy");
+          patchMetric("tests", {
+            value: "—",
+            caption: "dostępne",
+            href: "#tests",
+          });
+        })
+        .finally(finishOne);
+
+      void notificationsApi
+        .getMyNotifications({ take: 10 })
+        .then((result) => {
+          if (cancelled) {
+            return;
+          }
+          setData((current) => ({
+            ...current,
+            notifications: result.items.map(mapDashboardNotification),
+          }));
+        })
+        .catch(() => {
+          failures.push("powiadomienia");
+        })
+        .finally(finishOne);
     }
 
     async function loadCustomerData() {
-      const notifications = await notificationsApi.getMyNotifications(10);
+      const notifications = await notificationsApi.getMyNotifications({ take: 10 });
       setData({
         metrics: {
           shop: {
@@ -431,7 +621,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
           },
         },
         recentTasks: [],
-        notifications: notifications.map(mapDashboardNotification),
+        notifications: notifications.items.map(mapDashboardNotification),
         shortcuts: buildShortcuts(user),
         news: [],
         isLoading: false,
@@ -440,7 +630,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
     }
 
     async function loadAdminData() {
-      const notifications = await notificationsApi.getMyNotifications(10);
+      const notifications = await notificationsApi.getMyNotifications({ take: 10 });
       setData({
         metrics: {
           shop: {
@@ -459,7 +649,7 @@ export function useDashboardData({ user, cartCount, courseCount }: UseDashboardD
             : {}),
         },
         recentTasks: [],
-        notifications: notifications.map(mapDashboardNotification),
+        notifications: notifications.items.map(mapDashboardNotification),
         shortcuts: buildShortcuts(user),
         news: [],
         isLoading: false,

@@ -1,5 +1,6 @@
 import { apiClient } from "@/api/axios";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
 import type {
   ScheduleCourseListItemDto,
   ScheduleExportFile,
@@ -16,6 +17,10 @@ import type {
   ScheduleWizardBlockAvailabilityRequest,
   ScheduleWizardBlockAvailabilityResponseDto,
   ScheduleSettingsDto,
+  ScheduleFilterCourseGroupDto,
+  ScheduleFilterStudentGroupDto,
+  ScheduleRoomOccupancyDto,
+  ScheduleCourseContextDto,
 } from "@/features/schedule/types/schedule";
 
 function appendIntArray(params: URLSearchParams, key: string, values: number[] | undefined) {
@@ -120,10 +125,110 @@ export const scheduleApi = {
     return response.data;
   },
 
-  async getCoursesForSemester(semesterId: number): Promise<ScheduleCourseListItemDto[]> {
-    const response = await apiClient.get<ScheduleCourseListItemDto[]>(
-      `/schedule/courses?semesterId=${semesterId}`
+  async getCoursesForSemester(args: {
+    semesterId: number;
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    deliveryModeId?: number;
+    onlyMissingHours?: boolean;
+    sortKey?: string;
+    sortDirection?: string;
+  }): Promise<PagedResult<ScheduleCourseListItemDto>> {
+    const response = await apiClient.get<PagedResult<ScheduleCourseListItemDto>>("/schedule/courses", {
+      params: {
+        semesterId: args.semesterId,
+        page: args.page ?? 1,
+        pageSize: args.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: args.search || undefined,
+        deliveryModeId: args.deliveryModeId,
+        onlyMissingHours: args.onlyMissingHours || undefined,
+        sortKey: args.sortKey,
+        sortDirection: args.sortDirection,
+      },
+    });
+    return response.data;
+  },
+
+  async getCourseGroups(args: {
+    semesterId: number;
+    page?: number;
+    pageSize?: number;
+    search?: string;
+  }): Promise<PagedResult<ScheduleFilterCourseGroupDto>> {
+    const response = await apiClient.get<PagedResult<ScheduleFilterCourseGroupDto>>(
+      "/schedule/course-groups",
+      {
+        params: {
+          semesterId: args.semesterId,
+          page: args.page ?? 1,
+          pageSize: args.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: args.search || undefined,
+        },
+      },
     );
+    return response.data;
+  },
+
+  async getStudentGroups(args: {
+    semesterId: number;
+    page?: number;
+    pageSize?: number;
+    search?: string;
+  }): Promise<PagedResult<ScheduleFilterStudentGroupDto>> {
+    const response = await apiClient.get<PagedResult<ScheduleFilterStudentGroupDto>>(
+      "/schedule/student-groups",
+      {
+        params: {
+          semesterId: args.semesterId,
+          page: args.page ?? 1,
+          pageSize: args.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: args.search || undefined,
+        },
+      },
+    );
+    return response.data;
+  },
+
+  async getRoomOccupancy(args: {
+    semesterId: number;
+    dateFromUtc: Date | string;
+    dateToUtc: Date | string;
+  }): Promise<ScheduleRoomOccupancyDto[]> {
+    const dateFrom =
+      typeof args.dateFromUtc === "string" ? args.dateFromUtc : toLocalDateTimeString(args.dateFromUtc);
+    const dateTo =
+      typeof args.dateToUtc === "string" ? args.dateToUtc : toLocalDateTimeString(args.dateToUtc);
+    const response = await apiClient.get<ScheduleRoomOccupancyDto[]>("/schedule/room-occupancy", {
+      params: {
+        semesterId: args.semesterId,
+        dateFromUtc: dateFrom,
+        dateToUtc: dateTo,
+      },
+    });
+    return response.data;
+  },
+
+  async getCourseContext(courseId: number): Promise<ScheduleCourseContextDto> {
+    const response = await apiClient.get<ScheduleCourseContextDto>(
+      `/schedule/courses/${courseId}/context`,
+    );
+    return response.data;
+  },
+
+  async getRelatedCourseIds(args: {
+    semesterId: number;
+    courseGroupIds?: number[];
+    studentGroupIds?: number[];
+    studentProfileIds?: number[];
+  }): Promise<number[]> {
+    const params = new URLSearchParams();
+    params.set("semesterId", String(args.semesterId));
+    appendIntArray(params, "courseGroupIds", args.courseGroupIds);
+    appendIntArray(params, "studentGroupIds", args.studentGroupIds);
+    appendIntArray(params, "studentProfileIds", args.studentProfileIds);
+
+    const response = await apiClient.get<number[]>(`/schedule/related-course-ids?${params.toString()}`);
     return response.data;
   },
 

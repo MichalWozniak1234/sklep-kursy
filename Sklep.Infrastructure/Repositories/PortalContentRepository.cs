@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Auth;
 using Sklep.Models.DTO.PortalContent;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.PortalContent;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -17,6 +18,10 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
     public async Task<PortalDashboardContentDto> GetDashboardContentAsync(string portalZone)
     {
         var audiences = ResolveAudiences(portalZone);
+
+        var announcementCount = await Context.PortalAnnouncements
+            .AsNoTracking()
+            .CountAsync(item => item.IsPublished && audiences.Contains(item.TargetAudience));
 
         var announcements = await Context.PortalAnnouncements
             .AsNoTracking()
@@ -52,43 +57,142 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
 
         return new PortalDashboardContentDto
         {
-            AnnouncementCount = announcements.Count,
+            AnnouncementCount = announcementCount,
             Announcements = announcements,
             News = news
         };
     }
 
-    public async Task<IList<PortalUserAnnouncementDto>> GetUserAnnouncementListAsync(
+    public async Task<PortalUserAnnouncementPagedResultDto> GetUserAnnouncementListAsync(
         string portalZone,
-        string userId)
+        string userId,
+        PortalAnnouncementListQuery query)
     {
+        query.Normalize();
         var audiences = ResolveAudiences(portalZone);
 
-        return await Context.PortalAnnouncements
+        var baseQuery = Context.PortalAnnouncements
             .AsNoTracking()
-            .Where(item => item.IsPublished && audiences.Contains(item.TargetAudience))
-            .OrderByDescending(item => item.PublishedAtUtc ?? item.CreateDatetimeAt)
-            .ThenByDescending(item => item.Id)
+            .Where(item => item.IsPublished && audiences.Contains(item.TargetAudience));
+
+        var totalCount = await baseQuery.CountAsync();
+
+        var readCount = totalCount == 0
+            ? 0
+            : await (
+                from read in Context.PortalAnnouncementReads.AsNoTracking()
+                where read.UserId == userId
+                join announcement in baseQuery on read.PortalAnnouncementId equals announcement.Id
+                select read.Id)
+                .CountAsync();
+
+        var unreadCount = Math.Max(0, totalCount - readCount);
+
+        // Preview treści — nie ciągnij pełnych body dla całej strony.
+        const int previewLength = 160;
+
+        var pageRows = await (
+            from item in baseQuery
+            join read in Context.PortalAnnouncementReads.AsNoTracking()
+                    .Where(entry => entry.UserId == userId)
+                on item.Id equals read.PortalAnnouncementId into reads
+            from read in reads.DefaultIfEmpty()
+            orderby item.PublishedAtUtc ?? item.CreateDatetimeAt descending, item.Id descending
+            select new
+            {
+                item.Id,
+                item.Title,
+                item.Body,
+                item.ImageUrl,
+                item.PublishedAtUtc,
+                item.TargetAudience,
+                AuthorName = item.AuthorWorker == null
+                    ? string.Empty
+                    : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName,
+                ReadAtUtc = (DateTime?)read.ReadAtUtc
+            })
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .ToListAsync();
+
+        var items = pageRows
             .Select(item => new PortalUserAnnouncementDto
             {
                 Id = item.Id,
                 Title = item.Title,
-                Body = item.Body,
+                Body = TruncatePreview(item.Body, previewLength),
                 ImageUrl = item.ImageUrl,
                 PublishedAtUtc = item.PublishedAtUtc,
                 TargetAudience = (int)item.TargetAudience,
                 TargetAudienceLabel = GetTargetAudienceLabel(item.TargetAudience),
-                AuthorName = item.AuthorWorker == null
-                    ? string.Empty
-                    : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName,
-                ReadAtUtc = Context.PortalAnnouncementReads
-                    .Where(read =>
-                        read.PortalAnnouncementId == item.Id &&
-                        read.UserId == userId)
-                    .Select(read => (DateTime?)read.ReadAtUtc)
-                    .FirstOrDefault()
+                AuthorName = item.AuthorName,
+                ReadAtUtc = item.ReadAtUtc
             })
-            .ToListAsync();
+            .ToList();
+
+        return new PortalUserAnnouncementPagedResultDto
+        {
+            Items = items,
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalCount = totalCount,
+            TotalPages = query.PageSize <= 0
+                ? 0
+                : (int)Math.Ceiling(totalCount / (double)query.PageSize),
+            UnreadCount = unreadCount
+        };
+    }
+
+    public async Task<PortalUserAnnouncementDto?> GetUserAnnouncementAsync(
+        string portalZone,
+        string userId,
+        int announcementId)
+    {
+        var audiences = ResolveAudiences(portalZone);
+
+        var item = await Context.PortalAnnouncements
+            .AsNoTracking()
+            .Where(announcement =>
+                announcement.Id == announcementId &&
+                announcement.IsPublished &&
+                audiences.Contains(announcement.TargetAudience))
+            .Select(announcement => new
+            {
+                announcement.Id,
+                announcement.Title,
+                announcement.Body,
+                announcement.ImageUrl,
+                announcement.PublishedAtUtc,
+                announcement.TargetAudience,
+                AuthorName = announcement.AuthorWorker == null
+                    ? string.Empty
+                    : announcement.AuthorWorker.FirstName + " " + announcement.AuthorWorker.LastName
+            })
+            .FirstOrDefaultAsync();
+
+        if (item is null)
+        {
+            return null;
+        }
+
+        var readAtUtc = await Context.PortalAnnouncementReads
+            .AsNoTracking()
+            .Where(read => read.PortalAnnouncementId == announcementId && read.UserId == userId)
+            .Select(read => (DateTime?)read.ReadAtUtc)
+            .FirstOrDefaultAsync();
+
+        return new PortalUserAnnouncementDto
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Body = item.Body,
+            ImageUrl = item.ImageUrl,
+            PublishedAtUtc = item.PublishedAtUtc,
+            TargetAudience = (int)item.TargetAudience,
+            TargetAudienceLabel = GetTargetAudienceLabel(item.TargetAudience),
+            AuthorName = item.AuthorName,
+            ReadAtUtc = readAtUtc
+        };
     }
 
     public async Task<bool> MarkUserAnnouncementAsReadAsync(
@@ -130,26 +234,55 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
         return true;
     }
 
-    public async Task<IList<PortalAnnouncementListItemDto>> GetAnnouncementListAsync()
+    public async Task<PagedResult<PortalAnnouncementListItemDto>> GetAnnouncementListAsync(
+        PortalAnnouncementListQuery query)
     {
-        return await Context.PortalAnnouncements
-            .AsNoTracking()
+        query.Normalize();
+
+        var baseQuery = Context.PortalAnnouncements.AsNoTracking();
+        var totalCount = await baseQuery.CountAsync();
+
+        const int previewLength = 160;
+        var pageRows = await baseQuery
             .OrderByDescending(item => item.CreateDatetimeAt)
-            .Select(item => new PortalAnnouncementListItemDto
+            .ThenByDescending(item => item.Id)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(item => new
             {
-                Id = item.Id,
-                Title = item.Title,
-                Body = item.Body,
-                ImageUrl = item.ImageUrl,
-                IsPublished = item.IsPublished,
-                PublishedAtUtc = item.PublishedAtUtc,
-                TargetAudience = (int)item.TargetAudience,
-                TargetAudienceLabel = GetTargetAudienceLabel(item.TargetAudience),
+                item.Id,
+                item.Title,
+                item.Body,
+                item.ImageUrl,
+                item.IsPublished,
+                item.PublishedAtUtc,
+                item.TargetAudience,
                 AuthorName = item.AuthorWorker == null
                     ? string.Empty
                     : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName
             })
             .ToListAsync();
+
+        var items = pageRows
+            .Select(item => new PortalAnnouncementListItemDto
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Body = TruncatePreview(item.Body, previewLength),
+                ImageUrl = item.ImageUrl,
+                IsPublished = item.IsPublished,
+                PublishedAtUtc = item.PublishedAtUtc,
+                TargetAudience = (int)item.TargetAudience,
+                TargetAudienceLabel = GetTargetAudienceLabel(item.TargetAudience),
+                AuthorName = item.AuthorName
+            })
+            .ToList();
+
+        return PagedResult<PortalAnnouncementListItemDto>.Create(
+            items,
+            query.Page,
+            query.PageSize,
+            totalCount);
     }
 
     public async Task<PortalAnnouncementFormDto?> GetAnnouncementFormAsync(int id)
@@ -288,14 +421,23 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task<IList<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleListAsync()
+    public async Task<PagedResult<PortalPublishedNewsArticleDto>> GetPublishedNewsArticleListAsync(
+        PortalPublishedNewsListQuery query)
     {
-        return await Context.PortalNewsArticles
+        query.Normalize();
+
+        var baseQuery = Context.PortalNewsArticles
             .AsNoTracking()
-            .Where(item => item.IsPublished)
+            .Where(item => item.IsPublished);
+
+        var totalCount = await baseQuery.CountAsync();
+
+        var items = await baseQuery
             .OrderByDescending(item => item.IsFeatured)
             .ThenByDescending(item => item.PublishedAtUtc ?? item.CreateDatetimeAt)
             .ThenByDescending(item => item.Id)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(item => new PortalPublishedNewsArticleDto
             {
                 Id = item.Id,
@@ -312,6 +454,12 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
                     : item.AuthorWorker.FirstName + " " + item.AuthorWorker.LastName
             })
             .ToListAsync();
+
+        return PagedResult<PortalPublishedNewsArticleDto>.Create(
+            items,
+            query.Page,
+            query.PageSize,
+            totalCount);
     }
 
     public async Task<PortalPublishedNewsArticleDto?> GetPublishedNewsArticleAsync(int id)
@@ -408,6 +556,16 @@ public class PortalContentRepository : BaseRepository, IPortalContentRepository
 
         article.IsDeleted = true;
         await Context.SaveChangesAsync();
+    }
+
+    private static string TruncatePreview(string value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
+        {
+            return value ?? string.Empty;
+        }
+
+        return value[..maxLength];
     }
 
     private static PortalContentTargetAudience[] ResolveAudiences(string portalZone)

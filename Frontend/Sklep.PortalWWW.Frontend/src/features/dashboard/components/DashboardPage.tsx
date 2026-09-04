@@ -44,8 +44,12 @@ export default function DashboardPage({ user, cartCount, courseCount }: Dashboar
             href={metric?.href ?? definition.href}
             metric={
               metric
-                ? { ...metric, isLoading: data.isLoading }
-                : { value: data.isLoading ? "…" : "—", caption: definition.metricCaption ?? "", isLoading: data.isLoading }
+                ? { ...metric, isLoading: Boolean(metric.isLoading) }
+                : {
+                    value: "—",
+                    caption: definition.metricCaption ?? "",
+                    isLoading: data.isLoading,
+                  }
             }
             title={definition.title ?? widgetId}
             variant={definition.metricVariant ?? "navy"}
@@ -54,7 +58,12 @@ export default function DashboardPage({ user, cartCount, courseCount }: Dashboar
       }
 
       case "news":
-        return <DashboardNewsWidget isLoading={data.isLoading} items={data.news} />;
+        return (
+          <DashboardNewsWidget
+            isLoading={data.isLoading && data.news.length === 0}
+            items={data.news}
+          />
+        );
 
       case "notifications":
         return (
@@ -65,7 +74,7 @@ export default function DashboardPage({ user, cartCount, courseCount }: Dashboar
         return (
           <DashboardTaskListWidget
             href={definition.href}
-            isLoading={data.isLoading}
+            isLoading={data.isLoading && data.recentTasks.length === 0}
             items={data.recentTasks}
             title={definition.title ?? "Lista"}
           />

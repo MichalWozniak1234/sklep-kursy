@@ -3057,7 +3057,7 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 420px;
+  max-height: 360px;
   overflow: auto;
 }
 
@@ -3065,8 +3065,18 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 420px;
+  max-height: 360px;
   overflow: auto;
+}
+
+.picker-modal-pagination {
+  flex-shrink: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.picker-modal-pagination .pagination-button {
+  min-width: 92px;
 }
 
 .course-image-library-modal {
@@ -3987,6 +3997,7 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
 }
 
 .schedule-week-nav--toolbar {
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -4003,26 +4014,37 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
 
 .schedule-meetings-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  width: 100%;
   margin-bottom: var(--space-3);
+  overflow-x: auto;
 }
 
 .schedule-meetings-toolbar__range {
-  flex: 1 1 320px;
-  min-width: 0;
   display: flex;
-  justify-content: flex-end;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .schedule-meetings-toolbar__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-2);
-  justify-content: flex-start;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+}
+
+.schedule-meetings-toolbar__show {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 10rem;
+}
+
+.schedule-show-button {
+  width: 100%;
+  padding-inline: 2rem;
+  white-space: nowrap;
 }
 
 .schedule-week-date-inline {
@@ -4275,7 +4297,7 @@ input[type="checkbox"]:not(.time-grid-day-native-input):disabled:checked {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 420px;
+  max-height: 360px;
   overflow-y: auto;
   padding-right: 2px;
 }

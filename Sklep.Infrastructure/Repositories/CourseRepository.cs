@@ -7,6 +7,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Models;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.CourseImages;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Course;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -15,12 +16,69 @@ public class CourseRepository : BaseRepository, ICourseRepository
 {
     public CourseRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<CourseListItemDto>> GetCourseListAsync()
+    public async Task<PagedResult<CourseListItemDto>> GetCourseListAsync(CourseListQuery query)
+    {
+        query.Normalize();
+
+        var filtered = ApplyCourseListFilters(Context.Courses.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var pageCourses = await ApplyCourseListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(course => new
+            {
+                course.Id,
+                course.SubjectId,
+                SubjectCode = course.Subject == null ? string.Empty : course.Subject.Code,
+                SubjectTitle = course.Subject == null ? string.Empty : course.Subject.Title,
+                course.SemesterId,
+                course.Code,
+                SemesterName = course.Semester == null ? string.Empty : course.Semester.Name,
+                MainLecturerTitleName = course.MainLecturer == null
+                    ? null
+                    : course.MainLecturer.LecturerTitle == null
+                        ? null
+                        : course.MainLecturer.LecturerTitle.Name,
+                MainLecturerFirstName = course.MainLecturer == null ? null : course.MainLecturer.FirstName,
+                MainLecturerLastName = course.MainLecturer == null ? null : course.MainLecturer.LastName,
+                course.IsPromoted,
+                course.Price,
+                course.IsActive,
+                course.Status
+            })
+            .ToListAsync();
+
+        var items = pageCourses
+            .Select(course => new CourseListItemDto
+            {
+                Id = course.Id,
+                SubjectId = course.SubjectId,
+                SubjectCode = course.SubjectCode,
+                SubjectTitle = course.SubjectTitle,
+                SemesterId = course.SemesterId,
+                Code = course.Code,
+                SemesterName = course.SemesterName,
+                MainLecturerFullName = BuildLecturerFullName(
+                    course.MainLecturerTitleName,
+                    course.MainLecturerFirstName,
+                    course.MainLecturerLastName),
+                IsPromoted = course.IsPromoted,
+                Price = course.Price,
+                IsActive = course.IsActive,
+                Status = (int)course.Status,
+                StatusLabel = GetCourseStatusLabel(course.Status)
+            })
+            .ToList();
+
+        return PagedResult<CourseListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    public async Task<IList<CourseListItemDto>> GetCourseLookupListAsync()
     {
         var courses = await Context.Courses
             .AsNoTracking()
             .Where(course => !course.IsDeleted)
-            .OrderByDescending(course => course.Id)
+            .OrderBy(course => course.Code)
             .Select(course => new
             {
                 course.Id,
@@ -46,25 +104,118 @@ public class CourseRepository : BaseRepository, ICourseRepository
 
         return courses
             .Select(course => new CourseListItemDto
-                {
-                    Id = course.Id,
-                    SubjectId = course.SubjectId,
-                    SubjectCode = course.SubjectCode,
-                    SubjectTitle = course.SubjectTitle,
-                    SemesterId = course.SemesterId,
-                    Code = course.Code,
-                    SemesterName = course.SemesterName,
-                    MainLecturerFullName = BuildLecturerFullName(
-                        course.MainLecturerTitleName,
-                        course.MainLecturerFirstName,
-                        course.MainLecturerLastName),
-                    IsPromoted = course.IsPromoted,
-                    Price = course.Price,
-                    IsActive = course.IsActive,
-                    Status = (int)course.Status,
-                    StatusLabel = GetCourseStatusLabel(course.Status)
-                })
+            {
+                Id = course.Id,
+                SubjectId = course.SubjectId,
+                SubjectCode = course.SubjectCode,
+                SubjectTitle = course.SubjectTitle,
+                SemesterId = course.SemesterId,
+                Code = course.Code,
+                SemesterName = course.SemesterName,
+                MainLecturerFullName = BuildLecturerFullName(
+                    course.MainLecturerTitleName,
+                    course.MainLecturerFirstName,
+                    course.MainLecturerLastName),
+                IsPromoted = course.IsPromoted,
+                Price = course.Price,
+                IsActive = course.IsActive,
+                Status = (int)course.Status,
+                StatusLabel = GetCourseStatusLabel(course.Status)
+            })
             .ToList();
+    }
+
+    private static IQueryable<Course> ApplyCourseListFilters(IQueryable<Course> courses, CourseListQuery query)
+    {
+        if (query.SubjectId is int subjectId && subjectId > 0)
+        {
+            courses = courses.Where(course => course.SubjectId == subjectId);
+        }
+
+        if (query.SemesterId is int semesterId && semesterId > 0)
+        {
+            courses = courses.Where(course => course.SemesterId == semesterId);
+        }
+
+        if (query.Status is int status)
+        {
+            var courseStatus = (CourseStatus)status;
+            courses = courses.Where(course => course.Status == courseStatus);
+        }
+
+        if (query.IsActive is bool isActive)
+        {
+            courses = courses.Where(course => course.IsActive == isActive);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return courses;
+        }
+
+        var matchingStatuses = Enum.GetValues<CourseStatus>()
+            .Where(status => GetCourseStatusLabel(status).StartsWith(search, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        return courses.Where(course =>
+            course.Code.StartsWith(search) ||
+            matchingStatuses.Contains(course.Status) ||
+            (course.Subject != null && (
+                course.Subject.Code.StartsWith(search) ||
+                course.Subject.Title.StartsWith(search))) ||
+            (course.Semester != null && course.Semester.Name.StartsWith(search)) ||
+            (course.MainLecturer != null && (
+                course.MainLecturer.LastName.StartsWith(search) ||
+                course.MainLecturer.FirstName.StartsWith(search))));
+    }
+
+    private static IQueryable<Course> ApplyCourseListSort(IQueryable<Course> courses, CourseListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "code" => descending
+                ? courses.OrderByDescending(course => course.Code)
+                : courses.OrderBy(course => course.Code),
+            "subjecttitle" => descending
+                ? courses
+                    .OrderByDescending(course => course.Subject == null ? string.Empty : course.Subject.Code)
+                    .ThenByDescending(course => course.Subject == null ? string.Empty : course.Subject.Title)
+                : courses
+                    .OrderBy(course => course.Subject == null ? string.Empty : course.Subject.Code)
+                    .ThenBy(course => course.Subject == null ? string.Empty : course.Subject.Title),
+            "semestername" => descending
+                ? courses.OrderByDescending(course => course.Semester == null ? string.Empty : course.Semester.Name)
+                : courses.OrderBy(course => course.Semester == null ? string.Empty : course.Semester.Name),
+            "statuslabel" => descending
+                ? courses.OrderByDescending(course => course.Status)
+                : courses.OrderBy(course => course.Status),
+            "mainlecturerfullname" => descending
+                ? courses
+                    .OrderByDescending(course =>
+                        course.MainLecturer == null ? string.Empty : course.MainLecturer.LastName)
+                    .ThenByDescending(course =>
+                        course.MainLecturer == null ? string.Empty : course.MainLecturer.FirstName)
+                : courses
+                    .OrderBy(course =>
+                        course.MainLecturer == null ? string.Empty : course.MainLecturer.LastName)
+                    .ThenBy(course =>
+                        course.MainLecturer == null ? string.Empty : course.MainLecturer.FirstName),
+            "ispromoted" => descending
+                ? courses.OrderByDescending(course => course.IsPromoted)
+                : courses.OrderBy(course => course.IsPromoted),
+            "price" => descending
+                ? courses.OrderByDescending(course => course.Price)
+                : courses.OrderBy(course => course.Price),
+            "isactive" => descending
+                ? courses.OrderByDescending(course => course.IsActive)
+                : courses.OrderBy(course => course.IsActive),
+            _ => descending
+                ? courses.OrderByDescending(course => course.Id)
+                : courses.OrderBy(course => course.Id)
+        };
     }
 
     public async Task<IList<CoursePickerDto>> GetCoursePickerItemsAsync()
@@ -464,12 +615,11 @@ public class CourseRepository : BaseRepository, ICourseRepository
         return !exists;
     }
 
-    public async Task<IList<PublicCourseListItemDto>> GetPublicCourseListAsync(
-        int? categoryId,
-        bool? promoted,
-        string? search)
+    public async Task<PagedResult<PublicCourseListItemDto>> GetPublicCourseListAsync(PublicCourseListQuery query)
     {
-        var query = Context.Courses
+        query.Normalize();
+
+        var courses = Context.Courses
             .AsNoTracking()
             .Where(course =>
                 !course.IsDeleted &&
@@ -477,37 +627,39 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 (course.Status == CourseStatus.Published ||
                  course.Status == CourseStatus.EnrollmentOpen) &&
                 course.Subject != null &&
-                Context.Categories.Any(category =>
-                    category.Id == course.Subject!.CategoryId &&
-                    !category.IsDeleted &&
-                    category.IsVisibleOnPortal));
+                !course.Subject.IsDeleted &&
+                course.Subject.Category != null &&
+                !course.Subject.Category.IsDeleted &&
+                course.Subject.Category.IsVisibleOnPortal);
 
-        if (categoryId.HasValue)
+        if (query.CategoryId is int categoryId && categoryId > 0)
         {
-            query = query.Where(course =>
+            courses = courses.Where(course =>
                 course.Subject != null &&
-                course.Subject.CategoryId == categoryId.Value);
+                course.Subject.CategoryId == categoryId);
         }
 
-        if (promoted == true)
+        if (query.Promoted == true)
         {
-            query = query.Where(course => course.IsPromoted);
+            courses = courses.Where(course => course.IsPromoted);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length >= 2)
         {
-            var normalizedSearch = search.Trim().ToLower();
-            query = query.Where(course =>
-                (course.Subject != null &&
-                 course.Subject.Title.ToLower().Contains(normalizedSearch)) ||
+            courses = courses.Where(course =>
+                (course.Subject != null && course.Subject.Title.Contains(search)) ||
                 (course.Subject != null &&
                  course.Subject.Category != null &&
-                 course.Subject.Category.Name.ToLower().Contains(normalizedSearch)));
+                 course.Subject.Category.Name.Contains(search)));
         }
 
-        return await query
+        var totalCount = await courses.CountAsync();
+        var items = await courses
             .OrderByDescending(course => course.IsPromoted)
             .ThenByDescending(course => course.Id)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(course => new PublicCourseListItemDto
             {
                 Id = course.Id,
@@ -522,6 +674,8 @@ public class CourseRepository : BaseRepository, ICourseRepository
                 IsPromoted = course.IsPromoted
             })
             .ToListAsync();
+
+        return PagedResult<PublicCourseListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
     }
 
     public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)

@@ -90,7 +90,7 @@ public class ScheduleExportService : IScheduleExportService
             : request.DateToUtc.Date;
 
         var timeGridIdsForQuery = isTimeGridSemester ? null : ToReadOnlyList(request.TimeGridIds);
-        var meetings = await _scheduleRepository.GetMeetingsForRangeAsync(
+        var meetings = (await _scheduleRepository.GetMeetingsForRangeAsync(
             request.SemesterId,
             rangeStart,
             rangeEnd,
@@ -101,7 +101,7 @@ public class ScheduleExportService : IScheduleExportService
             ToReadOnlyList(request.LecturerIds),
             ToReadOnlyList(request.RoomIds),
             ToReadOnlyList(request.Statuses),
-            timeGridIdsForQuery);
+            timeGridIdsForQuery)).Meetings;
 
         var columnDateSet = columns.Select(column => column.Date).ToHashSet();
         meetings = meetings

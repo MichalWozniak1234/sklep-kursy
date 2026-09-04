@@ -152,8 +152,11 @@ public class Program
         builder.Services.AddDataProtection();
         DependencyInjectionFactory.Resolve(builder.Services, builder.Configuration);
 
-        builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();
-        builder.Services.AddHostedService<StudentBillingHostedService>();
+        if (BackgroundJobSettings.AreBackgroundJobsEnabled)
+        {
+            builder.Services.AddHostedService<CourseMeetingsCompletionHostedService>();
+            builder.Services.AddHostedService<StudentBillingHostedService>();
+        }
 
         return builder.Build();
     }
@@ -183,7 +186,18 @@ public class Program
         try
         {
             var context = services.GetRequiredService<SklepDbContext>();
-            SeedData.Initialize(context);
+
+            if (DemoSeedSettings.IsDemoSeedEnabled)
+            {
+                SeedData.Initialize(context);
+            }
+            else
+            {
+                services.GetRequiredService<ILogger<Program>>().LogInformation(
+                    "Seed danych demonstracyjnych pominiety ({Variable}=false).",
+                    DemoSeedSettings.EnvironmentVariableName);
+            }
+
             WorkerDictionarySeedData.Initialize(context);
             PortalFunctionSeedData.Initialize(context);
         }

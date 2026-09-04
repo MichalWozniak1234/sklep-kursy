@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import { portalContentApi } from "@/features/portal-content/api/portalContentApi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  portalContentApi,
+  PUBLISHED_NEWS_PAGE_SIZE,
+} from "@/features/portal-content/api/portalContentApi";
 import type { PortalPublishedNewsArticle } from "@/features/portal-content/types/portalContent";
 import { getNewsHref, isExternalNewsHref } from "@/features/portal-content/utils/newsLinks";
 
@@ -17,47 +20,93 @@ function formatNewsDate(value: string | null) {
 
 export default function PublicNewsPage() {
   const [articles, setArticles] = useState<PortalPublishedNewsArticle[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
+  const pageRef = useRef(1);
+  const totalPagesRef = useRef(0);
+
+  pageRef.current = page;
+  totalPagesRef.current = totalPages;
+
   const featuredArticle = articles.find((article) => article.isFeatured) ?? articles[0] ?? null;
   const remainingArticles = featuredArticle
     ? articles.filter((article) => article.id !== featuredArticle.id)
     : articles;
   const featuredHref = featuredArticle ? getNewsHref(featuredArticle) : "";
   const isFeaturedExternal = isExternalNewsHref(featuredHref);
+  const hasMore = totalPages > 0 && page < totalPages;
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadArticles() {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const result = await portalContentApi.getPublishedNewsArticles();
-        if (!cancelled) {
-          setArticles(result);
-        }
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Nie udało się załadować aktualności.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+  const loadPage = useCallback(async (nextPage: number, mode: "initial" | "more") => {
+    if (mode === "more") {
+      if (loadingMoreRef.current || nextPage > totalPagesRef.current) {
+        return;
       }
+      loadingMoreRef.current = true;
+      setIsLoadingMore(true);
+    } else {
+      setIsLoading(true);
     }
 
-    void loadArticles();
+    setError(null);
 
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const result = await portalContentApi.getPublishedNewsArticles({
+        page: nextPage,
+        pageSize: PUBLISHED_NEWS_PAGE_SIZE,
+      });
+
+      setArticles((current) => {
+        if (mode === "initial") {
+          return result.items;
+        }
+
+        const seen = new Set(current.map((item) => item.id));
+        const appended = result.items.filter((item) => !seen.has(item.id));
+        return [...current, ...appended];
+      });
+      setPage(result.page);
+      setTotalPages(result.totalPages);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Nie udało się załadować aktualności.",
+      );
+    } finally {
+      loadingMoreRef.current = false;
+      setIsLoading(false);
+      setIsLoadingMore(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadPage(1, "initial");
+  }, [loadPage]);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasMore) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) {
+          return;
+        }
+        void loadPage(pageRef.current + 1, "more");
+      },
+      { root: null, rootMargin: "240px 0px", threshold: 0 },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loadPage, articles.length]);
 
   return (
     <div className="page-layout public-news-page">
@@ -77,7 +126,7 @@ export default function PublicNewsPage() {
       </div>
 
       <div className="page-layout-body">
-        {error ? (
+        {error && articles.length === 0 ? (
           <div className="empty-state">
             <p className="empty-state-title">{error}</p>
           </div>
@@ -153,6 +202,18 @@ export default function PublicNewsPage() {
                 </a>
               );
             })}
+
+            {hasMore ? <div aria-hidden="true" ref={loadMoreRef} style={{ height: 1 }} /> : null}
+            {isLoadingMore ? (
+              <p className="home-section-subtitle" style={{ gridColumn: "1 / -1", textAlign: "center" }}>
+                Ładowanie kolejnych aktualności...
+              </p>
+            ) : null}
+            {error ? (
+              <p className="home-section-subtitle" style={{ gridColumn: "1 / -1", textAlign: "center" }}>
+                {error}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>

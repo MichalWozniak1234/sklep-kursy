@@ -34,7 +34,7 @@ export default function ScheduleCourseFilters({
           id="scheduleCourseSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod, przedmiot..."
+          placeholder="Kod, przedmiot (min. 3 znaki)..."
           value={searchText}
         />
 

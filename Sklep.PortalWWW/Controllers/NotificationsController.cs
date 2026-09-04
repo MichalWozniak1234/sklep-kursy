@@ -16,7 +16,10 @@ public class NotificationsController : PortalBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetMyNotifications([FromQuery] int take = 20)
+    public async Task<IActionResult> GetMyNotifications(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] int? take = null)
     {
         var userId = ResolveUserId();
         if (userId is null)
@@ -24,7 +27,12 @@ public class NotificationsController : PortalBaseController
             return Unauthorized();
         }
 
-        var notifications = await _portalNotificationService.GetForUserAsync(userId, take);
+        // take zachowane dla dashboardu/mobile (pierwsza strona).
+        var resolvedPageSize = take is > 0 ? take.Value : pageSize;
+        var notifications = await _portalNotificationService.GetForUserAsync(
+            userId,
+            take is > 0 ? 1 : page,
+            resolvedPageSize);
         return Ok(notifications);
     }
 

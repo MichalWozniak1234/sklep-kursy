@@ -17,9 +17,9 @@ public class StudentGroupsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetList()
+    public async Task<IActionResult> GetList([FromQuery] StudentGroupListQuery query)
     {
-        var groups = await _studentGroupService.GetStudentGroupList();
+        var groups = await _studentGroupService.GetStudentGroupList(query);
         return Ok(groups);
     }
 
@@ -43,9 +43,9 @@ public class StudentGroupsController : IntranetBaseController
     }
 
     [HttpGet("{id:int}/member-picker")]
-    public async Task<IActionResult> GetMemberPicker(int id)
+    public async Task<IActionResult> GetMemberPicker(int id, [FromQuery] StudentGroupMemberPickerListQuery query)
     {
-        var members = await _studentGroupService.GetStudentGroupMemberPickerItems(id);
+        var members = await _studentGroupService.GetStudentGroupMemberPickerItems(id, query);
         return Ok(members);
     }
 

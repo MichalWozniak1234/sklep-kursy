@@ -12,6 +12,7 @@ export function toLecturerFormState(lecturer: Lecturer): LecturerFormState {
   return {
     id: lecturer.id,
     workerId: lecturer.workerId ? String(lecturer.workerId) : "",
+    workerFullName: lecturer.workerFullName ?? "",
     lecturerTitleId: lecturer.lecturerTitleId ? String(lecturer.lecturerTitleId) : "",
     firstName: lecturer.firstName,
     lastName: lecturer.lastName,

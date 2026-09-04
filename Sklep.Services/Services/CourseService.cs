@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Course;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Course;
 
 namespace Sklep.Services.Services;
@@ -27,9 +28,14 @@ public class CourseService : ICourseService
         _courseImageStorageService = courseImageStorageService;
     }
 
-    public async Task<IList<CourseListItemDto>> GetCourseListAsync()
+    public async Task<PagedResult<CourseListItemDto>> GetCourseListAsync(CourseListQuery query)
     {
-        return await _courseRepository.GetCourseListAsync();
+        return await _courseRepository.GetCourseListAsync(query);
+    }
+
+    public async Task<IList<CourseListItemDto>> GetCourseLookupListAsync()
+    {
+        return await _courseRepository.GetCourseLookupListAsync();
     }
 
     public async Task<IList<CoursePickerDto>> GetCoursePickerItemsAsync()
@@ -62,12 +68,9 @@ public class CourseService : ICourseService
         return await _courseRepository.IsCodeUniqueAsync(code, excludeCourseId);
     }
 
-    public async Task<IList<PublicCourseListItemDto>> GetPublicCourseListAsync(
-        int? categoryId,
-        bool? promoted,
-        string? search)
+    public async Task<PagedResult<PublicCourseListItemDto>> GetPublicCourseListAsync(PublicCourseListQuery query)
     {
-        return await _courseRepository.GetPublicCourseListAsync(categoryId, promoted, search);
+        return await _courseRepository.GetPublicCourseListAsync(query);
     }
 
     public async Task<PublicCourseDetailDto?> GetPublicCourseByIdAsync(int id)

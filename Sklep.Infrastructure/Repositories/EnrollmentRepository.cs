@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Enrollments;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 using Sklep.Models.Syllabus;
 
@@ -22,44 +23,282 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
         _courseGroupAssignmentService = courseGroupAssignmentService;
     }
 
-    public async Task<IList<EnrollmentListItemDto>> GetEnrollmentListAsync()
+    public async Task<PagedResult<EnrollmentListItemDto>> GetEnrollmentListAsync(EnrollmentListQuery query)
     {
-        var enrollments = await Context.Enrollments
-            .AsNoTracking()
-            .Select(enrollment => new EnrollmentProjection
-            {
-                Id = enrollment.Id,
-                BuyerProfileId = enrollment.User != null && enrollment.User.BuyerProfile != null
-                    ? enrollment.User.BuyerProfile.Id
-                    : 0,
-                BuyerFirstName = enrollment.User != null && enrollment.User.BuyerProfile != null
-                    ? enrollment.User.BuyerProfile.FirstName
-                    : string.Empty,
-                BuyerMiddleName = enrollment.User != null && enrollment.User.BuyerProfile != null
-                    ? enrollment.User.BuyerProfile.MiddleName
-                    : string.Empty,
-                BuyerLastName = enrollment.User != null && enrollment.User.BuyerProfile != null
-                    ? enrollment.User.BuyerProfile.LastName
-                    : string.Empty,
-                BuyerEmail = enrollment.User != null ? enrollment.User.Email ?? string.Empty : string.Empty,
-                SubjectId = enrollment.Course != null ? enrollment.Course.SubjectId : 0,
-                SubjectCode = enrollment.Course != null && enrollment.Course.Subject != null
-                    ? enrollment.Course.Subject.Code
-                    : string.Empty,
-                SubjectTitle = enrollment.Course != null && enrollment.Course.Subject != null
-                    ? enrollment.Course.Subject.Title
-                    : string.Empty,
-                SemesterName = enrollment.Course != null && enrollment.Course.Semester != null
-                    ? enrollment.Course.Semester.Name
-                    : string.Empty,
-                OrderNumber = enrollment.OrderItem != null && enrollment.OrderItem.Order != null
-                    ? enrollment.OrderItem.Order.OrderNumber
-                    : string.Empty,
-                Status = enrollment.Status
-            })
-            .ToListAsync();
+        query.Normalize();
 
-        return enrollments.Select(MapEnrollmentListItemDto).ToList();
+        try
+        {
+            var filtered = ApplyEnrollmentListFilters(Context.Enrollments.AsNoTracking(), query);
+            var totalCount = await filtered.CountAsync();
+            var pageRows = await ApplyEnrollmentListSort(filtered, query)
+                .Skip(query.Skip)
+                .Take(query.PageSize)
+                .Select(enrollment => new EnrollmentProjection
+                {
+                    Id = enrollment.Id,
+                    BuyerProfileId = enrollment.User != null && enrollment.User.BuyerProfile != null
+                        ? enrollment.User.BuyerProfile.Id
+                        : 0,
+                    BuyerFirstName = enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.FirstName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.FirstName
+                            : string.Empty,
+                    BuyerMiddleName = enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.MiddleName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.MiddleName
+                            : string.Empty,
+                    BuyerLastName = enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.LastName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.LastName
+                            : string.Empty,
+                    BuyerEmail = enrollment.User != null ? enrollment.User.Email ?? string.Empty : string.Empty,
+                    SubjectId = enrollment.Course != null ? enrollment.Course.SubjectId : 0,
+                    SubjectCode = enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Code
+                        : string.Empty,
+                    SubjectTitle = enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Title
+                        : string.Empty,
+                    SemesterName = enrollment.Course != null && enrollment.Course.Semester != null
+                        ? enrollment.Course.Semester.Name
+                        : string.Empty,
+                    OrderNumber = enrollment.OrderItem != null && enrollment.OrderItem.Order != null
+                        ? enrollment.OrderItem.Order.OrderNumber
+                        : string.Empty,
+                    Status = enrollment.Status
+                })
+                .ToListAsync();
+
+            var items = pageRows.Select(MapEnrollmentListItemDto).ToList();
+            return PagedResult<EnrollmentListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+        }
+        catch (Exception exception) when (IsSqlTimeout(exception))
+        {
+            throw new InvalidOperationException(
+                "Wyszukiwanie zapisów trwa zbyt długo. Wpisz co najmniej 3 znaki nazwiska, numeru albumu, e-maila albo numeru zamówienia (ORD-...).",
+                exception);
+        }
+    }
+
+    /// <summary>
+    /// Filtry składane jako podzapytania (EXISTS / IN SELECT), bez zaciągania tysięcy ID do pamięci
+    /// i bez LIKE na JOIN-ach przez całą tabelę Enrollments — to wcześniej kończyło się timeoutem 30 s
+    /// i zatykało pulę połączeń SQL, więc inne zakładki też czekały.
+    /// </summary>
+    private IQueryable<Enrollment> ApplyEnrollmentListFilters(
+        IQueryable<Enrollment> enrollments,
+        EnrollmentListQuery query)
+    {
+        if (query.Status is int status)
+        {
+            enrollments = enrollments.Where(enrollment => enrollment.Status == (EnrollmentStatus)status);
+        }
+
+        if (query.SubjectId.HasValue || !string.IsNullOrWhiteSpace(query.SemesterName))
+        {
+            var courses = Context.Courses.AsNoTracking();
+
+            if (query.SubjectId is int selectedSubjectId)
+            {
+                courses = courses.Where(course => course.SubjectId == selectedSubjectId);
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.SemesterName))
+            {
+                var semesterName = query.SemesterName.Trim();
+                courses = courses.Where(course => course.Semester != null && course.Semester.Name == semesterName);
+            }
+
+            var courseIds = courses.Select(course => course.Id);
+            enrollments = enrollments.Where(enrollment => courseIds.Contains(enrollment.CourseId));
+        }
+
+        if (query.BuyerProfileId is int buyerProfileId)
+        {
+            var buyerUserIds = Context.BuyerProfiles
+                .AsNoTracking()
+                .Where(profile => profile.Id == buyerProfileId)
+                .Select(profile => profile.UserId);
+
+            enrollments = enrollments.Where(enrollment => buyerUserIds.Contains(enrollment.UserId));
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return enrollments;
+        }
+
+        if (LooksLikeOrderNumber(search))
+        {
+            var orderIds = Context.Orders
+                .AsNoTracking()
+                .Where(order => order.OrderNumber.Contains(search))
+                .Select(order => order.Id);
+
+            var orderItemIds = Context.OrderItems
+                .AsNoTracking()
+                .Where(item => orderIds.Contains(item.OrderId))
+                .Select(item => item.Id);
+
+            return enrollments.Where(enrollment =>
+                enrollment.OrderItemId.HasValue && orderItemIds.Contains(enrollment.OrderItemId.Value));
+        }
+
+        var matchedUserIds = MatchingPersonUserIds(search);
+        var matchedCourseIds = Context.Courses
+            .AsNoTracking()
+            .Where(course =>
+                course.Subject != null &&
+                (course.Subject.Code.StartsWith(search) || course.Subject.Title.Contains(search)))
+            .Select(course => course.Id);
+
+        return enrollments.Where(enrollment =>
+            matchedUserIds.Contains(enrollment.UserId) ||
+            matchedCourseIds.Contains(enrollment.CourseId));
+    }
+
+    private IQueryable<string> MatchingPersonUserIds(string search)
+    {
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var normalizedLogin = search.ToUpperInvariant();
+
+        IQueryable<string> studentUserIds;
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            studentUserIds = Context.StudentProfiles
+                .AsNoTracking()
+                .Where(profile =>
+                    (profile.FirstName.StartsWith(firstToken) && profile.LastName.StartsWith(lastToken)) ||
+                    (profile.FirstName.StartsWith(lastToken) && profile.LastName.StartsWith(firstToken)) ||
+                    profile.StudentNumber.Contains(search) ||
+                    profile.ContactEmail.Contains(search))
+                .Select(profile => profile.UserId);
+        }
+        else
+        {
+            studentUserIds = Context.StudentProfiles
+                .AsNoTracking()
+                .Where(profile =>
+                    profile.LastName.StartsWith(search) ||
+                    profile.FirstName.StartsWith(search) ||
+                    profile.StudentNumber.Contains(search) ||
+                    profile.ContactEmail.Contains(search))
+                .Select(profile => profile.UserId);
+        }
+
+        var buyerUserIds = Context.BuyerProfiles
+            .AsNoTracking()
+            .Where(profile =>
+                profile.LastName.StartsWith(search) ||
+                profile.FirstName.StartsWith(search) ||
+                profile.ContactEmail.Contains(search))
+            .Select(profile => profile.UserId);
+
+        var loginUserIds = Context.Users
+            .AsNoTracking()
+            .Where(user =>
+                (user.NormalizedUserName != null && user.NormalizedUserName.StartsWith(normalizedLogin)) ||
+                (user.NormalizedEmail != null && user.NormalizedEmail.StartsWith(normalizedLogin)))
+            .Select(user => user.Id);
+
+        return studentUserIds.Union(buyerUserIds).Union(loginUserIds);
+    }
+
+    private static bool LooksLikeOrderNumber(string search) =>
+        search.StartsWith("ORD", StringComparison.OrdinalIgnoreCase) ||
+        search.StartsWith("ZAM", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSqlTimeout(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is TimeoutException)
+            {
+                return true;
+            }
+
+            if (current.GetType().Name == "SqlException" &&
+                current.Message.Contains("Timeout", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IQueryable<Enrollment> ApplyEnrollmentListSort(
+        IQueryable<Enrollment> enrollments,
+        EnrollmentListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "buyerfullname" => descending
+                ? enrollments
+                    .OrderByDescending(enrollment => enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.LastName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.LastName
+                            : string.Empty)
+                    .ThenByDescending(enrollment => enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.FirstName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.FirstName
+                            : string.Empty)
+                : enrollments
+                    .OrderBy(enrollment => enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.LastName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.LastName
+                            : string.Empty)
+                    .ThenBy(enrollment => enrollment.User != null && enrollment.User.StudentProfile != null
+                        ? enrollment.User.StudentProfile.FirstName
+                        : enrollment.User != null && enrollment.User.BuyerProfile != null
+                            ? enrollment.User.BuyerProfile.FirstName
+                            : string.Empty),
+            "subjectcode" => descending
+                ? enrollments.OrderByDescending(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Code
+                        : string.Empty)
+                : enrollments.OrderBy(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Code
+                        : string.Empty),
+            "subjecttitle" => descending
+                ? enrollments.OrderByDescending(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Title
+                        : string.Empty)
+                : enrollments.OrderBy(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Subject != null
+                        ? enrollment.Course.Subject.Title
+                        : string.Empty),
+            "semestername" => descending
+                ? enrollments.OrderByDescending(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Semester != null
+                        ? enrollment.Course.Semester.Name
+                        : string.Empty)
+                : enrollments.OrderBy(enrollment =>
+                    enrollment.Course != null && enrollment.Course.Semester != null
+                        ? enrollment.Course.Semester.Name
+                        : string.Empty),
+            "statuslabel" => descending
+                ? enrollments.OrderByDescending(enrollment => enrollment.Status)
+                : enrollments.OrderBy(enrollment => enrollment.Status),
+            _ => descending
+                ? enrollments.OrderByDescending(enrollment => enrollment.Id)
+                : enrollments.OrderBy(enrollment => enrollment.Id)
+        };
     }
 
     public async Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(
@@ -252,6 +491,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 ActivatedAt = enrollment.ActivatedAt,
                 ProgressPercentage = enrollment.ProgressPercentage,
                 SemesterId = enrollment.Course == null ? null : enrollment.Course.SemesterId,
+                CourseStatus = enrollment.Course == null ? 0 : (int)enrollment.Course.Status,
                 Source = (int)enrollment.Source
             })
             .ToListAsync();
@@ -268,11 +508,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 member.CourseGroup != null &&
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .Select(member => new
             {
                 member.CourseGroup!.CourseId,
@@ -316,6 +553,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 StatusLabel = "Przypisany do grupy",
                 ProgressPercentage = 0,
                 SemesterId = course.SemesterId,
+                CourseStatus = (int)course.Status,
                 Source = (int)EnrollmentSource.StudyPlan
             })
             .ToListAsync();
@@ -455,11 +693,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))));
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)));
 
         if (!hasGroupAccess)
         {
@@ -475,11 +710,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .OrderByDescending(member => member.CreateDatetimeAt)
             .Select(member => new
             {

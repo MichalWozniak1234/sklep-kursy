@@ -1,5 +1,9 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { notificationsApi } from "@/features/notifications/api/notificationsApi";
+import Pagination from "@/components/common/Pagination";
+import {
+  NOTIFICATIONS_PAGE_SIZE,
+  notificationsApi,
+} from "@/features/notifications/api/notificationsApi";
 import type { PortalNotification } from "@/features/notifications/types/notification";
 
 function formatNotificationDate(createdAtUtc: string) {
@@ -56,6 +60,9 @@ function normalizeNotificationHref(linkUrl: string) {
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,9 +73,14 @@ export default function NotificationsPage() {
       try {
         setIsLoading(true);
         setError(null);
-        const result = await notificationsApi.getMyNotifications(100);
+        const result = await notificationsApi.getMyNotifications({
+          page,
+          pageSize: NOTIFICATIONS_PAGE_SIZE,
+        });
         if (!cancelled) {
-          setNotifications(result);
+          setNotifications(result.items);
+          setTotalCount(result.totalCount);
+          setTotalPages(result.totalPages);
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -90,7 +102,7 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page]);
 
   async function handleNotificationClick(
     event: MouseEvent<HTMLAnchorElement>,
@@ -137,7 +149,7 @@ export default function NotificationsPage() {
       </div>
 
       <div className="notifications-page-summary">
-        <span>{notifications.length} wszystkich</span>
+        <span>{totalCount} wszystkich</span>
       </div>
 
       <div className="page-layout-body">
@@ -157,48 +169,55 @@ export default function NotificationsPage() {
             </p>
           </div>
         ) : (
-          <ul className="notifications-page-list">
-            {notifications.map((notification) => {
-              const href = normalizeNotificationHref(notification.linkUrl);
-              const content = (
-                <>
-                  <span className="notifications-page-row__accent" aria-hidden="true" />
-                  <span className="notifications-page-row__content">
-                    <span className="notifications-page-row__head">
-                      <strong>{notification.title}</strong>
-                      <span className="notifications-page-row__badges">
-                        <span className="dashboard-badge dashboard-badge--blue">
-                          {getNotificationBadge(notification.type)}
+          <>
+            <ul className="notifications-page-list">
+              {notifications.map((notification) => {
+                const href = normalizeNotificationHref(notification.linkUrl);
+                const content = (
+                  <>
+                    <span className="notifications-page-row__accent" aria-hidden="true" />
+                    <span className="notifications-page-row__content">
+                      <span className="notifications-page-row__head">
+                        <strong>{notification.title}</strong>
+                        <span className="notifications-page-row__badges">
+                          <span className="dashboard-badge dashboard-badge--blue">
+                            {getNotificationBadge(notification.type)}
+                          </span>
                         </span>
                       </span>
+                      <span className="notifications-page-row__body">{notification.body}</span>
+                      <span className="notifications-page-row__date">
+                        {formatNotificationDate(notification.createdAtUtc)}
+                      </span>
                     </span>
-                    <span className="notifications-page-row__body">{notification.body}</span>
-                    <span className="notifications-page-row__date">
-                      {formatNotificationDate(notification.createdAtUtc)}
-                    </span>
-                  </span>
-                </>
-              );
+                  </>
+                );
 
-              return (
-                <li key={notification.id}>
-                  {href ? (
-                    <a
-                      className="notifications-page-row"
-                      href={href}
-                      onClick={(event) => handleNotificationClick(event, notification)}
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <div className="notifications-page-row">
-                      {content}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                return (
+                  <li key={notification.id}>
+                    {href ? (
+                      <a
+                        className="notifications-page-row"
+                        href={href}
+                        onClick={(event) => handleNotificationClick(event, notification)}
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      <div className="notifications-page-row">{content}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination
+              currentPage={page}
+              onPageChange={setPage}
+              pageSize={NOTIFICATIONS_PAGE_SIZE}
+              totalItems={totalCount}
+              totalPages={totalPages}
+            />
+          </>
         )}
       </div>
     </div>

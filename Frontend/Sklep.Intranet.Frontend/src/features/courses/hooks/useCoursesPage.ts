@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { courseImageLibraryApi } from "@/features/course-image-library/api/courseImageLibraryApi";
-import type { CourseImageLibraryItem } from "@/features/course-image-library/types/courseImageLibrary";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { courseApi } from "@/features/courses/api/courseApi";
 import {
   createCourseDeliveryStateFromSubjectDelivery,
   getCourseDeliveryWarnings,
   getCourseValidationResult,
   getCoursesApiErrorMessage,
-  toCourseListItem,
   toCourseFormState,
   toCreateCourseRequest,
   toUpdateCourseRequest,
@@ -18,50 +15,58 @@ import {
   initialCourseFiltersState,
   numericCourseSortKeys,
   type CourseFormState,
+  type CourseSortDirection,
   type CourseSortKey,
   type CourseTab,
   type EditableCourseField,
 } from "@/features/courses/types/courseForm";
 import { deliveryModeApi } from "@/features/delivery-modes/api/deliveryModeApi";
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
-import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
 import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import { semesterApi } from "@/features/semesters/api/semesterApi";
 import type { Semester } from "@/features/semesters/types/semester";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
-import type {
-  SubjectCourseSetupItem,
-  SubjectListItem,
-} from "@/features/subjects/types/subject";
+import type { Subject, SubjectListItem } from "@/features/subjects/types/subject";
 import { systemParameterApi } from "@/features/system-parameters/api/systemParameterApi";
 import { SystemParameterKeys } from "@/features/system-parameters/types/systemParameter";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 import {
   formatPlanLessonHours,
   planLessonHoursToStorageMinutes,
 } from "@/utils/lessonHours";
 import { hasValidationErrors } from "@/utils/validation";
 
-const courseSortComparators: Record<
-  CourseSortKey,
-  (left: CourseListItem, right: CourseListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  code: (left, right) => left.code.localeCompare(right.code),
-  subjectTitle: (left, right) =>
-    `${left.subjectCode} ${left.subjectTitle}`.localeCompare(
-      `${right.subjectCode} ${right.subjectTitle}`
-    ),
-  semesterName: (left, right) => left.semesterName.localeCompare(right.semesterName),
-  statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
-  mainLecturerFullName: (left, right) =>
-    left.mainLecturerFullName.localeCompare(right.mainLecturerFullName),
-  isPromoted: (left, right) => Number(left.isPromoted) - Number(right.isPromoted),
-  price: (left, right) => left.price - right.price,
-  isActive: (left, right) => Number(left.isActive) - Number(right.isActive),
-};
+function parseOptionalId(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseOptionalStatus(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+}
+
+function parseOptionalBool(value: string): boolean | undefined {
+  if (value === "true") {
+    return true;
+  }
+
+  if (value === "false") {
+    return false;
+  }
+
+  return undefined;
+}
 
 function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
   const totalMinutes = deliveries.reduce((acc, delivery) => {
@@ -80,35 +85,35 @@ function formatTotalDurationHours(deliveries: CourseFormState["deliveries"]) {
 export function useCoursesPage() {
   const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [subjects, setSubjects] = useState<SubjectCourseSetupItem[]>([]);
-  const [subjectFilterItems, setSubjectFilterItems] = useState<SubjectListItem[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [semesters, setSemesters] = useState<Semester[]>([]);
-  const [lecturers, setLecturers] = useState<LecturerPickerItem[]>([]);
   const [deliveryModes, setDeliveryModes] = useState<DeliveryMode[]>([]);
   const [defaultCourseCapacity, setDefaultCourseCapacity] = useState(emptyCourseFormState.capacity);
-  const [activeTab, setActiveTab] = useState<CourseTab>("details");
-  const [searchText, setSearchText] = useState(initialCourseFiltersState.searchText);
-  const [selectedSubjectId, setSelectedSubjectId] = useState(
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [searchText, setSearchTextState] = useState(initialCourseFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialCourseFiltersState.searchText);
+  const [selectedSubjectId, setSelectedSubjectIdState] = useState(
     initialCourseFiltersState.selectedSubjectId
   );
-  const [selectedSemesterId, setSelectedSemesterId] = useState(
+  const [selectedSemesterId, setSelectedSemesterIdState] = useState(
     initialCourseFiltersState.selectedSemesterId
   );
-  const [selectedStatus, setSelectedStatus] = useState(initialCourseFiltersState.selectedStatus);
-  const [activeFilter, setActiveFilter] = useState(initialCourseFiltersState.activeFilter);
+  const [selectedStatus, setSelectedStatusState] = useState(initialCourseFiltersState.selectedStatus);
+  const [activeFilter, setActiveFilterState] = useState(initialCourseFiltersState.activeFilter);
+  const [sortKey, setSortKey] = useState<CourseSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<CourseSortDirection>("desc");
+  const [activeTab, setActiveTab] = useState<CourseTab>("details");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isDeletingImage, setIsDeletingImage] = useState(false);
-  const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
   const [isSelectingImageFromLibrary, setIsSelectingImageFromLibrary] = useState(false);
   const [isRandomizingImage, setIsRandomizingImage] = useState(false);
   const [isGeneratingAiImage, setIsGeneratingAiImage] = useState(false);
-  const [imageLibraryItems, setImageLibraryItems] = useState<CourseImageLibraryItem[]>([]);
-  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
 
   const {
     formState,
@@ -130,100 +135,107 @@ export function useCoursesPage() {
 
   const codeCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const filterCourse = useCallback(
-    (course: CourseListItem) => {
-      const haystack = [
-        course.code,
-        course.subjectCode,
-        course.subjectTitle,
-        course.semesterName,
-        course.mainLecturerFullName,
-        course.statusLabel,
-      ]
-        .join(" ")
-        .toLowerCase();
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesSubject = !selectedSubjectId || course.subjectId === Number(selectedSubjectId);
-      const matchesSemester =
-        !selectedSemesterId || course.semesterId === Number(selectedSemesterId);
-      const matchesStatus = !selectedStatus || course.status === Number(selectedStatus);
-      const matchesActivity = !activeFilter || course.isActive === (activeFilter === "true");
-
-      return (
-        matchesText &&
-        matchesSubject &&
-        matchesSemester &&
-        matchesStatus &&
-        matchesActivity
-      );
-    },
-    [activeFilter, searchText, selectedSemesterId, selectedStatus, selectedSubjectId]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setSelectedSubjectId = useCallback(
+    (value: string) => resetToFirstPage(() => setSelectedSubjectIdState(value)),
+    [resetToFirstPage]
+  );
+  const setSelectedSemesterId = useCallback(
+    (value: string) => resetToFirstPage(() => setSelectedSemesterIdState(value)),
+    [resetToFirstPage]
+  );
+  const setSelectedStatus = useCallback(
+    (value: string) => resetToFirstPage(() => setSelectedStatusState(value)),
+    [resetToFirstPage]
+  );
+  const setActiveFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setActiveFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredCourses,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<CourseListItem, CourseSortKey>({
-    compareMap: courseSortComparators,
-    filterItem: filterCourse,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: courses,
-    numericKeys: numericCourseSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: CourseSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericCourseSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadCourses = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await courseApi.getCourseList();
-      setCourses(data);
-      return data;
+      const data = await courseApi.getCourseList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        subjectId: parseOptionalId(selectedSubjectId),
+        semesterId: parseOptionalId(selectedSemesterId),
+        status: parseOptionalStatus(selectedStatus),
+        isActive: parseOptionalBool(activeFilter),
+        sortKey,
+        sortDirection,
+      });
+      setCourses(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading courses:", error);
+      setCourses(emptyPagedResult<CourseListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac kursow z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [
+    activeFilter,
+    page,
+    selectedSemesterId,
+    selectedStatus,
+    selectedSubjectId,
+    serverSearch,
+    sortDirection,
+    sortKey,
+  ]);
 
   const loadReferenceData = useCallback(async () => {
     const [
-      subjectListResult,
-      subjectCourseSetupResult,
       semestersResult,
-      lecturersResult,
       deliveryModesResult,
       defaultCourseCapacityResult,
     ] = await Promise.allSettled([
-      subjectApi.getSubjectList(),
-      subjectApi.getSubjectCourseSetupItems(),
       semesterApi.getAllSemesters(),
-      lecturerApi.getLecturerPickerItems(),
       deliveryModeApi.getAllDeliveryModes(),
       systemParameterApi.getSystemParameterByKey(SystemParameterKeys.defaultCourseCapacity),
     ]);
 
-    if (subjectListResult.status === "fulfilled") {
-      setSubjectFilterItems(subjectListResult.value);
-    }
-
-    if (subjectCourseSetupResult.status === "fulfilled") {
-      setSubjects(subjectCourseSetupResult.value);
-    }
-
     if (semestersResult.status === "fulfilled") {
       setSemesters(semestersResult.value);
-    }
-
-    if (lecturersResult.status === "fulfilled") {
-      setLecturers(lecturersResult.value);
     }
 
     if (deliveryModesResult.status === "fulfilled") {
@@ -238,10 +250,7 @@ export function useCoursesPage() {
     }
 
     if (
-      subjectListResult.status === "rejected" ||
-      subjectCourseSetupResult.status === "rejected" ||
       semestersResult.status === "rejected" ||
-      lecturersResult.status === "rejected" ||
       deliveryModesResult.status === "rejected"
     ) {
       setErrorMessage("Nie udalo sie pobrac wszystkich danych pomocniczych.");
@@ -325,30 +334,6 @@ export function useCoursesPage() {
           updated.isEndDateManuallyChanged = true;
         }
 
-        if (field === "subjectId") {
-          const match = subjects.find((subject) => String(subject.id) === value);
-          if (match) {
-            const suggestedPrice = match.suggestedPrice.toString();
-            updated.subjectDisplayName = `${match.code} - ${match.title}`;
-            updated.deliveries = match.deliveries.map((delivery, index) =>
-              createCourseDeliveryStateFromSubjectDelivery(delivery, index + 1)
-            );
-            updated.totalDurationHours = formatTotalDurationHours(updated.deliveries);
-            updated.suggestedPrice = suggestedPrice;
-            if (!updated.isPriceManuallyChanged) {
-              updated.price = suggestedPrice;
-            }
-          } else {
-            updated.subjectDisplayName = "";
-            updated.deliveries = [];
-            updated.totalDurationHours = "0";
-            updated.suggestedPrice = "0";
-            if (!updated.isPriceManuallyChanged) {
-              updated.price = "0";
-            }
-          }
-        }
-
         if (field === "semesterId") {
           const match = semesters.find((semester) => String(semester.id) === value);
           if (match) {
@@ -368,13 +353,6 @@ export function useCoursesPage() {
           }
         }
 
-        if (field === "mainLecturerId") {
-          const match = lecturers.find((lecturer) => String(lecturer.id) === value);
-          if (match) {
-            updated.mainLecturerFullName = match.fullName;
-          }
-        }
-
         if (field === "defaultDeliveryModeId") {
           const match = deliveryModes.find((mode) => String(mode.id) === value);
           updated.defaultDeliveryModeName = match?.name ?? "";
@@ -384,11 +362,92 @@ export function useCoursesPage() {
       });
 
     },
-    [deliveryModes, formState.id, lecturers, semesters, setFormState, subjects]
+    [deliveryModes, formState.id, semesters, setFormState]
+  );
+
+  const applySubjectToForm = useCallback(
+    (subject: Subject | null) => {
+      setSelectedSubject(subject);
+      setValidationErrors((current) => {
+        const next = { ...current };
+        let changed = false;
+
+        if ("subjectId" in current) {
+          delete next.subjectId;
+          changed = true;
+        }
+        if ("deliveries" in current) {
+          delete next.deliveries;
+          changed = true;
+        }
+
+        return changed ? next : current;
+      });
+
+      setFormState((currentFormState) => {
+        const updated: CourseFormState = { ...currentFormState };
+
+        if (!subject) {
+          updated.subjectId = "";
+          updated.subjectDisplayName = "";
+          updated.deliveries = [];
+          updated.totalDurationHours = "0";
+          updated.suggestedPrice = "0";
+          if (!updated.isPriceManuallyChanged) {
+            updated.price = "0";
+          }
+          return updated;
+        }
+
+        const suggestedPrice = subject.suggestedPrice.toString();
+        updated.subjectId = String(subject.id);
+        updated.subjectDisplayName = `${subject.code} - ${subject.title}`;
+        updated.deliveries = subject.deliveries.map((delivery, index) =>
+          createCourseDeliveryStateFromSubjectDelivery(delivery, index + 1)
+        );
+        updated.totalDurationHours = formatTotalDurationHours(updated.deliveries);
+        updated.suggestedPrice = suggestedPrice;
+        if (!updated.isPriceManuallyChanged) {
+          updated.price = suggestedPrice;
+        }
+
+        return updated;
+      });
+    },
+    [setFormState]
+  );
+
+  const handleSelectSubject = useCallback(
+    (subject: SubjectListItem | null) => {
+      if (!subject) {
+        applySubjectToForm(null);
+        return;
+      }
+
+      void subjectApi
+        .getSubjectFormById(subject.id)
+        .then(applySubjectToForm)
+        .catch((error) => {
+          console.error("Error while loading subject details:", error);
+          setErrorMessage("Nie udalo sie pobrac przedmiotu z API.");
+        });
+    },
+    [applySubjectToForm]
+  );
+
+  const handleSelectMainLecturer = useCallback(
+    (lecturer: LecturerPickerItem | null) => {
+      setFormState((currentFormState) => ({
+        ...currentFormState,
+        mainLecturerId: lecturer ? String(lecturer.id) : "",
+        mainLecturerFullName: lecturer?.fullName ?? "",
+      }));
+    },
+    [setFormState]
   );
 
   const updateDeliveryLecturerField = useCallback(
-    (deliveryIndex: number, lecturerIndex: number, value: string) => {
+    (deliveryIndex: number, lecturerIndex: number, lecturer: LecturerPickerItem | null) => {
       setFormState((current) => ({
         ...current,
         deliveries: current.deliveries.map((delivery, currentDeliveryIndex) =>
@@ -398,10 +457,8 @@ export function useCoursesPage() {
                 lecturers: delivery.lecturers.map((deliveryLecturer, currentLecturerIndex) =>
                   currentLecturerIndex === lecturerIndex
                     ? {
-                        lecturerId: value,
-                        lecturerFullName:
-                          lecturers.find((lecturer) => String(lecturer.id) === value)?.fullName ??
-                          "",
+                        lecturerId: lecturer ? String(lecturer.id) : "",
+                        lecturerFullName: lecturer?.fullName ?? "",
                       }
                     : deliveryLecturer
                 ),
@@ -410,7 +467,7 @@ export function useCoursesPage() {
         ),
       }));
     },
-    [lecturers, setFormState]
+    [setFormState]
   );
 
   const addDeliveryLecturer = useCallback(
@@ -469,6 +526,7 @@ export function useCoursesPage() {
     setActiveTab("details");
     setValidationErrors({});
     setSelectedCourse(null);
+    setSelectedSubject(null);
     resetSelection(true);
 
     const now = Date.now();
@@ -532,28 +590,23 @@ export function useCoursesPage() {
       return;
     }
 
-    setCourses((currentCourses) =>
-      isNewCourse
-        ? [toCourseListItem(savedCourse), ...currentCourses.filter((course) => course.id !== savedCourse.id)]
-        : currentCourses.map((course) =>
-            course.id === savedCourse.id ? toCourseListItem(savedCourse) : course
-          )
-    );
-
-    if (isNewCourse) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
-    }
-
     setSelectedCourse(savedCourse);
     selectEntity(savedCourse);
-    const subject = subjects.find((item) => item.id === savedCourse.subjectId);
-    if (subject) {
+
+    if (isNewCourse) {
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
+    }
+
+    await loadCourses();
+
+    if (selectedSubject && selectedSubject.id === savedCourse.subjectId) {
       setFormState((current) =>
         current.id === savedCourse.id
           ? {
               ...current,
-              suggestedPrice: subject.suggestedPrice.toString(),
+              suggestedPrice: selectedSubject.suggestedPrice.toString(),
             }
           : current
       );
@@ -561,10 +614,10 @@ export function useCoursesPage() {
   }, [
     executeCrudActionWithResult,
     formState,
+    loadCourses,
     selectEntity,
+    selectedSubject,
     setFormState,
-    setSort,
-    subjects,
   ]);
 
   const handleSelectCourse = useCallback(
@@ -577,23 +630,28 @@ export function useCoursesPage() {
         setSelectedCourse(courseDetails);
         selectEntity(courseDetails);
 
-        const subject = subjects.find((item) => item.id === courseDetails.subjectId);
-        if (subject) {
+        try {
+          const subject = await subjectApi.getSubjectFormById(courseDetails.subjectId);
+          setSelectedSubject(subject);
           setFormState((current) =>
             current.id === courseDetails.id
               ? {
                   ...current,
                   suggestedPrice: subject.suggestedPrice.toString(),
+                  subjectDisplayName: `${subject.code} - ${subject.title}`,
                 }
               : current
           );
+        } catch (subjectError) {
+          console.error("Error while loading subject details:", subjectError);
+          setSelectedSubject(null);
         }
       } catch (error) {
         console.error("Error while loading course details:", error);
         setErrorMessage("Nie udalo sie pobrac szczegolow kursu z API.");
       }
     },
-    [selectEntity, setFormState, subjects]
+    [selectEntity, setFormState]
   );
 
   const handleDelete = useCallback(async () => {
@@ -615,6 +673,7 @@ export function useCoursesPage() {
 
     if (wasDeleted) {
       setSelectedCourse(null);
+      setSelectedSubject(null);
       resetSelection();
       await loadCourses();
     }
@@ -679,24 +738,6 @@ export function useCoursesPage() {
       }
     },
     [formState.id, selectEntity]
-  );
-
-  const loadCourseImageLibrary = useCallback(
-    async (categoryId?: number | null) => {
-      setIsLoadingImageLibrary(true);
-      setImageUploadError(null);
-
-      try {
-        const images = await courseImageLibraryApi.getList(categoryId);
-        setImageLibraryItems(images);
-      } catch (error) {
-        console.error("Error while loading course image library:", error);
-        setImageUploadError("Nie udalo sie pobrac biblioteki zdjec.");
-      } finally {
-        setIsLoadingImageLibrary(false);
-      }
-    },
-    []
   );
 
   const handleSelectImageFromLibrary = useCallback(
@@ -794,7 +835,7 @@ export function useCoursesPage() {
   return {
     activeFilter,
     activeTab,
-    courses: filteredCourses,
+    courses,
     errorMessage,
     formState,
     handleCancel,
@@ -809,40 +850,39 @@ export function useCoursesPage() {
     handleSyncStatuses,
     handleUploadImage,
     imageUploadError,
-    imageLibraryItems,
     isCreating,
     isDeletingImage,
     isGeneratingAiImage,
-    isLoadingImageLibrary,
     isLoading,
     isRandomizingImage,
     isSaving,
     isSelectingImageFromLibrary,
     isUploadingImage,
     deliveryModes,
-    lecturers,
-    loadCourseImageLibrary,
     loadCourses,
     onSelectCourse: handleSelectCourse,
+    onSelectMainLecturer: handleSelectMainLecturer,
+    onSelectSubject: handleSelectSubject,
+    page,
     searchText,
     selectedCourse,
     selectedCourseId: selectedId,
     selectedSemesterId,
     selectedStatus,
+    selectedSubject,
     selectedSubjectId,
     semesters,
     setActiveFilter,
     setActiveTab,
+    setPage,
     setSearchText,
     setSelectedSemesterId,
     setSelectedStatus,
     setSelectedSubjectId,
     sortDirection,
     sortKey,
-    subjectFilterItems,
-    tableResetToFirstPageKey,
-    subjects,
     successMessage,
+    totalCount,
     validationErrors,
     addDeliveryLecturer,
     removeDeliveryLecturer,

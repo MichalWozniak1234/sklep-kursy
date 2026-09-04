@@ -20,6 +20,9 @@ public class PortalLecturerCoursesService : IPortalLecturerCoursesService
         return _portalLecturerCourseRepository.GetMyCoursesForLecturerUserAsync(userId, semesterId);
     }
 
+    public Task<int> CountMyActiveCoursesForLecturerUserAsync(string userId) =>
+        _portalLecturerCourseRepository.CountMyActiveCoursesForLecturerUserAsync(userId);
+
     public Task<LecturerCoursesContextDto> GetCoursesContextForLecturerUserAsync(string userId)
     {
         return _portalLecturerCourseRepository.GetCoursesContextForLecturerUserAsync(userId);

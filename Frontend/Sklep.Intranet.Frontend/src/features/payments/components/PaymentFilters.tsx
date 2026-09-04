@@ -8,7 +8,7 @@ import { paymentStatusOptions } from "@/features/payments/types/paymentForm";
 
 interface PaymentFiltersProps {
   buyerId: string;
-  buyers: BuyerPickerItem[];
+  isExportDisabled?: boolean;
   onBuyerIdChange: (value: string) => void;
   onExportCsv: () => void;
   onPaidFromChange: (value: string) => void;
@@ -24,7 +24,7 @@ interface PaymentFiltersProps {
 
 export default function PaymentFilters({
   buyerId,
-  buyers,
+  isExportDisabled = false,
   onBuyerIdChange,
   onExportCsv,
   onPaidFromChange,
@@ -38,7 +38,7 @@ export default function PaymentFilters({
   status,
 }: PaymentFiltersProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
-  const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
+  const [selectedBuyer, setSelectedBuyer] = useState<BuyerPickerItem | null>(null);
 
   return (
     <>
@@ -49,7 +49,7 @@ export default function PaymentFilters({
             id="paymentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamówienia, kupujący, faktura, provider..."
+            placeholder="Od 3 znaków: zamówienie, kupujący, faktura, provider"
             value={searchText}
           />
 
@@ -91,24 +91,31 @@ export default function PaymentFilters({
               onClick={() => setIsBuyerModalOpen(true)}
               type="button"
             >
-              {selectedBuyer ? selectedBuyer.fullName : "Wszyscy"}
+              {selectedBuyer && String(selectedBuyer.id) === buyerId
+                ? selectedBuyer.fullName
+                : buyerId
+                  ? "Wybrany kupujący"
+                  : "Wszyscy"}
             </button>
           </div>
         </div>
 
         <div className="actions-row actions-row-end">
-          <Button onClick={onExportCsv} variant="secondary">
-            Eksport CSV
+          <Button disabled={isExportDisabled} onClick={onExportCsv} variant="secondary">
+            {isExportDisabled ? "Eksportowanie..." : "Eksport CSV"}
           </Button>
           <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
 
       <EnrollmentBuyerFilterModal
-        buyers={buyers}
+        allowClear
         isOpen={isBuyerModalOpen}
         onClose={() => setIsBuyerModalOpen(false)}
-        onSelectBuyerId={onBuyerIdChange}
+        onSelectBuyer={(buyer) => {
+          setSelectedBuyer(buyer);
+          onBuyerIdChange(buyer ? String(buyer.id) : "");
+        }}
         selectedBuyerId={buyerId}
       />
     </>

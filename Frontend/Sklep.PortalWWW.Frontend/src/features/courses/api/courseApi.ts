@@ -1,16 +1,26 @@
 import { apiClient } from "@/api/axios";
+import type { PagedResult } from "@/types/paging";
+import { COURSE_LIST_PAGE_SIZE } from "../constants/coursePagination";
 import type { CourseDetail, CourseListItem, PublicCourseScheduleItem } from "../types/course";
 
 export interface CourseFilters {
   categoryId?: number;
   promoted?: boolean;
   search?: string;
+  page?: number;
+  pageSize?: number;
 }
 
 export const courseApi = {
-  async getCourseList(filters?: CourseFilters): Promise<CourseListItem[]> {
-    const response = await apiClient.get<CourseListItem[]>("/courses/public", {
-      params: filters,
+  async getCourseList(filters?: CourseFilters): Promise<PagedResult<CourseListItem>> {
+    const response = await apiClient.get<PagedResult<CourseListItem>>("/courses/public", {
+      params: {
+        categoryId: filters?.categoryId,
+        promoted: filters?.promoted,
+        search: filters?.search,
+        page: filters?.page ?? 1,
+        pageSize: filters?.pageSize ?? COURSE_LIST_PAGE_SIZE,
+      },
     });
     return response.data;
   },

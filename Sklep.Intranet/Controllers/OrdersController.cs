@@ -17,9 +17,9 @@ public class OrdersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetOrderList()
+    public async Task<IActionResult> GetOrderList([FromQuery] OrderListQuery query)
     {
-        var orders = await _orderService.GetOrderListAsync();
+        var orders = await _orderService.GetOrderListAsync(query);
         return Ok(orders);
     }
 
@@ -37,18 +37,16 @@ public class OrdersController : IntranetBaseController
     }
 
     [HttpGet("course-picker-items")]
-    public async Task<IActionResult> GetCoursePickerItems(
-        [FromQuery] int buyerProfileId,
-        [FromQuery] int? excludedOrderId)
+    public async Task<IActionResult> GetCoursePickerItems([FromQuery] OrderCoursePickerListQuery query)
     {
-        if (buyerProfileId <= 0)
+        if (query.BuyerProfileId <= 0)
         {
             return BadRequest();
         }
 
         try
         {
-            var courses = await _orderService.GetCoursePickerItemsForOrder(buyerProfileId, excludedOrderId);
+            var courses = await _orderService.GetCoursePickerItemsForOrder(query);
             return Ok(courses);
         }
         catch (InvalidOperationException exception)

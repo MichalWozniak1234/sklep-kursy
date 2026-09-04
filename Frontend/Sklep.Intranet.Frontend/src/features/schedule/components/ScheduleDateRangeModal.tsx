@@ -3,15 +3,14 @@ import Modal from "@/components/common/Modal";
 import Button from "@/components/ui/Button";
 import {
   SCHEDULE_VIEW_RANGE_MAX_DAYS,
-  clampDateKeyToBounds,
   countDaysInclusive,
   formatScheduleDateLabel,
   formatScheduleRangeLabel,
-  getDefaultViewRangeForSemester,
   normalizeViewRange,
   parseDateOnlyKey,
   toDateOnlyKey,
 } from "@/features/schedule/utils/scheduleDateRange";
+import { addDaysUtc, startOfLocalWeekMonday } from "@/features/schedule/utils/weekStart";
 import type { Semester } from "@/features/semesters/types/semester";
 
 interface ScheduleDateRangeModalProps {
@@ -65,19 +64,8 @@ export default function ScheduleDateRangeModal({
   onApply,
   rangeFrom,
   rangeTo,
-  semester,
+  semester: _semester,
 }: ScheduleDateRangeModalProps) {
-  const bounds = useMemo(
-    () =>
-      semester
-        ? {
-            minDate: semester.startDate.slice(0, 10),
-            maxDate: semester.endDate.slice(0, 10),
-          }
-        : null,
-    [semester]
-  );
-
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(rangeFrom));
   const [draftFromKey, setDraftFromKey] = useState(() => toDateOnlyKey(rangeFrom));
   const [draftToKey, setDraftToKey] = useState(() => toDateOnlyKey(rangeTo));
@@ -104,13 +92,6 @@ export default function ScheduleDateRangeModal({
 
   const monthCells = useMemo(() => buildMonthCells(visibleMonth), [visibleMonth]);
 
-  const isDayDisabled = (dayKey: string) => {
-    if (!bounds) {
-      return false;
-    }
-    return dayKey < bounds.minDate || dayKey > bounds.maxDate;
-  };
-
   const isDayInRange = (dayKey: string) => {
     const fromKey = toDateOnlyKey(normalizedDraft.from);
     const toKey = toDateOnlyKey(normalizedDraft.to);
@@ -118,10 +99,6 @@ export default function ScheduleDateRangeModal({
   };
 
   const handleDayClick = (dayKey: string) => {
-    if (isDayDisabled(dayKey)) {
-      return;
-    }
-
     setValidationError("");
 
     if (!awaitingEnd) {
@@ -139,9 +116,7 @@ export default function ScheduleDateRangeModal({
   };
 
   const handleApply = () => {
-    const from = clampDateKeyToBounds(toDateOnlyKey(normalizedDraft.from), bounds);
-    const to = clampDateKeyToBounds(toDateOnlyKey(normalizedDraft.to), bounds);
-    const next = normalizeViewRange(parseDateOnlyKey(from), parseDateOnlyKey(to));
+    const next = normalizeViewRange(normalizedDraft.from, normalizedDraft.to);
     const days = countDaysInclusive(next.from, next.to);
 
     if (days > SCHEDULE_VIEW_RANGE_MAX_DAYS) {
@@ -156,11 +131,8 @@ export default function ScheduleDateRangeModal({
   };
 
   const handleCurrentWeek = () => {
-    if (!semester) {
-      return;
-    }
-
-    const defaults = getDefaultViewRangeForSemester(semester);
+    const weekStart = startOfLocalWeekMonday(new Date());
+    const defaults = normalizeViewRange(weekStart, addDaysUtc(weekStart, 6));
     setDraftFromKey(toDateOnlyKey(defaults.from));
     setDraftToKey(toDateOnlyKey(defaults.to));
     setVisibleMonth(startOfMonth(defaults.from));
@@ -190,16 +162,6 @@ export default function ScheduleDateRangeModal({
           </div>
         </div>
 
-        {bounds ? (
-          <p className="schedule-date-range-modal__bounds">
-            Dozwolony zakres semestru:{" "}
-            <strong>
-              {formatScheduleDateLabel(parseDateOnlyKey(bounds.minDate))} —{" "}
-              {formatScheduleDateLabel(parseDateOnlyKey(bounds.maxDate))}
-            </strong>
-          </p>
-        ) : null}
-
         <div className="schedule-date-range-calendar">
           <div className="schedule-date-range-calendar__toolbar">
             <Button
@@ -227,7 +189,6 @@ export default function ScheduleDateRangeModal({
 
           <div className="schedule-date-range-calendar__grid" role="grid">
             {monthCells.map((cell) => {
-              const disabled = isDayDisabled(cell.key);
               const inRange = isDayInRange(cell.key);
               const isStart = cell.key === toDateOnlyKey(normalizedDraft.from);
               const isEnd = cell.key === toDateOnlyKey(normalizedDraft.to);
@@ -240,7 +201,6 @@ export default function ScheduleDateRangeModal({
                   className={[
                     "schedule-date-range-calendar__day",
                     !cell.inMonth ? "is-outside" : "",
-                    disabled ? "is-disabled" : "",
                     inRange ? "is-in-range" : "",
                     isStart ? "is-range-start" : "",
                     isEnd ? "is-range-end" : "",
@@ -248,7 +208,6 @@ export default function ScheduleDateRangeModal({
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  disabled={disabled}
                   key={cell.key}
                   onClick={() => handleDayClick(cell.key)}
                   type="button"

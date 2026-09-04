@@ -17,9 +17,16 @@ public class CourseGroupsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetList([FromQuery] int? courseId)
+    public async Task<IActionResult> GetList([FromQuery] CourseGroupListQuery query)
     {
-        var groups = await _courseGroupService.GetCourseGroupList(courseId);
+        var groups = await _courseGroupService.GetCourseGroupList(query);
+        return Ok(groups);
+    }
+
+    [HttpGet("lookup")]
+    public async Task<IActionResult> GetLookupList([FromQuery] int? courseId)
+    {
+        var groups = await _courseGroupService.GetCourseGroupLookupList(courseId);
         return Ok(groups);
     }
 
@@ -36,16 +43,16 @@ public class CourseGroupsController : IntranetBaseController
     }
 
     [HttpGet("{id:int}/members")]
-    public async Task<IActionResult> GetMembers(int id)
+    public async Task<IActionResult> GetMembers(int id, [FromQuery] CourseGroupMemberListQuery query)
     {
-        var members = await _courseGroupService.GetCourseGroupMembers(id);
+        var members = await _courseGroupService.GetCourseGroupMembers(id, query);
         return Ok(members);
     }
 
     [HttpGet("{id:int}/member-picker")]
-    public async Task<IActionResult> GetMemberPicker(int id, [FromQuery] int? courseId)
+    public async Task<IActionResult> GetMemberPicker(int id, [FromQuery] CourseGroupMemberPickerListQuery query)
     {
-        var members = await _courseGroupService.GetCourseGroupMemberPickerItems(id, courseId);
+        var members = await _courseGroupService.GetCourseGroupMemberPickerItems(id, query);
         return Ok(members);
     }
 

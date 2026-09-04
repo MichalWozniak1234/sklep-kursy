@@ -1,5 +1,6 @@
 using Sklep.Models.DTO.Enrollments;
 using Sklep.Models.DTO.LecturerCourses;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 using Sklep.Models.Requests.LecturerCourses;
 
@@ -50,7 +51,12 @@ public interface IPortalLecturerTaskRepository
 
 public interface IPortalLecturerTestRepository
 {
-    Task<IList<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(string userId);
+    Task<PagedResult<LecturerCourseTestListItemDto>> GetAllTestsForLecturerUserAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20);
+
+    Task<int> CountAllTestsForLecturerUserAsync(string userId);
 
     Task<IList<LecturerCourseTestListItemDto>> GetTestsForCourseAsync(string userId, int courseId);
 
@@ -92,12 +98,14 @@ public interface IPortalStudentTaskRepository
 
     Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(string studentUserId);
 
-    Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+    Task<MyEnrollmentCourseTaskListResultDto> GetGlobalTasksForStudentUserAsync(
         string studentUserId,
         IReadOnlySet<int>? courseIds = null,
         int? academicSemesterId = null,
         string? tab = null,
-        int? limit = null);
+        int? limit = null,
+        int page = 1,
+        int pageSize = 20);
 
     Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
         string studentUserId,
@@ -114,7 +122,12 @@ public interface IPortalStudentTaskRepository
 
     Task<int?> GetOrCreateSubmissionIdAsync(string studentUserId, int courseId, int taskId);
 
-    Task<IList<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(string studentUserId);
+    Task<PagedResult<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(
+        string studentUserId,
+        int page = 1,
+        int pageSize = 20);
+
+    Task<int> CountAllTestsForStudentUserAsync(string studentUserId);
 
     Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(string studentUserId, int courseId);
 

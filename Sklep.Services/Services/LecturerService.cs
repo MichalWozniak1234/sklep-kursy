@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Lecturers;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Lecturers;
 using System.Text.RegularExpressions;
 
@@ -19,9 +20,14 @@ public class LecturerService : ILecturerService
         _lecturerRepository = lecturerRepository;
     }
 
-    public async Task<IList<LecturerListItemDto>> GetLecturerList()
+    public Task<PagedResult<LecturerListItemDto>> GetLecturerList(LecturerListQuery query)
     {
-        return await _lecturerRepository.GetLecturerListAsync();
+        return _lecturerRepository.GetLecturerListAsync(query);
+    }
+
+    public Task<PagedResult<LecturerPickerDto>> GetLecturerPickerList(LecturerPickerListQuery query)
+    {
+        return _lecturerRepository.GetLecturerPickerListAsync(query);
     }
 
     public async Task<IList<LecturerPickerDto>> GetLecturerPickerItems()

@@ -28,7 +28,9 @@ export type WorkerSortKey =
   | "contactEmail"
   | "departmentName"
   | "jobPositionName"
-  | "fullName";
+  | "fullName"
+  | "institutionalEmail"
+  | "hasPortalAccount";
 export type WorkerSortDirection = "asc" | "desc";
 export type EditableWorkerField = Exclude<
   keyof WorkerFormState,
@@ -58,4 +60,4 @@ export const initialWorkerFiltersState: WorkerFiltersState = {
   departmentId: "",
 };
 
-export const numericWorkerSortKeys: WorkerSortKey[] = ["id"];
+export const numericWorkerSortKeys: WorkerSortKey[] = ["id", "hasPortalAccount"];

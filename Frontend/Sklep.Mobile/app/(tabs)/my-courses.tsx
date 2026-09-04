@@ -4,7 +4,11 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { canViewEnrolledCourses, getStudentAccessDescription } from '@/auth/profileState';
+import {
+  canCallStudentApis,
+  canViewEnrolledCourses,
+  getStudentAccessDescription,
+} from '@/auth/profileState';
 import { AppText } from '@/design/components/AppText';
 import { EmptyState } from '@/design/components/EmptyState';
 import { FilterChips } from '@/design/components/FilterChips';
@@ -37,6 +41,7 @@ export default function MyCoursesScreen() {
   const { isHydrated, isSigningIn, session, signInWithWeb } = useAuth();
   const user = session?.user;
   const hasStudentAccess = user ? canViewEnrolledCourses(user) : false;
+  const canCallStudent = user ? canCallStudentApis(user) : false;
   const token = session?.token;
 
   const [studyPlans, setStudyPlans] = useState<MyStudyPlanListItem[]>([]);
@@ -160,7 +165,7 @@ export default function MyCoursesScreen() {
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
-      if (!token || !hasStudentAccess) {
+      if (!token || !hasStudentAccess || !canCallStudent) {
         setProgramCourses([]);
         setShopCourses([]);
         setIsProgramLoading(false);
@@ -231,15 +236,15 @@ export default function MyCoursesScreen() {
         }
       }
     },
-    [hasStudentAccess, loadProgramCourses, loadShopCourses, persistFilters, token],
+    [canCallStudent, hasStudentAccess, loadProgramCourses, loadShopCourses, persistFilters, token],
   );
 
   useFocusEffect(
     useCallback(() => {
-      if (hasStudentAccess) {
+      if (hasStudentAccess && canCallStudent) {
         void load('silent');
       }
-    }, [hasStudentAccess, load]),
+    }, [canCallStudent, hasStudentAccess, load]),
   );
 
   const handleStudyPlanChange = async (nextPlanId: number) => {
@@ -314,7 +319,7 @@ export default function MyCoursesScreen() {
     <Screen
       title="Moje kursy"
       refreshControl={
-        hasStudentAccess ? (
+        hasStudentAccess && canCallStudent ? (
           <RefreshControl
             refreshing={isRefreshing}
             tintColor={colors.accent}
@@ -346,6 +351,12 @@ export default function MyCoursesScreen() {
           />
           <PrimaryButton onPress={goToCatalog}>Przejdź do katalogu</PrimaryButton>
         </>
+      ) : !canCallStudent ? (
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Zła strefa konta"
+          description="API studenta wymaga aktywnej strefy Student. Przełącz strefę w portalu albo zaloguj się kontem studenckim."
+        />
       ) : (
         <>
           {studyPlans.length > 1 ? (

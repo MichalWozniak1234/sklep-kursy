@@ -1,4 +1,4 @@
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import { formatScheduleDateLabel } from "@/features/schedule/utils/scheduleDateKey";
 import { formatMinutesLabel } from "@/features/schedule/utils/scheduleDaySlots";
@@ -6,7 +6,7 @@ import type { TimeGridWizardDayPlan } from "@/features/schedule/utils/scheduleTi
 
 interface ScheduleWizardBulkMeetingsPreviewProps {
   dayPlans: TimeGridWizardDayPlan[];
-  lecturers: LecturerListItem[];
+  lecturers: LecturerPickerItem[];
   rooms: Room[];
 }
 

@@ -20,3 +20,36 @@ export interface PortalScheduleWeekResponse {
   weekEndUtc: string;
   items: PortalScheduleMeetingItem[];
 }
+
+export interface PortalScheduleSemester {
+  id: number;
+  name: string;
+  type: number;
+  academicYearStart: number;
+  academicYearEnd: number;
+  isCurrent: boolean;
+  startDate: string;
+  endDate: string;
+}
+
+export interface PortalScheduleSemestersResponse {
+  semesters: PortalScheduleSemester[];
+  defaultSemesterId: number | null;
+}
+
+export interface PortalScheduleRangeResponse {
+  semesterId: number;
+  semesterName: string;
+  rangeStartUtc: string;
+  rangeEndUtc: string;
+  items: PortalScheduleMeetingItem[];
+}
+
+export interface PortalScheduleFilterOption {
+  id: number;
+  label: string;
+  meta: string;
+}
+
+export type PortalScheduleScope = "my" | "lecturer" | "group" | "room";
+export type PortalScheduleFilterKind = "lecturers" | "groups" | "rooms";

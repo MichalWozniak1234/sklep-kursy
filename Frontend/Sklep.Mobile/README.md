@@ -38,9 +38,16 @@ EXPO_PUBLIC_WEB_URL=http://localhost:8080
 EXPO_PUBLIC_AUTH_REDIRECT_URI=sklepkursy://auth/callback
 ```
 
-On a physical phone, `localhost` points to the phone, not the MacBook. Use the MacBook LAN IP or a tunnel for `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL`.
+On a physical phone, `localhost` points to the phone, not the PC. Use the PC IP on the **Apple USB hotspot** adapter (often `172.20.10.3`), not the company RJ45 LAN IP.
 
-In Expo Go development, the app also tries to replace `localhost` with the Expo bundler host IP. If the phone and MacBook are on the same network, the default `.env.example` values can work without manual IP changes.
+```powershell
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="172.20.10.3"
+npx expo start --port 8082
+```
+
+In Expo Go, the app also tries to replace `localhost` with the Expo bundler host IP. Prefer explicit Apple-USB IPs in `.env` for API and web portal.
+
+Login redirect: Expo Go uses `Linking.createURL('auth/callback')` (`exp://…/--/auth/callback`). `EXPO_PUBLIC_AUTH_REDIRECT_URI` documents the production scheme `sklepkursy://auth/callback`.
 
 ## Etap 1
 

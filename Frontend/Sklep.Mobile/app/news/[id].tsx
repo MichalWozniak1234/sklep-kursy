@@ -3,10 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { resolveMediaUrl } from '@/courses/media';
 import { toPlainText } from '@/courses/richText';
+import { EmptyState } from '@/design/components/EmptyState';
 import { InlineNotice } from '@/design/components/InlineNotice';
 import { LoadingState } from '@/design/components/LoadingState';
+import { PrimaryButton } from '@/design/components/PrimaryButton';
 import { RemoteImage } from '@/design/components/RemoteImage';
 import { Screen } from '@/design/components/Screen';
 import { AppText } from '@/design/components/AppText';
@@ -17,6 +20,7 @@ import { formatDateTime } from '@/utils/dates';
 export default function NewsDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const id = Number(params.id);
+  const { isHydrated, isSigningIn, session, signInWithWeb } = useAuth();
   const [article, setArticle] = useState<PortalPublishedNewsArticle | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -24,8 +28,15 @@ export default function NewsDetailScreen() {
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (!session?.token) {
+        setArticle(null);
+        setIsLoading(false);
+        setIsRefreshing(false);
+        return;
+      }
+
       if (!Number.isInteger(id)) {
-        setError('Nieprawidlowy identyfikator.');
+        setError('Nieprawidłowy identyfikator.');
         setIsLoading(false);
         return;
       }
@@ -33,15 +44,15 @@ export default function NewsDetailScreen() {
       else setIsLoading(true);
       setError(null);
       try {
-        setArticle(await getPublishedNewsArticle(id));
+        setArticle(await getPublishedNewsArticle(session.token, id));
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Nie udalo sie pobrac artykulu.');
+        setError(err instanceof ApiError ? err.message : 'Nie udało się pobrać artykułu.');
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [id],
+    [id, session?.token],
   );
 
   useEffect(() => {
@@ -52,20 +63,35 @@ export default function NewsDetailScreen() {
 
   return (
     <Screen
-      title={article?.title ?? 'Aktualnosc'}
+      title={article?.title ?? 'Aktualność'}
       refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          tintColor={colors.accent}
-          colors={[colors.accent]}
-          onRefresh={() => void load('refresh')}
-        />
+        session ? (
+          <RefreshControl
+            refreshing={isRefreshing}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+            onRefresh={() => void load('refresh')}
+          />
+        ) : undefined
       }
     >
-      {isLoading ? (
+      {!isHydrated ? (
+        <EmptyState title="Sprawdzam sesję" description="Odczytuję konto." />
+      ) : !session ? (
+        <>
+          <EmptyState
+            icon="newspaper-outline"
+            title="Zaloguj się"
+            description="Aktualności wymagają zalogowanego konta."
+          />
+          <PrimaryButton disabled={isSigningIn} onPress={signInWithWeb}>
+            {isSigningIn ? 'Otwieram logowanie...' : 'Zaloguj przez web'}
+          </PrimaryButton>
+        </>
+      ) : isLoading ? (
         <LoadingState rows={3} />
       ) : error || !article ? (
-        <InlineNotice tone="danger" title="Blad" description={error ?? undefined} />
+        <InlineNotice tone="danger" title="Błąd" description={error ?? undefined} />
       ) : (
         <View style={styles.card}>
           {imageUrl ? <RemoteImage priority="high" style={styles.image} uri={imageUrl} /> : null}
@@ -73,7 +99,7 @@ export default function NewsDetailScreen() {
             {formatDateTime(article.publishedAtUtc)}
           </AppText>
           {article.summary ? <AppText weight="semibold">{article.summary}</AppText> : null}
-          <AppText tone="secondary">{toPlainText(article.body) || 'Brak tresci.'}</AppText>
+          <AppText tone="secondary">{toPlainText(article.body) || 'Brak treści.'}</AppText>
         </View>
       )}
     </Screen>

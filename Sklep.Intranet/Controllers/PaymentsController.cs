@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
+using Sklep.Models.Requests.Payments;
 
 namespace Sklep.Intranet.Controllers;
 
@@ -18,9 +19,16 @@ public class PaymentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPaymentList()
+    public async Task<IActionResult> GetPaymentList([FromQuery] PaymentListQuery query)
     {
-        var payments = await _paymentService.GetPaymentList();
+        var payments = await _paymentService.GetPaymentList(query);
+        return Ok(payments);
+    }
+
+    [HttpGet("export")]
+    public async Task<IActionResult> ExportPaymentList([FromQuery] PaymentListQuery query)
+    {
+        var payments = await _paymentService.GetPaymentExportList(query);
         return Ok(payments);
     }
 

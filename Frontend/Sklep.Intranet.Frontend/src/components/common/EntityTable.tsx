@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import Pagination from "@/components/common/Pagination";
 import type { SortDirection } from "@/hooks/useSortableList";
 import type { EntityTableColumn } from "@/components/common/entityTableColumns";
+import { DEFAULT_PAGE_SIZE } from "@/types/paging";
 
-const PAGE_SIZE = 40;
+export const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 interface EntityTableProps<TItem, TSortKey extends string> {
   columns: EntityTableColumn<TItem, TSortKey>[];
@@ -18,6 +19,10 @@ interface EntityTableProps<TItem, TSortKey extends string> {
   selectedRowId: number | string | null;
   sortDirection: SortDirection;
   sortKey: TSortKey;
+  /** Gdy podane, pager steruje serwerem: `items` to już tylko bieżąca strona. */
+  serverPage?: number;
+  serverTotalItems?: number;
+  onServerPageChange?: (page: number) => void;
 }
 
 export default function EntityTable<TItem, TSortKey extends string>({
@@ -33,7 +38,11 @@ export default function EntityTable<TItem, TSortKey extends string>({
   selectedRowId,
   sortDirection,
   sortKey,
+  serverPage,
+  serverTotalItems,
+  onServerPageChange,
 }: EntityTableProps<TItem, TSortKey>) {
+  const isServerPaged = serverTotalItems != null && onServerPageChange != null;
   const [pageState, setPageState] = useState<{
     page: number;
     resetKey: number | null;
@@ -42,19 +51,28 @@ export default function EntityTable<TItem, TSortKey extends string>({
     resetKey: null,
   });
 
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const totalItems = isServerPaged ? serverTotalItems : items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const currentResetKey = resetToFirstPageKey ?? null;
-  const currentPage = pageState.resetKey === currentResetKey ? pageState.page : 1;
+  const clientPage = pageState.resetKey === currentResetKey ? pageState.page : 1;
+  const currentPage = isServerPaged ? (serverPage ?? 1) : clientPage;
   const safePage = Math.min(Math.max(currentPage, 1), totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
-  const pagedItems = items.slice(startIndex, startIndex + PAGE_SIZE);
+  const pagedItems = isServerPaged ? items : items.slice(startIndex, startIndex + PAGE_SIZE);
   const handlePageChange = useMemo(
-    () => (nextPage: number) =>
+    () => (nextPage: number) => {
+      const nextSafePage = Math.min(Math.max(nextPage, 1), totalPages);
+      if (isServerPaged) {
+        onServerPageChange(nextSafePage);
+        return;
+      }
+
       setPageState({
-        page: Math.min(Math.max(nextPage, 1), totalPages),
+        page: nextSafePage,
         resetKey: currentResetKey,
-      }),
-    [currentResetKey, totalPages]
+      });
+    },
+    [currentResetKey, isServerPaged, onServerPageChange, totalPages]
   );
 
   if (isLoading) {
@@ -114,7 +132,7 @@ export default function EntityTable<TItem, TSortKey extends string>({
         currentPage={safePage}
         onPageChange={handlePageChange}
         pageSize={PAGE_SIZE}
-        totalItems={items.length}
+        totalItems={totalItems}
         totalPages={totalPages}
       />
     </div>

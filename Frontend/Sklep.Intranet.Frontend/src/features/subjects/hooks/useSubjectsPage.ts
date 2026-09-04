@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryApi } from "@/features/categories/api/categoryApi";
 import { courseDeliveryFormApi } from "@/features/course-delivery-forms/api/courseDeliveryFormApi";
 import type { CourseDeliveryForm } from "@/features/course-delivery-forms/types/courseDeliveryForm";
 import { subjectApi } from "@/features/subjects/api/subjectApi";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import type { SortDirection } from "@/hooks/useSortableList";
 import type { Category } from "@/features/categories/types/category";
 import type { Subject, SubjectListItem } from "@/features/subjects/types/subject";
 import {
@@ -13,7 +13,6 @@ import {
   getSubjectsApiErrorMessage,
   getSubjectValidationResult,
   toSubjectFormState,
-  toSubjectListItem,
   toCreateSubjectRequest,
   toUpdateSubjectRequest,
 } from "@/features/subjects/mappers/subjectMappers";
@@ -31,18 +30,7 @@ import {
   type SubjectTab,
   type EditableSubjectField,
 } from "@/features/subjects/types/subjectForm";
-
-const subjectSortComparators: Record<
-  SubjectSortKey,
-  (left: SubjectListItem, right: SubjectListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  code: (left, right) => left.code.localeCompare(right.code),
-  title: (left, right) => left.title.localeCompare(right.title),
-  categoryName: (left, right) => left.categoryName.localeCompare(right.categoryName),
-  courseCount: (left, right) => left.courseCount - right.courseCount,
-  activeCourseCount: (left, right) => left.activeCourseCount - right.activeCourseCount,
-};
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 function formatTotalDurationHours(deliveries: SubjectFormState["deliveries"]) {
   const totalMinutes = deliveries.reduce((acc, delivery) => {
@@ -60,18 +48,22 @@ function formatTotalDurationHours(deliveries: SubjectFormState["deliveries"]) {
 
 export function useSubjectsPage() {
   const [subjects, setSubjects] = useState<SubjectListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [courseDeliveryForms, setCourseDeliveryForms] = useState<CourseDeliveryForm[]>([]);
   const [activeTab, setActiveTab] = useState<SubjectTab>("details");
-  const [searchText, setSearchText] = useState(initialSubjectFiltersState.searchText);
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
+  const [searchText, setSearchTextState] = useState(initialSubjectFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSubjectFiltersState.searchText);
+  const [selectedCategoryIds, setSelectedCategoryIdsState] = useState<string[]>(
     initialSubjectFiltersState.selectedCategoryIds
   );
+  const [sortKey, setSortKey] = useState<SubjectSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -120,61 +112,72 @@ export function useSubjectsPage() {
       return nextErrors;
     });
 
-    setErrorMessage(
-      buildValidationMessage(remainingValidationMessages)
-    );
+    setErrorMessage(buildValidationMessage(remainingValidationMessages));
   }, [validationErrors]);
 
-  const filterSubject = useCallback(
-    (subject: SubjectListItem) => {
-      const haystack = [
-        subject.code,
-        subject.title,
-        subject.categoryName,
-      ]
-        .join(" ")
-        .toLowerCase();
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesCategory =
-        selectedCategoryIds.length === 0 ||
-        selectedCategoryIds.includes(String(subject.categoryId));
-      return matchesText && matchesCategory;
-    },
-    [searchText, selectedCategoryIds]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setSelectedCategoryIds = useCallback(
+    (values: string[]) => resetToFirstPage(() => setSelectedCategoryIdsState(values)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredSubjects,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<SubjectListItem, SubjectSortKey>({
-    compareMap: subjectSortComparators,
-    filterItem: filterSubject,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: subjects,
-    numericKeys: numericSubjectSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: SubjectSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericSubjectSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadSubjects = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await subjectApi.getSubjectList();
-      setSubjects(data);
-      return data;
+      const data = await subjectApi.getSubjectList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        categoryIds: selectedCategoryIds,
+        sortKey,
+        sortDirection,
+      });
+      setSubjects(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading subjects:", error);
+      setSubjects(emptyPagedResult<SubjectListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac przedmiotow z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page, selectedCategoryIds, serverSearch, sortDirection, sortKey]);
 
   const loadReferenceData = useCallback(async () => {
     const [categoriesResult, deliveryFormsResult] = await Promise.allSettled([
@@ -197,8 +200,11 @@ export function useSubjectsPage() {
 
   useEffect(() => {
     void loadSubjects();
+  }, [loadSubjects]);
+
+  useEffect(() => {
     void loadReferenceData();
-  }, [loadReferenceData, loadSubjects]);
+  }, [loadReferenceData]);
 
   const updateFormField = useCallback(
     (field: EditableSubjectField, value: string) => {
@@ -225,13 +231,11 @@ export function useSubjectsPage() {
         createEmptySubjectDeliveryFormState(current.deliveries.length + 1),
       ];
 
-      const nextFormState = {
+      return {
         ...current,
         deliveries,
         totalDurationHours: formatTotalDurationHours(deliveries),
       };
-
-      return nextFormState;
     });
   }, [clearDeliveriesValidationState, setFormState]);
 
@@ -326,10 +330,9 @@ export function useSubjectsPage() {
     }
 
     const { data: savedSubject, wasSuccessful } = await executeCrudActionWithResult({
-      action:
-        isNewSubject
-          ? async () => subjectApi.createSubject(toCreateSubjectRequest(formState))
-          : async () => subjectApi.updateSubject(toUpdateSubjectRequest(formState)),
+      action: isNewSubject
+        ? async () => subjectApi.createSubject(toCreateSubjectRequest(formState))
+        : async () => subjectApi.updateSubject(toUpdateSubjectRequest(formState)),
       errorMessage: "Nie udalo sie zapisac przedmiotu.",
       getErrorMessage: (error) =>
         getSubjectsApiErrorMessage(error, "Nie udalo sie zapisac przedmiotu."),
@@ -342,25 +345,17 @@ export function useSubjectsPage() {
     }
 
     setValidationErrors({});
-    setSubjects((currentSubjects) =>
-      isNewSubject
-        ? [
-            toSubjectListItem(savedSubject),
-            ...currentSubjects.filter((subject) => subject.id !== savedSubject.id),
-          ]
-        : currentSubjects.map((subject) =>
-            subject.id === savedSubject.id ? toSubjectListItem(savedSubject) : subject
-          )
-    );
 
     if (isNewSubject) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
     }
 
     setSelectedSubject(savedSubject);
     selectEntity(savedSubject);
-  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
+    await loadSubjects();
+  }, [executeCrudActionWithResult, formState, loadSubjects, selectEntity]);
 
   const handleSelectSubject = useCallback(
     async (subject: SubjectListItem) => {
@@ -411,7 +406,7 @@ export function useSubjectsPage() {
     categories,
     courseDeliveryForms,
     errorMessage,
-    filteredSubjects,
+    filteredSubjects: subjects,
     formState,
     handleCancel,
     handleCreate,
@@ -423,18 +418,20 @@ export function useSubjectsPage() {
     isSaving,
     loadSubjects,
     onSelectSubject: handleSelectSubject,
+    page,
     removeDelivery,
     searchText,
     selectedCategoryIds,
     selectedSubject,
     selectedSubjectId: selectedId,
     setActiveTab,
+    setPage,
     setSearchText,
     setSelectedCategoryIds,
     sortDirection,
     sortKey,
-    tableResetToFirstPageKey,
     successMessage,
+    totalCount,
     updateDeliveryField,
     updateFormField,
     validationErrors,

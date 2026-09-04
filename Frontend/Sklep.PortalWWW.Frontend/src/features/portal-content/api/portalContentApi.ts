@@ -1,4 +1,5 @@
 import { apiClient } from "@/api/axios";
+import type { PagedResult } from "@/types/paging";
 import type {
   CreatePortalAnnouncementRequest,
   CreatePortalNewsArticleRequest,
@@ -7,9 +8,13 @@ import type {
   PortalNewsArticle,
   PortalPublishedNewsArticle,
   PortalUserAnnouncement,
+  PortalUserAnnouncementPagedResult,
   UpdatePortalAnnouncementRequest,
   UpdatePortalNewsArticleRequest,
 } from "@/features/portal-content/types/portalContent";
+
+export const ANNOUNCEMENT_PAGE_SIZE = 20;
+export const PUBLISHED_NEWS_PAGE_SIZE = 40;
 
 export const portalContentApi = {
   async getDashboardContent(): Promise<PortalDashboardContent> {
@@ -17,13 +22,42 @@ export const portalContentApi = {
     return response.data;
   },
 
-  async getAnnouncements(): Promise<PortalAnnouncement[]> {
-    const response = await apiClient.get<PortalAnnouncement[]>("/portal/announcements");
+  async getAnnouncements(query: {
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<PagedResult<PortalAnnouncement>> {
+    const response = await apiClient.get<PagedResult<PortalAnnouncement>>("/portal/announcements", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? ANNOUNCEMENT_PAGE_SIZE,
+      },
+    });
     return response.data;
   },
 
-  async getMyAnnouncements(): Promise<PortalUserAnnouncement[]> {
-    const response = await apiClient.get<PortalUserAnnouncement[]>("/portal/my-announcements");
+  async getAnnouncement(id: number): Promise<PortalAnnouncement> {
+    const response = await apiClient.get<PortalAnnouncement>(`/portal/announcements/${id}`);
+    return response.data;
+  },
+
+  async getMyAnnouncements(query: {
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<PortalUserAnnouncementPagedResult> {
+    const response = await apiClient.get<PortalUserAnnouncementPagedResult>(
+      "/portal/my-announcements",
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? ANNOUNCEMENT_PAGE_SIZE,
+        },
+      },
+    );
+    return response.data;
+  },
+
+  async getMyAnnouncement(id: number): Promise<PortalUserAnnouncement> {
+    const response = await apiClient.get<PortalUserAnnouncement>(`/portal/my-announcements/${id}`);
     return response.data;
   },
 
@@ -39,7 +73,7 @@ export const portalContentApi = {
   async updateAnnouncement(request: UpdatePortalAnnouncementRequest): Promise<PortalAnnouncement> {
     const response = await apiClient.put<PortalAnnouncement>(
       `/portal/announcements/${request.id}`,
-      request
+      request,
     );
     return response.data;
   },
@@ -53,8 +87,19 @@ export const portalContentApi = {
     return response.data;
   },
 
-  async getPublishedNewsArticles(): Promise<PortalPublishedNewsArticle[]> {
-    const response = await apiClient.get<PortalPublishedNewsArticle[]>("/portal/published-news");
+  async getPublishedNewsArticles(query: {
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<PagedResult<PortalPublishedNewsArticle>> {
+    const response = await apiClient.get<PagedResult<PortalPublishedNewsArticle>>(
+      "/portal/published-news",
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? PUBLISHED_NEWS_PAGE_SIZE,
+        },
+      },
+    );
     return response.data;
   },
 

@@ -17,7 +17,14 @@ public class RoomsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetList([FromQuery] RoomListQuery query)
+    {
+        var items = await _roomService.GetRoomList(query);
+        return Ok(items);
+    }
+
+    [HttpGet("picker")]
+    public async Task<IActionResult> GetPicker()
     {
         var items = await _roomService.GetAllRooms();
         return Ok(items);

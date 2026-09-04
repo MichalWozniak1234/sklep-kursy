@@ -62,7 +62,7 @@ public class CourseAiImageService : ICourseAiImageService
     private static string BuildPrompt(CourseImageGenerationContextDto context)
     {
         return $"""
-            Wygeneruj profesjonalna grafike okladkowa do kursu online na księżycu.
+            Wygeneruj profesjonalna grafike okladkowa do kursu online.
 
             Tytul przedmiotu: {context.SubjectTitle}
             Kategoria: {context.CategoryName}

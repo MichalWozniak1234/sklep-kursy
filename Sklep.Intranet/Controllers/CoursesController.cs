@@ -18,9 +18,16 @@ public class CoursesController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetCourseList()
+    public async Task<IActionResult> GetCourseList([FromQuery] CourseListQuery query)
     {
-        var courses = await _courseService.Value.GetCourseListAsync();
+        var courses = await _courseService.Value.GetCourseListAsync(query);
+        return Ok(courses);
+    }
+
+    [HttpGet("lookup")]
+    public async Task<IActionResult> GetCourseLookupList()
+    {
+        var courses = await _courseService.Value.GetCourseLookupListAsync();
         return Ok(courses);
     }
 

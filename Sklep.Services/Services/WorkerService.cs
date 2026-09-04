@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Workers;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Workers;
 
 namespace Sklep.Services.Services;
@@ -23,14 +24,14 @@ public class WorkerService : IWorkerService
         _workerPortalAccountService = workerPortalAccountService;
     }
 
-    public async Task<IList<WorkerListItemDto>> GetWorkerList()
+    public Task<PagedResult<WorkerListItemDto>> GetWorkerList(WorkerListQuery query)
     {
-        return await _workerRepository.GetWorkerListAsync();
+        return _workerRepository.GetWorkerListAsync(query);
     }
 
-    public async Task<IList<WorkerPickerDto>> GetWorkerPickerItems()
+    public Task<PagedResult<WorkerPickerDto>> GetWorkerPickerItems(WorkerPickerListQuery query)
     {
-        return await _workerRepository.GetWorkerPickerItemsAsync();
+        return _workerRepository.GetWorkerPickerItemsAsync(query);
     }
 
     public async Task<WorkerFormDto?> GetWorkerForm(int id)

@@ -4,6 +4,8 @@ using Sklep.Data.Data.Sklep;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.CourseImages;
+using Sklep.Models.Paging;
+using Sklep.Models.Requests.CourseImages;
 
 namespace Sklep.Infrastructure.Repositories;
 
@@ -11,20 +13,15 @@ public class CourseImageLibraryRepository : BaseRepository, ICourseImageLibraryR
 {
     public CourseImageLibraryRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<CourseImageLibraryItemDto>> GetListAsync(int? categoryId)
+    public async Task<PagedResult<CourseImageLibraryItemDto>> GetListAsync(CourseImageLibraryListQuery query)
     {
-        var query = Context.CourseImageLibraryItems
-            .AsNoTracking()
-            .Where(item => !item.IsDeleted);
+        query.Normalize();
 
-        if (categoryId.HasValue)
-        {
-            query = query.Where(item => item.CategoryId == categoryId.Value);
-        }
-
-        return await query
-            .OrderBy(item => item.Category == null ? string.Empty : item.Category.Name)
-            .ThenByDescending(item => item.Id)
+        var filtered = ApplyListFilters(Context.CourseImageLibraryItems.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var items = await ApplyListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(item => new CourseImageLibraryItemDto
             {
                 Id = item.Id,
@@ -36,6 +33,8 @@ public class CourseImageLibraryRepository : BaseRepository, ICourseImageLibraryR
                 IsAiGenerated = item.IsAiGenerated
             })
             .ToListAsync();
+
+        return PagedResult<CourseImageLibraryItemDto>.Create(items, query.Page, query.PageSize, totalCount);
     }
 
     public async Task<CourseImageLibraryItemDto?> GetByIdAsync(int id)
@@ -154,5 +153,54 @@ public class CourseImageLibraryRepository : BaseRepository, ICourseImageLibraryR
         }
 
         return images[Random.Shared.Next(images.Count)];
+    }
+
+    private static IQueryable<CourseImageLibraryItem> ApplyListFilters(
+        IQueryable<CourseImageLibraryItem> items,
+        CourseImageLibraryListQuery query)
+    {
+        items = items.Where(item => !item.IsDeleted);
+
+        if (query.CategoryId is > 0)
+        {
+            items = items.Where(item => item.CategoryId == query.CategoryId.Value);
+        }
+
+        if (query.IsActive.HasValue)
+        {
+            items = items.Where(item => item.IsActive == query.IsActive.Value);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return items;
+        }
+
+        return items.Where(item =>
+            item.FileName.Contains(search) ||
+            (item.Category != null && item.Category.Name.Contains(search)));
+    }
+
+    private static IQueryable<CourseImageLibraryItem> ApplyListSort(
+        IQueryable<CourseImageLibraryItem> items,
+        CourseImageLibraryListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "filename" => descending
+                ? items.OrderByDescending(item => item.FileName)
+                : items.OrderBy(item => item.FileName),
+            "categoryname" => descending
+                ? items.OrderByDescending(item =>
+                    item.Category == null ? string.Empty : item.Category.Name)
+                : items.OrderBy(item =>
+                    item.Category == null ? string.Empty : item.Category.Name),
+            _ => descending
+                ? items.OrderByDescending(item => item.Id)
+                : items.OrderBy(item => item.Id)
+        };
     }
 }

@@ -45,11 +45,8 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))));
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)));
     }
 
     public async Task<MyEnrollmentGradesDto?> GetGradesForStudentUserAsync(
@@ -219,11 +216,8 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
                 member.CourseGroup != null &&
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .Select(member => member.CourseGroup!.CourseId)
             .Distinct()
             .ToListAsync();
@@ -317,6 +311,39 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
             .ToList();
     }
 
+    public async Task<int> CountIssuedFinalGradesForStudentUserAsync(string studentUserId)
+    {
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
+        {
+            return 0;
+        }
+
+        var memberIds = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
+            .Select(member => member.Id)
+            .ToListAsync();
+
+        if (memberIds.Count == 0)
+        {
+            return 0;
+        }
+
+        return await Context.CourseFinalGrades
+            .AsNoTracking()
+            .CountAsync(grade =>
+                !grade.IsDeleted &&
+                memberIds.Contains(grade.CourseGroupMemberId));
+    }
+
     private static string BuildLecturerFullName(string? title, string? firstName, string? lastName)
     {
         var parts = new[] { title, firstName, lastName }
@@ -342,11 +369,8 @@ public class PortalStudentGradeRepository : BaseRepository, IPortalStudentGradeR
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .OrderByDescending(member => member.EnrollmentId != null)
             .Select(member => (int?)member.Id)
             .FirstOrDefaultAsync();

@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 interface ModalProps {
   children: ReactNode;
@@ -23,21 +24,28 @@ export default function Modal({
     }
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
+      if (event.key !== "Escape") {
+        return;
       }
+
+      // Nested w capture: zamyka siebie zanim rodzic dostanie Escape w bubble.
+      if (nested) {
+        event.stopImmediatePropagation();
+      }
+
+      onClose();
     };
 
-    window.addEventListener("keydown", handleEscape);
+    window.addEventListener("keydown", handleEscape, nested);
 
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
+    return () => window.removeEventListener("keydown", handleEscape, nested);
+  }, [isOpen, nested, onClose]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === "undefined") {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       aria-modal="true"
       className={["modal-backdrop", nested ? "modal-backdrop--nested" : ""].filter(Boolean).join(" ")}
@@ -62,6 +70,7 @@ export default function Modal({
 
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

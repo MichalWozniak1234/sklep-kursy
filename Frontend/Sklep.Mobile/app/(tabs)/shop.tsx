@@ -43,6 +43,8 @@ export default function ShopScreen() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [promotedOnly, setPromotedOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +64,6 @@ export default function ShopScreen() {
   );
 
   const hasActiveFilters = Boolean(filters.categoryId || filters.promoted || filters.search);
-  const totalPages = Math.max(1, Math.ceil(courses.length / COURSE_LIST_PAGE_SIZE));
 
   const loadOwnedCourses = useCallback(async () => {
     if (!session?.token || !isStudent) {
@@ -98,23 +99,36 @@ export default function ShopScreen() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
     setCurrentPage(1);
+  }, [filters]);
+
+  useEffect(() => {
+    let cancelled = false;
     setError(null);
+    setIsLoading(true);
 
     void (async () => {
       try {
-        const nextCourses = await getPublicCourses(filters);
+        const page = await getPublicCourses({
+          ...filters,
+          page: currentPage,
+          pageSize: COURSE_LIST_PAGE_SIZE,
+        });
         if (cancelled) {
           return;
         }
-        setCourses(nextCourses);
-        setCurrentPage(1);
+        setCourses(page.items);
+        setTotalCount(page.totalCount);
+        setTotalPages(Math.max(1, page.totalPages));
         setError(null);
+        prefetchMediaUrls(page.items.map((course) => course.imageUrl));
       } catch (err) {
         if (cancelled) {
           return;
         }
+        setCourses([]);
+        setTotalCount(0);
+        setTotalPages(1);
         setError(
           catalogErrorMessage(err, 'Nie udało się pobrać kursów. Sprawdź adres API i połączenie.'),
         );
@@ -128,7 +142,7 @@ export default function ShopScreen() {
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [currentPage, filters]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -145,14 +159,20 @@ export default function ShopScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const [nextCategories, nextCourses] = await Promise.all([
+      const [nextCategories, page] = await Promise.all([
         getCategories(),
-        getPublicCourses(filters),
+        getPublicCourses({
+          ...filters,
+          page: currentPage,
+          pageSize: COURSE_LIST_PAGE_SIZE,
+        }),
       ]);
       setCategories(nextCategories);
-      setCourses(nextCourses);
-      setCurrentPage(1);
+      setCourses(page.items);
+      setTotalCount(page.totalCount);
+      setTotalPages(Math.max(1, page.totalPages));
       setError(null);
+      prefetchMediaUrls(page.items.map((course) => course.imageUrl));
       await loadOwnedCourses();
     } catch (err) {
       setError(catalogErrorMessage(err, 'Nie udało się odświeżyć katalogu.'));
@@ -162,27 +182,16 @@ export default function ShopScreen() {
     }
   };
 
-  const pageCourses = useMemo(() => {
-    const startIndex = (currentPage - 1) * COURSE_LIST_PAGE_SIZE;
-    return courses.slice(startIndex, startIndex + COURSE_LIST_PAGE_SIZE);
-  }, [courses, currentPage]);
-
-  useEffect(() => {
-    const nextPageStart = currentPage * COURSE_LIST_PAGE_SIZE;
-    const nextPageCourses = courses.slice(nextPageStart, nextPageStart + COURSE_LIST_PAGE_SIZE);
-    prefetchMediaUrls(nextPageCourses.map((course) => course.imageUrl));
-  }, [courses, currentPage]);
-
   const counterLabel = (() => {
     if (isLoading && courses.length === 0) {
       return '...';
     }
-    if (courses.length === 0) {
+    if (totalCount === 0) {
       return '0';
     }
     const startItem = (currentPage - 1) * COURSE_LIST_PAGE_SIZE + 1;
-    const endItem = Math.min(currentPage * COURSE_LIST_PAGE_SIZE, courses.length);
-    return `${startItem}–${endItem} z ${courses.length}`;
+    const endItem = Math.min(currentPage * COURSE_LIST_PAGE_SIZE, totalCount);
+    return `${startItem}–${endItem} z ${totalCount}`;
   })();
 
   const handlePageChange = (page: number) => {
@@ -232,7 +241,7 @@ export default function ShopScreen() {
         ) : (
           <FlatList
             ref={listRef}
-            data={pageCourses}
+            data={courses}
             extraData={`${totalItems}-${[...ownedCourseIds].join(',')}-${currentPage}`}
             keyExtractor={(item) => String(item.id)}
             renderItem={({ item, index }) => {
@@ -272,7 +281,7 @@ export default function ShopScreen() {
           currentPage={currentPage}
           onPageChange={handlePageChange}
           pageSize={COURSE_LIST_PAGE_SIZE}
-          totalItems={courses.length}
+          totalItems={totalCount}
         />
       </View>
     </Screen>

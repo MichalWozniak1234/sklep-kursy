@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Pagination from "@/components/common/Pagination";
 import StudentGlobalTaskRow from "@/features/my-courses/components/StudentGlobalTaskRow";
 import { useStudentTasksPage } from "@/features/my-courses/hooks/useStudentTasksPage";
 import type { StudentGlobalTasksTab } from "@/features/my-courses/api/studentTasksApi";
@@ -21,8 +22,13 @@ export default function StudentTasksGlobalPage() {
     isLoading,
     isFiltersLoading,
     error,
+    page,
+    totalCount,
+    totalPages,
+    pageSize,
     setAcademicSemesterId,
     setActiveTab,
+    setPage,
   } = useStudentTasksPage();
 
   const [isSemesterMenuOpen, setIsSemesterMenuOpen] = useState(false);
@@ -149,15 +155,26 @@ export default function StudentTasksGlobalPage() {
             </p>
           </div>
         ) : (
-          <div className="student-global-task-list">
-            {tasks.map((task) => (
-              <StudentGlobalTaskRow
-                key={`${task.courseId}-${task.id}`}
-                tab={activeTab}
-                task={task}
+          <>
+            <div className="student-global-task-list">
+              {tasks.map((task) => (
+                <StudentGlobalTaskRow
+                  key={`${task.courseId}-${task.id}`}
+                  tab={activeTab}
+                  task={task}
+                />
+              ))}
+            </div>
+            {activeTab !== "recent" ? (
+              <Pagination
+                currentPage={page}
+                onPageChange={setPage}
+                pageSize={pageSize}
+                totalItems={totalCount}
+                totalPages={totalPages}
               />
-            ))}
-          </div>
+            ) : null}
+          </>
         )}
       </div>
     </div>

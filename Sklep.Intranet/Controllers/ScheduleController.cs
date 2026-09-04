@@ -103,9 +103,53 @@ public class ScheduleController : ControllerBase
     }
 
     [HttpGet("courses")]
-    public async Task<IActionResult> GetCourses([FromQuery] int semesterId)
+    public async Task<IActionResult> GetCourses([FromQuery] ScheduleCourseListQuery query)
     {
-        var result = await _scheduleService.GetCoursesAsync(semesterId);
+        var result = await _scheduleService.GetCoursesAsync(query);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("course-groups")]
+    public async Task<IActionResult> GetScheduleCourseGroups([FromQuery] ScheduleFilterListQuery query)
+    {
+        var result = await _scheduleService.GetScheduleCourseGroupsAsync(query);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("student-groups")]
+    public async Task<IActionResult> GetScheduleStudentGroups([FromQuery] ScheduleFilterListQuery query)
+    {
+        var result = await _scheduleService.GetScheduleStudentGroupsAsync(query);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("room-occupancy")]
+    public async Task<IActionResult> GetRoomOccupancy(
+        [FromQuery] int semesterId,
+        [FromQuery] DateTime dateFromUtc,
+        [FromQuery] DateTime dateToUtc)
+    {
+        if (dateFromUtc >= dateToUtc)
+        {
+            return BadRequest("dateFromUtc musi byc wczesniejsze niz dateToUtc.");
+        }
+
+        var result = await _scheduleService.GetRoomOccupancyAsync(semesterId, dateFromUtc, dateToUtc);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("related-course-ids")]
+    public async Task<IActionResult> GetRelatedCourseIds(
+        [FromQuery] int semesterId,
+        [FromQuery] int[]? courseGroupIds,
+        [FromQuery] int[]? studentGroupIds,
+        [FromQuery] int[]? studentProfileIds)
+    {
+        var result = await _scheduleService.GetRelatedCourseIdsAsync(
+            semesterId,
+            courseGroupIds,
+            studentGroupIds,
+            studentProfileIds);
         return result is null ? NotFound() : Ok(result);
     }
 
@@ -113,6 +157,13 @@ public class ScheduleController : ControllerBase
     public async Task<IActionResult> GetCourseMeetings(int courseId)
     {
         var result = await _scheduleService.GetCourseMeetingsAsync(courseId);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("courses/{courseId:int}/context")]
+    public async Task<IActionResult> GetCourseContext(int courseId)
+    {
+        var result = await _scheduleService.GetCourseContextAsync(courseId);
         return result is null ? NotFound() : Ok(result);
     }
 

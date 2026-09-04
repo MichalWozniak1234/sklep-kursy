@@ -9,12 +9,15 @@ import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface PaymentTableProps {
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectPayment: (payment: PaymentListItem) => void;
   onSortChange: (sortKey: PaymentSortKey) => void;
+  page: number;
   payments: PaymentListItem[];
   selectedPaymentId: number | null;
   sortDirection: PaymentSortDirection;
   sortKey: PaymentSortKey;
+  totalCount: number;
 }
 
 const sortableColumns = [
@@ -46,12 +49,15 @@ const sortableColumns = [
 
 export default function PaymentTable({
   isLoading,
+  onPageChange,
   onSelectPayment,
   onSortChange,
+  page,
   payments,
   selectedPaymentId,
   sortDirection,
   sortKey,
+  totalCount,
 }: PaymentTableProps) {
   return (
     <EntityTable
@@ -61,7 +67,10 @@ export default function PaymentTable({
       items={payments}
       onSelectRow={onSelectPayment}
       onSortChange={onSortChange}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedPaymentId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

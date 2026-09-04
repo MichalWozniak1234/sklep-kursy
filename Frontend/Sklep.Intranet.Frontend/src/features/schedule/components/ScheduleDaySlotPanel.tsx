@@ -1,4 +1,4 @@
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import ScheduleWizardPlannedEntriesList from "@/features/schedule/components/ScheduleWizardPlannedEntriesList";
 import ScheduleWizardTimeBlockButton from "@/features/schedule/components/ScheduleWizardTimeBlockButton";
@@ -26,7 +26,7 @@ interface ScheduleDaySlotPanelProps {
   draftRows: ScheduleDraftRow[];
   entries: PlannedMeetingEntry[];
   isLoadingAvailability: boolean;
-  lecturers: LecturerListItem[];
+  lecturers: LecturerPickerItem[];
   onAddBlock: (block: ScheduleTimeBlock) => void;
   onAddEmpty: () => void;
   onRemoveEntry: (entryId: string) => void;

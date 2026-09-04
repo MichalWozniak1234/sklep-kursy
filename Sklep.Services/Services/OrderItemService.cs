@@ -1,6 +1,8 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.OrderItems;
+using Sklep.Models.Paging;
+using Sklep.Models.Requests.OrderItems;
 
 namespace Sklep.Services.Services;
 
@@ -13,9 +15,9 @@ public class OrderItemService : IOrderItemService
         _orderItemRepository = orderItemRepository;
     }
 
-    public async Task<IList<OrderItemDto>> GetAllOrderItems()
+    public async Task<PagedResult<OrderItemDto>> GetAllOrderItems(OrderItemListQuery query)
     {
-        return await _orderItemRepository.GetAllAsync();
+        return await _orderItemRepository.GetAllAsync(query);
     }
 
     public async Task<OrderItemDto?> GetOrderItem(int id)

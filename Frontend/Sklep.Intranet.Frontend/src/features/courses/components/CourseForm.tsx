@@ -3,10 +3,9 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import type { CourseImageLibraryItem } from "@/features/course-image-library/types/courseImageLibrary";
 import CourseImageLibraryPickerModal from "@/features/courses/components/CourseImageLibraryPickerModal";
 import CourseLecturerPickerModal from "@/features/courses/components/CourseLecturerPickerModal";
-import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
+import SubjectPickerModal from "@/features/subjects/components/SubjectPickerModal";
 import type { Course } from "@/features/courses/types/course";
 import type {
   CourseFormState,
@@ -16,7 +15,7 @@ import type {
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
 import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
-import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
+import type { Subject, SubjectListItem } from "@/features/subjects/types/subject";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 
 interface CourseFormProps {
@@ -25,7 +24,6 @@ interface CourseFormProps {
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
-  lecturers: LecturerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -35,26 +33,25 @@ interface CourseFormProps {
   onUpdateDeliveryLecturerField: (
     deliveryIndex: number,
     lecturerIndex: number,
-    value: string
+    lecturer: LecturerPickerItem | null
   ) => void;
+  onSelectMainLecturer: (lecturer: LecturerPickerItem | null) => void;
+  onSelectSubject: (subject: SubjectListItem | null) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   onUploadImage: (file: File) => void;
   onDeleteImage: () => void;
-  onLoadImageLibrary: (categoryId?: number | null) => void;
   onSelectImageFromLibrary: (imageId: number) => void;
   onRandomizeImage: () => void;
   onGenerateAiImage: () => void;
   isUploadingImage: boolean;
   isDeletingImage: boolean;
   isGeneratingAiImage: boolean;
-  isLoadingImageLibrary: boolean;
   isSelectingImageFromLibrary: boolean;
   isRandomizingImage: boolean;
-  imageLibraryItems: CourseImageLibraryItem[];
   imageUploadError: string | null;
   selectedCourse: Course | null;
+  selectedSubject: Subject | null;
   semesters: Semester[];
-  subjects: SubjectCourseSetupItem[];
   validationErrors: Record<string, string>;
 }
 
@@ -70,32 +67,30 @@ export default function CourseForm({
   formState,
   isCreating,
   isSaving,
-  lecturers,
   onCancel,
   onDelete,
   onSave,
   onTabChange,
   onAddDeliveryLecturer,
   onRemoveDeliveryLecturer,
+  onSelectMainLecturer,
+  onSelectSubject,
   onUpdateDeliveryLecturerField,
   onUpdateField,
   onUploadImage,
   onDeleteImage,
-  onLoadImageLibrary,
   onSelectImageFromLibrary,
   onRandomizeImage,
   onGenerateAiImage,
   isUploadingImage,
   isDeletingImage,
   isGeneratingAiImage,
-  isLoadingImageLibrary,
   isSelectingImageFromLibrary,
   isRandomizingImage,
-  imageLibraryItems,
   imageUploadError,
   selectedCourse,
+  selectedSubject,
   semesters,
-  subjects,
   validationErrors,
 }: CourseFormProps) {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
@@ -107,10 +102,6 @@ export default function CourseForm({
   const [isMainLecturerModalOpen, setIsMainLecturerModalOpen] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const imagePreviewUrl = resolveMediaUrl(formState.imageUrl);
-  const selectedSubject = useMemo(
-    () => subjects.find((subject) => String(subject.id) === formState.subjectId) ?? null,
-    [formState.subjectId, subjects]
-  );
   const selectedSubjectLabel = useMemo(() => {
     if (selectedSubject) {
       return `${selectedSubject.code} - ${selectedSubject.title}`;
@@ -128,18 +119,9 @@ export default function CourseForm({
     return formState.semesterName || "-";
   }, [formState.semesterId, formState.semesterName, semesters]);
 
-  const selectedMainLecturerLabel = useMemo(() => {
-    if (formState.mainLecturerId) {
-      const match = lecturers.find(
-        (lecturer) => String(lecturer.id) === String(formState.mainLecturerId)
-      );
-      if (match) {
-        return match.fullName;
-      }
-    }
-
-    return formState.mainLecturerFullName || "Wybierz prowadzacego";
-  }, [formState.mainLecturerFullName, formState.mainLecturerId, lecturers]);
+  const selectedMainLecturerLabel =
+    formState.mainLecturerFullName ||
+    (formState.mainLecturerId ? "Wybrany prowadzacy" : "Wybierz prowadzacego");
 
   const activeLecturerModalId = useMemo(() => {
     if (activeLecturerModalIndex === null) {
@@ -425,7 +407,6 @@ export default function CourseForm({
                       !selectedSubject
                     }
                     onClick={() => {
-                      onLoadImageLibrary(selectedSubject?.categoryId ?? null);
                       setIsImageLibraryModalOpen(true);
                     }}
                     type="button"
@@ -577,10 +558,6 @@ export default function CourseForm({
                             type="button"
                           >
                             {deliveryLecturer.lecturerFullName ||
-                              lecturers.find(
-                                (lecturer) =>
-                                  lecturer.id === Number(deliveryLecturer.lecturerId)
-                              )?.fullName ||
                               "Bez przypisania"}
                           </button>
                           {lecturerIndex > 0 ? (
@@ -655,14 +632,7 @@ export default function CourseForm({
                 <strong>{delivery.durationHours || "0"} godz. dydaktyczne</strong>
                 <span>
                   {delivery.lecturers
-                    .map(
-                      (deliveryLecturer) =>
-                        deliveryLecturer.lecturerFullName ||
-                        lecturers.find(
-                          (lecturer) => lecturer.id === Number(deliveryLecturer.lecturerId)
-                        )?.fullName ||
-                        ""
-                    )
+                    .map((deliveryLecturer) => deliveryLecturer.lecturerFullName)
                     .filter(Boolean)
                     .join(", ") ||
                     "Bez przypisanego prowadzacego"}
@@ -674,20 +644,20 @@ export default function CourseForm({
       ) : null}
 
       {isSubjectModalOpen ? (
-        <CourseSubjectFilterModal
-          subjects={subjects}
+        <SubjectPickerModal
           isOpen={isSubjectModalOpen}
           onClose={() => setIsSubjectModalOpen(false)}
-          onSelectSubjectId={(value) => onUpdateField("subjectId", value)}
+          onSelectSubject={(subject) => {
+            onSelectSubject(subject);
+          }}
           selectedSubjectId={formState.subjectId}
         />
       ) : null}
 
       {isImageLibraryModalOpen ? (
         <CourseImageLibraryPickerModal
+          categoryId={selectedSubject?.categoryId ?? null}
           categoryName={selectedSubject?.categoryName ?? ""}
-          images={imageLibraryItems}
-          isLoading={isLoadingImageLibrary}
           isOpen={isImageLibraryModalOpen}
           isSelecting={isSelectingImageFromLibrary}
           onClose={() => setIsImageLibraryModalOpen(false)}
@@ -701,14 +671,13 @@ export default function CourseForm({
 
       {activeLecturerModalIndex !== null ? (
         <CourseLecturerPickerModal
-          lecturers={lecturers}
           isOpen
           onClose={() => setActiveLecturerModalIndex(null)}
-          onSelectLecturerId={(value) => {
+          onSelectLecturer={(lecturer) => {
             onUpdateDeliveryLecturerField(
               activeLecturerModalIndex.deliveryIndex,
               activeLecturerModalIndex.lecturerIndex,
-              value
+              lecturer
             );
           }}
           selectedLecturerId={activeLecturerModalId}
@@ -718,11 +687,10 @@ export default function CourseForm({
 
       {isMainLecturerModalOpen ? (
         <CourseLecturerPickerModal
-          lecturers={lecturers}
           isOpen
           onClose={() => setIsMainLecturerModalOpen(false)}
-          onSelectLecturerId={(value) => {
-            onUpdateField("mainLecturerId", value);
+          onSelectLecturer={(lecturer) => {
+            onSelectMainLecturer(lecturer);
           }}
           selectedLecturerId={formState.mainLecturerId}
           allowClear={false}

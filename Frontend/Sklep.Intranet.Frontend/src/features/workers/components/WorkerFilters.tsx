@@ -42,7 +42,7 @@ export default function WorkerFilters({
           id="workerSearch"
           label="Wyszukiwanie ogolne"
           onValueChange={onSearchTextChange}
-          placeholder="Imie i nazwisko..."
+          placeholder="Od 3 znaków: imię, nazwisko, e-mail, numer"
           value={searchText}
         />
 

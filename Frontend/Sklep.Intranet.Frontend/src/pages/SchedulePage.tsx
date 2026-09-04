@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import { AdminFeedbackContext } from "@/components/common/AdminFeedbackContext";
 import FormStatusMessage from "@/components/common/FormStatusMessage";
@@ -8,6 +8,8 @@ import ScheduleConflictPanel from "@/features/schedule/components/ScheduleConfli
 import ScheduleCourseFilters from "@/features/schedule/components/ScheduleCourseFilters";
 import ScheduleCourseTable from "@/features/schedule/components/ScheduleCourseTable";
 import ScheduleFilterModalSelect from "@/features/schedule/components/ScheduleFilterModalSelect";
+import SchedulePagedFilterModal from "@/features/schedule/components/SchedulePagedFilterModal";
+import ScheduleStudentFilterModal from "@/features/schedule/components/ScheduleStudentFilterModal";
 import ScheduleGridView from "@/features/schedule/components/ScheduleGridView";
 import ScheduleListView from "@/features/schedule/components/ScheduleListView";
 import ScheduleMeetingModal from "@/features/schedule/components/ScheduleMeetingModal";
@@ -47,10 +49,7 @@ export default function SchedulePage() {
     [p.semesterId, p.semesters]
   );
 
-  const selectedCourse = useMemo(
-    () => p.courseList.find((course) => course.id === p.selectedCourseId) ?? null,
-    [p.courseList, p.selectedCourseId]
-  );
+  const selectedCourse = p.selectedCourse;
 
   const handleModeChange = (nextMode: ScheduleMode) => {
     p.setMode(nextMode);
@@ -232,56 +231,46 @@ export default function SchedulePage() {
 
               <Panel title="Filtry">
                 <div className="filters-stack schedule-filters">
-                  <ScheduleFilterModalSelect
+                  <SchedulePagedFilterModal
+                    fetchPage={p.fetchScheduleCourseGroups}
                     id="fCourseGroup"
                     label="Grupa kursu"
                     modalTitle="Wybierz grupy kursu"
-                    onChange={p.setFilterCourseGroupIds}
-                    options={p.courseGroups.map((g) => ({
-                      value: String(g.id),
-                      label: `${g.courseCode} - ${g.name}`,
-                    }))}
-                    searchPlaceholder="Kod kursu lub nazwa grupy..."
+                    onChange={p.setFilterCourseGroups}
                     placeholder="(wszystkie)"
+                    searchPlaceholder="Kod kursu lub nazwa grupy (min. 3 znaki)..."
+                    selectedItems={p.selectedCourseGroups}
                     selectedValues={p.filterCourseGroupIds}
                   />
-                  <ScheduleFilterModalSelect
+                  <SchedulePagedFilterModal
+                    fetchPage={p.fetchScheduleStudentGroups}
                     id="fStudentGroup"
                     label="Grupa studentów"
                     modalTitle="Wybierz grupy studentów"
-                    onChange={p.setFilterStudentGroupIds}
-                    options={p.studentGroups.map((g) => ({
-                      value: String(g.id),
-                      label: `${g.code} - ${g.name}`,
-                    }))}
-                    searchPlaceholder="Kod lub nazwa grupy..."
+                    onChange={p.setFilterStudentGroups}
                     placeholder="(wszystkie)"
+                    searchPlaceholder="Kod lub nazwa grupy (min. 3 znaki)..."
+                    selectedItems={p.selectedStudentGroups}
                     selectedValues={p.filterStudentGroupIds}
                   />
-                  <ScheduleFilterModalSelect
+                  <ScheduleStudentFilterModal
                     id="fStudent"
                     label="Student"
                     modalTitle="Wybierz studentów"
-                    onChange={p.setFilterStudentProfileIds}
-                    options={p.students.map((student) => ({
-                      value: String(student.id),
-                      label: `${student.studentNumber} - ${student.fullName}`,
-                    }))}
-                    searchPlaceholder="Numer albumu, imię lub nazwisko..."
+                    onChange={p.setFilterStudents}
                     placeholder="(wszyscy)"
+                    selectedStudents={p.selectedStudents}
                     selectedValues={p.filterStudentProfileIds}
                   />
-                  <ScheduleFilterModalSelect
+                  <SchedulePagedFilterModal
+                    fetchPage={p.fetchScheduleLecturers}
                     id="fLecturer"
                     label="Prowadzacy"
                     modalTitle="Wybierz prowadzacych"
-                    onChange={p.setFilterLecturerIds}
-                    options={p.lecturers.map((l) => ({
-                      value: String(l.id),
-                      label: l.fullName,
-                    }))}
-                    searchPlaceholder="Imie lub nazwisko..."
+                    onChange={p.setFilterLecturers}
                     placeholder="(wszyscy)"
+                    searchPlaceholder="Imie lub nazwisko (min. 3 znaki)..."
+                    selectedItems={p.selectedLecturers}
                     selectedValues={p.filterLecturerIds}
                   />
                   <ScheduleFilterModalSelect
@@ -382,6 +371,17 @@ export default function SchedulePage() {
                       </>
                     )}
                   </div>
+                  <div className="schedule-meetings-toolbar__show">
+                    <Button
+                      className="schedule-show-button"
+                      disabled={p.isLoading || !p.hasScheduleAudienceFilter}
+                      onClick={() => void p.showSchedule()}
+                      type="button"
+                      variant="primary"
+                    >
+                      Pokaż harmonogram
+                    </Button>
+                  </div>
                   <div className="schedule-meetings-toolbar__range">
                     {p.gridRangeMode === "TimeGridSemester" ? (
                       <div className="schedule-week-nav schedule-week-nav--semester-grid schedule-week-nav--toolbar">
@@ -435,7 +435,11 @@ export default function SchedulePage() {
                     )}
                   </div>
                 </div>
-                {p.mode === "list" ? (
+                {!p.isScheduleQueryEnabled ? (
+                  <div className="empty-box">
+                    Wybierz co najmniej jeden filtr, a potem kliknij Pokaż harmonogram.
+                  </div>
+                ) : p.mode === "list" ? (
                   <ScheduleListView
                     editMode={p.editMode}
                     isLoading={p.isLoading}
@@ -488,18 +492,21 @@ export default function SchedulePage() {
 
                   <Panel title="Kursy w semestrze">
                     <ScheduleCourseTable
-                      courses={p.filteredCourseList}
+                      courses={p.courseList}
                       isLoading={p.isCourseListLoading}
+                      onPageChange={p.setCourseListPage}
                       onSelectCourse={(course) => {
                         if (p.isLoading || p.selectedCourseId === course.id) {
                           return;
                         }
-                        void p.selectCourseForDetail(course.id);
+                        void p.selectCourseForDetail(course);
                       }}
                       onSortChange={p.handleCourseListSortChange}
+                      page={p.courseListPage}
                       selectedCourseId={p.selectedCourseId}
                       sortDirection={p.courseListSortDirection}
                       sortKey={p.courseListSortKey}
+                      totalCount={p.courseListTotalCount}
                     />
                   </Panel>
                 </div>
@@ -514,9 +521,7 @@ export default function SchedulePage() {
                   ) : (
                     <>
                       <Panel
-                        title={`Spotkania: ${
-                          p.courseList.find((c) => c.id === p.selectedCourseId)?.code ?? ""
-                        }`}
+                        title={`Spotkania: ${p.selectedCourse?.code ?? ""}`}
                       >
                         <div className="schedule-course-actions-toolbar">
                           <div className="schedule-actions">
@@ -671,11 +676,9 @@ export default function SchedulePage() {
         />
 
         <ScheduleMeetingModal
-          courseList={p.courseList}
           deliveryModes={p.deliveryModes}
           draftRows={p.draftRows}
           isOpen={modalRowKey !== null}
-          lecturers={p.lecturers}
           mode={p.mode}
           onApplyCourse={handleModalCourse}
           onApplyDelivery={handleModalDelivery}
@@ -697,7 +700,6 @@ export default function SchedulePage() {
             axis={p.scheduleGridAxis}
             course={isCoursesScheduleMode(p.mode) ? selectedCourse : null}
             coursePickerMode={isCoursesScheduleMode(p.mode) ? "fixed" : "selectable"}
-            courses={p.courseList}
             createDraftKey={p.createWizardDraftKey}
             deliveryModes={p.deliveryModes}
             draftRows={p.draftRows}
@@ -708,7 +710,6 @@ export default function SchedulePage() {
               p.filterTimeGridIds.length === 1 ? Number(p.filterTimeGridIds[0]) : 0
             }
             isOpen={isTimeGridWizardOpen}
-            lecturers={p.lecturers}
             onClose={() => setIsTimeGridWizardOpen(false)}
             onConfirm={(rows) => p.commitNewRowsAndSave(rows)}
             rooms={p.rooms}

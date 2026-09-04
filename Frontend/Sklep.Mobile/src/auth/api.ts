@@ -1,8 +1,6 @@
 import { apiRequest } from '@/api';
 import type { AuthResponse, AuthSession, CurrentUser, MobileLoginExchangeRequest } from '@/auth/types';
 
-const authBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? 'https://localhost:7184/api';
-
 export function exchangeMobileLoginTicket(request: MobileLoginExchangeRequest) {
   return apiRequest<AuthSession>('/auth/mobile-login-exchange', {
     method: 'POST',

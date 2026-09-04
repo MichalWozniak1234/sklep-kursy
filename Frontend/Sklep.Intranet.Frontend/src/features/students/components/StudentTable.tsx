@@ -6,13 +6,15 @@ import type { SortDirection } from "@/hooks/useSortableList";
 
 interface StudentTableProps {
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectStudent: (student: StudentListItem) => void;
   onSortChange: (sortKey: StudentSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedStudentId: number | null;
   sortDirection: SortDirection;
   sortKey: StudentSortKey;
   students: StudentListItem[];
+  totalCount: number;
 }
 
 const columns = [
@@ -27,13 +29,15 @@ const columns = [
 
 export default function StudentTable({
   isLoading,
+  onPageChange,
   onSelectStudent,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedStudentId,
   sortDirection,
   sortKey,
   students,
+  totalCount,
 }: StudentTableProps) {
   return (
     <EntityTable
@@ -43,8 +47,10 @@ export default function StudentTable({
       items={students}
       onSelectRow={onSelectStudent}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedStudentId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

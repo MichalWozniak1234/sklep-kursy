@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
-import type { LecturerListItem } from "@/features/lecturers/types/lecturer";
+import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Room } from "@/features/rooms/types/room";
 import ScheduleLecturerPickerModal from "@/features/schedule/components/ScheduleLecturerPickerModal";
 import ScheduleRoomPickerModal, {
@@ -23,7 +23,7 @@ interface ScheduleWizardPlannedEntriesListProps {
   emptyMessage: string;
   entries: PlannedMeetingEntry[];
   getEntryAvailabilityState?: (entryId: string) => WizardBlockAvailabilityState | null;
-  lecturers: LecturerListItem[];
+  lecturers: LecturerPickerItem[];
   onAddEmpty?: () => void;
   onConfirmPreview?: (entryId: string) => void;
   onRemoveEntry: (entryId: string) => void;
@@ -243,9 +243,8 @@ export default function ScheduleWizardPlannedEntriesList({
       {lecturerPickerEntry ? (
         <ScheduleLecturerPickerModal
           isOpen={lecturerPickerEntryId !== null}
-          lecturers={lecturers}
           onClose={() => setLecturerPickerEntryId(null)}
-          onSelect={(lecturerId) => onUpdateEntry(lecturerPickerEntry.id, { lecturerId })}
+          onSelect={(lecturer) => onUpdateEntry(lecturerPickerEntry.id, { lecturerId: lecturer.id })}
           selectedLecturerId={lecturerPickerEntry.lecturerId}
         />
       ) : null}

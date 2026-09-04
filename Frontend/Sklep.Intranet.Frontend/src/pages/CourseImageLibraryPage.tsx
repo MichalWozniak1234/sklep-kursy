@@ -27,10 +27,13 @@ export default function CourseImageLibraryPage() {
       }
       list={
         <CourseImageLibraryGrid
-          images={page.filteredImages}
+          images={page.images}
           isLoading={page.isLoading}
+          onPageChange={page.setPage}
           onSelectImage={page.setSelectedImage}
+          page={page.page}
           selectedImageId={page.selectedImage?.id ?? null}
+          totalCount={page.totalCount}
         />
       }
       details={

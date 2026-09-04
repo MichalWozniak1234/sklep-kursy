@@ -30,37 +30,33 @@ import {
 } from "@/features/workers/types/workerForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const workerSortComparators: Record<
-  WorkerSortKey,
-  (left: WorkerListItem, right: WorkerListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  firstName: (left, right) => left.firstName.localeCompare(right.firstName),
-  lastName: (left, right) => left.lastName.localeCompare(right.lastName),
-  contactEmail: (left, right) => left.contactEmail.localeCompare(right.contactEmail),
-  departmentName: (left, right) => left.departmentName.localeCompare(right.departmentName),
-  jobPositionName: (left, right) => left.jobPositionName.localeCompare(right.jobPositionName),
-  fullName: (left, right) => left.fullName.localeCompare(right.fullName),
-};
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useWorkersPage() {
   const [workers, setWorkers] = useState<WorkerListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [jobPositions, setJobPositions] = useState<JobPosition[]>([]);
   const [portalFunctions, setPortalFunctions] = useState<PortalFunction[]>([]);
   const [isSavingPortalFunctions, setIsSavingPortalFunctions] = useState(false);
-  const [searchText, setSearchText] = useState(initialWorkerFiltersState.searchText);
-  const [firstNameText, setFirstNameText] = useState(initialWorkerFiltersState.firstNameText);
-  const [lastNameText, setLastNameText] = useState(initialWorkerFiltersState.lastNameText);
-  const [departmentFilter, setDepartmentFilter] = useState(initialWorkerFiltersState.departmentId);
+  const [searchText, setSearchTextState] = useState(initialWorkerFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialWorkerFiltersState.searchText);
+  const [firstNameText, setFirstNameTextState] = useState(initialWorkerFiltersState.firstNameText);
+  const [debouncedFirstName, setDebouncedFirstName] = useState(initialWorkerFiltersState.firstNameText);
+  const [lastNameText, setLastNameTextState] = useState(initialWorkerFiltersState.lastNameText);
+  const [debouncedLastName, setDebouncedLastName] = useState(initialWorkerFiltersState.lastNameText);
+  const [departmentFilter, setDepartmentFilterState] = useState(
+    initialWorkerFiltersState.departmentId
+  );
+  const [sortKey, setSortKey] = useState<WorkerSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [isCreatingPortalAccount, setIsCreatingPortalAccount] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -91,52 +87,95 @@ export function useWorkersPage() {
     [currentUserRoles]
   );
 
-  const filterWorker = useCallback(
-    (worker: WorkerListItem) => {
-      const matchesText = worker.fullName.toLowerCase().includes(searchText.toLowerCase());
-      const matchesFirstName = worker.firstName
-        .toLowerCase()
-        .includes(firstNameText.toLowerCase());
-      const matchesLastName = worker.lastName.toLowerCase().includes(lastNameText.toLowerCase());
-      const matchesDepartment =
-        !departmentFilter || String(worker.departmentId) === departmentFilter;
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      return matchesText && matchesFirstName && matchesLastName && matchesDepartment;
-    },
-    [departmentFilter, firstNameText, lastNameText, searchText]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setFirstNameText = useCallback((value: string) => {
+    setFirstNameTextState(value);
+  }, []);
+  const setLastNameText = useCallback((value: string) => {
+    setLastNameTextState(value);
+  }, []);
+  const setDepartmentFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setDepartmentFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredWorkers,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<WorkerListItem, WorkerSortKey>({
-    compareMap: workerSortComparators,
-    filterItem: filterWorker,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: workers,
-    numericKeys: numericWorkerSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: WorkerSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericWorkerSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setDebouncedFirstName(firstNameText);
+      setDebouncedLastName(lastNameText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [firstNameText, lastNameText, searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
+  const serverFirstName = useMemo(() => {
+    const trimmed = debouncedFirstName.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }, [debouncedFirstName]);
+  const serverLastName = useMemo(() => {
+    const trimmed = debouncedLastName.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }, [debouncedLastName]);
 
   const loadWorkers = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await workerApi.getWorkerList();
-      setWorkers(data);
-      return data;
+      const data = await workerApi.getWorkerList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        firstName: serverFirstName,
+        lastName: serverLastName,
+        departmentId: departmentFilter === "" ? undefined : Number(departmentFilter),
+        sortKey,
+        sortDirection,
+      });
+      setWorkers(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading workers:", error);
+      setWorkers(emptyPagedResult<WorkerListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac pracownikow z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [
+    departmentFilter,
+    page,
+    serverFirstName,
+    serverLastName,
+    serverSearch,
+    sortDirection,
+    sortKey,
+  ]);
 
   const loadDictionaries = useCallback(async () => {
     try {
@@ -164,8 +203,11 @@ export function useWorkersPage() {
 
   useEffect(() => {
     void loadWorkers();
+  }, [loadWorkers]);
+
+  useEffect(() => {
     void loadDictionaries();
-  }, [loadDictionaries, loadWorkers]);
+  }, [loadDictionaries]);
 
   const updateField = useCallback(
     <TField extends EditableWorkerField>(field: TField, value: WorkerFormState[TField]) => {
@@ -284,26 +326,17 @@ export function useWorkersPage() {
     }
 
     setValidationErrors({});
-    const savedWorkerListItem = toWorkerListItem(savedWorker);
-    setWorkers((currentWorkers) =>
-      isNewWorker
-        ? [
-            savedWorkerListItem,
-            ...currentWorkers.filter((worker) => worker.id !== savedWorker.id),
-          ]
-        : currentWorkers.map((worker) =>
-            worker.id === savedWorker.id ? savedWorkerListItem : worker
-          )
-    );
 
     if (isNewWorker) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
     }
 
     setSelectedWorker(savedWorker);
     selectEntity(savedWorker);
-  }, [canEditWorkerHr, executeCrudActionWithResult, formState, selectEntity, setSort]);
+    await loadWorkers();
+  }, [canEditWorkerHr, executeCrudActionWithResult, formState, loadWorkers, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null || !canEditWorkerHr) {
@@ -348,11 +381,9 @@ export function useWorkersPage() {
 
     try {
       const result = await workerApi.createPortalAccount(formState.id);
-      const savedWorkerListItem = toWorkerListItem(result.worker);
-
       setWorkers((currentWorkers) =>
         currentWorkers.map((worker) =>
-          worker.id === result.worker.id ? savedWorkerListItem : worker
+          worker.id === result.worker.id ? toWorkerListItem(result.worker) : worker
         )
       );
       setSelectedWorker(result.worker);
@@ -373,7 +404,7 @@ export function useWorkersPage() {
     departments,
     departmentFilter,
     errorMessage,
-    filteredWorkers,
+    filteredWorkers: workers,
     firstNameText,
     formState,
     handleCancel,
@@ -392,18 +423,20 @@ export function useWorkersPage() {
     lastNameText,
     loadWorkers,
     onSelectWorker: handleSelectWorker,
+    page,
     portalFunctions,
     searchText,
     selectedWorkerId: selectedId,
     setDepartmentFilter,
     setFirstNameText,
     setLastNameText,
+    setPage,
     setSearchText,
     sortDirection,
     sortKey,
     successMessage,
-    tableResetToFirstPageKey,
     togglePortalFunction,
+    totalCount,
     updateField,
     validationErrors,
   };

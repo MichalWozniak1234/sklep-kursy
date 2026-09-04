@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Buyers;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Buyers;
 
 namespace Sklep.Services.Services;
@@ -14,19 +15,19 @@ public class BuyerService : IBuyerService
         _buyerRepository = buyerRepository;
     }
 
-    public async Task<IList<BuyerListItemDto>> GetBuyerListAsync()
+    public Task<PagedResult<BuyerListItemDto>> GetBuyerListAsync(BuyerListQuery query)
     {
-        return await _buyerRepository.GetBuyerListAsync();
+        return _buyerRepository.GetBuyerListAsync(query);
     }
 
-    public async Task<IList<BuyerPickerDto>> GetBuyerPickerItemsAsync()
+    public async Task<PagedResult<BuyerPickerDto>> GetBuyerPickerItemsAsync(BuyerPickerListQuery query)
     {
-        return await _buyerRepository.GetBuyerPickerItemsAsync();
+        return await _buyerRepository.GetBuyerPickerItemsAsync(query);
     }
 
-    public async Task<IList<BuyerAccountPickerDto>> GetAvailableAccounts()
+    public Task<PagedResult<BuyerAccountPickerDto>> GetAvailableAccounts(BuyerAccountListQuery query)
     {
-        return await _buyerRepository.GetAvailableAccountsAsync();
+        return _buyerRepository.GetAvailableAccountsAsync(query);
     }
 
     public async Task<BuyerFormDto?> GetBuyerFormByIdAsync(int id)

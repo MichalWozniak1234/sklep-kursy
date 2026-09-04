@@ -36,7 +36,7 @@ export default function CourseImageLibraryFilters({
           id="courseImageLibrarySearch"
           label="Nazwa pliku lub kategoria"
           onValueChange={onSearchTextChange}
-          placeholder="Szukaj zdjecia..."
+          placeholder="Od 3 znaków: nazwa pliku lub kategoria"
           value={searchText}
         />
 

@@ -5,6 +5,7 @@ using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Subject;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Subject;
 
 using Sklep.Models;
@@ -22,10 +23,15 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
         _scheduleSettingsProvider = scheduleSettingsProvider;
     }
 
-    public async Task<IList<SubjectListItemDto>> GetSubjectListAsync()
+    public async Task<PagedResult<SubjectListItemDto>> GetSubjectListAsync(SubjectListQuery query)
     {
-        return await Context.Subjects
-            .AsNoTracking()
+        query.Normalize();
+
+        var filtered = ApplySubjectListFilters(Context.Subjects.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var items = await ApplySubjectListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(subject => new SubjectListItemDto
             {
                 Id = subject.Id,
@@ -39,6 +45,80 @@ public class SubjectRepository : BaseRepository, ISubjectRepository
                 ActiveCourseCount = subject.Courses.Count(course => !course.IsDeleted && course.IsActive)
             })
             .ToListAsync();
+
+        return PagedResult<SubjectListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<Subject> ApplySubjectListFilters(
+        IQueryable<Subject> subjects,
+        SubjectListQuery query)
+    {
+        var categoryIds = ParseCategoryIds(query.CategoryIds);
+        if (categoryIds.Count > 0)
+        {
+            subjects = subjects.Where(subject => categoryIds.Contains(subject.CategoryId));
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return subjects;
+        }
+
+        return subjects.Where(subject =>
+            subject.Code.Contains(search) ||
+            subject.Title.Contains(search) ||
+            (subject.Category != null && subject.Category.Name.Contains(search)));
+    }
+
+    private static IQueryable<Subject> ApplySubjectListSort(
+        IQueryable<Subject> subjects,
+        SubjectListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "code" => descending
+                ? subjects.OrderByDescending(subject => subject.Code)
+                : subjects.OrderBy(subject => subject.Code),
+            "title" => descending
+                ? subjects.OrderByDescending(subject => subject.Title)
+                : subjects.OrderBy(subject => subject.Title),
+            "categoryname" => descending
+                ? subjects.OrderByDescending(subject =>
+                    subject.Category != null ? subject.Category.Name : string.Empty)
+                : subjects.OrderBy(subject =>
+                    subject.Category != null ? subject.Category.Name : string.Empty),
+            "coursecount" => descending
+                ? subjects.OrderByDescending(subject =>
+                    subject.Courses.Count(course => !course.IsDeleted))
+                : subjects.OrderBy(subject =>
+                    subject.Courses.Count(course => !course.IsDeleted)),
+            "activecoursecount" => descending
+                ? subjects.OrderByDescending(subject =>
+                    subject.Courses.Count(course => !course.IsDeleted && course.IsActive))
+                : subjects.OrderBy(subject =>
+                    subject.Courses.Count(course => !course.IsDeleted && course.IsActive)),
+            _ => descending
+                ? subjects.OrderByDescending(subject => subject.Id)
+                : subjects.OrderBy(subject => subject.Id)
+        };
+    }
+
+    private static List<int> ParseCategoryIds(string? rawValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return [];
+        }
+
+        return rawValue
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(value => int.TryParse(value, out var id) ? id : 0)
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
     }
 
     public async Task<IList<SubjectCourseSetupDto>> GetSubjectCourseSetupItemsAsync()

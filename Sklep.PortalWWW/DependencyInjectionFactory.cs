@@ -66,6 +66,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IPortalLecturerMeetingRepository, PortalLecturerMeetingRepository>();
         services.AddScoped<IPortalLecturerGradeRepository, PortalLecturerGradeRepository>();
         services.AddScoped<IPortalStudentMeetingRepository, PortalStudentMeetingRepository>();
+        services.AddScoped<IPortalScheduleRepository, PortalScheduleRepository>();
         services.AddScoped<IPortalStudentGradeRepository, PortalStudentGradeRepository>();
         services.AddScoped<IPortalLecturerTaskRepository, PortalLecturerTaskRepository>();
         services.AddScoped<IPortalStudentTaskRepository, PortalStudentTaskRepository>();

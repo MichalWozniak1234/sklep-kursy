@@ -33,13 +33,15 @@ export default function WorkersPage() {
       list={
         <WorkerTable
           isLoading={page.isLoading}
-          workers={page.filteredWorkers}
+          onPageChange={page.setPage}
           onSelectWorker={page.onSelectWorker}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           selectedWorkerId={page.selectedWorkerId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
+          workers={page.filteredWorkers}
         />
       }
       details={

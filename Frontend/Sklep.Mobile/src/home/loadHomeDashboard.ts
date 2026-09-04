@@ -1,10 +1,9 @@
 import { getPublicCourses } from '@/courses/api';
 import { getLecturerCourses } from '@/lecturer/api';
-import { getGlobalTasks, getMyCourses } from '@/my-courses/api';
-import { getPublishedNews } from '@/news/api';
+import { getGlobalTasks, getProgramCoursesCount } from '@/my-courses/api';
+import { dashboardNewsToArticles, getDashboardContent } from '@/news/api';
 import { getMyNotifications, getUnreadNotificationsCount } from '@/notifications/api';
-import { getMyScheduleWeek } from '@/schedule/portalScheduleApi';
-import { pickHomeTasks } from '@/home/taskPresentation';
+import { loadMyScheduleScope } from '@/schedule/portalScheduleApi';
 import { emptyHomeDashboard, type HomeDashboardData } from '@/home/types';
 
 const MEETINGS_LIMIT = 3;
@@ -46,11 +45,12 @@ function splitMeetings(items: HomeDashboardData['upcomingMeetings']) {
 }
 
 async function loadPromotedCourses() {
-  const promoted = await getPublicCourses({ promoted: true });
-  if (promoted.length > 0) {
-    return promoted.slice(0, 3);
+  const promoted = await getPublicCourses({ promoted: true, page: 1, pageSize: 3 });
+  if (promoted.items.length > 0) {
+    return promoted.items;
   }
-  return (await getPublicCourses()).slice(0, 3);
+  const fallback = await getPublicCourses({ page: 1, pageSize: 3 });
+  return fallback.items;
 }
 
 /** Turns the list of failed parts into one sentence, or null when everything loaded. */
@@ -66,15 +66,7 @@ export async function loadHomeDashboard(params: LoadHomeParams): Promise<HomeDas
   const data: HomeDashboardData = { ...emptyHomeDashboard, failures: [] };
   const failures: string[] = [];
 
-  const publicCalls: Promise<void>[] = [
-    getPublishedNews()
-      .then((news) => {
-        data.news = news.slice(0, NEWS_LIMIT);
-      })
-      .catch(() => {
-        failures.push('aktualności');
-      }),
-  ];
+  const publicCalls: Promise<void>[] = [];
 
   if (params.wantsPromoted) {
     publicCalls.push(
@@ -95,22 +87,29 @@ export async function loadHomeDashboard(params: LoadHomeParams): Promise<HomeDas
   }
 
   const token = params.token;
-  const authed: Promise<void>[] = [];
+  const authed: Promise<void>[] = [
+    getDashboardContent(token)
+      .then((content) => {
+        data.news = dashboardNewsToArticles(content.news).slice(0, NEWS_LIMIT);
+      })
+      .catch(() => {
+        failures.push('aktualności');
+      }),
+  ];
 
   if (params.isStudent) {
     authed.push(
-      getMyCourses(token)
-        .then((courses) => {
-          data.myCoursesCount = courses.length;
+      getProgramCoursesCount(token)
+        .then((count) => {
+          data.myCoursesCount = count;
         })
         .catch(() => {
           failures.push('liczbę Twoich kursów');
         }),
-      getGlobalTasks(token, { tab: 'pending' })
-        .then((tasks) => {
-          const picked = pickHomeTasks(tasks, TASKS_LIMIT);
-          data.pendingTasksCount = picked.openCount;
-          data.pendingTasks = picked.tasks;
+      getGlobalTasks(token, { tab: 'pending', limit: TASKS_LIMIT })
+        .then((result) => {
+          data.pendingTasksCount = result.totalCount;
+          data.pendingTasks = result.items;
         })
         .catch(() => {
           failures.push('zadania');
@@ -121,8 +120,8 @@ export async function loadHomeDashboard(params: LoadHomeParams): Promise<HomeDas
   if (params.isStudent || params.isLecturer) {
     authed.push(
       getMyNotifications(token, NOTIFICATIONS_LIMIT)
-        .then((items) => {
-          data.notifications = items;
+        .then((result) => {
+          data.notifications = result.items;
         })
         .catch(() => {
           failures.push('powiadomienia');
@@ -139,9 +138,9 @@ export async function loadHomeDashboard(params: LoadHomeParams): Promise<HomeDas
 
   if (params.canViewSchedule) {
     authed.push(
-      getMyScheduleWeek(token)
-        .then((week) => {
-          const split = splitMeetings(week.items);
+      loadMyScheduleScope(token)
+        .then((schedule) => {
+          const split = splitMeetings(schedule.items);
           data.todayMeetings = split.todayMeetings;
           data.upcomingMeetings = split.upcomingMeetings;
           data.todayMeetingsCount = split.todayMeetingsCount;

@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Rooms;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Rooms;
 
 namespace Sklep.Services.Services;
@@ -12,6 +13,11 @@ public class RoomService : IRoomService
     public RoomService(IRoomRepository roomRepository)
     {
         _roomRepository = roomRepository;
+    }
+
+    public async Task<PagedResult<RoomDto>> GetRoomList(RoomListQuery query)
+    {
+        return await _roomRepository.GetListAsync(query);
     }
 
     public async Task<IList<RoomDto>> GetAllRooms()

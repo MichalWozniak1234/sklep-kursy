@@ -16,7 +16,6 @@ export default function CoursesPage() {
       filters={
         <CourseFilters
           activeFilter={coursePage.activeFilter}
-          subjects={coursePage.subjectFilterItems}
           isCreateDisabled={coursePage.isSaving}
           isSyncDisabled={coursePage.isSaving}
           onActiveFilterChange={coursePage.setActiveFilter}
@@ -38,36 +37,33 @@ export default function CoursesPage() {
         <CourseTable
           courses={coursePage.courses}
           isLoading={coursePage.isLoading}
+          onPageChange={coursePage.setPage}
           onSelectCourse={coursePage.onSelectCourse}
           onSortChange={coursePage.handleSortChange}
-          resetToFirstPageKey={coursePage.tableResetToFirstPageKey}
+          page={coursePage.page}
           selectedCourseId={coursePage.selectedCourseId}
           sortDirection={coursePage.sortDirection}
           sortKey={coursePage.sortKey}
+          totalCount={coursePage.totalCount}
         />
       }
       details={
         <CourseForm
           activeTab={coursePage.activeTab}
           deliveryModes={coursePage.deliveryModes}
-          subjects={coursePage.subjects}
           formState={coursePage.formState}
           isCreating={coursePage.isCreating}
           isSaving={coursePage.isSaving}
           isUploadingImage={coursePage.isUploadingImage}
           isDeletingImage={coursePage.isDeletingImage}
           isGeneratingAiImage={coursePage.isGeneratingAiImage}
-          isLoadingImageLibrary={coursePage.isLoadingImageLibrary}
           isSelectingImageFromLibrary={coursePage.isSelectingImageFromLibrary}
           isRandomizingImage={coursePage.isRandomizingImage}
-          imageLibraryItems={coursePage.imageLibraryItems}
           imageUploadError={coursePage.imageUploadError}
-          lecturers={coursePage.lecturers}
           onCancel={coursePage.handleCancel}
           onDelete={() => void coursePage.handleDelete()}
           onDeleteImage={() => void coursePage.handleDeleteImage()}
           onGenerateAiImage={() => void coursePage.handleGenerateAiImage()}
-          onLoadImageLibrary={(categoryId) => void coursePage.loadCourseImageLibrary(categoryId)}
           onRandomizeImage={() => void coursePage.handleRandomizeImage()}
           onSave={() => void coursePage.handleSave()}
           onSelectImageFromLibrary={(imageId) =>
@@ -77,9 +73,12 @@ export default function CoursesPage() {
           onTabChange={coursePage.setActiveTab}
           onAddDeliveryLecturer={coursePage.addDeliveryLecturer}
           onRemoveDeliveryLecturer={coursePage.removeDeliveryLecturer}
+          onSelectMainLecturer={coursePage.onSelectMainLecturer}
+          onSelectSubject={coursePage.onSelectSubject}
           onUpdateDeliveryLecturerField={coursePage.updateDeliveryLecturerField}
           onUpdateField={coursePage.updateFormField}
           selectedCourse={coursePage.selectedCourse}
+          selectedSubject={coursePage.selectedSubject}
           semesters={coursePage.semesters}
           validationErrors={coursePage.validationErrors}
         />

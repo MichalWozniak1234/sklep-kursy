@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { portalContentApi } from "@/features/portal-content/api/portalContentApi";
+import { useEffect, useState } from "react";
+import Pagination from "@/components/common/Pagination";
+import {
+  ANNOUNCEMENT_PAGE_SIZE,
+  portalContentApi,
+} from "@/features/portal-content/api/portalContentApi";
 import type { PortalUserAnnouncement } from "@/features/portal-content/types/portalContent";
 
 interface UserAnnouncementsPageProps {
@@ -33,27 +37,39 @@ export default function UserAnnouncementsPage({
   activeAnnouncementId,
 }: UserAnnouncementsPageProps) {
   const [announcements, setAnnouncements] = useState<PortalUserAnnouncement[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const selectedAnnouncement = useMemo(
-    () =>
-      activeAnnouncementId
-        ? announcements.find((announcement) => announcement.id === activeAnnouncementId)
-        : null,
-    [activeAnnouncementId, announcements],
+
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<PortalUserAnnouncement | null>(
+    null,
   );
-  const unreadCount = announcements.filter((announcement) => !announcement.isRead).length;
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (activeAnnouncementId) {
+      return;
+    }
+
     let cancelled = false;
 
     async function loadAnnouncements() {
       try {
         setIsLoading(true);
         setError(null);
-        const result = await portalContentApi.getMyAnnouncements();
+        const result = await portalContentApi.getMyAnnouncements({
+          page,
+          pageSize: ANNOUNCEMENT_PAGE_SIZE,
+        });
         if (!cancelled) {
-          setAnnouncements(result);
+          setAnnouncements(result.items);
+          setTotalCount(result.totalCount);
+          setTotalPages(result.totalPages);
+          setUnreadCount(result.unreadCount);
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -75,49 +91,100 @@ export default function UserAnnouncementsPage({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeAnnouncementId, page]);
 
   useEffect(() => {
-    if (!selectedAnnouncement || selectedAnnouncement.isRead) {
+    if (!activeAnnouncementId) {
+      setSelectedAnnouncement(null);
+      setDetailError(null);
+      setIsDetailLoading(false);
       return;
     }
 
-    void portalContentApi.markMyAnnouncementAsRead(selectedAnnouncement.id);
-    setAnnouncements((current) =>
-      current.map((announcement) =>
-        announcement.id === selectedAnnouncement.id
-          ? {
-              ...announcement,
-              isRead: true,
-              readAtUtc: announcement.readAtUtc ?? new Date().toISOString(),
-            }
-          : announcement,
-      ),
-    );
-  }, [selectedAnnouncement]);
+    let cancelled = false;
 
-  if (activeAnnouncementId && !isLoading && !selectedAnnouncement && !error) {
-    return (
-      <div className="page-layout user-announcements-page">
-        <nav aria-label="Breadcrumb" className="my-course-breadcrumbs">
-          <a href="#home">Strona główna</a>
-          <span aria-hidden="true">&gt;</span>
-          <a href="#announcements">Komunikaty</a>
-          <span aria-hidden="true">&gt;</span>
-          <span>Nie znaleziono</span>
-        </nav>
+    async function loadDetail() {
+      try {
+        setIsDetailLoading(true);
+        setDetailError(null);
+        const detail = await portalContentApi.getMyAnnouncement(activeAnnouncementId!);
+        if (cancelled) {
+          return;
+        }
 
-        <div className="empty-state">
-          <p className="empty-state-title">Nie znaleziono komunikatu</p>
-          <p className="home-section-subtitle">
-            Komunikat mógł zostać usunięty albo nie jest dostępny dla Twojej strefy.
-          </p>
+        setSelectedAnnouncement(detail);
+
+        if (!detail.isRead) {
+          void portalContentApi.markMyAnnouncementAsRead(detail.id);
+          setSelectedAnnouncement({
+            ...detail,
+            isRead: true,
+            readAtUtc: detail.readAtUtc ?? new Date().toISOString(),
+          });
+          setUnreadCount((current) => Math.max(0, current - 1));
+          setAnnouncements((current) =>
+            current.map((item) =>
+              item.id === detail.id
+                ? {
+                    ...item,
+                    isRead: true,
+                    readAtUtc: item.readAtUtc ?? new Date().toISOString(),
+                  }
+                : item,
+            ),
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setSelectedAnnouncement(null);
+          setDetailError("Nie znaleziono komunikatu");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsDetailLoading(false);
+        }
+      }
+    }
+
+    void loadDetail();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAnnouncementId]);
+
+  if (activeAnnouncementId) {
+    if (isDetailLoading) {
+      return (
+        <div className="page-layout user-announcements-page">
+          <div className="empty-state">
+            <p className="home-section-subtitle">Ładowanie komunikatu...</p>
+          </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
-  if (selectedAnnouncement) {
+    if (detailError || !selectedAnnouncement) {
+      return (
+        <div className="page-layout user-announcements-page">
+          <nav aria-label="Breadcrumb" className="my-course-breadcrumbs">
+            <a href="#home">Strona główna</a>
+            <span aria-hidden="true">&gt;</span>
+            <a href="#announcements">Komunikaty</a>
+            <span aria-hidden="true">&gt;</span>
+            <span>Nie znaleziono</span>
+          </nav>
+
+          <div className="empty-state">
+            <p className="empty-state-title">{detailError ?? "Nie znaleziono komunikatu"}</p>
+            <p className="home-section-subtitle">
+              Komunikat mógł zostać usunięty albo nie jest dostępny dla Twojej strefy.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="page-layout user-announcements-page">
         <nav aria-label="Breadcrumb" className="my-course-breadcrumbs">
@@ -175,7 +242,7 @@ export default function UserAnnouncementsPage({
           <h1>Komunikaty</h1>
         </div>
         <div className="user-announcements-summary" aria-label="Podsumowanie komunikatów">
-          <span>{announcements.length} wszystkich</span>
+          <span>{totalCount} wszystkich</span>
           <span>{unreadCount} nie odczytanych</span>
         </div>
       </div>
@@ -197,43 +264,57 @@ export default function UserAnnouncementsPage({
             </p>
           </div>
         ) : (
-          <ul className="user-announcements-list">
-            {announcements.map((announcement) => (
-              <li key={announcement.id}>
-                <a
-                  className={`user-announcements-row${
-                    announcement.isRead ? " is-read" : " is-unread"
-                  }`}
-                  href={`#announcements/${announcement.id}`}
-                >
-                  <span className="user-announcements-row__accent" aria-hidden="true" />
-                  {announcement.imageUrl ? (
-                    <img alt="" className="user-announcements-row__image" src={announcement.imageUrl} />
-                  ) : null}
-                  <span className="user-announcements-row__content">
-                    <span className="user-announcements-row__head">
-                      <span className="user-announcements-row__title">
-                        <strong>{announcement.title}</strong>
-                        <span>{getAnnouncementPreview(announcement.body)}</span>
+          <>
+            <ul className="user-announcements-list">
+              {announcements.map((announcement) => (
+                <li key={announcement.id}>
+                  <a
+                    className={`user-announcements-row${
+                      announcement.isRead ? " is-read" : " is-unread"
+                    }`}
+                    href={`#announcements/${announcement.id}`}
+                  >
+                    <span className="user-announcements-row__accent" aria-hidden="true" />
+                    {announcement.imageUrl ? (
+                      <img
+                        alt=""
+                        className="user-announcements-row__image"
+                        src={announcement.imageUrl}
+                      />
+                    ) : null}
+                    <span className="user-announcements-row__content">
+                      <span className="user-announcements-row__head">
+                        <span className="user-announcements-row__title">
+                          <strong>{announcement.title}</strong>
+                          <span>{getAnnouncementPreview(announcement.body)}</span>
+                        </span>
+                        <span
+                          className={`user-announcements-status${
+                            announcement.isRead ? " is-read" : " is-unread"
+                          }`}
+                        >
+                          {announcement.isRead ? "Odczytany" : "Nie odczytany"}
+                        </span>
                       </span>
-                      <span
-                        className={`user-announcements-status${
-                          announcement.isRead ? " is-read" : " is-unread"
-                        }`}
-                      >
-                        {announcement.isRead ? "Odczytany" : "Nie odczytany"}
+                      <span className="user-announcements-row__meta">
+                        <span>{formatAnnouncementDate(announcement.publishedAtUtc)}</span>
+                        <span>{announcement.targetAudienceLabel}</span>
                       </span>
                     </span>
-                    <span className="user-announcements-row__meta">
-                      <span>{formatAnnouncementDate(announcement.publishedAtUtc)}</span>
-                      <span>{announcement.targetAudienceLabel}</span>
-                    </span>
-                  </span>
-                  <i className="bi bi-chevron-right" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
+                    <i className="bi bi-chevron-right" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            <Pagination
+              currentPage={page}
+              onPageChange={setPage}
+              pageSize={ANNOUNCEMENT_PAGE_SIZE}
+              totalItems={totalCount}
+              totalPages={totalPages}
+            />
+          </>
         )}
       </div>
     </div>

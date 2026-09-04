@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Users;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Users;
 
 namespace Sklep.Services.Services;
@@ -14,9 +15,9 @@ public class UserService : IUserService
         _userRepository = userRepository;
     }
 
-    public async Task<IList<UserListItemDto>> GetUserList(bool includeDeleted = false)
+    public Task<PagedResult<UserListItemDto>> GetUserList(UserListQuery query)
     {
-        return await _userRepository.GetUserListAsync(includeDeleted);
+        return _userRepository.GetUserListAsync(query);
     }
 
     public async Task<UserFormDto?> GetUserForm(string id)

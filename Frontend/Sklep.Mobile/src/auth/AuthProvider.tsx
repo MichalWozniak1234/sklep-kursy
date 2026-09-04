@@ -9,6 +9,7 @@ import { createPkcePair, createState } from '@/auth/pkce';
 import { registerAuthSessionBridge } from '@/auth/sessionBridge';
 import type { AuthResponse, AuthSession } from '@/auth/types';
 import { env } from '@/config/env';
+import { ApiError } from '@/api';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -36,6 +37,8 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function getRedirectUri() {
+  // Expo Go uses exp://…/--/auth/callback; production builds use the app scheme.
+  // EXPO_PUBLIC_AUTH_REDIRECT_URI documents the production scheme but is not used here.
   return Linking.createURL('auth/callback');
 }
 
@@ -135,6 +138,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
       applyRefreshedSession: async (refreshed) => {
         await persistSession(toAuthSession(refreshed));
       },
+      clearSession: async () => {
+        sessionRef.current = null;
+        setSession(null);
+        setError('Sesja wygasła. Zaloguj się ponownie.');
+        try {
+          await SecureStore.deleteItemAsync(authSessionStorageKey);
+        } catch {
+          // Ignore storage failures — in-memory session is already cleared.
+        }
+      },
     });
 
     return () => registerAuthSessionBridge(null);
@@ -151,7 +164,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         storedSession = parseStoredSession(storedValue);
       } catch {
         if (!cancelled) {
-          setError('Nie udalo sie odczytac sesji z bezpiecznego storage.');
+          setError('Nie udało się odczytać sesji z bezpiecznego storage.');
           setIsHydrated(true);
         }
         return;
@@ -164,7 +177,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return;
       }
 
-      // Keep the user signed in immediately. Never clear the session on API errors.
+      // Show stored session immediately while we validate it against the API.
       if (!cancelled) {
         sessionRef.current = storedSession;
         setSession(storedSession);
@@ -178,8 +191,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
             user: currentUser,
           });
         }
-      } catch {
+      } catch (err) {
+        const status = err instanceof ApiError ? err.status : 0;
+
         if (!storedSession.refreshToken) {
+          if (!cancelled && status === 401) {
+            await persistSession(null);
+            setError('Sesja wygasła. Zaloguj się ponownie.');
+          }
           if (!cancelled) {
             setIsHydrated(true);
           }
@@ -189,7 +208,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         try {
           await refreshTokensQuietly(storedSession);
         } catch {
-          // Stay logged in with the stored session until the user taps Wyloguj.
+          // Access + refresh both failed (common after Docker/DB restart).
+          if (!cancelled) {
+            await persistSession(null);
+            setError('Sesja wygasła. Zaloguj się ponownie.');
+          }
         }
       } finally {
         if (!cancelled) {
@@ -340,7 +363,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       try {
         return await refreshTokensQuietly(current);
       } catch {
-        return current;
+        await persistSession(null);
+        setError('Sesja wygasła. Zaloguj się ponownie.');
+        return null;
       }
     }
   }, [persistSession, refreshTokensQuietly]);

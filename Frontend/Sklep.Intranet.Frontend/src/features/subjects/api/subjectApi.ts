@@ -5,11 +5,32 @@ import type {
   CreateSubjectRequest,
   UpdateSubjectRequest,
 } from "@/features/subjects/types/subject";
+import type { SubjectSortKey } from "@/features/subjects/types/subjectForm";
 import { apiClient } from "@/api/axios";
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface SubjectListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  categoryIds?: string[];
+  sortKey?: SubjectSortKey;
+  sortDirection?: SortDirection;
+}
 
 export const subjectApi = {
-  async getSubjectList(): Promise<SubjectListItem[]> {
-    const response = await apiClient.get<SubjectListItem[]>("/subjects");
+  async getSubjectList(query: SubjectListQuery = {}): Promise<PagedResult<SubjectListItem>> {
+    const response = await apiClient.get<PagedResult<SubjectListItem>>("/subjects", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        categoryIds: query.categoryIds?.length ? query.categoryIds.join(",") : undefined,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
     return response.data;
   },
 
@@ -37,4 +58,3 @@ export const subjectApi = {
     await apiClient.delete(`/subjects/${subjectId}`);
   },
 };
-

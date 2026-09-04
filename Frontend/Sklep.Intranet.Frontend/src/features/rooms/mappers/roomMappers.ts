@@ -30,25 +30,15 @@ export function toRoomFormState(room: Room): RoomFormState {
   };
 }
 
-export function getRoomValidationResult(formState: RoomFormState, existingRooms: Room[]) {
+export function getRoomValidationResult(formState: RoomFormState) {
   const nameMissing = !formState.name.trim();
   const capacityParsed = parseNonNegativeInt(formState.capacity, "pojemnosc");
   const sortParsed = parseNonNegativeInt(formState.sortOrder, "kolejnosc sortowania");
 
-  let sortOrderDuplicate: string | null = null;
-  if (sortParsed.value !== null) {
-    const conflict = existingRooms.find(
-      (room) => room.sortOrder === sortParsed.value && room.id !== formState.id
-    );
-    if (conflict) {
-      sortOrderDuplicate = `Sala "${conflict.name}" ma juz kolejnosc ${sortParsed.value}. Zmien wartosc albo uzyj Wyzej/Nizej albo przelicz w filtrach.`;
-    }
-  }
-
   const fieldErrors: [string, string | null][] = [
     ["name", nameMissing ? "Uzupelnij nazwe sali." : null],
     ["capacity", capacityParsed.error],
-    ["sortOrder", sortParsed.error ?? sortOrderDuplicate],
+    ["sortOrder", sortParsed.error],
   ];
 
   const missingLabels: string[] = [];
@@ -60,9 +50,6 @@ export function getRoomValidationResult(formState: RoomFormState, existingRooms:
   }
   if (sortParsed.error) {
     missingLabels.push("Kolejnosc");
-  }
-  if (sortOrderDuplicate) {
-    missingLabels.push("Kolejnosc sortowania");
   }
 
   return createValidationResult(fieldErrors, missingLabels);

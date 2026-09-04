@@ -4,7 +4,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api';
 import {
-  getMyAnnouncements,
+  getMyAnnouncement,
   markAnnouncementRead,
   type PortalUserAnnouncement,
 } from '@/announcements/api';
@@ -37,10 +37,9 @@ export default function AnnouncementDetailScreen() {
       else setIsLoading(true);
       setError(null);
       try {
-        const items = await getMyAnnouncements(session.token);
-        const found = items.find((entry) => entry.id === announcementId) ?? null;
+        const found = await getMyAnnouncement(session.token, announcementId);
         setItem(found);
-        if (found && !found.isRead) {
+        if (!found.isRead) {
           await markAnnouncementRead(session.token, found.id);
           setItem({ ...found, isRead: true, readAtUtc: new Date().toISOString() });
         }

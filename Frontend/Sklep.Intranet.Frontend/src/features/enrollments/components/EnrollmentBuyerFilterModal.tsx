@@ -1,85 +1,139 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { PickerPagination } from "@/components/common/Pagination";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
+import { buyerApi } from "@/features/buyers/api/buyerApi";
 import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
+import { usePickerPaging } from "@/hooks/usePickerPaging";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 interface EnrollmentBuyerFilterModalProps {
-  buyers: BuyerPickerItem[];
+  allowClear?: boolean;
+  clearLabel?: string;
+  clearMeta?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSelectBuyerId: (value: string) => void;
+  onSelectBuyer: (buyer: BuyerPickerItem | null) => void;
   selectedBuyerId: string;
 }
 
 export default function EnrollmentBuyerFilterModal({
-  buyers,
+  allowClear = false,
+  clearLabel = "Wszyscy kupujący",
+  clearMeta = "Wyczyść filtr kupującego",
   isOpen,
   onClose,
-  onSelectBuyerId,
+  onSelectBuyer,
   selectedBuyerId,
 }: EnrollmentBuyerFilterModalProps) {
-  const [searchText, setSearchText] = useState("");
+  const { debouncedSearch, page, searchText, setPage, setSearchText } = usePickerPaging(isOpen);
+  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleClose = () => {
-    setSearchText("");
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+
+    void buyerApi
+      .getBuyerPickerItems({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: toServerSearch(debouncedSearch),
+      })
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+
+        setBuyers(data.items);
+        setTotalCount(data.totalCount);
+        setTotalPages(data.totalPages);
+      })
+      .catch((error) => {
+        console.error("Error while loading buyer picker items:", error);
+        if (!cancelled) {
+          setBuyers(emptyPagedResult<BuyerPickerItem>().items);
+          setTotalCount(0);
+          setTotalPages(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, isOpen, page]);
+
+  const handleSelect = (buyer: BuyerPickerItem | null) => {
+    onSelectBuyer(buyer);
     onClose();
   };
 
-  const normalizedSearch = searchText.trim().toLowerCase();
-  const filteredBuyers = buyers.filter((buyer) =>
-    `${buyer.fullName} ${buyer.email} ${buyer.contactEmail}`.toLowerCase().includes(normalizedSearch)
-  );
-
-  const handleSelect = (value: string) => {
-    onSelectBuyerId(value);
-    handleClose();
-  };
-
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Wybierz kupującego">
+    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kupującego">
       <div className="subject-filter-modal">
         <Input
           id="enrollmentBuyerModalSearch"
           label="Szukaj kupującego"
           onValueChange={setSearchText}
-          placeholder="Imię, nazwisko lub email"
+          placeholder="Od 3 znaków: imię, nazwisko albo e-mail"
           value={searchText}
         />
 
         <div className="subject-filter-modal-list">
-          <button
-            className={`subject-filter-option${
-              selectedBuyerId === "" ? " is-selected" : ""
-            }`}
-            onClick={() => handleSelect("")}
-            type="button"
-          >
-            <span className="subject-filter-option-title">Wszyscy kupujący</span>
-            <span className="subject-filter-option-meta">Wyczyść filtr kupującego</span>
-          </button>
-
-          {filteredBuyers.map((buyer) => (
+          {allowClear ? (
             <button
-              key={buyer.id}
-              className={`subject-filter-option${
-                selectedBuyerId === String(buyer.id) ? " is-selected" : ""
-              }`}
-              onClick={() => handleSelect(String(buyer.id))}
+              className={`subject-filter-option${selectedBuyerId === "" ? " is-selected" : ""}`}
+              onClick={() => handleSelect(null)}
               type="button"
             >
-              <span className="subject-filter-option-title">{buyer.fullName}</span>
-              <span className="subject-filter-option-meta">
-                {buyer.email || buyer.contactEmail} | Zamówienia: {buyer.orderCount}
-              </span>
+              <span className="subject-filter-option-title">{clearLabel}</span>
+              <span className="subject-filter-option-meta">{clearMeta}</span>
             </button>
-          ))}
+          ) : null}
 
-          {filteredBuyers.length === 0 ? (
+          {isLoading ? <div className="empty-box">Ładowanie...</div> : null}
+
+          {!isLoading
+            ? buyers.map((buyer) => (
+                <button
+                  key={buyer.id}
+                  className={`subject-filter-option${
+                    selectedBuyerId === String(buyer.id) ? " is-selected" : ""
+                  }`}
+                  onClick={() => handleSelect(buyer)}
+                  type="button"
+                >
+                  <span className="subject-filter-option-title">{buyer.fullName}</span>
+                  <span className="subject-filter-option-meta">
+                    {buyer.email || buyer.contactEmail} | Zamówienia: {buyer.orderCount}
+                  </span>
+                </button>
+              ))
+            : null}
+
+          {!isLoading && buyers.length === 0 ? (
             <div className="empty-box">Brak kupujących pasujących do wyszukiwania.</div>
           ) : null}
         </div>
+
+        <PickerPagination
+          currentPage={page}
+          onPageChange={setPage}
+          totalCount={totalCount}
+          totalPages={totalPages}
+        />
       </div>
     </Modal>
   );
 }
-

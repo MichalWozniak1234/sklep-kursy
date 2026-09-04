@@ -6222,8 +6222,8 @@ select.attendance-field-input {
 }
 
 .portal-schedule-day.is-today {
-  border-color: #7aa7ff;
-  box-shadow: 0 0 0 1px rgba(122, 167, 255, 0.18);
+  border-color: #f32388;
+  box-shadow: 0 0 0 1px rgba(243, 35, 136, 0.18);
 }
 
 .portal-schedule-day__header {
@@ -9552,4 +9552,487 @@ select.attendance-field-input {
   .syllabus-accordion__item .syllabus-section-body {
     display: block !important;
   }
+}
+/* =====================
+   PORTAL SCHEDULE — semester filters layout
+   ===================== */
+
+.portal-schedule-page__header {
+  align-items: center;
+}
+
+.portal-schedule-page__actions {
+  margin-left: auto;
+}
+
+.portal-schedule-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.portal-schedule-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  position: sticky;
+  top: 1rem;
+}
+
+.portal-schedule-sidebar__title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin: 0.35rem 0 0.15rem;
+}
+
+.portal-schedule-sidebar__item,
+.portal-schedule-sidebar__chip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-primary);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-schedule-sidebar__item:hover,
+.portal-schedule-sidebar__chip:hover,
+.portal-schedule-sidebar__item.is-active,
+.portal-schedule-sidebar__chip.is-active {
+  background: var(--color-row-hover);
+  border-color: var(--color-border);
+}
+
+.portal-schedule-sidebar__item i {
+  width: 1rem;
+}
+
+.portal-schedule-sidebar__selection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(0, 174, 239, 0.08);
+  border: 1px solid rgba(0, 174, 239, 0.25);
+  font-size: 0.86rem;
+}
+
+.portal-schedule-sidebar__selection button {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: var(--color-detail-blue-dark);
+  cursor: pointer;
+  padding: 0;
+  font-weight: 600;
+}
+
+.portal-schedule-sidebar__status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.portal-schedule-sidebar__chip {
+  font-size: 0.86rem;
+}
+
+.portal-schedule-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.portal-schedule-semester-picker {
+  position: relative;
+}
+
+.portal-schedule-semester-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 14rem;
+  max-width: 22rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.portal-schedule-semester-picker__trigger:hover:not(:disabled) {
+  border-color: var(--color-detail-blue);
+}
+
+.portal-schedule-semester-picker__trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.portal-schedule-semester-picker__value {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.portal-schedule-semester-picker__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 30;
+  min-width: 100%;
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 28px rgba(38, 63, 103, 0.12);
+}
+
+.portal-schedule-semester-picker__menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.portal-schedule-semester-picker__menu button:hover,
+.portal-schedule-semester-picker__menu button.is-selected {
+  background: var(--color-row-hover);
+}
+
+.portal-schedule-filters__summary--inline {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.portal-schedule-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(18, 32, 54, 0.45);
+}
+
+.portal-schedule-picker-modal {
+  width: min(32rem, 100%);
+  max-height: min(80vh, 40rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.portal-schedule-picker-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.portal-schedule-picker-modal__header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-primary);
+}
+
+.portal-schedule-picker-modal__header button {
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.portal-schedule-picker-modal__search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.portal-schedule-picker-modal__search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.portal-schedule-picker-modal__list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 12rem;
+}
+
+.portal-schedule-picker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.portal-schedule-picker-option.is-selected,
+.portal-schedule-picker-option:hover {
+  background: var(--color-row-hover);
+  border-color: rgba(0, 174, 239, 0.45);
+}
+
+.portal-schedule-picker-option__title {
+  font-weight: 600;
+}
+
+.portal-schedule-picker-option__meta,
+.portal-schedule-picker-empty {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.portal-schedule-picker-modal__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.portal-schedule-picker-modal__pager button {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+}
+
+.portal-schedule-picker-modal__pager button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+  .portal-schedule-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-schedule-sidebar {
+    position: static;
+  }
+}
+
+.portal-schedule-filters__selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(0, 174, 239, 0.08);
+  border: 1px solid rgba(0, 174, 239, 0.25);
+  font-size: 0.86rem;
+  color: var(--color-primary);
+}
+
+.portal-schedule-filters__selection button {
+  border: none;
+  background: transparent;
+  color: var(--color-detail-blue-dark);
+  cursor: pointer;
+  padding: 0;
+  font-weight: 600;
+}
+
+.portal-schedule-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.portal-schedule-scope__title {
+  margin: 0;
+  color: #173b66;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.portal-schedule-scope__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.35rem;
+}
+
+.portal-schedule-scope__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  background: transparent;
+  color: #4a5d75;
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 0.15rem 0;
+}
+
+.portal-schedule-scope__radio {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid #9aacbf;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 3px #ffffff;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.portal-schedule-scope__option:hover .portal-schedule-scope__radio {
+  border-color: #5b87c7;
+}
+
+.portal-schedule-scope__option.is-active {
+  color: #173b66;
+}
+
+.portal-schedule-scope__option.is-active .portal-schedule-scope__radio {
+  border-color: #4ea3e8;
+  background: #4ea3e8;
+  box-shadow: inset 0 0 0 3px #ffffff;
+}
+
+.portal-schedule-scope__picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 28rem;
+}
+
+.portal-schedule-scope__picker-label {
+  color: #173b66;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.portal-schedule-scope__select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.15rem 0.45rem;
+  border: 0;
+  border-bottom: 2px solid #c5d2e3;
+  background: transparent;
+  color: #8a97a8;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.portal-schedule-scope__select.has-value {
+  color: #173b66;
+}
+
+.portal-schedule-scope__select:hover,
+.portal-schedule-scope__select:focus-visible {
+  border-bottom-color: #4ea3e8;
+  outline: none;
+}
+
+.portal-schedule-scope__select i {
+  color: #5b6b80;
+  font-size: 0.85rem;
+}
+
+.portal-schedule-empty-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 12rem;
+  margin-top: 0.75rem;
+  padding: 1.5rem 1rem;
+  border: 1px dashed #c5d2e3;
+  border-radius: 10px;
+  background: #f7fafd;
+  color: #58697f;
+  text-align: center;
+}
+
+.portal-schedule-empty-prompt i {
+  font-size: 1.4rem;
+  color: #4ea3e8;
+}
+
+.portal-schedule-empty-prompt p {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #173b66;
+}
+
+.portal-schedule-empty-prompt__action {
+  border: 0;
+  border-radius: 6px;
+  background: #2f4d7c;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.55rem 1rem;
+}
+
+.portal-schedule-empty-prompt__action:hover {
+  background: #24406a;
 }

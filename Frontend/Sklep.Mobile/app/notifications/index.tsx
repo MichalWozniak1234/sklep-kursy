@@ -39,7 +39,7 @@ export default function NotificationsScreen() {
       else setIsLoading(true);
       setError(null);
       try {
-        setItems(await getMyNotifications(session.token));
+        setItems((await getMyNotifications(session.token)).items);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Nie udało się pobrać powiadomień.');
       } finally {
