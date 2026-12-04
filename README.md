@@ -134,7 +134,7 @@ Wymagania na Macu / PC (poza Dockerem):
 
 - [Node.js](https://nodejs.org/) 20 LTS (albo 22)
 - npm (z Node)
-- opcjonalnie: Xcode (symulator iOS) lub Android Studio (emulator); na telefonie — **Expo Go** w wersji **SDK 54**
+- opcjonalnie: Xcode (symulator iOS) lub Android Studio (emulator); na telefonie — **Expo Go** w wersji **SDK 58** (albo development build)
 
 ```bash
 cd Frontend/Sklep.Mobile

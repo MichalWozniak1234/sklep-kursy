@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { type ColorValue, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -17,8 +17,12 @@ import { isShopContext } from '@/navigation/routes';
 type TabIconName = keyof typeof Ionicons.glyphMap;
 
 function tabIcon(name: TabIconName, activeName: TabIconName) {
-  return ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
-    <Ionicons color={color} name={focused ? activeName : name} size={size} />
+  return ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => (
+    <Ionicons
+      color={typeof color === 'string' ? color : colors.textMuted}
+      name={focused ? activeName : name}
+      size={size}
+    />
   );
 }
 
@@ -40,7 +44,6 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      initialRouteName="index"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,

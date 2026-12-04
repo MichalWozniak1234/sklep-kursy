@@ -311,8 +311,11 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 
         if (shopOnly)
         {
+            // Sklep + przypisania do grup kursu. Kursy z planu studiów są w osobnej ścieżce.
             courses = courses
-                .Where(course => course.Source == (int)EnrollmentSource.Purchased)
+                .Where(course =>
+                    course.Source == (int)EnrollmentSource.Purchased ||
+                    course.IsFromCourseGroup)
                 .ToList();
         }
 
@@ -325,8 +328,48 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
 
         if (studyPlanCourseIds is not null)
         {
-            courses = courses
+            // Kursy z programu planu mają być widoczne po przypisaniu do planu,
+            // nawet bez osobnego Enrollment / grupy kursu.
+            var matched = courses
                 .Where(course => studyPlanCourseIds.Contains(course.CourseId))
+                .ToList();
+            var missingCourseIds = studyPlanCourseIds
+                .Where(courseId => matched.All(course => course.CourseId != courseId))
+                .ToList();
+
+            if (missingCourseIds.Count > 0)
+            {
+                var planCourses = await Context.Courses
+                    .AsNoTracking()
+                    .Where(course => !course.IsDeleted && missingCourseIds.Contains(course.Id))
+                    .Select(course => new MyEnrollmentCourseListItemDto
+                    {
+                        EnrollmentId = 0,
+                        CourseId = course.Id,
+                        SubjectId = course.SubjectId,
+                        Title = course.Subject != null ? course.Subject.Title : string.Empty,
+                        Code = course.Code,
+                        CategoryName = course.Subject != null && course.Subject.Category != null
+                            ? course.Subject.Category.Name
+                            : string.Empty,
+                        ImageUrl = course.ImageUrl,
+                        DurationMinutes = course.TotalDurationMinutes,
+                        Status = (int)EnrollmentStatus.Active,
+                        StatusLabel = "Plan studiów",
+                        ProgressPercentage = 0,
+                        ActivatedAt = course.CreateDatetimeAt,
+                        SemesterId = course.SemesterId,
+                        CourseStatus = (int)course.Status,
+                        Source = (int)EnrollmentSource.StudyPlan,
+                        IsFromCourseGroup = false
+                    })
+                    .ToListAsync();
+
+                matched.AddRange(planCourses);
+            }
+
+            courses = matched
+                .OrderByDescending(course => course.ActivatedAt)
                 .ToList();
         }
 
@@ -390,7 +433,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             return Array.Empty<MyAcademicSemesterListItemDto>();
         }
 
-        var semesterIds = await Context.Enrollments
+        var purchasedSemesterIds = await Context.Enrollments
             .AsNoTracking()
             .Where(enrollment =>
                 !enrollment.IsDeleted &&
@@ -403,6 +446,28 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             .Select(enrollment => enrollment.Course!.SemesterId)
             .Distinct()
             .ToListAsync();
+
+        var groupSemesterIds = await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                member.CourseGroup.Course != null &&
+                !member.CourseGroup.Course.IsDeleted &&
+                member.CourseGroup.Course.SemesterId > 0 &&
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
+            .Select(member => member.CourseGroup!.Course!.SemesterId)
+            .Distinct()
+            .ToListAsync();
+
+        var semesterIds = purchasedSemesterIds
+            .Concat(groupSemesterIds)
+            .Distinct()
+            .ToList();
 
         if (semesterIds.Count == 0)
         {
@@ -471,6 +536,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             {
                 EnrollmentId = enrollment.Id,
                 CourseId = enrollment.CourseId,
+                SubjectId = enrollment.Course == null ? 0 : enrollment.Course.SubjectId,
                 Title = enrollment.Course != null && enrollment.Course.Subject != null
                     ? enrollment.Course.Subject.Title
                     : string.Empty,
@@ -542,6 +608,7 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
             .Select(course => new MyEnrollmentCourseListItemDto
             {
                 CourseId = course.Id,
+                SubjectId = course.SubjectId,
                 Title = course.Subject != null ? course.Subject.Title : string.Empty,
                 Code = course.Code,
                 CategoryName = course.Subject != null && course.Subject.Category != null
@@ -554,7 +621,8 @@ public class EnrollmentRepository : BaseRepository, IEnrollmentRepository
                 ProgressPercentage = 0,
                 SemesterId = course.SemesterId,
                 CourseStatus = (int)course.Status,
-                Source = (int)EnrollmentSource.StudyPlan
+                Source = (int)EnrollmentSource.StudyPlan,
+                IsFromCourseGroup = true
             })
             .ToListAsync();
 

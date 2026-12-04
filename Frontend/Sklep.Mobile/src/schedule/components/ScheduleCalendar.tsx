@@ -83,7 +83,7 @@ const DayCell = memo(function DayCell({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={`${weekday} ${day.getUTCDate()}${hasMeetings ? ', są zajęcia' : ''}`}
-      android_ripple={null}
+      android_ripple={undefined}
       unstable_pressDelay={80}
       onPress={() => onSelect(day)}
       style={({ pressed }) => [

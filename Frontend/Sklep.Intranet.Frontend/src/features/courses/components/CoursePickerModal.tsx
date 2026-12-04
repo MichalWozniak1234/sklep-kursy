@@ -55,6 +55,7 @@ export default function CoursePickerModal({
         search: toServerSearch(debouncedSearch),
         semesterId: semesterId && semesterId > 0 ? semesterId : undefined,
         subjectId: subjectId && subjectId > 0 ? subjectId : undefined,
+        isActive: true,
         sortKey: "code",
         sortDirection: "asc",
       })

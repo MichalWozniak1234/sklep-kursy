@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   image: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   placeholder: {
     alignItems: 'center',

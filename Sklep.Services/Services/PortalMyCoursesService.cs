@@ -27,11 +27,25 @@ public class PortalMyCoursesService : IPortalMyCoursesService
     {
         if (string.Equals(source, "shop", StringComparison.OrdinalIgnoreCase))
         {
-            return await _enrollmentRepository.GetMyCoursesForStudentUserAsync(
+            var shopCourses = await _enrollmentRepository.GetMyCoursesForStudentUserAsync(
                 studentUserId,
                 studyPlanCourseIds: null,
                 academicSemesterId: academicSemesterId,
                 shopOnly: true);
+
+            var (excludedCourseIds, excludedSubjectIds) =
+                await GetStudyPlanCoverageForStudentAsync(studentUserId);
+
+            if (excludedCourseIds.Count == 0 && excludedSubjectIds.Count == 0)
+            {
+                return shopCourses;
+            }
+
+            return shopCourses
+                .Where(course =>
+                    !excludedCourseIds.Contains(course.CourseId) &&
+                    (course.SubjectId <= 0 || !excludedSubjectIds.Contains(course.SubjectId)))
+                .ToList();
         }
 
         HashSet<int>? studyPlanCourseIds = null;
@@ -116,5 +130,23 @@ public class PortalMyCoursesService : IPortalMyCoursesService
         int courseId)
     {
         return _enrollmentRepository.GetMyCourseDetailForStudentUserAsync(studentUserId, courseId);
+    }
+
+    private async Task<(HashSet<int> CourseIds, HashSet<int> SubjectIds)> GetStudyPlanCoverageForStudentAsync(
+        string studentUserId)
+    {
+        var courseIds = new HashSet<int>();
+        var subjectIds = new HashSet<int>();
+        var plans = await _portalStudyPlanRepository.GetMyStudyPlansAsync(studentUserId);
+
+        foreach (var plan in plans.Where(item => item.Type == 1))
+        {
+            courseIds.UnionWith(
+                await _portalStudyPlanRepository.GetAllAccessibleCourseIdsForPlanAsync(studentUserId, plan.Id));
+            subjectIds.UnionWith(
+                await _portalStudyPlanRepository.GetAccessibleSubjectIdsForPlanAsync(studentUserId, plan.Id));
+        }
+
+        return (courseIds, subjectIds);
     }
 }

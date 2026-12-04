@@ -2,7 +2,7 @@
 
 Expo + React Native client for `Sklep.PortalWWW`.
 
-Current development SDK: Expo SDK 54, matched to the available iOS Expo Go 54.x app.
+Current development SDK: Expo SDK 58 (React Native 0.88). Expo Go for SDK 58 may lag the store release — prefer a development build if Expo Go is unavailable.
 
 ## Etap 0
 

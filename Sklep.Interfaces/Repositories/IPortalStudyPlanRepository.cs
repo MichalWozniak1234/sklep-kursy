@@ -10,6 +10,7 @@ public interface IPortalStudyPlanRepository
     Task<MyStudyPlanSemesterDetailDto?> GetMyStudyPlanSemesterAsync(string userId, int planId, int semesterNumber);
     Task<HashSet<int>> GetAccessibleCourseIdsForPlanAsync(string userId, int planId, int programSemesterNumber);
     Task<HashSet<int>> GetAllAccessibleCourseIdsForPlanAsync(string userId, int planId);
+    Task<HashSet<int>> GetAccessibleSubjectIdsForPlanAsync(string userId, int planId);
     Task<IList<MyProgramSemesterListItemDto>> GetProgramSemestersForPlanAsync(string userId, int planId);
     Task<int?> GetDefaultProgramSemesterNumberAsync(string userId);
     Task<(string FieldOfStudy, string Specializations)> GetMyStudyPlanCardContextAsync(string userId, int planId);

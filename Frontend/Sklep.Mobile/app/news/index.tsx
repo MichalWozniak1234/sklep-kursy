@@ -171,7 +171,7 @@ export default function NewsListScreen() {
                   </View>
                 ) : error && items.length > 0 ? (
                   <InlineNotice tone="danger" title="Błąd" description={error} />
-                ) : null
+                ) : undefined
               }
               showsVerticalScrollIndicator={false}
               style={styles.list}

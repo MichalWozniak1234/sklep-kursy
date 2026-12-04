@@ -199,6 +199,28 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
         return courseIds;
     }
 
+    public async Task<HashSet<int>> GetAccessibleSubjectIdsForPlanAsync(string userId, int planId)
+    {
+        if (!await HasPlanAccessAsync(userId, planId))
+        {
+            return new HashSet<int>();
+        }
+
+        var subjectIds = await Context.StudyPlanItems
+            .AsNoTracking()
+            .Where(item =>
+                !item.IsDeleted &&
+                item.StudyPlanSemester != null &&
+                !item.StudyPlanSemester.IsDeleted &&
+                item.StudyPlanSemester.StudyPlanId == planId &&
+                item.SubjectId > 0)
+            .Select(item => item.SubjectId)
+            .Distinct()
+            .ToListAsync();
+
+        return subjectIds.ToHashSet();
+    }
+
     public async Task<IList<MyProgramSemesterListItemDto>> GetProgramSemestersForPlanAsync(string userId, int planId)
     {
         if (!await HasPlanAccessAsync(userId, planId))

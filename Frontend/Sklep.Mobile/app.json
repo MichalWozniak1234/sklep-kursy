@@ -7,11 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/logo_Mobile_app.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/logo_Mobile_app.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F0F4F9"
-    },
     "ios": {
       "icon": "./assets/logo_Mobile_app.png",
       "supportsTablet": true,
@@ -35,7 +30,20 @@
       "expo-router",
       "expo-build-properties",
       "expo-font",
-      "expo-document-picker"
+      "expo-document-picker",
+      "expo-image",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo_Mobile_app.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F0F4F9",
+          "imageWidth": 200
+        }
+      ]
     ]
   }
 }
