@@ -9,4 +9,5 @@ public class ScheduleCourseListItemDto
     public string SemesterName { get; set; } = string.Empty;
     public int? DeliveryModeId { get; set; }
     public string DeliveryModeName { get; set; } = string.Empty;
+    public bool HasMissingHours { get; set; }
 }

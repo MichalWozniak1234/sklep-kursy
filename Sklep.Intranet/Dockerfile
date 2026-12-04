@@ -23,5 +23,6 @@ ENV DOTNET_RUNNING_IN_CONTAINER=true
 EXPOSE 8080
 
 COPY --from=build /app/publish .
+COPY --from=build /src/Frontend/Sklep.Intranet.Frontend/src/assets/ZdjeciaKursowSklepKursy ./SeedData/CourseImageLibrary
 
 ENTRYPOINT ["dotnet", "Sklep.Intranet.dll"]

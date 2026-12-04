@@ -2,6 +2,7 @@ using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Course;
 using Sklep.Models.DTO.Orders;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Orders;
 
 namespace Sklep.Services.Services;
@@ -15,9 +16,9 @@ public class OrderService : IOrderService
         _orderRepository = orderRepository;
     }
 
-    public async Task<IList<OrderListItemDto>> GetOrderListAsync()
+    public async Task<PagedResult<OrderListItemDto>> GetOrderListAsync(OrderListQuery query)
     {
-        return await _orderRepository.GetOrderListAsync();
+        return await _orderRepository.GetOrderListAsync(query);
     }
 
     public async Task<OrderFormDto?> GetOrderFormByIdAsync(int id)
@@ -25,11 +26,14 @@ public class OrderService : IOrderService
         return await _orderRepository.GetOrderFormByIdAsync(id);
     }
 
-    public async Task<IList<CoursePickerDto>> GetCoursePickerItemsForOrder(
-        int buyerProfileId,
-        int? excludedOrderId = null)
+    public async Task<OrderFormDto?> GetOrderFormByOrderNumberAsync(string orderNumber)
     {
-        return await _orderRepository.GetCoursePickerItemsForOrderAsync(buyerProfileId, excludedOrderId);
+        return await _orderRepository.GetOrderFormByOrderNumberAsync(orderNumber);
+    }
+
+    public async Task<PagedResult<CoursePickerDto>> GetCoursePickerItemsForOrder(OrderCoursePickerListQuery query)
+    {
+        return await _orderRepository.GetCoursePickerItemsForOrderAsync(query);
     }
 
     public async Task<OrderFormDto> CreateOrderAsync(CreateOrderRequest request)
@@ -45,6 +49,22 @@ public class OrderService : IOrderService
     public async Task<OrderFormDto?> UpdateOrderStatusAsync(UpdateOrderStatusRequest request)
     {
         return await _orderRepository.UpdateOrderStatusAsync(request);
+    }
+
+    public async Task<bool> UpdateLatestPaymentIdentifiersAsync(
+        int orderId,
+        string providerPaymentId,
+        string transactionReference)
+    {
+        return await _orderRepository.UpdateLatestPaymentIdentifiersAsync(
+            orderId,
+            providerPaymentId,
+            transactionReference);
+    }
+
+    public async Task<bool> MarkLatestPaymentAsSucceededAsync(int orderId, DateTime? paidAt = null)
+    {
+        return await _orderRepository.MarkLatestPaymentAsSucceededAsync(orderId, paidAt);
     }
 
     public async Task DeleteOrderAsync(int id)

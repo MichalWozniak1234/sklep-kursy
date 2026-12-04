@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { studyPlanApi } from "@/features/study-plans/api/studyPlanApi";
 import {
   getStudyPlansApiErrorMessage,
   toCreateStudyPlanRequest,
   toStudyPlanFormState,
-  toStudyPlanListItem,
   toUpdateStudyPlanRequest,
 } from "@/features/study-plans/mappers/studyPlanMappers";
 import type { StudyPlan, StudyPlanListItem } from "@/features/study-plans/types/studyPlan";
@@ -17,37 +16,32 @@ import {
 } from "@/features/study-plans/types/studyPlanForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const sortComparators: Record<StudyPlanSortKey, (left: StudyPlanListItem, right: StudyPlanListItem) => number> = {
-  id: (left, right) => left.id - right.id,
-  name: (left, right) => left.name.localeCompare(right.name),
-  code: (left, right) => left.code.localeCompare(right.code),
-  type: (left, right) => left.type - right.type,
-  semesterCount: (left, right) => left.semesterCount - right.semesterCount,
-};
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useStudyPlansPage() {
   const [plans, setPlans] = useState<StudyPlanListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedPlanDetails, setSelectedPlanDetails] = useState<StudyPlan | null>(null);
-  const [searchText, setSearchText] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [searchText, setSearchTextState] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [typeFilter, setTypeFilterState] = useState("");
+  const [sortKey, setSortKey] = useState<StudyPlanSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const lastSyncedPlanIdRef = useRef<number | null>(null);
 
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<StudyPlanListItem, StudyPlanFormState, number>({
     emptyFormState: emptyStudyPlanFormState,
     getId: (plan) => plan.id,
@@ -59,33 +53,40 @@ export function useStudyPlansPage() {
     setSuccessMessage,
   );
 
-  const filterPlan = useCallback(
-    (plan: StudyPlanListItem) => {
-      const normalizedSearch = searchText.toLowerCase();
-      const matchesText =
-        !normalizedSearch ||
-        plan.name.toLowerCase().includes(normalizedSearch) ||
-        plan.code.toLowerCase().includes(normalizedSearch);
-      const matchesType = !typeFilter || plan.type === Number(typeFilter);
-      return matchesText && matchesType;
-    },
-    [searchText, typeFilter],
-  );
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
 
-  const {
-    items: filteredPlans,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<StudyPlanListItem, StudyPlanSortKey>({
-    compareMap: sortComparators,
-    filterItem: filterPlan,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: plans,
-    numericKeys: numericStudyPlanSortKeys,
-  });
+  const setTypeFilter = useCallback((value: string) => {
+    setTypeFilterState(value);
+    setPage(1);
+  }, []);
+
+  const handleSortChange = useCallback((nextSortKey: StudyPlanSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericStudyPlanSortKeys.includes(nextSortKey) ? "desc" : "asc",
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadPlanDetails = useCallback(async (planId: number) => {
     setIsLoadingDetails(true);
@@ -105,21 +106,24 @@ export function useStudyPlansPage() {
     setIsLoading(true);
     setErrorMessage("");
     try {
-      const data = await studyPlanApi.getAll();
-      setPlans(data);
-      const stillSelected = syncSelection(data);
-      if (stillSelected) {
-        lastSyncedPlanIdRef.current = null;
-        await loadPlanDetails(stillSelected.id);
-      }
-      return data;
+      const data = await studyPlanApi.getList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        type: typeFilter ? Number(typeFilter) : undefined,
+        sortKey,
+        sortDirection,
+      });
+      setPlans(data.items);
+      setTotalCount(data.totalCount);
     } catch {
+      setPlans(emptyPagedResult<StudyPlanListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udało się pobrać planów studiów.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, [loadPlanDetails, syncSelection]);
+  }, [page, serverSearch, sortDirection, sortKey, typeFilter]);
 
   useEffect(() => {
     void loadPlans();
@@ -166,8 +170,8 @@ export function useStudyPlansPage() {
       return;
     }
 
-    restoreFormState(plans);
-  }, [isCreating, plans, restoreFormState, selectedId, selectedPlanDetails, setFormState]);
+    resetSelection();
+  }, [isCreating, resetSelection, selectedId, selectedPlanDetails, setFormState]);
 
   const handleCreate = useCallback(() => {
     lastSyncedPlanIdRef.current = null;
@@ -204,22 +208,18 @@ export function useStudyPlansPage() {
 
     if (saveResult.wasSuccessful && saveResult.data) {
       const saved = saveResult.data;
-      const listItem = toStudyPlanListItem(saved);
-      setPlans((current) =>
-        isCreatingNow
-          ? [listItem, ...current]
-          : current.map((plan) => (plan.id === saved.id ? listItem : plan)),
-      );
       setSelectedPlanDetails(saved);
       setFormState(toStudyPlanFormState(saved));
       lastSyncedPlanIdRef.current = saved.id;
       if (isCreatingNow) {
-        selectEntity(saved as unknown as StudyPlanListItem);
-        setSort("id", "desc");
-        setTableResetToFirstPageKey((key) => key + 1);
+        setSortKey("id");
+        setSortDirection("desc");
+        setPage(1);
+        selectEntity(saved);
       }
+      await loadPlans();
     }
-  }, [executeCrudActionWithResult, formState, selectEntity, setFormState, setSort]);
+  }, [executeCrudActionWithResult, formState, loadPlans, selectEntity, setFormState]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) return;
@@ -232,17 +232,15 @@ export function useStudyPlansPage() {
     });
 
     if (wasDeleted) {
-      await loadPlans();
       setSelectedPlanDetails(null);
+      resetSelection();
+      await loadPlans();
     }
-  }, [executeCrudAction, formState.id, loadPlans]);
+  }, [executeCrudAction, formState.id, loadPlans, resetSelection]);
 
   const refreshDetails = useCallback(async () => {
     if (formState.id) {
-      const details = await loadPlanDetails(formState.id);
-      if (details) {
-        setPlans((current) => current.map((plan) => (plan.id === details.id ? details : plan)));
-      }
+      await loadPlanDetails(formState.id);
     }
   }, [formState.id, loadPlanDetails]);
 
@@ -254,7 +252,7 @@ export function useStudyPlansPage() {
   return {
     errorMessage,
     successMessage,
-    filteredPlans,
+    filteredPlans: plans,
     formState,
     selectedPlanDetails,
     isLoadingDetails,
@@ -269,14 +267,16 @@ export function useStudyPlansPage() {
     isSaving,
     loadPlans,
     onSelectPlan: handleSelectPlan,
+    page,
     refreshDetails,
     searchText,
     selectedPlanId: selectedId,
+    setPage,
     setSearchText,
     setTypeFilter,
     sortDirection,
     sortKey,
-    tableResetToFirstPageKey,
+    totalCount,
     typeFilter,
     updateField,
     updateSpecializations,

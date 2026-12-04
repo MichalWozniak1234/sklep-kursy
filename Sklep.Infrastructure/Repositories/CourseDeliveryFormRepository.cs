@@ -10,7 +10,9 @@ namespace Sklep.Infrastructure.Repositories;
 
 public class CourseDeliveryFormRepository : BaseRepository, ICourseDeliveryFormRepository
 {
-    public CourseDeliveryFormRepository(SklepDbContext context) : base(context) { }
+    public CourseDeliveryFormRepository(SklepDbContext context) : base(context)
+    {
+    }
 
     public async Task<IList<CourseDeliveryFormDto>> GetAllAsync()
     {

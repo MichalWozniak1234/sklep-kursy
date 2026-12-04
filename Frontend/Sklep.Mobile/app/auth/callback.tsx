@@ -13,7 +13,7 @@ export default function AuthCallbackScreen() {
   useEffect(() => {
     async function complete() {
       await completeMobileLogin(params.code ?? '', params.state ?? '');
-      router.replace('/profile');
+      router.replace('/');
     }
 
     void complete();

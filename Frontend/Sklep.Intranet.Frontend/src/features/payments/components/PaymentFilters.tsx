@@ -8,27 +8,37 @@ import { paymentStatusOptions } from "@/features/payments/types/paymentForm";
 
 interface PaymentFiltersProps {
   buyerId: string;
-  buyers: BuyerPickerItem[];
+  isExportDisabled?: boolean;
   onBuyerIdChange: (value: string) => void;
+  onExportCsv: () => void;
+  onPaidFromChange: (value: string) => void;
+  onPaidToChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  paidFrom: string;
+  paidTo: string;
   searchText: string;
   status: string;
 }
 
 export default function PaymentFilters({
   buyerId,
-  buyers,
+  isExportDisabled = false,
   onBuyerIdChange,
+  onExportCsv,
+  onPaidFromChange,
+  onPaidToChange,
   onRefresh,
   onSearchTextChange,
   onStatusChange,
+  paidFrom,
+  paidTo,
   searchText,
   status,
 }: PaymentFiltersProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
-  const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
+  const [selectedBuyer, setSelectedBuyer] = useState<BuyerPickerItem | null>(null);
 
   return (
     <>
@@ -39,7 +49,7 @@ export default function PaymentFilters({
             id="paymentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamówienia, kupujący, provider, referencja..."
+            placeholder="Od 3 znaków: zamówienie, kupujący, faktura, provider"
             value={searchText}
           />
 
@@ -57,6 +67,22 @@ export default function PaymentFilters({
             ))}
           </Select>
 
+          <Input
+            id="paymentPaidFrom"
+            label="Data wpłaty od"
+            onValueChange={onPaidFromChange}
+            type="date"
+            value={paidFrom}
+          />
+
+          <Input
+            id="paymentPaidTo"
+            label="Data wpłaty do"
+            onValueChange={onPaidToChange}
+            type="date"
+            value={paidTo}
+          />
+
           <div className="field">
             <label htmlFor="paymentBuyerIdTrigger">Kupujący</label>
             <button
@@ -65,24 +91,33 @@ export default function PaymentFilters({
               onClick={() => setIsBuyerModalOpen(true)}
               type="button"
             >
-              {selectedBuyer ? selectedBuyer.fullName : "Wszyscy"}
+              {selectedBuyer && String(selectedBuyer.id) === buyerId
+                ? selectedBuyer.fullName
+                : buyerId
+                  ? "Wybrany kupujący"
+                  : "Wszyscy"}
             </button>
           </div>
         </div>
 
         <div className="actions-row actions-row-end">
+          <Button disabled={isExportDisabled} onClick={onExportCsv} variant="secondary">
+            {isExportDisabled ? "Eksportowanie..." : "Eksport CSV"}
+          </Button>
           <Button onClick={onRefresh}>Odśwież</Button>
         </div>
       </div>
 
       <EnrollmentBuyerFilterModal
-        buyers={buyers}
+        allowClear
         isOpen={isBuyerModalOpen}
         onClose={() => setIsBuyerModalOpen(false)}
-        onSelectBuyerId={onBuyerIdChange}
+        onSelectBuyer={(buyer) => {
+          setSelectedBuyer(buyer);
+          onBuyerIdChange(buyer ? String(buyer.id) : "");
+        }}
         selectedBuyerId={buyerId}
       />
     </>
   );
 }
-

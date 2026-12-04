@@ -78,6 +78,43 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
         return orderedPlans;
     }
 
+    public async Task<int> CountMyStudyPlansAsync(string userId)
+    {
+        var studentProfileId = await ResolveStudentProfileIdAsync(userId);
+        if (studentProfileId is null)
+        {
+            return 0;
+        }
+
+        var assignedCount = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .CountAsync(assignment => assignment.StudentProfileId == studentProfileId.Value);
+
+        var unlockedCourseIds = await GetActiveEnrollmentCourseIdsAsync(userId, studentProfileId.Value);
+        if (unlockedCourseIds.Count == 0)
+        {
+            return assignedCount;
+        }
+
+        var assignedPlanIds = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .Where(assignment => assignment.StudentProfileId == studentProfileId.Value)
+            .Select(assignment => assignment.StudyPlanId)
+            .ToListAsync();
+
+        var assignedPlanIdSet = assignedPlanIds.ToHashSet();
+        var shopPlanIds = await Context.StudyPlanUnlockRules
+            .AsNoTracking()
+            .Where(rule => unlockedCourseIds.Contains(rule.CourseId))
+            .Select(rule => rule.StudyPlan!)
+            .Where(plan => plan.Type == StudyPlanType.ShopBundle && plan.IsActive)
+            .Select(plan => plan.Id)
+            .Distinct()
+            .ToListAsync();
+
+        return assignedCount + shopPlanIds.Count(planId => !assignedPlanIdSet.Contains(planId));
+    }
+
     public async Task<HashSet<int>> GetAccessibleCourseIdsForPlanAsync(
         string userId,
         int planId,
@@ -160,6 +197,28 @@ public class PortalStudyPlanRepository : BaseRepository, IPortalStudyPlanReposit
         }
 
         return courseIds;
+    }
+
+    public async Task<HashSet<int>> GetAccessibleSubjectIdsForPlanAsync(string userId, int planId)
+    {
+        if (!await HasPlanAccessAsync(userId, planId))
+        {
+            return new HashSet<int>();
+        }
+
+        var subjectIds = await Context.StudyPlanItems
+            .AsNoTracking()
+            .Where(item =>
+                !item.IsDeleted &&
+                item.StudyPlanSemester != null &&
+                !item.StudyPlanSemester.IsDeleted &&
+                item.StudyPlanSemester.StudyPlanId == planId &&
+                item.SubjectId > 0)
+            .Select(item => item.SubjectId)
+            .Distinct()
+            .ToListAsync();
+
+        return subjectIds.ToHashSet();
     }
 
     public async Task<IList<MyProgramSemesterListItemDto>> GetProgramSemestersForPlanAsync(string userId, int planId)

@@ -11,6 +11,7 @@ export interface WorkerFormState {
   notes: string;
   institutionalEmail: string;
   hasPortalAccount: boolean;
+  portalFunctionIds: string[];
 }
 
 export interface WorkerFiltersState {
@@ -27,9 +28,14 @@ export type WorkerSortKey =
   | "contactEmail"
   | "departmentName"
   | "jobPositionName"
-  | "fullName";
+  | "fullName"
+  | "institutionalEmail"
+  | "hasPortalAccount";
 export type WorkerSortDirection = "asc" | "desc";
-export type EditableWorkerField = Exclude<keyof WorkerFormState, "id" | "institutionalEmail" | "hasPortalAccount">;
+export type EditableWorkerField = Exclude<
+  keyof WorkerFormState,
+  "id" | "institutionalEmail" | "hasPortalAccount" | "portalFunctionIds"
+>;
 
 export const emptyWorkerFormState: WorkerFormState = {
   id: null,
@@ -44,6 +50,7 @@ export const emptyWorkerFormState: WorkerFormState = {
   notes: "",
   institutionalEmail: "",
   hasPortalAccount: false,
+  portalFunctionIds: [],
 };
 
 export const initialWorkerFiltersState: WorkerFiltersState = {
@@ -53,4 +60,4 @@ export const initialWorkerFiltersState: WorkerFiltersState = {
   departmentId: "",
 };
 
-export const numericWorkerSortKeys: WorkerSortKey[] = ["id"];
+export const numericWorkerSortKeys: WorkerSortKey[] = ["id", "hasPortalAccount"];

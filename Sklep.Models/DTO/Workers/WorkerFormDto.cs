@@ -19,4 +19,6 @@ public class WorkerFormDto
     public string? UserId { get; set; }
     public string InstitutionalEmail { get; set; } = string.Empty;
     public bool HasPortalAccount { get; set; }
+    public IList<WorkerPortalFunctionDto> PortalFunctions { get; set; } = new List<WorkerPortalFunctionDto>();
+    public IList<int> PortalFunctionIds { get; set; } = new List<int>();
 }

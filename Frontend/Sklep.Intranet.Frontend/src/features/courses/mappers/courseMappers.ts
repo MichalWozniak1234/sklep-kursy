@@ -11,6 +11,7 @@ import type {
   CourseFormState,
 } from "@/features/courses/types/courseForm";
 import type { SubjectDelivery } from "@/features/subjects/types/subject";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { createValidationResult } from "@/utils/validation";
 
 type CourseField =
@@ -273,6 +274,5 @@ function toDateTimeInputValue(value: string | null) {
 }
 
 function formatDurationHours(minutes: number) {
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(2);
+  return formatPlanLessonHours(minutes);
 }

@@ -30,8 +30,6 @@ export interface CourseGroupListItem {
   courseCode: string;
   courseTitle: string;
   name: string;
-  studentGroupIds: number[];
-  studentProfileIds: number[];
   studentGroupCount: number;
   memberCount: number;
   activeMemberCount: number;
@@ -45,8 +43,9 @@ export interface CourseGroup {
   courseTitle: string;
   name: string;
   isActive: boolean;
+  studentGroupCount: number;
+  memberCount: number;
   studentGroups: CourseGroupStudentGroupItem[];
-  members: CourseGroupMemberListItem[];
 }
 
 export interface CourseGroupMemberPickerItem {
@@ -68,6 +67,7 @@ export interface CreateCourseGroupRequest {
   studentGroupIds: number[];
   memberStudentProfileIds: number[];
   memberUserIds: string[];
+  removedMemberIds: number[];
   excludedStudentGroupMemberStudentProfileIds: number[];
   excludedStudentGroupMemberUserIds: string[];
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import Pagination from "@/components/common/Pagination";
 import StudentGlobalTaskRow from "@/features/my-courses/components/StudentGlobalTaskRow";
 import { useStudentTasksPage } from "@/features/my-courses/hooks/useStudentTasksPage";
 import type { StudentGlobalTasksTab } from "@/features/my-courses/api/studentTasksApi";
-import { formatProgramSemesterFilterLabel } from "@/features/my-courses/types/myCourseFilters";
+import { formatAcademicSemesterLabel } from "@/features/my-courses/types/myCourseFilters";
 
 const TASK_TABS: { key: StudentGlobalTasksTab; label: string }[] = [
   { key: "pending", label: "Do zaliczenia i oceny" },
@@ -13,7 +14,7 @@ const TASK_TABS: { key: StudentGlobalTasksTab; label: string }[] = [
 export default function StudentTasksGlobalPage() {
   const {
     tasks,
-    programSemesters,
+    academicSemesters,
     filters,
     activeTab,
     selectedSemesterFilterLabel,
@@ -21,21 +22,23 @@ export default function StudentTasksGlobalPage() {
     isLoading,
     isFiltersLoading,
     error,
-    setProgramSemesterNumber,
+    page,
+    totalCount,
+    totalPages,
+    pageSize,
+    setAcademicSemesterId,
     setActiveTab,
+    setPage,
   } = useStudentTasksPage();
 
   const [isSemesterMenuOpen, setIsSemesterMenuOpen] = useState(false);
   const semesterMenuRef = useRef<HTMLDivElement>(null);
   const isBusy = isLoading || isFiltersLoading;
-  const hasSemesterFilter = programSemesters.length > 0 && filters.programSemesterNumber != null;
+  const hasSelectedSemester = filters.academicSemesterId != null;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        semesterMenuRef.current &&
-        !semesterMenuRef.current.contains(event.target as Node)
-      ) {
+      if (semesterMenuRef.current && !semesterMenuRef.current.contains(event.target as Node)) {
         setIsSemesterMenuOpen(false);
       }
     }
@@ -55,52 +58,55 @@ export default function StudentTasksGlobalPage() {
       </nav>
 
       <div className="student-tasks-global-header">
-        <h1 className="student-tasks-global-header__title">
-          Zadania — {selectedSemesterFilterLabel}
-        </h1>
+        <div className="student-tasks-global-header__copy">
+          <h1 className="student-tasks-global-header__title">Zadania</h1>
+          <p className="student-tasks-global-header__subtitle">{selectedSemesterFilterLabel}</p>
+        </div>
 
-        {hasSemesterFilter ? (
-          <div className="student-tasks-semester-picker" ref={semesterMenuRef}>
+        <div className="student-tasks-header-pickers" ref={semesterMenuRef}>
+          <div className="student-tasks-semester-picker">
             <button
               type="button"
               className="student-tasks-semester-picker__trigger"
               aria-expanded={isSemesterMenuOpen}
               aria-haspopup="listbox"
-              disabled={isFiltersLoading}
+              aria-label="Wybierz semestr"
+              disabled={isFiltersLoading || academicSemesters.length === 0}
               onClick={() => {
                 setIsSemesterMenuOpen((open) => !open);
               }}
             >
-              Wybierz semestr
+              <i className="bi bi-calendar3" aria-hidden="true" />
+              <span className="student-tasks-semester-picker__value">{selectedSemesterFilterLabel}</span>
               <i className="bi bi-chevron-down" aria-hidden="true" />
             </button>
 
-            {isSemesterMenuOpen ? (
+            {isSemesterMenuOpen && academicSemesters.length > 0 ? (
               <ul className="student-tasks-semester-picker__menu" role="listbox">
-                {programSemesters.map((semester) => (
-                  <li key={semester.semesterNumber}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={filters.programSemesterNumber === semester.semesterNumber}
-                      className={
-                        filters.programSemesterNumber === semester.semesterNumber
-                          ? "is-selected"
-                          : undefined
-                      }
-                      onClick={() => {
-                        setProgramSemesterNumber(semester.semesterNumber);
-                        setIsSemesterMenuOpen(false);
-                      }}
-                    >
-                      {formatProgramSemesterFilterLabel(semester)}
-                    </button>
-                  </li>
-                ))}
+                {academicSemesters.map((semester) => {
+                  const isSelected = filters.academicSemesterId === semester.id;
+                  return (
+                    <li key={semester.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        className={isSelected ? "is-selected" : undefined}
+                        onClick={() => {
+                          setAcademicSemesterId(semester.id);
+                          setIsSemesterMenuOpen(false);
+                        }}
+                      >
+                        <span>{formatAcademicSemesterLabel(semester)}</span>
+                        {isSelected ? <i className="bi bi-check2" aria-hidden="true" /> : null}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
           </div>
-        ) : null}
+        </div>
       </div>
 
       <div className="student-tasks-tabs" role="tablist" aria-label="Filtry zadań">
@@ -134,11 +140,11 @@ export default function StudentTasksGlobalPage() {
           <div className="empty-state student-tasks-empty-state">
             <p className="home-section-subtitle">Ładowanie zadań...</p>
           </div>
-        ) : !hasSemesterFilter ? (
+        ) : academicSemesters.length === 0 || !hasSelectedSemester ? (
           <div className="empty-state student-tasks-empty-state">
             <p className="empty-state-title">Brak semestru do wyświetlenia</p>
             <p className="home-section-subtitle">
-              Zadania pojawią się po przypisaniu planu studiów i semestru akademickiego.
+              Wybierz semestr w prawym górnym rogu albo poczekaj, aż w systemie pojawią się semestry akademickie.
             </p>
           </div>
         ) : tasks.length === 0 ? (
@@ -149,15 +155,26 @@ export default function StudentTasksGlobalPage() {
             </p>
           </div>
         ) : (
-          <div className="student-global-task-list">
-            {tasks.map((task) => (
-              <StudentGlobalTaskRow
-                key={`${task.courseId}-${task.id}`}
-                tab={activeTab}
-                task={task}
+          <>
+            <div className="student-global-task-list">
+              {tasks.map((task) => (
+                <StudentGlobalTaskRow
+                  key={`${task.courseId}-${task.id}`}
+                  tab={activeTab}
+                  task={task}
+                />
+              ))}
+            </div>
+            {activeTab !== "recent" ? (
+              <Pagination
+                currentPage={page}
+                onPageChange={setPage}
+                pageSize={pageSize}
+                totalItems={totalCount}
+                totalPages={totalPages}
               />
-            ))}
-          </div>
+            ) : null}
+          </>
         )}
       </div>
     </div>

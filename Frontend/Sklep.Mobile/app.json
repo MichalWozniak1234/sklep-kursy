@@ -1,17 +1,12 @@
 {
   "expo": {
-    "name": "Sklep Kursy",
-    "slug": "sklep-kursy-mobile",
+    "name": "MWsklep-kursy",
+    "slug": "mwsklep-kursy-mobile",
     "scheme": "sklepkursy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo_Mobile_app.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/logo_Mobile_app.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "icon": "./assets/logo_Mobile_app.png",
       "supportsTablet": true,
@@ -21,7 +16,7 @@
       "package": "pl.bestshop.sklepkursy",
       "icon": "./assets/logo_Mobile_app.png",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#F0F4F9",
         "foregroundImage": "./assets/logo_Mobile_app.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/logo_Mobile_app.png"
@@ -33,7 +28,22 @@
     },
     "plugins": [
       "expo-router",
-      "expo-build-properties"
+      "expo-build-properties",
+      "expo-font",
+      "expo-document-picker",
+      "expo-image",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo_Mobile_app.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F0F4F9",
+          "imageWidth": 200
+        }
+      ]
     ]
   }
 }

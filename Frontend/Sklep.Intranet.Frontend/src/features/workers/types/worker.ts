@@ -1,3 +1,9 @@
+export interface WorkerPortalFunction {
+  id: number;
+  name: string;
+  code: string;
+}
+
 export interface Worker {
   id: number;
   firstName: string;
@@ -16,6 +22,8 @@ export interface Worker {
   userId: string | null;
   institutionalEmail: string;
   hasPortalAccount: boolean;
+  portalFunctions: WorkerPortalFunction[];
+  portalFunctionIds: number[];
 }
 
 export interface WorkerListItem {

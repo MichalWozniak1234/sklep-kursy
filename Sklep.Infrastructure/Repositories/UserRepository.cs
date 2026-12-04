@@ -6,6 +6,7 @@ using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Users;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Users;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -25,13 +26,18 @@ public class UserRepository : BaseRepository, IUserRepository
         _roleManager = roleManager;
     }
 
-    public async Task<IList<UserListItemDto>> GetUserListAsync(bool includeDeleted = false)
+    public async Task<PagedResult<UserListItemDto>> GetUserListAsync(UserListQuery query)
     {
-        var users = await Context.Users
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(user => includeDeleted || !user.IsDeleted)
-            .OrderBy(user => user.UserName)
+        query.Normalize();
+
+        var filtered = ApplyUserListFilters(
+            Context.Users.AsNoTracking().IgnoreQueryFilters(),
+            query);
+
+        var totalCount = await filtered.CountAsync();
+        var pageRows = await ApplyUserListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(user => new UserProjection
             {
                 Id = user.Id,
@@ -58,11 +64,116 @@ public class UserRepository : BaseRepository, IUserRepository
             })
             .ToListAsync();
 
-        var rolesByUserId = await GetRolesByUserIdsAsync(users.Select(user => user.Id).ToList());
-
-        return users
+        var rolesByUserId = await GetRolesByUserIdsAsync(pageRows.Select(user => user.Id).ToList());
+        var items = pageRows
             .Select(user => MapUserListItemDto(user, GetRolesForUser(rolesByUserId, user.Id)))
             .ToList();
+
+        return PagedResult<UserListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private IQueryable<User> ApplyUserListFilters(IQueryable<User> users, UserListQuery query)
+    {
+        if (!query.IncludeDeleted)
+        {
+            users = users.Where(user => !user.IsDeleted);
+        }
+
+        if (string.Equals(query.ActivityStatus, "active", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => user.IsActive);
+        }
+        else if (string.Equals(query.ActivityStatus, "inactive", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => !user.IsActive);
+        }
+
+        if (string.Equals(query.EmailStatus, "confirmed", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => user.EmailConfirmed);
+        }
+        else if (string.Equals(query.EmailStatus, "unconfirmed", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => !user.EmailConfirmed);
+        }
+
+        if (string.Equals(query.HasBuyerProfile, "yes", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => user.BuyerProfile != null && !user.BuyerProfile.IsDeleted);
+        }
+        else if (string.Equals(query.HasBuyerProfile, "no", StringComparison.OrdinalIgnoreCase))
+        {
+            users = users.Where(user => user.BuyerProfile == null || user.BuyerProfile.IsDeleted);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return users;
+        }
+
+        var normalizedLogin = search.ToUpperInvariant();
+        var matchingRoleUserIds = Context.UserRoles
+            .Join(
+                Context.Roles.IgnoreQueryFilters().AsNoTracking().Where(role => !role.IsDeleted),
+                userRole => userRole.RoleId,
+                role => role.Id,
+                (userRole, role) => new { userRole.UserId, RoleName = role.Name ?? string.Empty })
+            .Where(item => item.RoleName.Contains(search))
+            .Select(item => item.UserId);
+
+        return users.Where(user =>
+            (user.NormalizedUserName != null && user.NormalizedUserName.StartsWith(normalizedLogin)) ||
+            (user.NormalizedEmail != null && user.NormalizedEmail.StartsWith(normalizedLogin)) ||
+            (user.BuyerProfile != null &&
+             !user.BuyerProfile.IsDeleted &&
+             (user.BuyerProfile.LastName.StartsWith(search) ||
+              user.BuyerProfile.FirstName.StartsWith(search))) ||
+            matchingRoleUserIds.Contains(user.Id));
+    }
+
+    private IQueryable<User> ApplyUserListSort(IQueryable<User> users, UserListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "username" => descending
+                ? users.OrderByDescending(user => user.UserName)
+                : users.OrderBy(user => user.UserName),
+            "email" => descending
+                ? users.OrderByDescending(user => user.Email)
+                : users.OrderBy(user => user.Email),
+            "roleslabel" => descending
+                ? users.OrderByDescending(user => Context.UserRoles
+                    .Where(userRole => userRole.UserId == user.Id)
+                    .Join(
+                        Context.Roles.IgnoreQueryFilters().Where(role => !role.IsDeleted),
+                        userRole => userRole.RoleId,
+                        role => role.Id,
+                        (userRole, role) => role.Name)
+                    .Min())
+                : users.OrderBy(user => Context.UserRoles
+                    .Where(userRole => userRole.UserId == user.Id)
+                    .Join(
+                        Context.Roles.IgnoreQueryFilters().Where(role => !role.IsDeleted),
+                        userRole => userRole.RoleId,
+                        role => role.Id,
+                        (userRole, role) => role.Name)
+                    .Min()),
+            "emailconfirmationlabel" => descending
+                ? users.OrderByDescending(user => user.EmailConfirmed)
+                : users.OrderBy(user => user.EmailConfirmed),
+            "status" => descending
+                ? users.OrderByDescending(user => user.IsDeleted).ThenByDescending(user => user.IsActive)
+                : users.OrderBy(user => user.IsDeleted).ThenBy(user => user.IsActive),
+            "createdatetimeat" => descending
+                ? users.OrderByDescending(user => user.CreateDatetimeAt)
+                : users.OrderBy(user => user.CreateDatetimeAt),
+            _ => descending
+                ? users.OrderByDescending(user => user.Id)
+                : users.OrderBy(user => user.Id)
+        };
     }
 
     public async Task<UserFormDto?> GetUserFormByIdAsync(string id)
@@ -195,11 +306,7 @@ public class UserRepository : BaseRepository, IUserRepository
             return null;
         }
 
-        var requestedRoles = request.Roles
-            .Where(role => !string.IsNullOrWhiteSpace(role))
-            .Select(role => role.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var requestedRoles = RoleNames.NormalizeAssignedRoles(request.Roles).ToList();
 
         var availableRoles = await _roleManager.Roles
             .IgnoreQueryFilters()

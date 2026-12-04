@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Interfaces.Services;
 using Sklep.Models.Requests.Course;
+using Sklep.Models.Requests.CourseImages;
 
 namespace Sklep.Intranet.Controllers;
 
@@ -17,9 +18,16 @@ public class CoursesController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetCourseList()
+    public async Task<IActionResult> GetCourseList([FromQuery] CourseListQuery query)
     {
-        var courses = await _courseService.Value.GetCourseListAsync();
+        var courses = await _courseService.Value.GetCourseListAsync(query);
+        return Ok(courses);
+    }
+
+    [HttpGet("lookup")]
+    public async Task<IActionResult> GetCourseLookupList()
+    {
+        var courses = await _courseService.Value.GetCourseLookupListAsync();
         return Ok(courses);
     }
 
@@ -48,6 +56,14 @@ public class CoursesController : IntranetBaseController
         }
 
         return Ok(course);
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("sync-statuses")]
+    public async Task<IActionResult> SyncStatuses()
+    {
+        var result = await _courseService.Value.SyncStatusesBySemesterAsync();
+        return Ok(result);
     }
 
     [Authorize(Roles = RoleNames.Admin)]
@@ -150,5 +166,68 @@ public class CoursesController : IntranetBaseController
         }
 
         return Ok(course);
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("{id:int}/image-library")]
+    public async Task<IActionResult> SelectImageFromLibrary(int id, [FromBody] SelectCourseImageRequest request)
+    {
+        try
+        {
+            var course = await _courseService.Value.SelectCourseImageFromLibraryAsync(id, request.ImageId);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("{id:int}/random-image")]
+    public async Task<IActionResult> RandomizeImage(int id)
+    {
+        try
+        {
+            var course = await _courseService.Value.RandomizeCourseImageFromSubjectCategoryAsync(id);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [Authorize(Roles = RoleNames.Admin)]
+    [HttpPost("{id:int}/ai-image")]
+    public async Task<IActionResult> GenerateAiImage(int id)
+    {
+        try
+        {
+            var course = await _courseService.Value.GenerateCourseAiImageAsync(id);
+
+            if (course is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(course);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
     }
 }

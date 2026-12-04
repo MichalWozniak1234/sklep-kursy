@@ -34,7 +34,7 @@ export default function BuyerFilters({
           id="buyerSearchText"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Imię, nazwisko, email, login..."
+          placeholder="Od 3 znaków: imię, nazwisko, login, e-mail"
           value={searchText}
         />
 

@@ -20,5 +20,6 @@ namespace Sklep.Models.DTO.Auth
         public bool HasLecturerProfile { get; set; }
         public string InstitutionalEmail { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
+        public IList<string> PortalFunctions { get; set; } = new List<string>();
     }
 }

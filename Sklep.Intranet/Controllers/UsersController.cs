@@ -17,9 +17,9 @@ public class UsersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetUserList([FromQuery] bool includeDeleted = false)
+    public async Task<IActionResult> GetUserList([FromQuery] UserListQuery query)
     {
-        var users = await _userService.GetUserList(includeDeleted);
+        var users = await _userService.GetUserList(query);
         return Ok(users);
     }
 

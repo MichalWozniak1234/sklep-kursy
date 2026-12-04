@@ -1,6 +1,7 @@
 using Sklep.Interfaces.Repositories;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.CourseGroups;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.CourseGroups;
 
 namespace Sklep.Services.Services;
@@ -14,9 +15,14 @@ public class CourseGroupService : ICourseGroupService
         _courseGroupRepository = courseGroupRepository;
     }
 
-    public async Task<IList<CourseGroupListItemDto>> GetCourseGroupList(int? courseId = null)
+    public async Task<PagedResult<CourseGroupListItemDto>> GetCourseGroupList(CourseGroupListQuery query)
     {
-        return await _courseGroupRepository.GetCourseGroupListAsync(courseId);
+        return await _courseGroupRepository.GetCourseGroupListAsync(query);
+    }
+
+    public async Task<IList<CourseGroupListItemDto>> GetCourseGroupLookupList(int? courseId = null)
+    {
+        return await _courseGroupRepository.GetCourseGroupLookupListAsync(courseId);
     }
 
     public async Task<CourseGroupFormDto?> GetCourseGroupForm(int id)
@@ -24,14 +30,18 @@ public class CourseGroupService : ICourseGroupService
         return await _courseGroupRepository.GetCourseGroupFormByIdAsync(id);
     }
 
-    public async Task<IList<CourseGroupMemberListItemDto>> GetCourseGroupMembers(int courseGroupId)
+    public async Task<PagedResult<CourseGroupMemberListItemDto>> GetCourseGroupMembers(
+        int courseGroupId,
+        CourseGroupMemberListQuery query)
     {
-        return await _courseGroupRepository.GetCourseGroupMembersAsync(courseGroupId);
+        return await _courseGroupRepository.GetCourseGroupMembersAsync(courseGroupId, query);
     }
 
-    public async Task<IList<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(int courseGroupId, int? courseId = null)
+    public async Task<PagedResult<CourseGroupMemberPickerDto>> GetCourseGroupMemberPickerItems(
+        int courseGroupId,
+        CourseGroupMemberPickerListQuery query)
     {
-        return await _courseGroupRepository.GetCourseGroupMemberPickerItemsAsync(courseGroupId, courseId);
+        return await _courseGroupRepository.GetCourseGroupMemberPickerItemsAsync(courseGroupId, query);
     }
 
     public async Task<CourseGroupFormDto> CreateCourseGroup(CreateCourseGroupRequest request)

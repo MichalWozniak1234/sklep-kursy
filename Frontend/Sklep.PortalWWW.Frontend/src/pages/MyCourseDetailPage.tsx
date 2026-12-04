@@ -12,7 +12,10 @@ import {
   StudentTaskSubmissionStatus,
   type StudentCourseTaskListItem,
 } from "@/features/my-courses/types/studentTask";
-import { isRichTextEmpty } from "@/utils/richText";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
+import SyllabusModal from "@/features/syllabus/components/SyllabusModal";
+import { syllabusApi } from "@/features/syllabus/api/syllabusApi";
+import type { CourseSyllabus } from "@/features/syllabus/types/syllabus";
 
 interface MyCourseDetailPageProps {
   courseId: number;
@@ -38,7 +41,7 @@ type DeliveryAction = (typeof BASE_DELIVERY_ACTIONS)[number] | typeof PROJECT_EX
 const INFO_ROWS = [
   { key: "subject", label: "Przedmiot", icon: "bi-mortarboard" },
   { key: "code", label: "Kod", icon: "bi-folder2" },
-  { key: "hours", label: "Liczba godzin", icon: "bi-clock" },
+  { key: "hours", label: "Liczba godzin dydaktycznych", icon: "bi-clock" },
 ] as const;
 
 function formatDurationHours(minutes: number): string {
@@ -46,8 +49,7 @@ function formatDurationHours(minutes: number): string {
     return "0";
   }
 
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? hours.toString() : hours.toFixed(1);
+  return formatPlanLessonHours(minutes);
 }
 
 function getPrimaryLecturer(delivery: MyCourseDelivery): string {
@@ -95,6 +97,9 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showSyllabus, setShowSyllabus] = useState(false);
+  const [syllabus, setSyllabus] = useState<CourseSyllabus | null>(null);
+  const [isSyllabusLoading, setIsSyllabusLoading] = useState(false);
+  const [syllabusError, setSyllabusError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -103,6 +108,9 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
     async function loadCourse() {
       setIsLoading(true);
       setError(null);
+      setAttendanceStatsByDeliveryId({});
+      setTasksByDeliveryId({});
+      setGradeStatsByDeliveryId({});
 
       try {
         const data = await myCoursesApi.getMyCourseDetail(courseId);
@@ -111,63 +119,47 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
         }
 
         setCourse(data);
+        setIsLoading(false);
 
-        const statsEntries = await Promise.all(
+        // Badges in background — don't block the main course layout on per-delivery stats.
+        const deliveryLoads = await Promise.all(
           data.deliveries.map(async (delivery) => {
-            try {
-              const stats = await studentMeetingsApi.getAttendanceStats(courseId, delivery.id);
-              return [delivery.id, stats] as const;
-            } catch {
-              return [
-                delivery.id,
-                {
-                  meetingsCount: 0,
-                  presentCount: 0,
-                  absenceCount: 0,
-                  excusedCount: 0,
-                  unmarkedCount: 0,
-                },
-              ] as const;
-            }
-          }),
-        );
+            const emptyAttendance = {
+              meetingsCount: 0,
+              presentCount: 0,
+              absenceCount: 0,
+              excusedCount: 0,
+              unmarkedCount: 0,
+            };
+            const emptyGradeStats = {
+              componentsCount: 0,
+              totalEarned: 0,
+              totalMax: 0,
+              percentage: 0,
+              finalGrade: 0,
+              subjectEcts: null,
+            };
 
-        const taskEntries = await Promise.all(
-          data.deliveries.map(async (delivery) => {
-            try {
-              const tasks = await studentTasksApi.getTasks(courseId, delivery.id);
-              return [delivery.id, tasks] as const;
-            } catch {
-              return [delivery.id, []] as const;
-            }
-          }),
-        );
+            const [attendance, tasks, gradeStats] = await Promise.all([
+              studentMeetingsApi.getAttendanceStats(courseId, delivery.id).catch(() => emptyAttendance),
+              studentTasksApi.getTasks(courseId, delivery.id).catch(() => [] as StudentCourseTaskListItem[]),
+              studentGradesApi.getGradeStats(courseId, delivery.id).catch(() => emptyGradeStats),
+            ]);
 
-        const gradeStatsEntries = await Promise.all(
-          data.deliveries.map(async (delivery) => {
-            try {
-              const stats = await studentGradesApi.getGradeStats(courseId, delivery.id);
-              return [delivery.id, stats] as const;
-            } catch {
-              return [
-                delivery.id,
-                {
-                  componentsCount: 0,
-                  totalEarned: 0,
-                  totalMax: 0,
-                  percentage: 0,
-                  finalGrade: 0,
-                  subjectEcts: null,
-                },
-              ] as const;
-            }
+            return { deliveryId: delivery.id, attendance, tasks, gradeStats } as const;
           }),
         );
 
         if (!cancelled) {
-          setAttendanceStatsByDeliveryId(Object.fromEntries(statsEntries));
-          setTasksByDeliveryId(Object.fromEntries(taskEntries));
-          setGradeStatsByDeliveryId(Object.fromEntries(gradeStatsEntries));
+          setAttendanceStatsByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.attendance])),
+          );
+          setTasksByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.tasks])),
+          );
+          setGradeStatsByDeliveryId(
+            Object.fromEntries(deliveryLoads.map((item) => [item.deliveryId, item.gradeStats])),
+          );
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -180,9 +172,6 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           } else {
             setError("Nie udało się pobrać szczegółów kursu.");
           }
-        }
-      } finally {
-        if (!cancelled) {
           setIsLoading(false);
         }
       }
@@ -225,6 +214,11 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
       return;
     }
 
+    if (actionLabel === "Materiały") {
+      window.location.hash = `#my-courses/${courseId}/materials?deliveryId=${delivery.id}`;
+      return;
+    }
+
     setActionMessage(`Funkcja „${actionLabel}” jest w przygotowaniu.`);
   };
 
@@ -247,7 +241,7 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
     );
   }
 
-  const hasSyllabus = !isRichTextEmpty(course.description);
+  const hasSyllabus = course.hasSyllabus;
   const totalSubjectPoints = course.deliveries.reduce(
     (sum, delivery) => sum + (gradeStatsByDeliveryId[delivery.id]?.totalEarned ?? 0),
     0,
@@ -318,21 +312,23 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           {hasSyllabus ? (
             <button
               className="my-course-syllabus-btn"
-              onClick={() => setShowSyllabus((current) => !current)}
+              onClick={() => {
+                setShowSyllabus(true);
+                if (!syllabus && !isSyllabusLoading) {
+                  setIsSyllabusLoading(true);
+                  setSyllabusError(null);
+                  void syllabusApi
+                    .getStudentSyllabus(courseId)
+                    .then(setSyllabus)
+                    .catch(() => setSyllabusError("Nie udało się wczytać sylabusa."))
+                    .finally(() => setIsSyllabusLoading(false));
+                }
+              }}
               type="button"
             >
               <i className="bi bi-info-circle" aria-hidden="true" />
-              {showSyllabus ? "Ukryj syllabus" : "Pokaż syllabus"}
+              Pokaż syllabus
             </button>
-          ) : null}
-
-          {showSyllabus ? (
-            <section className="my-course-syllabus-panel">
-              <div
-                className="my-course-syllabus-content"
-                dangerouslySetInnerHTML={{ __html: course.description }}
-              />
-            </section>
           ) : null}
         </aside>
 
@@ -409,6 +405,14 @@ export default function MyCourseDetailPage({ courseId, onBackToList }: MyCourseD
           )}
         </div>
       </div>
+
+      <SyllabusModal
+        error={syllabusError}
+        isLoading={isSyllabusLoading}
+        isOpen={showSyllabus}
+        onClose={() => setShowSyllabus(false)}
+        syllabus={syllabus}
+      />
     </div>
   );
 }

@@ -39,4 +39,9 @@ public class LecturerCourseJournalDto
     public string FormName { get; set; } = string.Empty;
     public IList<LecturerCourseJournalStudentRowDto> Students { get; set; } =
         Array.Empty<LecturerCourseJournalStudentRowDto>();
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; }
+    public int TotalCount { get; set; }
+    public int TotalPages =>
+        PageSize <= 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
 }

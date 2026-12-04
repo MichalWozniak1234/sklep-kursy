@@ -38,6 +38,9 @@ export interface SubjectCourseSetupItem {
   id: number;
   code: string;
   title: string;
+  description: string;
+  categoryId: number;
+  categoryName: string;
   suggestedPrice: number;
   deliveries: SubjectDelivery[];
 }

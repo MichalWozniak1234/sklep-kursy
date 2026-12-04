@@ -28,6 +28,10 @@ public class BuyerFormDto
     public string ApartmentNumber { get; set; } = string.Empty;
     public string PostalCode { get; set; } = string.Empty;
     public string PostOffice { get; set; } = string.Empty;
+    public int InvoiceBuyerKind { get; set; }
+    public string InvoiceBuyerKindLabel { get; set; } = string.Empty;
+    public string CompanyName { get; set; } = string.Empty;
+    public string Nip { get; set; } = string.Empty;
     public int OrderCount { get; set; }
     public decimal TotalSpent { get; set; }
     public string Status { get; set; } = string.Empty;

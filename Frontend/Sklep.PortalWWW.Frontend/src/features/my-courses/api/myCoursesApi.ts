@@ -42,4 +42,11 @@ export const myCoursesApi = {
     const response = await apiClient.get<MyCourseDetail>(`/enrollments/me/courses/${courseId}`);
     return response.data;
   },
+
+  async getProgramCoursesCount(): Promise<number> {
+    const response = await apiClient.get<{ programCoursesCount: number }>(
+      "/enrollments/me/program-courses-count",
+    );
+    return response.data.programCoursesCount;
+  },
 };

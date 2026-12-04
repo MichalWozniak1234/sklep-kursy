@@ -25,6 +25,9 @@ public class BuyerProfile : Rekord
     public string ApartmentNumber { get; set; } = string.Empty;
     public string PostalCode { get; set; } = string.Empty;
     public string PostOffice { get; set; } = string.Empty;
+    public InvoiceBuyerKind InvoiceBuyerKind { get; set; } = InvoiceBuyerKind.Person;
+    public string CompanyName { get; set; } = string.Empty;
+    public string Nip { get; set; } = string.Empty;
     public ICollection<Address> Addresses { get; set; } = new List<Address>();
     public ICollection<Order> Orders { get; set; } = new List<Order>();
 }

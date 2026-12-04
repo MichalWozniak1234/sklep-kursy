@@ -11,6 +11,13 @@ export const studentStudyPlanApi = {
     return response.data;
   },
 
+  async getStudyPlansCount(): Promise<number> {
+    const response = await apiClient.get<{ studyPlansCount: number }>(
+      "/enrollments/me/study-plans-count",
+    );
+    return response.data.studyPlansCount;
+  },
+
   async getMyStudyPlanDetail(planId: number): Promise<MyStudyPlanDetail> {
     const response = await apiClient.get<MyStudyPlanDetail>(
       `/enrollments/me/study-plans/${planId}`,

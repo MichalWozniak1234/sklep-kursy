@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { isAxiosError } from "axios";
+import Pagination from "@/components/common/Pagination";
 import { lecturerCoursesApi } from "@/features/lecturer-courses/api/lecturerCoursesApi";
-import { lecturerJournalApi } from "@/features/lecturer-courses/api/lecturerJournalApi";
+import {
+  LECTURER_JOURNAL_PAGE_SIZE,
+  lecturerJournalApi,
+} from "@/features/lecturer-courses/api/lecturerJournalApi";
 import type { LecturerCourseJournalStudentRow } from "@/features/lecturer-courses/types/lecturerJournal";
 import {
   formatJournalDateTime,
@@ -25,6 +29,9 @@ export default function LecturerCourseJournalPage({
   onBackToCourse,
 }: LecturerCourseJournalPageProps) {
   const [students, setStudents] = useState<LecturerCourseJournalStudentRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [formName, setFormName] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseCode, setCourseCode] = useState("");
@@ -48,12 +55,17 @@ export default function LecturerCourseJournalPage({
 
       try {
         const [data, courseData] = await Promise.all([
-          lecturerJournalApi.getJournal(courseId, resolvedDeliveryId),
+          lecturerJournalApi.getJournal(courseId, resolvedDeliveryId, {
+            page,
+            pageSize: LECTURER_JOURNAL_PAGE_SIZE,
+          }),
           lecturerCoursesApi.getMyCourseDetail(courseId),
         ]);
 
         if (!cancelled) {
           setStudents(data.students);
+          setTotalCount(data.totalCount);
+          setTotalPages(data.totalPages);
           setFormName(data.formName);
           setCourseTitle(courseData.title);
           setCourseCode(courseData.code);
@@ -81,7 +93,8 @@ export default function LecturerCourseJournalPage({
     return () => {
       cancelled = true;
     };
-  }, [courseId, deliveryId]);
+  }, [courseId, deliveryId, page]);
+
 
   const tagLabels = useMemo(
     () => buildCoursePageTagLabels(formName, courseCode),
@@ -190,6 +203,13 @@ export default function LecturerCourseJournalPage({
                     );
                   })}
                 </ul>
+                <Pagination
+                  currentPage={page}
+                  onPageChange={setPage}
+                  pageSize={LECTURER_JOURNAL_PAGE_SIZE}
+                  totalItems={totalCount}
+                  totalPages={totalPages}
+                />
               </div>
             </section>
 

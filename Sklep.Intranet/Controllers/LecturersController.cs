@@ -17,13 +17,20 @@ public class LecturersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetLecturerList()
+    public async Task<IActionResult> GetLecturerList([FromQuery] LecturerListQuery query)
     {
-        var lecturers = await _lecturerService.GetLecturerList();
+        var lecturers = await _lecturerService.GetLecturerList(query);
         return Ok(lecturers);
     }
 
     [HttpGet("picker")]
+    public async Task<IActionResult> GetLecturerPickerList([FromQuery] LecturerPickerListQuery query)
+    {
+        var lecturers = await _lecturerService.GetLecturerPickerList(query);
+        return Ok(lecturers);
+    }
+
+    [HttpGet("picker/all")]
     public async Task<IActionResult> GetLecturerPickerItems()
     {
         var lecturers = await _lecturerService.GetLecturerPickerItems();

@@ -64,6 +64,20 @@ public class CourseAttachmentAccessService : ICourseAttachmentAccessService
             return false;
         }
 
+        if (parsedPath.Category.Equals("materials", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _context.CourseDeliveryMaterials
+                .AsNoTracking()
+                .AnyAsync(
+                    material =>
+                        !material.IsDeleted &&
+                        material.Id == parsedPath.EntityId &&
+                        material.CourseId == parsedPath.CourseId &&
+                        material.AttachmentUrl == attachmentUrl &&
+                        material.IsPublished,
+                    cancellationToken);
+        }
+
         if (!parsedPath.Category.Equals("task-submissions", StringComparison.OrdinalIgnoreCase))
         {
             return true;
@@ -129,6 +143,15 @@ public class CourseAttachmentAccessService : ICourseAttachmentAccessService
                         attachment.CourseTaskSubmission.CourseTask != null &&
                         !attachment.CourseTaskSubmission.CourseTask.IsDeleted &&
                         attachment.CourseTaskSubmission.CourseTask.CourseId == parsedPath.CourseId,
+                    cancellationToken),
+            "materials" => await _context.CourseDeliveryMaterials
+                .AsNoTracking()
+                .AnyAsync(
+                    material =>
+                        !material.IsDeleted &&
+                        material.Id == parsedPath.EntityId &&
+                        material.CourseId == parsedPath.CourseId &&
+                        material.AttachmentUrl == attachmentUrl,
                     cancellationToken),
             _ => false
         };

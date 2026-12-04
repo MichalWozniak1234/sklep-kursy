@@ -21,4 +21,5 @@ public class Worker : Rekord
     public string EmployeeNumber { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public Lecturer? LecturerProfile { get; set; }
+    public ICollection<WorkerPortalFunction> PortalFunctions { get; set; } = new List<WorkerPortalFunction>();
 }

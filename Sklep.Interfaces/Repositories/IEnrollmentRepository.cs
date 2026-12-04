@@ -1,11 +1,12 @@
 using Sklep.Models.DTO.Enrollments;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Interfaces.Repositories;
 
 public interface IEnrollmentRepository
 {
-    Task<IList<EnrollmentListItemDto>> GetEnrollmentListAsync();
+    Task<PagedResult<EnrollmentListItemDto>> GetEnrollmentListAsync(EnrollmentListQuery query);
     Task<IList<MyEnrollmentCourseListItemDto>> GetMyCoursesForStudentUserAsync(
         string studentUserId,
         HashSet<int>? studyPlanCourseIds = null,

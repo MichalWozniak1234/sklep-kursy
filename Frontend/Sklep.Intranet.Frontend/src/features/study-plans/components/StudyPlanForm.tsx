@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import MultiSelect from "@/components/ui/MultiSelect";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Pagination from "@/components/common/Pagination";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import { courseApi } from "@/features/courses/api/courseApi";
+import CoursePickerModal from "@/features/courses/components/CoursePickerModal";
 import type { CourseListItem } from "@/features/courses/types/course";
-import { studentApi } from "@/features/students/api/studentApi";
 import type { StudentPickerItem } from "@/features/students/types/student";
-import { subjectApi } from "@/features/subjects/api/subjectApi";
+import SubjectPickerModal from "@/features/subjects/components/SubjectPickerModal";
 import type { SubjectListItem } from "@/features/subjects/types/subject";
 import { studentGroupApi } from "@/features/student-groups/api/studentGroupApi";
 import { toUpdateStudentGroupRequestFromGroup } from "@/features/student-groups/mappers/studentGroupMappers";
@@ -31,8 +30,39 @@ import { getStudyPlansApiErrorMessage } from "@/features/study-plans/mappers/stu
 import type { StudyPlan, StudyPlanItem, StudyPlanStudentAssignment } from "@/features/study-plans/types/studyPlan";
 import type { EditableStudyPlanField, StudyPlanFormState } from "@/features/study-plans/types/studyPlanForm";
 import { STUDY_PLAN_STUDENT_SOURCE } from "@/features/study-plans/types/studyPlanForm";
+import { StudyPlanTuitionRates } from "@/features/student-billing/components/BillingAdminSections";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
-type StudyPlanTab = "details" | "program" | "students";
+type StudyPlanTab = "details" | "program" | "students" | "tuition";
+
+interface UnlockCourseSelection {
+  courseId: number;
+  courseTitle: string;
+  courseCode: string;
+}
+
+async function loadAllLinkedGroups(studyPlanId: number): Promise<StudentGroupListItem[]> {
+  const pageSize = 100;
+  const first = await studentGroupApi.getStudentGroupList({
+    page: 1,
+    pageSize,
+    studyPlanId,
+    sortKey: "code",
+    sortDirection: "asc",
+  });
+  const items = [...first.items];
+  for (let page = 2; page <= first.totalPages; page += 1) {
+    const next = await studentGroupApi.getStudentGroupList({
+      page,
+      pageSize,
+      studyPlanId,
+      sortKey: "code",
+      sortDirection: "asc",
+    });
+    items.push(...next.items);
+  }
+  return items;
+}
 
 interface StudyPlanFormProps {
   formState: StudyPlanFormState;
@@ -53,6 +83,7 @@ const tabs: { key: StudyPlanTab; label: string }[] = [
   { key: "details", label: "Dane planu" },
   { key: "program", label: "Program" },
   { key: "students", label: "Studenci" },
+  { key: "tuition", label: "Stawki czesnego" },
 ];
 
 export default function StudyPlanForm({
@@ -71,15 +102,25 @@ export default function StudyPlanForm({
 }: StudyPlanFormProps) {
   const [activeTab, setActiveTab] = useState<StudyPlanTab>("details");
   const [activeSemester, setActiveSemester] = useState("1");
-  const [subjects, setSubjects] = useState<SubjectListItem[]>([]);
-  const [courses, setCourses] = useState<CourseListItem[]>([]);
-  const [students, setStudents] = useState<StudentPickerItem[]>([]);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
-  const [unlockCourseIds, setUnlockCourseIds] = useState<number[]>([]);
+  const [subjectPickerRowIndex, setSubjectPickerRowIndex] = useState<number | null>(null);
+  const [coursePickerRowIndex, setCoursePickerRowIndex] = useState<number | null>(null);
+  const [isUnlockCoursePickerOpen, setIsUnlockCoursePickerOpen] = useState(false);
+  const [pendingStudents, setPendingStudents] = useState<StudentPickerItem[]>([]);
+  const [removedStudentProfileIds, setRemovedStudentProfileIds] = useState<number[]>([]);
+  const [serverStudents, setServerStudents] = useState<StudyPlanStudentAssignment[]>([]);
+  const [studentPage, setStudentPage] = useState(1);
+  const [studentSearchText, setStudentSearchText] = useState("");
+  const [debouncedStudentSearch, setDebouncedStudentSearch] = useState("");
+  const [studentTotalCount, setStudentTotalCount] = useState(0);
+  const [studentTotalPages, setStudentTotalPages] = useState(0);
+  const [isLoadingStudents, setIsLoadingStudents] = useState(false);
+  const [studentReloadEpoch, setStudentReloadEpoch] = useState(0);
+  const [unlockCourses, setUnlockCourses] = useState<UnlockCourseSelection[]>([]);
   const [draftItems, setDraftItems] = useState<StudyPlanItem[]>([]);
   const [isSavingExtras, setIsSavingExtras] = useState(false);
+  const [isLoadingProgram, setIsLoadingProgram] = useState(false);
+  const [programReloadEpoch, setProgramReloadEpoch] = useState(0);
   const [linkedGroups, setLinkedGroups] = useState<StudentGroupListItem[]>([]);
-  const [allStudentGroups, setAllStudentGroups] = useState<StudentGroupListItem[]>([]);
   const [universities, setUniversities] = useState<{ id: number; name: string }[]>([]);
   const [fieldOfStudies, setFieldOfStudies] = useState<{ id: number; name: string }[]>([]);
   const [deliveryModes, setDeliveryModes] = useState<{ id: number; name: string }[]>([]);
@@ -91,12 +132,36 @@ export default function StudyPlanForm({
   const [isSpecializationModalOpen, setIsSpecializationModalOpen] = useState(false);
   const [isStudentPickerOpen, setIsStudentPickerOpen] = useState(false);
   const [isGroupLinkModalOpen, setIsGroupLinkModalOpen] = useState(false);
+  const studentServerSearch = toServerSearch(debouncedStudentSearch);
+  const previousPlanIdRef = useRef(formState.id);
+  const previousStudentsTabRef = useRef(activeTab === "students");
+
+  if (previousPlanIdRef.current !== formState.id) {
+    previousPlanIdRef.current = formState.id;
+    setPendingStudents([]);
+    setRemovedStudentProfileIds([]);
+    setServerStudents([]);
+    setStudentTotalCount(0);
+    setStudentTotalPages(0);
+    setStudentPage(1);
+    setStudentSearchText("");
+    setDebouncedStudentSearch("");
+    setDraftItems([]);
+    setUnlockCourses([]);
+    if (activeTab === "students" && formState.id) {
+      setIsLoadingStudents(true);
+    }
+  }
+
+  if (previousStudentsTabRef.current !== (activeTab === "students")) {
+    previousStudentsTabRef.current = activeTab === "students";
+    if (activeTab === "students" && formState.id && serverStudents.length === 0) {
+      setIsLoadingStudents(true);
+    }
+  }
 
   useEffect(() => {
     void Promise.all([
-      subjectApi.getSubjectList(),
-      courseApi.getCourseList(),
-      studentApi.getStudentPickerItems(),
       universityApi.getAllUniversities(),
       fieldOfStudyApi.getAllFieldOfStudies(),
       deliveryModeApi.getAllDeliveryModes(),
@@ -105,10 +170,7 @@ export default function StudyPlanForm({
       facultyApi.getAllFaculties(),
       specializationApi.getAllSpecializations(),
       semesterApi.getAllSemesters(),
-    ]).then(([subjectList, courseList, studentList, universityList, fieldList, modeList, typeList, languageList, facultyList, specializationList, semesterList]) => {
-      setSubjects(subjectList);
-      setCourses(courseList);
-      setStudents(studentList);
+    ]).then(([universityList, fieldList, modeList, typeList, languageList, facultyList, specializationList, semesterList]) => {
       setUniversities(universityList);
       setFieldOfStudies(fieldList);
       setDeliveryModes(modeList);
@@ -121,96 +183,186 @@ export default function StudyPlanForm({
   }, []);
 
   useEffect(() => {
-    if (!formState.id && activeTab !== "details") {
-      setActiveTab("details");
-    }
-  }, [activeTab, formState.id]);
-
-  useEffect(() => {
-    if (!selectedPlanDetails) {
-      setDraftItems([]);
-      setSelectedStudentIds([]);
-      setUnlockCourseIds([]);
-      return;
-    }
-
-    const semester = selectedPlanDetails.semesters.find(
-      (item) => item.semesterNumber === Number(activeSemester),
-    );
-    setDraftItems(semester?.items ?? []);
-    setSelectedStudentIds(
-      selectedPlanDetails.students
-        .filter((student) => student.source === STUDY_PLAN_STUDENT_SOURCE.manual)
-        .map((student) => student.studentProfileId),
-    );
-    setUnlockCourseIds(selectedPlanDetails.unlockRules.map((rule) => rule.courseId));
-  }, [selectedPlanDetails, activeSemester]);
-
-  useEffect(() => {
-    if (!formState.id) {
-      setLinkedGroups([]);
-      setAllStudentGroups([]);
+    if (!formState.id || activeTab !== "program") {
       return;
     }
 
     let cancelled = false;
+    setIsLoadingProgram(true);
 
-    void studentGroupApi
-      .getStudentGroupList()
-      .then((groups) => {
+    void studyPlanApi
+      .getSemesterItems(formState.id, Number(activeSemester))
+      .then((items) => {
         if (!cancelled) {
-          setAllStudentGroups(groups);
-          setLinkedGroups(groups.filter((group) => group.studyPlanId === formState.id));
+          setDraftItems(items);
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (!cancelled) {
-          setLinkedGroups([]);
-          setAllStudentGroups([]);
+          setDraftItems([]);
+          onExtrasError?.(getStudyPlansApiErrorMessage(error, "Nie udało się pobrać przedmiotów semestru."));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingProgram(false);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [formState.id, selectedPlanDetails]);
+  }, [activeTab, activeSemester, formState.id, onExtrasError, programReloadEpoch]);
+
+  useEffect(() => {
+    if (!formState.id || activeTab !== "program") {
+      return;
+    }
+
+    let cancelled = false;
+
+    void studyPlanApi
+      .getUnlockRules(formState.id)
+      .then((rules) => {
+        if (!cancelled) {
+          setUnlockCourses(
+            rules.map((rule) => ({
+              courseId: rule.courseId,
+              courseTitle: rule.courseTitle,
+              courseCode: rule.courseCode,
+            })),
+          );
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setUnlockCourses([]);
+          onExtrasError?.(getStudyPlansApiErrorMessage(error, "Nie udało się pobrać reguł odblokowania."));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, formState.id, onExtrasError, programReloadEpoch]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedStudentSearch((previous) => {
+        if (previous !== studentSearchText) {
+          setStudentPage(1);
+        }
+
+        return studentSearchText;
+      });
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [studentSearchText]);
+
+  useEffect(() => {
+    if (!formState.id || activeTab !== "students") {
+      setLinkedGroups([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    void loadAllLinkedGroups(formState.id)
+      .then((groups) => {
+        if (!cancelled) {
+          setLinkedGroups(groups);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLinkedGroups([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, formState.id, selectedPlanDetails]);
+
+  useEffect(() => {
+    if (!formState.id || activeTab !== "students") {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingStudents(true);
+
+    void studyPlanApi
+      .getStudents(formState.id, {
+        page: studentPage,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: studentServerSearch,
+      })
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+
+        setServerStudents(data.items);
+        setStudentTotalCount(data.totalCount);
+        setStudentTotalPages(data.totalPages);
+      })
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+
+        const empty = emptyPagedResult<StudyPlanStudentAssignment>();
+        setServerStudents(empty.items);
+        setStudentTotalCount(0);
+        setStudentTotalPages(0);
+        onExtrasError?.("Nie udało się pobrać studentów planu.");
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingStudents(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, formState.id, onExtrasError, studentPage, studentReloadEpoch, studentServerSearch]);
 
   async function reloadLinkedGroups() {
     if (!formState.id) {
       return;
     }
 
-    const groups = await studentGroupApi.getStudentGroupList();
-    setAllStudentGroups(groups);
-    setLinkedGroups(groups.filter((group) => group.studyPlanId === formState.id));
+    const groups = await loadAllLinkedGroups(formState.id);
+    setLinkedGroups(groups);
   }
 
   function reportExtrasError(error: unknown, fallback: string) {
     onExtrasError?.(getStudyPlansApiErrorMessage(error, fallback));
   }
 
-  const displayedStudents: StudyPlanStudentAssignment[] = selectedPlanDetails?.students ?? [];
+  const displayedStudents = useMemo(
+    () => serverStudents.filter((student) => !removedStudentProfileIds.includes(student.studentProfileId)),
+    [removedStudentProfileIds, serverStudents],
+  );
 
   const mergedStudents = useMemo(() => {
-    const pendingStudents: StudyPlanStudentAssignment[] = selectedStudentIds
-      .filter((studentId) => !displayedStudents.some((student) => student.studentProfileId === studentId))
-      .map((studentId) => {
-        const student = students.find((item) => item.id === studentId);
-        return {
-          studentProfileId: studentId,
-          studentFullName: student?.fullName ?? `Student #${studentId}`,
-          studentNumber: student?.studentNumber ?? "",
-          isPrimary: false,
-          source: STUDY_PLAN_STUDENT_SOURCE.manual,
-          sourceLabel: "Ręcznie (do zapisu)",
-          sourceGroupId: null,
-          sourceGroupCode: "",
-          assignedAt: "",
-        };
-      });
+    const pendingAssignments: StudyPlanStudentAssignment[] = pendingStudents.map((student) => ({
+      studentProfileId: student.id,
+      studentFullName: student.fullName,
+      studentNumber: student.studentNumber,
+      isPrimary: false,
+      source: STUDY_PLAN_STUDENT_SOURCE.manual,
+      sourceLabel: "Ręcznie (do zapisu)",
+      sourceGroupId: null,
+      sourceGroupCode: "",
+      assignedAt: "",
+    }));
 
-    return [...displayedStudents, ...pendingStudents];
-  }, [displayedStudents, selectedStudentIds, students]);
+    return studentPage === 1 ? [...pendingAssignments, ...displayedStudents] : displayedStudents;
+  }, [displayedStudents, pendingStudents, studentPage]);
 
   if (!isCreating && !selectedPlanDetails && !formState.id) {
     return <div className="empty-box">Wybierz plan z listy.</div>;
@@ -222,14 +374,8 @@ export default function StudyPlanForm({
   const isShopPlan = formState.type === "2";
   const semesterCount = Math.max(Number(formState.semesterCount || 1), 1);
   const canEditExtras = Boolean(formState.id && !isLoadingDetails);
-  const availableGroupsToLink = allStudentGroups.filter(
-    (group) => group.studyPlanId !== formState.id,
-  );
-  const assignedStudentIds = new Set([
-    ...displayedStudents.map((student) => student.studentProfileId),
-    ...selectedStudentIds,
-  ]);
-  const availableStudentsToAdd = students.filter((student) => !assignedStudentIds.has(student.id));
+  const assignedStudentIds = pendingStudents.map((student) => student.id);
+  const studentListCount = Math.max(0, studentTotalCount - removedStudentProfileIds.length) + pendingStudents.length;
 
   const selectedSpecializationLabels = formState.specializationIds
     .map((id) => specializations.find((item) => String(item.id) === id)?.name)
@@ -238,11 +384,6 @@ export default function StudyPlanForm({
     selectedSpecializationLabels.length === 0
       ? "Wybierz specjalności..."
       : selectedSpecializationLabels.join(", ");
-
-  const unlockCourseOptions = courses.map((course) => ({
-    value: String(course.id),
-    label: `${course.subjectTitle} (${course.code})`,
-  }));
 
   async function saveSemesterItems() {
     if (!formState.id) return;
@@ -263,6 +404,7 @@ export default function StudyPlanForm({
           })),
         })),
       });
+      setProgramReloadEpoch((current) => current + 1);
       await onRefreshDetails();
     } catch (error) {
       reportExtrasError(error, "Nie udało się zapisać przedmiotów semestru.");
@@ -277,8 +419,9 @@ export default function StudyPlanForm({
     try {
       await studyPlanApi.updateUnlockRules({
         studyPlanId: formState.id,
-        courseIds: unlockCourseIds,
+        courseIds: unlockCourses.map((course) => course.courseId),
       });
+      setProgramReloadEpoch((current) => current + 1);
       await onRefreshDetails();
     } catch (error) {
       reportExtrasError(error, "Nie udało się zapisać reguł odblokowania.");
@@ -293,9 +436,13 @@ export default function StudyPlanForm({
     try {
       await studyPlanApi.assignStudents({
         studyPlanId: formState.id,
-        studentProfileIds: selectedStudentIds,
+        studentProfileIds: pendingStudents.map((student) => student.id),
+        removedStudentProfileIds,
         primaryStudentProfileId: null,
       });
+      setPendingStudents([]);
+      setRemovedStudentProfileIds([]);
+      setStudentReloadEpoch((current) => current + 1);
       await onRefreshDetails();
     } catch (error) {
       reportExtrasError(error, "Nie udało się zapisać studentów planu.");
@@ -328,6 +475,7 @@ export default function StudyPlanForm({
         toUpdateStudentGroupRequestFromGroup(group, { studyPlanId: formState.id }),
       );
       await reloadLinkedGroups();
+      setStudentReloadEpoch((current) => current + 1);
       await onRefreshDetails();
     } catch (error) {
       reportExtrasError(error, "Nie udało się powiązać grupy studenckiej.");
@@ -344,6 +492,7 @@ export default function StudyPlanForm({
         toUpdateStudentGroupRequestFromGroup(group, { studyPlanId: null }),
       );
       await reloadLinkedGroups();
+      setStudentReloadEpoch((current) => current + 1);
       await onRefreshDetails();
     } catch (error) {
       reportExtrasError(error, "Nie udało się odłączyć grupy studenckiej.");
@@ -352,16 +501,15 @@ export default function StudyPlanForm({
     }
   }
 
-  function addStudent(studentId: number) {
-    if (!studentId || selectedStudentIds.includes(studentId)) {
+  function addStudent(student: StudentPickerItem) {
+    if (!student.id || pendingStudents.some((item) => item.id === student.id)) {
       return;
     }
 
-    setSelectedStudentIds((current) => [...current, studentId]);
-  }
-
-  function removeStudent(studentProfileId: number) {
-    setSelectedStudentIds((current) => current.filter((id) => id !== studentProfileId));
+    setRemovedStudentProfileIds((current) => current.filter((id) => id !== student.id));
+    setPendingStudents((current) =>
+      current.some((item) => item.id === student.id) ? current : [...current, student],
+    );
   }
 
   function removeDisplayedStudent(student: StudyPlanStudentAssignment) {
@@ -370,7 +518,14 @@ export default function StudyPlanForm({
       return;
     }
 
-    removeStudent(student.studentProfileId);
+    if (pendingStudents.some((item) => item.id === student.studentProfileId)) {
+      setPendingStudents((current) => current.filter((item) => item.id !== student.studentProfileId));
+      return;
+    }
+
+    setRemovedStudentProfileIds((current) =>
+      current.includes(student.studentProfileId) ? current : [...current, student.studentProfileId],
+    );
   }
 
   function removeDraftItem(index: number) {
@@ -378,17 +533,17 @@ export default function StudyPlanForm({
   }
 
   function addDraftItem() {
-    const firstSubject = subjects[0];
-    if (!firstSubject) return;
     setDraftItems((current) => [
       ...current,
       {
         id: 0,
-        subjectId: firstSubject.id,
-        subjectCode: firstSubject.code,
-        subjectTitle: firstSubject.title,
+        subjectId: 0,
+        subjectCode: "",
+        subjectTitle: "",
         courseId: null,
         courseTitle: null,
+        courseSemesterId: null,
+        courseSemesterName: null,
         sortOrder: current.length + 1,
         language: "polski",
         ectsOverride: null,
@@ -413,7 +568,6 @@ export default function StudyPlanForm({
           <button
             key={tab.key}
             className={`editor-tab ${activeTab === tab.key ? "is-active" : ""}`}
-            disabled={tab.key !== "details" && !formState.id}
             onClick={() => setActiveTab(tab.key)}
             type="button"
           >
@@ -530,15 +684,15 @@ export default function StudyPlanForm({
               </Select>
             </div>
             <div className="study-plan-items-editor">
-              {draftItems.map((item, index) => {
-                const selectedCourse = item.courseId
-                  ? courses.find((course) => course.id === item.courseId)
-                  : undefined;
+              {isLoadingProgram && draftItems.length === 0 ? (
+                <p className="study-plan-empty-hint">Ładowanie przedmiotów...</p>
+              ) : (
+              draftItems.map((item, index) => {
                 const courseSemesterMismatch =
-                  selectedCourse && studyYearsStart > 0
+                  item.courseSemesterId && studyYearsStart > 0
                     ? buildCourseSemesterMismatchMessage(
-                        selectedCourse.semesterId,
-                        selectedCourse.semesterName,
+                        item.courseSemesterId,
+                        item.courseSemesterName ?? "",
                         studyYearsStart,
                         programSemesterNumber,
                         semesters,
@@ -548,54 +702,30 @@ export default function StudyPlanForm({
 
                 return (
                 <div className="study-plan-item-row" key={`${item.id}-${index}`}>
-                  <Select
-                    id={`studyPlanItemSubject-${index}`}
-                    label="Przedmiot"
-                    onValueChange={(value) => {
-                      const subjectId = Number(value);
-                      const subject = subjects.find((s) => s.id === subjectId);
-                      setDraftItems((current) =>
-                        current.map((row, rowIndex) =>
-                          rowIndex === index
-                            ? {
-                                ...row,
-                                subjectId,
-                                subjectCode: subject?.code ?? "",
-                                subjectTitle: subject?.title ?? "",
-                                ects: null,
-                              }
-                            : row,
-                        ),
-                      );
-                    }}
-                    value={String(item.subjectId)}
-                  >
-                    {subjects.map((subject) => (
-                      <option key={subject.id} value={subject.id}>
-                        {subject.code} — {subject.title}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
-                    id={`studyPlanItemCourse-${index}`}
-                    label="Kurs"
-                    onValueChange={(value) => {
-                      const courseId = value ? Number(value) : null;
-                      setDraftItems((current) =>
-                        current.map((row, rowIndex) =>
-                          rowIndex === index ? { ...row, courseId } : row,
-                        ),
-                      );
-                    }}
-                    value={item.courseId ? String(item.courseId) : ""}
-                  >
-                    <option value="">Kurs (opcjonalnie)</option>
-                    {courses.map((course) => (
-                      <option key={course.id} value={course.id}>
-                        {course.subjectTitle} ({course.code})
-                      </option>
-                    ))}
-                  </Select>
+                  <div className="field">
+                    <label htmlFor={`studyPlanItemSubject-${index}`}>Przedmiot</label>
+                    <button
+                      className="field-trigger-button"
+                      id={`studyPlanItemSubject-${index}`}
+                      onClick={() => setSubjectPickerRowIndex(index)}
+                      type="button"
+                    >
+                      {item.subjectCode
+                        ? `${item.subjectCode} — ${item.subjectTitle}`
+                        : "Wybierz przedmiot"}
+                    </button>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`studyPlanItemCourse-${index}`}>Kurs</label>
+                    <button
+                      className="field-trigger-button"
+                      id={`studyPlanItemCourse-${index}`}
+                      onClick={() => setCoursePickerRowIndex(index)}
+                      type="button"
+                    >
+                      {item.courseTitle || "Wybierz kurs (opcjonalnie)"}
+                    </button>
+                  </div>
                   {courseSemesterMismatch ? (
                     <p className="study-plan-item-row__warning" role="status">
                       {courseSemesterMismatch}
@@ -613,7 +743,8 @@ export default function StudyPlanForm({
                   </div>
                 </div>
               );
-              })}
+              })
+              )}
             </div>
             <div className="entity-editor-actions">
               <Button onClick={addDraftItem} type="button" variant="secondary">
@@ -630,14 +761,45 @@ export default function StudyPlanForm({
               <div className="editor-section-heading">
                 <h3>Odblokowanie (kursy sklepu)</h3>
               </div>
-              <MultiSelect
-                id="studyPlanUnlockCourses"
-                label="Kursy odblokowujące plan"
-                options={unlockCourseOptions}
-                placeholder="Wybierz kursy"
-                selectedValues={unlockCourseIds.map(String)}
-                onChange={(values) => setUnlockCourseIds(values.map(Number))}
-              />
+              <div className="field">
+                <label htmlFor="studyPlanUnlockCoursesTrigger">Kursy odblokowujące plan</label>
+                {unlockCourses.length === 0 ? (
+                  <p className="study-plan-empty-hint">Brak wybranych kursów.</p>
+                ) : (
+                  <ul className="study-plan-tag-list">
+                    {unlockCourses.map((course) => (
+                      <li className="study-plan-tag-list__item" key={course.courseId}>
+                        <span>
+                          {course.courseCode
+                            ? `${course.courseCode} — ${course.courseTitle}`
+                            : course.courseTitle}
+                        </span>
+                        <Button
+                          disabled={isSavingExtras}
+                          onClick={() =>
+                            setUnlockCourses((current) =>
+                              current.filter((item) => item.courseId !== course.courseId),
+                            )
+                          }
+                          type="button"
+                          variant="danger"
+                        >
+                          Usuń
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  className="field-trigger-button"
+                  disabled={isSavingExtras}
+                  id="studyPlanUnlockCoursesTrigger"
+                  onClick={() => setIsUnlockCoursePickerOpen(true)}
+                  type="button"
+                >
+                  Dodaj kurs
+                </button>
+              </div>
               <div className="entity-editor-actions">
                 <Button disabled={isSavingExtras} onClick={() => void saveUnlockRules()} type="button">
                   Zapisz reguły
@@ -687,7 +849,7 @@ export default function StudyPlanForm({
 
             <div className="entity-editor-actions">
               <Button
-                disabled={isSavingExtras || availableGroupsToLink.length === 0}
+                disabled={isSavingExtras}
                 onClick={() => setIsGroupLinkModalOpen(true)}
                 type="button"
                 variant="secondary"
@@ -699,42 +861,65 @@ export default function StudyPlanForm({
 
           <section className="editor-section">
             <div className="editor-section-heading">
-              <h3>Studenci</h3>
+              <h3>Studenci{studentListCount > 0 ? ` (${studentListCount})` : ""}</h3>
               <p className="editor-section-note">
                 Lista studentów przypisanych do planu (ręcznie, z grup lub przez zakup).
               </p>
             </div>
 
-            {mergedStudents.length === 0 ? (
-              <p className="study-plan-empty-hint">Brak przypisanych studentów.</p>
+            <Input
+              id="studyPlanAssignedStudentSearch"
+              label="Szukaj na liście planu"
+              onValueChange={setStudentSearchText}
+              placeholder="Od 3 znaków: numer albumu, imię albo nazwisko"
+              value={studentSearchText}
+            />
+
+            {isLoadingStudents && mergedStudents.length === 0 ? (
+              <p className="study-plan-empty-hint">Ładowanie studentów...</p>
+            ) : mergedStudents.length === 0 ? (
+              <p className="study-plan-empty-hint">
+                {studentSearchText.trim().length >= 3
+                  ? "Brak studentów pasujących do filtra."
+                  : "Brak przypisanych studentów."}
+              </p>
             ) : (
-              <ul className="study-plan-assignment-list">
-                {mergedStudents.map((student) => (
-                  <li className="study-plan-assignment-list__item" key={`${student.studentProfileId}-${student.source}-${student.sourceLabel}`}>
-                    <span>
-                      <strong>{student.studentNumber}</strong> — {student.studentFullName}
-                      <span className="study-plan-student-source">{student.sourceLabel}</span>
-                    </span>
-                    {student.source === STUDY_PLAN_STUDENT_SOURCE.manual ? (
-                      <Button
-                        disabled={isSavingExtras}
-                        onClick={() => removeDisplayedStudent(student)}
-                        type="button"
-                        variant="danger"
-                      >
-                        Usuń
-                      </Button>
-                    ) : student.source === STUDY_PLAN_STUDENT_SOURCE.group ? (
-                      <span className="study-plan-empty-hint">Usuń z grupy studentów</span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="study-plan-assignment-list">
+                  {mergedStudents.map((student) => (
+                    <li className="study-plan-assignment-list__item" key={`${student.studentProfileId}-${student.source}-${student.sourceLabel}`}>
+                      <span>
+                        <strong>{student.studentNumber}</strong> — {student.studentFullName}
+                        <span className="study-plan-student-source">{student.sourceLabel}</span>
+                      </span>
+                      {student.source === STUDY_PLAN_STUDENT_SOURCE.manual ? (
+                        <Button
+                          disabled={isSavingExtras}
+                          onClick={() => removeDisplayedStudent(student)}
+                          type="button"
+                          variant="danger"
+                        >
+                          Usuń
+                        </Button>
+                      ) : student.source === STUDY_PLAN_STUDENT_SOURCE.group ? (
+                        <span className="study-plan-empty-hint">Usuń z grupy studentów</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                <Pagination
+                  currentPage={studentPage}
+                  onPageChange={setStudentPage}
+                  pageSize={DEFAULT_PAGE_SIZE}
+                  totalItems={studentTotalCount}
+                  totalPages={Math.max(1, studentTotalPages)}
+                />
+              </>
             )}
 
             <div className="entity-editor-actions">
               <Button
-                disabled={isSavingExtras || availableStudentsToAdd.length === 0}
+                disabled={isSavingExtras}
                 onClick={() => setIsStudentPickerOpen(true)}
                 type="button"
                 variant="secondary"
@@ -752,9 +937,99 @@ export default function StudyPlanForm({
         </>
       ) : null}
 
-      {activeTab !== "details" && !canEditExtras ? (
-        <div className="empty-box">Zapisz plan, aby edytować program i studentów.</div>
+      {activeTab === "tuition" && formState.id ? (
+        <StudyPlanTuitionRates studyPlanId={formState.id} />
       ) : null}
+
+      {activeTab !== "details" && !canEditExtras ? (
+        <div className="empty-box">Zapisz plan (Dane planu), aby edytować program, studentów i stawki czesnego.</div>
+      ) : null}
+
+      <SubjectPickerModal
+        isOpen={subjectPickerRowIndex !== null}
+        onClose={() => setSubjectPickerRowIndex(null)}
+        onSelectSubject={(subject: SubjectListItem | null) => {
+          if (!subject || subjectPickerRowIndex === null) {
+            return;
+          }
+
+          const rowIndex = subjectPickerRowIndex;
+          setDraftItems((current) =>
+            current.map((row, index) =>
+              index === rowIndex
+                ? {
+                    ...row,
+                    subjectId: subject.id,
+                    subjectCode: subject.code,
+                    subjectTitle: subject.title,
+                    ects: null,
+                  }
+                : row,
+            ),
+          );
+        }}
+        selectedSubjectId={
+          subjectPickerRowIndex !== null
+            ? String(draftItems[subjectPickerRowIndex]?.subjectId || "")
+            : ""
+        }
+      />
+
+      <CoursePickerModal
+        allowClear
+        isOpen={coursePickerRowIndex !== null}
+        onClose={() => setCoursePickerRowIndex(null)}
+        onSelectCourse={(course: CourseListItem | null) => {
+          if (coursePickerRowIndex === null) {
+            return;
+          }
+
+          const rowIndex = coursePickerRowIndex;
+          setDraftItems((current) =>
+            current.map((row, index) =>
+              index === rowIndex
+                ? {
+                    ...row,
+                    courseId: course?.id ?? null,
+                    courseTitle: course ? `${course.subjectTitle} (${course.code})` : null,
+                    courseSemesterId: course?.semesterId ?? null,
+                    courseSemesterName: course?.semesterName ?? null,
+                  }
+                : row,
+            ),
+          );
+        }}
+        selectedCourseId={
+          coursePickerRowIndex !== null
+            ? String(draftItems[coursePickerRowIndex]?.courseId || "")
+            : ""
+        }
+        subjectId={
+          coursePickerRowIndex !== null
+            ? draftItems[coursePickerRowIndex]?.subjectId || undefined
+            : undefined
+        }
+      />
+
+      <CoursePickerModal
+        isOpen={isUnlockCoursePickerOpen}
+        onClose={() => setIsUnlockCoursePickerOpen(false)}
+        onSelectCourse={(course: CourseListItem | null) => {
+          if (!course || unlockCourses.some((item) => item.courseId === course.id)) {
+            return;
+          }
+
+          setUnlockCourses((current) => [
+            ...current,
+            {
+              courseId: course.id,
+              courseTitle: course.subjectTitle,
+              courseCode: course.code,
+            },
+          ]);
+        }}
+        selectedCourseId=""
+      />
 
       <StudyPlanSpecializationPickerModal
         isOpen={isSpecializationModalOpen}
@@ -765,15 +1040,16 @@ export default function StudyPlanForm({
       />
 
       <StudyPlanStudentPickerModal
+        excludeStudentProfileIds={assignedStudentIds}
+        excludeStudyPlanId={formState.id}
         isOpen={isStudentPickerOpen}
         onClose={() => setIsStudentPickerOpen(false)}
-        onSelectStudentProfileId={addStudent}
+        onSelectStudent={addStudent}
         selectedStudentProfileId={null}
-        students={availableStudentsToAdd}
       />
 
       <StudyPlanStudentGroupLinkModal
-        groups={availableGroupsToLink}
+        excludeStudyPlanId={formState.id}
         isOpen={isGroupLinkModalOpen}
         onClose={() => setIsGroupLinkModalOpen(false)}
         onSelectGroupId={(groupId) => void linkGroup(groupId)}

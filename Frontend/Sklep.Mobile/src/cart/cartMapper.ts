@@ -1,7 +1,15 @@
-import type { CourseDetail } from '@/courses/types';
 import type { CartItem } from '@/cart/types';
 
-export function courseToCartItem(course: CourseDetail): CartItem {
+type CourseCartSource = {
+  id: number;
+  title: string;
+  price: number;
+  categoryName: string;
+  imageUrl?: string | null;
+  durationMinutes?: number | null;
+};
+
+export function courseToCartItem(course: CourseCartSource): CartItem {
   return {
     courseId: course.id,
     title: course.title,

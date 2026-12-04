@@ -1,47 +1,49 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
+import { type ColorValue, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { canManageBuyerProfile, canViewEnrolledCourses, isStaffUser } from '@/auth/profileState';
+import {
+  canManageBuyerProfile,
+  canViewEnrolledCourses,
+  canViewPersonalSchedule,
+  isStaffUser,
+} from '@/auth/profileState';
 import { useCart } from '@/cart/CartProvider';
-import { colors } from '@/design/theme';
+import { colors, fonts } from '@/design/theme';
+import { isShopContext } from '@/navigation/routes';
 
 type TabIconName = keyof typeof Ionicons.glyphMap;
 
-function tabIcon(name: TabIconName) {
-  return ({ color, size }: { color: string; size: number }) => (
-    <Ionicons color={color} name={name} size={size} />
+function tabIcon(name: TabIconName, activeName: TabIconName) {
+  return ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => (
+    <Ionicons
+      color={typeof color === 'string' ? color : colors.textMuted}
+      name={focused ? activeName : name}
+      size={size}
+    />
   );
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const { session } = useAuth();
   const { totalItems } = useCart();
   const user = session?.user;
   const hasStudentLayout = user ? canViewEnrolledCourses(user) : false;
   const hasCustomerLayout = user ? canManageBuyerProfile(user) && !hasStudentLayout : false;
   const hasStaffLayout = user ? isStaffUser(user) && !hasStudentLayout && !hasCustomerLayout : false;
-  const showCart = !hasStaffLayout;
+  const onShop = isShopContext(pathname);
+  const showSchedule = (user ? canViewPersonalSchedule(user) : false) && !onShop;
+  const showCart = !hasStaffLayout && onShop;
   const showMyCourses = hasStudentLayout;
-  const profileTitle = (() => {
-    if (hasStudentLayout) {
-      return 'Student';
-    }
-
-    if (hasCustomerLayout) {
-      return 'Klient';
-    }
-
-    if (hasStaffLayout) {
-      return 'Konto';
-    }
-
-    return 'Profil';
-  })();
+  const bottomPad = Math.max(insets.bottom, 8);
+  const cartBadge = totalItems > 0 ? totalItems : undefined;
 
   return (
     <Tabs
-      initialRouteName={hasStudentLayout ? 'my-courses' : 'index'}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
@@ -49,49 +51,85 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 64,
-          paddingBottom: 10,
+          borderTopWidth: 1,
+          height: 56 + bottomPad,
+          paddingBottom: bottomPad,
           paddingTop: 8,
+          ...Platform.select({
+            ios: {
+              shadowColor: colors.primary,
+              shadowOffset: { width: 0, height: -2 },
+              shadowOpacity: 0.06,
+              shadowRadius: 8,
+            },
+            android: { elevation: 8 },
+          }),
         },
         tabBarLabelStyle: {
+          fontFamily: fonts.bodySemiBold,
           fontSize: 11,
-          fontWeight: '700',
+          marginTop: 2,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
       }}
     >
       <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Home',
+          tabBarIcon: tabIcon('home-outline', 'home'),
+        }}
+      />
+      <Tabs.Screen
         name="my-courses"
         options={{
           title: 'Moje kursy',
-          tabBarIcon: tabIcon('school-outline'),
+          tabBarIcon: tabIcon('school-outline', 'school'),
           href: showMyCourses ? undefined : null,
         }}
       />
       <Tabs.Screen
-        name="index"
+        name="shop"
         options={{
-          title: hasStudentLayout ? 'Sklep' : 'Kursy',
-          tabBarIcon: tabIcon('book-outline'),
+          title: 'Sklep',
+          tabBarIcon: tabIcon('storefront-outline', 'storefront'),
+          tabBarBadge: !showCart ? cartBadge : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.accent,
+            color: colors.textOnAccent,
+            fontSize: 10,
+          },
+        }}
+      />
+      <Tabs.Screen
+        name="schedule"
+        options={{
+          title: 'Plan',
+          tabBarIcon: tabIcon('calendar-outline', 'calendar'),
+          href: showSchedule ? undefined : null,
         }}
       />
       <Tabs.Screen
         name="cart"
         options={{
           title: 'Koszyk',
-          tabBarIcon: tabIcon('cart-outline'),
-          tabBarBadge: totalItems > 0 ? totalItems : undefined,
+          tabBarIcon: tabIcon('cart-outline', 'cart'),
+          tabBarBadge: showCart ? cartBadge : undefined,
           tabBarBadgeStyle: {
             backgroundColor: colors.accent,
-            color: colors.background,
+            color: colors.textOnAccent,
+            fontSize: 10,
           },
-          href: showCart ? undefined : null,
+          href: showCart ? '/cart' : null,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: profileTitle,
-          tabBarIcon: tabIcon('person-circle-outline'),
+          title: 'Profil',
+          tabBarIcon: tabIcon('person-circle-outline', 'person-circle'),
         }}
       />
     </Tabs>

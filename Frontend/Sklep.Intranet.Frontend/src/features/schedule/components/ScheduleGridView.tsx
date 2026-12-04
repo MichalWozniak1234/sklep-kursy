@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -17,6 +17,7 @@ import {
   groupRowsByDay,
   placeIntoLanes,
 } from "@/features/schedule/utils/scheduleGridLayout";
+import type { ScheduleGridAxis } from "@/features/schedule/utils/scheduleGridConfig";
 import { toLocalDateTimeString } from "@/features/schedule/utils/scheduleDatetime";
 import {
   STATUS_CANCELLED,
@@ -25,18 +26,12 @@ import {
 } from "@/features/schedule/utils/scheduleSaveMapper";
 import { getScheduleStatusPresentation } from "@/features/schedule/utils/scheduleStatusPresentation";
 
-const HOUR_START = 0;
-const HOUR_END = 24;
-const TOTAL_HOURS = HOUR_END - HOUR_START;
-const TOTAL_MINUTES = TOTAL_HOURS * 60;
-const PX_PER_MINUTE = 1;
-const HOUR_HEIGHT = 60 * PX_PER_MINUTE;
-const GRID_BODY_HEIGHT = TOTAL_MINUTES * PX_PER_MINUTE;
-const MIN_CARD_HEIGHT = 26;
+const MIN_CARD_HEIGHT = 22;
 const DRAG_STEP_MINUTES = 15;
 const DRAG_ACTIVATION_DISTANCE = 8;
 
 interface ScheduleGridViewProps {
+  axis: ScheduleGridAxis;
   columns: ScheduleGridColumn[];
   rows: ScheduleDraftRow[];
   editMode: boolean;
@@ -70,6 +65,7 @@ interface ScheduleDayColumnProps {
   day: Date;
   dayIndex: number;
   isDropTarget: boolean;
+  isToday: boolean;
   children: ReactNode;
 }
 
@@ -97,28 +93,31 @@ function formatTimeRange(startIso: string, endIso: string): string {
   return `${pad2(s.getHours())}:${pad2(s.getMinutes())} - ${pad2(e.getHours())}:${pad2(e.getMinutes())}`;
 }
 
-function clampMinutesFromStart(date: Date): number {
-  const minutesInDay = date.getHours() * 60 + date.getMinutes();
-  const offsetFromAxisStart = minutesInDay - HOUR_START * 60;
-  return Math.min(Math.max(offsetFromAxisStart, 0), TOTAL_MINUTES);
+function getMinutesInDay(date: Date): number {
+  return date.getHours() * 60 + date.getMinutes();
 }
 
-function computeCardGeometry(row: ScheduleDraftRow): CardGeometry | null {
+function clampMinutesOnAxis(date: Date, axis: ScheduleGridAxis): number {
+  const minutesInDay = getMinutesInDay(date);
+  const offsetFromAxisStart = minutesInDay - axis.axisStartMinutes;
+  return Math.min(Math.max(offsetFromAxisStart, 0), axis.totalMinutes);
+}
+
+function computeCardGeometry(row: ScheduleDraftRow, axis: ScheduleGridAxis): CardGeometry | null {
   const start = new Date(row.startAt);
   const end = new Date(row.endAt);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
     return null;
   }
 
-  const endOfAxisMinutes = HOUR_END * 60;
-  const startMinutesInDay = start.getHours() * 60 + start.getMinutes();
-  const endMinutesInDay = end.getHours() * 60 + end.getMinutes();
-  if (endMinutesInDay <= HOUR_START * 60 || startMinutesInDay >= endOfAxisMinutes) {
+  const startMinutesInDay = getMinutesInDay(start);
+  const endMinutesInDay = getMinutesInDay(end);
+  if (endMinutesInDay <= axis.axisStartMinutes || startMinutesInDay >= axis.axisEndMinutes) {
     return null;
   }
 
-  const top = clampMinutesFromStart(start) * PX_PER_MINUTE;
-  const clampedEnd = clampMinutesFromStart(end) * PX_PER_MINUTE;
+  const top = clampMinutesOnAxis(start, axis) * axis.pxPerMinute;
+  const clampedEnd = clampMinutesOnAxis(end, axis) * axis.pxPerMinute;
   const height = Math.max(MIN_CARD_HEIGHT, clampedEnd - top);
   return { top, height };
 }
@@ -133,13 +132,13 @@ function getDurationMinutes(row: ScheduleDraftRow): number {
   return Math.max(DRAG_STEP_MINUTES, Math.round((end - start) / 60000));
 }
 
-function getStartMinutes(row: ScheduleDraftRow): number {
+function getAxisStartMinutes(row: ScheduleDraftRow, axis: ScheduleGridAxis): number {
   const start = new Date(row.startAt);
   if (!Number.isFinite(start.getTime())) {
     return 0;
   }
 
-  return start.getHours() * 60 + start.getMinutes();
+  return clampMinutesOnAxis(start, axis);
 }
 
 function isRowDraggable(row: ScheduleDraftRow): boolean {
@@ -159,19 +158,21 @@ function snapDeltaMinutes(deltaMinutes: number): number {
   return direction * Math.floor(Math.abs(deltaMinutes) / DRAG_STEP_MINUTES) * DRAG_STEP_MINUTES;
 }
 
-function clampStartMinutes(minutes: number, durationMinutes: number): number {
-  const maxStart = Math.max(0, TOTAL_MINUTES - durationMinutes);
+function clampStartMinutes(minutes: number, durationMinutes: number, axis: ScheduleGridAxis): number {
+  const maxStart = Math.max(0, axis.totalMinutes - durationMinutes);
   return Math.min(Math.max(roundToStep(minutes), 0), maxStart);
 }
 
 function getTargetStartMinutes(
   sourceStartMinutes: number,
   deltaYPixels: number,
-  durationMinutes: number
+  durationMinutes: number,
+  axis: ScheduleGridAxis
 ): number {
   return clampStartMinutes(
-    sourceStartMinutes + snapDeltaMinutes(deltaYPixels / PX_PER_MINUTE),
-    durationMinutes
+    sourceStartMinutes + snapDeltaMinutes(deltaYPixels / axis.pxPerMinute),
+    durationMinutes,
+    axis
   );
 }
 
@@ -233,7 +234,20 @@ function getDayIndexForRow(row: ScheduleDraftRow, days: Date[]): number | null {
   return index >= 0 ? index : null;
 }
 
-function ScheduleDayColumn({ day: _day, dayIndex, isDropTarget, children }: ScheduleDayColumnProps) {
+function setDateFromAxisMinutes(date: Date, axisMinutes: number, axis: ScheduleGridAxis): Date {
+  const absoluteMinutes = axis.axisStartMinutes + axisMinutes;
+  const result = new Date(date);
+  result.setHours(Math.floor(absoluteMinutes / 60), absoluteMinutes % 60, 0, 0);
+  return result;
+}
+
+function ScheduleDayColumn({
+  day: _day,
+  dayIndex,
+  isDropTarget,
+  isToday,
+  children,
+}: ScheduleDayColumnProps) {
   const { setNodeRef } = useDroppable({
     id: `schedule-day-${dayIndex}`,
     data: { dayIndex },
@@ -241,7 +255,9 @@ function ScheduleDayColumn({ day: _day, dayIndex, isDropTarget, children }: Sche
 
   return (
     <div
-      className={`schedule-grid-day-column${isDropTarget ? " is-drop-target" : ""}`}
+      className={`schedule-grid-day-column${isToday ? " is-today" : ""}${
+        isDropTarget ? " is-drop-target" : ""
+      }`}
       ref={setNodeRef}
     >
       {children}
@@ -261,14 +277,15 @@ function ScheduleGridCard({
   statusClassName,
   statusLabel,
   totalLanes,
-}: ScheduleGridCardProps) {
+  axis,
+}: ScheduleGridCardProps & { axis: ScheduleGridAxis }) {
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
     id: getDraggableId(row.key),
     data: {
       dayIndex,
       durationMinutes: getDurationMinutes(row),
       key: row.key,
-      startMinutes: getStartMinutes(row),
+      startMinutes: getAxisStartMinutes(row, axis),
     },
     disabled: !draggable,
   });
@@ -301,6 +318,12 @@ function ScheduleGridCard({
       <div className="schedule-grid-card-topline">
         <strong>{formatTimeRange(row.startAt, row.endAt)}</strong>
         <span className={`schedule-status-badge ${statusClassName}`}>{statusLabel}</span>
+        <span
+          aria-label={statusLabel}
+          className={`schedule-grid-card-status-dot ${statusClassName}`}
+          role="img"
+          title={statusLabel}
+        />
       </div>
       <div className="schedule-grid-card-title">
         <strong>{row.courseCode || "-"}</strong>
@@ -312,8 +335,9 @@ function ScheduleGridCard({
         </span>
       </div>
       <div className="schedule-grid-card-meta">
-        <span>{row.roomName || "Brak sali"}</span>
-        <span>{row.lecturerFullName || "Brak prowadzacego"}</span>
+        <span>
+          {`${row.roomName || "Brak sali"} \u00b7 ${row.lecturerFullName || "Brak prowadzacego"}`}
+        </span>
         {row.timeGridName ? <span>{row.timeGridName}</span> : null}
       </div>
       <button
@@ -334,6 +358,7 @@ function ScheduleGridCard({
 }
 
 export default function ScheduleGridView({
+  axis,
   columns,
   rows,
   editMode,
@@ -376,8 +401,10 @@ export default function ScheduleGridView({
   }, [days, rows]);
 
   const hourLabels = useMemo(() => {
-    return Array.from({ length: TOTAL_HOURS }, (_, index) => HOUR_START + index);
-  }, []);
+    return Array.from({ length: axis.totalHours }, (_, index) => axis.hourStart + index);
+  }, [axis.hourStart, axis.totalHours]);
+
+  const todayKey = formatDayKey(new Date());
 
   const handleDragStart = (event: DragStartEvent) => {
     const data = getActiveDragData(event.active.data.current);
@@ -392,7 +419,7 @@ export default function ScheduleGridView({
       return;
     }
 
-    const startMinutes = getStartMinutes(row);
+    const startMinutes = getAxisStartMinutes(row, axis);
     setDragSnapshot({
       key: row.key,
       durationMinutes: getDurationMinutes(row),
@@ -427,7 +454,8 @@ export default function ScheduleGridView({
     const targetStartMinutes = getTargetStartMinutes(
       snapshot.sourceStartMinutes,
       event.delta.y,
-      snapshot.durationMinutes
+      snapshot.durationMinutes,
+      axis
     );
     if (isSameDay && targetStartMinutes === snapshot.sourceStartMinutes) {
       return;
@@ -438,8 +466,7 @@ export default function ScheduleGridView({
       return;
     }
 
-    const start = new Date(day);
-    start.setHours(0, targetStartMinutes, 0, 0);
+    const start = setDateFromAxisMinutes(day, targetStartMinutes, axis);
     const end = new Date(start.getTime() + snapshot.durationMinutes * 60000);
     onMoveRow(snapshot.key, toLocalDateTimeString(start), toLocalDateTimeString(end));
   };
@@ -482,24 +509,28 @@ export default function ScheduleGridView({
             className="schedule-grid-days-header"
             style={{ gridTemplateColumns: `repeat(${columnCount}, 1fr)` }}
           >
-            {columns.map((column) => (
-                <div
-                  className="schedule-grid-day-header"
-                  key={column.key}
-                  title={column.rangeName ?? undefined}
-                >
-                  <strong>{column.label}</strong>
-                  {column.rangeName ? <span>{column.rangeName}</span> : null}
-                </div>
-              ))}
+            {columns.map((column, index) => {
+                const day = days[index];
+                const isToday = day ? formatDayKey(day) === todayKey : false;
+                return (
+                  <div
+                    className={`schedule-grid-day-header${isToday ? " is-today" : ""}`}
+                    key={column.key}
+                    title={column.rangeName ?? undefined}
+                  >
+                    <strong>{column.label}</strong>
+                    {column.rangeName ? <span>{column.rangeName}</span> : null}
+                  </div>
+                );
+              })}
           </div>
 
-          <div className="schedule-grid-hours" style={{ height: GRID_BODY_HEIGHT }}>
+          <div className="schedule-grid-hours" style={{ height: axis.gridBodyHeight }}>
             {hourLabels.map((hour) => (
               <div
                 className="schedule-grid-hour-slot"
                 key={hour}
-                style={{ height: HOUR_HEIGHT }}
+                style={{ height: axis.hourHeight }}
               >
                 <span className="schedule-grid-hour-label">{pad2(hour)}:00</span>
               </div>
@@ -509,7 +540,7 @@ export default function ScheduleGridView({
           <div
             className="schedule-grid-days"
             style={{
-              height: GRID_BODY_HEIGHT,
+              height: axis.gridBodyHeight,
               gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
             }}
           >
@@ -517,18 +548,33 @@ export default function ScheduleGridView({
               const dayKey = formatDayKey(day);
               const placed = placedByDay.get(dayKey) ?? [];
               const isDropTarget = dragSnapshot?.targetDayIndex === dayIndex;
+              const isToday = dayKey === todayKey;
               return (
-                <ScheduleDayColumn day={day} dayIndex={dayIndex} isDropTarget={isDropTarget} key={dayKey}>
+                <ScheduleDayColumn
+                  day={day}
+                  dayIndex={dayIndex}
+                  isDropTarget={isDropTarget}
+                  isToday={isToday}
+                  key={dayKey}
+                >
                   {hourLabels.map((hour) => (
-                    <div
-                      aria-hidden="true"
-                      className="schedule-grid-hour-line"
-                      key={hour}
-                      style={{ top: (hour - HOUR_START) * HOUR_HEIGHT }}
-                    />
+                    <Fragment key={hour}>
+                      <div
+                        aria-hidden="true"
+                        className="schedule-grid-hour-line"
+                        style={{ top: (hour - axis.hourStart) * axis.hourHeight }}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="schedule-grid-half-hour-line"
+                        style={{
+                          top: (hour - axis.hourStart) * axis.hourHeight + axis.hourHeight / 2,
+                        }}
+                      />
+                    </Fragment>
                   ))}
                   {placed.map(({ row, lane, totalLanes }) => {
-                    const geometry = computeCardGeometry(row);
+                    const geometry = computeCardGeometry(row, axis);
                     if (!geometry) {
                       return null;
                     }
@@ -537,6 +583,7 @@ export default function ScheduleGridView({
                     const isDragging = dragSnapshot?.key === row.key;
                     return (
                       <ScheduleGridCard
+                        axis={axis}
                         dayIndex={dayIndex}
                         draggable={draggable}
                         geometry={geometry}

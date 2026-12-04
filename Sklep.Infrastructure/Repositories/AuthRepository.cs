@@ -467,6 +467,8 @@ public class AuthRepository : IAuthRepository
                 ? BuildDisplayName(profile?.WorkerFirstName, profile?.WorkerLastName, user.UserName, user.Email)
                 : BuildDisplayName(profile?.BuyerFirstName, profile?.BuyerLastName, user.UserName, user.Email);
 
+        var portalFunctions = await LoadPortalFunctionsAsync(user.Id);
+
         return new CurrentUserDto
         {
             Id = user.Id,
@@ -486,8 +488,20 @@ public class AuthRepository : IAuthRepository
             LecturerId = profile?.LecturerId,
             HasLecturerProfile = hasLecturerProfile,
             InstitutionalEmail = institutionalEmail ?? string.Empty,
-            DisplayName = displayName
+            DisplayName = displayName,
+            PortalFunctions = portalFunctions
         };
+    }
+
+    private async Task<IList<string>> LoadPortalFunctionsAsync(string userId)
+    {
+        return await _context.WorkerPortalFunctions
+            .AsNoTracking()
+            .Where(item => item.Worker != null && item.Worker.UserId == userId && !item.Worker.IsDeleted)
+            .Where(item => !item.IsDeleted && item.PortalFunction != null && !item.PortalFunction.IsDeleted)
+            .Select(item => item.PortalFunction!.Code)
+            .Distinct()
+            .ToListAsync();
     }
 
     private static string ResolvePortalZone(IList<string> roles, bool hasOwnStudentProfile)

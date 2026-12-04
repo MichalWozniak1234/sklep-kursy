@@ -1,18 +1,20 @@
 import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
-import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import { courseStatusOptions } from "@/features/courses/types/courseForm";
 import type { Semester } from "@/features/semesters/types/semester";
+import SubjectPickerModal from "@/features/subjects/components/SubjectPickerModal";
 import type { SubjectListItem } from "@/features/subjects/types/subject";
 
 interface CourseFiltersProps {
   activeFilter: string;
   isCreateDisabled?: boolean;
+  isSyncDisabled?: boolean;
   onActiveFilterChange: (value: string) => void;
   onCreate: () => void;
   onRefresh: () => void;
+  onSyncStatuses: () => void;
   onSearchTextChange: (value: string) => void;
   onSelectedSubjectIdChange: (value: string) => void;
   onSelectedSemesterIdChange: (value: string) => void;
@@ -22,15 +24,16 @@ interface CourseFiltersProps {
   selectedSemesterId: string;
   selectedStatus: string;
   semesters: Semester[];
-  subjects: SubjectListItem[];
 }
 
 export default function CourseFilters({
   activeFilter,
   isCreateDisabled = false,
+  isSyncDisabled = false,
   onActiveFilterChange,
   onCreate,
   onRefresh,
+  onSyncStatuses,
   onSearchTextChange,
   onSelectedSubjectIdChange,
   onSelectedSemesterIdChange,
@@ -40,17 +43,20 @@ export default function CourseFilters({
   selectedSemesterId,
   selectedStatus,
   semesters,
-  subjects,
 }: CourseFiltersProps) {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState<SubjectListItem | null>(null);
   const selectedSubjectLabel = useMemo(() => {
     if (!selectedSubjectId) {
       return "Wszystkie";
     }
 
-    const selectedSubject = subjects.find((subject) => String(subject.id) === selectedSubjectId);
-    return selectedSubject ? `${selectedSubject.code} - ${selectedSubject.title}` : "Wszystkie";
-  }, [selectedSubjectId, subjects]);
+    if (selectedSubject && String(selectedSubject.id) === selectedSubjectId) {
+      return `${selectedSubject.code} - ${selectedSubject.title}`;
+    }
+
+    return "Wybrany przedmiot";
+  }, [selectedSubject, selectedSubjectId]);
 
   return (
     <>
@@ -61,7 +67,7 @@ export default function CourseFilters({
             id="courseSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kod, przedmiot, semestr, prowadzacy..."
+            placeholder="Od 3 znaków: kod, przedmiot, semestr, prowadzący..."
             value={searchText}
           />
 
@@ -122,20 +128,25 @@ export default function CourseFilters({
             Dodaj
           </Button>
           <div className="filters-actions-group">
+            <Button disabled={isSyncDisabled} onClick={onSyncStatuses}>
+              {isSyncDisabled ? "Aktualizowanie..." : "Aktualizuj statusy"}
+            </Button>
             <Button onClick={onRefresh}>Odswiez</Button>
           </div>
         </div>
       </div>
       {isSubjectModalOpen ? (
-        <CourseSubjectFilterModal
+        <SubjectPickerModal
           allowClear
           clearLabel="Wszystkie przedmioty"
           clearMeta="Wyczysc filtr przedmiotu"
           isOpen={isSubjectModalOpen}
           onClose={() => setIsSubjectModalOpen(false)}
-          onSelectSubjectId={onSelectedSubjectIdChange}
+          onSelectSubject={(subject) => {
+            setSelectedSubject(subject);
+            onSelectedSubjectIdChange(subject ? String(subject.id) : "");
+          }}
           selectedSubjectId={selectedSubjectId}
-          subjects={subjects}
         />
       ) : null}
     </>

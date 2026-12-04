@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Data.Data.Sklep.Identity;
 
+using Sklep.Models;
+
 namespace Sklep.Data.Data.Sklep
 {
     public static class SeedData
@@ -1470,7 +1472,8 @@ namespace Sklep.Data.Data.Sklep
         private static decimal CalculateSuggestedPrice(IEnumerable<SubjectDelivery> deliveries)
         {
             var suggestedPrice = deliveries.Sum(delivery =>
-                delivery.DurationMinutes / 60m * (delivery.CourseDeliveryForm?.HourlyRate ?? 0m));
+                LessonHourConstants.ToLessonHours(delivery.DurationMinutes)
+                * (delivery.CourseDeliveryForm?.HourlyRate ?? 0m));
 
             return Math.Round(suggestedPrice, 0, MidpointRounding.AwayFromZero);
         }

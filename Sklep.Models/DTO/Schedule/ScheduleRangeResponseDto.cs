@@ -8,4 +8,6 @@ public class ScheduleRangeResponseDto
     public DateTime DateFromUtc { get; set; }
     public DateTime DateToUtc { get; set; }
     public IList<ScheduleMeetingDto> Meetings { get; set; } = new List<ScheduleMeetingDto>();
+    public bool Truncated { get; set; }
+    public int TotalCount { get; set; }
 }

@@ -3,8 +3,9 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import CourseImageLibraryPickerModal from "@/features/courses/components/CourseImageLibraryPickerModal";
 import CourseLecturerPickerModal from "@/features/courses/components/CourseLecturerPickerModal";
-import CourseSubjectFilterModal from "@/features/courses/components/CourseSubjectFilterModal";
+import SubjectPickerModal from "@/features/subjects/components/SubjectPickerModal";
 import type { Course } from "@/features/courses/types/course";
 import type {
   CourseFormState,
@@ -14,7 +15,7 @@ import type {
 import type { DeliveryMode } from "@/features/delivery-modes/types/deliveryMode";
 import type { LecturerPickerItem } from "@/features/lecturers/types/lecturer";
 import type { Semester } from "@/features/semesters/types/semester";
-import type { SubjectCourseSetupItem } from "@/features/subjects/types/subject";
+import type { Subject, SubjectListItem } from "@/features/subjects/types/subject";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 
 interface CourseFormProps {
@@ -23,7 +24,6 @@ interface CourseFormProps {
   formState: CourseFormState;
   isCreating: boolean;
   isSaving: boolean;
-  lecturers: LecturerPickerItem[];
   onCancel: () => void;
   onDelete: () => void;
   onSave: () => void;
@@ -33,17 +33,25 @@ interface CourseFormProps {
   onUpdateDeliveryLecturerField: (
     deliveryIndex: number,
     lecturerIndex: number,
-    value: string
+    lecturer: LecturerPickerItem | null
   ) => void;
+  onSelectMainLecturer: (lecturer: LecturerPickerItem | null) => void;
+  onSelectSubject: (subject: SubjectListItem | null) => void;
   onUpdateField: (field: EditableCourseField, value: string) => void;
   onUploadImage: (file: File) => void;
   onDeleteImage: () => void;
+  onSelectImageFromLibrary: (imageId: number) => void;
+  onRandomizeImage: () => void;
+  onGenerateAiImage: () => void;
   isUploadingImage: boolean;
   isDeletingImage: boolean;
+  isGeneratingAiImage: boolean;
+  isSelectingImageFromLibrary: boolean;
+  isRandomizingImage: boolean;
   imageUploadError: string | null;
   selectedCourse: Course | null;
+  selectedSubject: Subject | null;
   semesters: Semester[];
-  subjects: SubjectCourseSetupItem[];
   validationErrors: Record<string, string>;
 }
 
@@ -59,26 +67,34 @@ export default function CourseForm({
   formState,
   isCreating,
   isSaving,
-  lecturers,
   onCancel,
   onDelete,
   onSave,
   onTabChange,
   onAddDeliveryLecturer,
   onRemoveDeliveryLecturer,
+  onSelectMainLecturer,
+  onSelectSubject,
   onUpdateDeliveryLecturerField,
   onUpdateField,
   onUploadImage,
   onDeleteImage,
+  onSelectImageFromLibrary,
+  onRandomizeImage,
+  onGenerateAiImage,
   isUploadingImage,
   isDeletingImage,
+  isGeneratingAiImage,
+  isSelectingImageFromLibrary,
+  isRandomizingImage,
   imageUploadError,
   selectedCourse,
+  selectedSubject,
   semesters,
-  subjects,
   validationErrors,
 }: CourseFormProps) {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [isImageLibraryModalOpen, setIsImageLibraryModalOpen] = useState(false);
   const [activeLecturerModalIndex, setActiveLecturerModalIndex] = useState<{
     deliveryIndex: number;
     lecturerIndex: number;
@@ -87,14 +103,11 @@ export default function CourseForm({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const imagePreviewUrl = resolveMediaUrl(formState.imageUrl);
   const selectedSubjectLabel = useMemo(() => {
-    if (formState.subjectId) {
-      const match = subjects.find((subject) => String(subject.id) === formState.subjectId);
-      if (match) {
-        return `${match.code} - ${match.title}`;
-      }
+    if (selectedSubject) {
+      return `${selectedSubject.code} - ${selectedSubject.title}`;
     }
     return formState.subjectDisplayName || "Wybierz przedmiot";
-  }, [formState.subjectDisplayName, formState.subjectId, subjects]);
+  }, [formState.subjectDisplayName, selectedSubject]);
 
   const selectedSemesterLabel = useMemo(() => {
     if (formState.semesterId) {
@@ -106,18 +119,9 @@ export default function CourseForm({
     return formState.semesterName || "-";
   }, [formState.semesterId, formState.semesterName, semesters]);
 
-  const selectedMainLecturerLabel = useMemo(() => {
-    if (formState.mainLecturerId) {
-      const match = lecturers.find(
-        (lecturer) => String(lecturer.id) === String(formState.mainLecturerId)
-      );
-      if (match) {
-        return match.fullName;
-      }
-    }
-
-    return formState.mainLecturerFullName || "Wybierz prowadzacego";
-  }, [formState.mainLecturerFullName, formState.mainLecturerId, lecturers]);
+  const selectedMainLecturerLabel =
+    formState.mainLecturerFullName ||
+    (formState.mainLecturerId ? "Wybrany prowadzacy" : "Wybierz prowadzacego");
 
   const activeLecturerModalId = useMemo(() => {
     if (activeLecturerModalIndex === null) {
@@ -149,7 +153,7 @@ export default function CourseForm({
             <strong>{selectedSemesterLabel}</strong>
           </div>
           <div className="editor-stat-card">
-            <span>Godziny</span>
+            <span>Godziny dydaktyczne</span>
             <strong>{formState.totalDurationHours || "0"}</strong>
           </div>
         </div>
@@ -334,19 +338,21 @@ export default function CourseForm({
             />
           </div>
 
-          <Checkbox
-            checked={formState.isActive === "true"}
-            id="courseIsActive"
-            label="Kurs aktywny"
-            onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
-          />
+          <div className="form-checkbox-row">
+            <Checkbox
+              checked={formState.isActive === "true"}
+              id="courseIsActive"
+              label="Kurs aktywny"
+              onCheckedChange={(checked) => onUpdateField("isActive", checked ? "true" : "false")}
+            />
 
-          <Checkbox
-            checked={formState.isPromoted === "true"}
-            id="courseIsPromoted"
-            label="Promowany"
-            onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
-          />
+            <Checkbox
+              checked={formState.isPromoted === "true"}
+              id="courseIsPromoted"
+              label="Promowany"
+              onCheckedChange={(checked) => onUpdateField("isPromoted", checked ? "true" : "false")}
+            />
+          </div>
 
           <div className="field">
             <label htmlFor="courseImageUpload">Zdjecie kursu (opcjonalnie)</label>
@@ -376,16 +382,80 @@ export default function CourseForm({
                 />
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button
-                    disabled={isSaving || isUploadingImage || isDeletingImage}
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage
+                    }
                     onClick={() => imageInputRef.current?.click()}
                     type="button"
                     variant="secondary"
                   >
                     {isUploadingImage ? "Wgrywanie..." : "Wybierz zdjecie"}
                   </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={() => {
+                      setIsImageLibraryModalOpen(true);
+                    }}
+                    type="button"
+                    variant="secondary"
+                  >
+                    Z biblioteki
+                  </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={onRandomizeImage}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isRandomizingImage ? "Losowanie..." : "Losuj"}
+                  </Button>
+                  <Button
+                    disabled={
+                      isSaving ||
+                      isUploadingImage ||
+                      isDeletingImage ||
+                      isSelectingImageFromLibrary ||
+                      isRandomizingImage ||
+                      isGeneratingAiImage ||
+                      !selectedSubject
+                    }
+                    onClick={onGenerateAiImage}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {isGeneratingAiImage ? "Generowanie..." : "Generuj AI"}
+                  </Button>
                   {imagePreviewUrl ? (
                     <Button
-                      disabled={isSaving || isUploadingImage || isDeletingImage}
+                      disabled={
+                        isSaving ||
+                        isUploadingImage ||
+                        isDeletingImage ||
+                        isSelectingImageFromLibrary ||
+                        isRandomizingImage ||
+                        isGeneratingAiImage
+                      }
                       onClick={onDeleteImage}
                       type="button"
                       variant="danger"
@@ -407,10 +477,10 @@ export default function CourseForm({
         <section className="editor-section">
           <div className="editor-section-heading">
             <h3>Formy realizacji</h3>
-            <p>Kurs dziedziczy formy i godziny z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
+            <p>Kurs dziedziczy formy i godziny dydaktyczne z przedmiotu. Tutaj przypisujesz tylko prowadzacych.</p>
           </div>
 
-          <div className="form-grid-2">
+          <div className="form-checkbox-row">
             <Checkbox
               checked={formState.isCertified === "true"}
               id="courseIsCertified"
@@ -447,7 +517,7 @@ export default function CourseForm({
                 <div key={`${delivery.id ?? "new"}-${delivery.subjectDeliveryId}`} className="summary-card">
                   <div className="editor-section-heading">
                     <h3>Pozycja {index + 1}</h3>
-                    <p>Forma i liczba godzin pochodza z przedmiotu. Ustaw prowadzacego dla tej realizacji.</p>
+                    <p>Forma i liczba godzin dydaktycznych pochodza z przedmiotu. Ustaw prowadzacego dla tej realizacji.</p>
                   </div>
 
                   <div className="form-grid-2">
@@ -460,7 +530,7 @@ export default function CourseForm({
 
                     <Input
                       id={`courseDeliveryDuration-${index}`}
-                      label="Liczba godzin"
+                      label="Liczba godzin dydaktycznych"
                       numeric
                       readOnly
                       value={delivery.durationHours || "0"}
@@ -488,10 +558,6 @@ export default function CourseForm({
                             type="button"
                           >
                             {deliveryLecturer.lecturerFullName ||
-                              lecturers.find(
-                                (lecturer) =>
-                                  lecturer.id === Number(deliveryLecturer.lecturerId)
-                              )?.fullName ||
                               "Bez przypisania"}
                           </button>
                           {lecturerIndex > 0 ? (
@@ -563,17 +629,10 @@ export default function CourseForm({
             {formState.deliveries.map((delivery, index) => (
               <div key={`${delivery.id ?? "summary"}-${index}`} className="summary-card">
                 <span>{delivery.courseDeliveryFormName || "Forma realizacji"}</span>
-                <strong>{delivery.durationHours || "0"} godz.</strong>
+                <strong>{delivery.durationHours || "0"} godz. dydaktyczne</strong>
                 <span>
                   {delivery.lecturers
-                    .map(
-                      (deliveryLecturer) =>
-                        deliveryLecturer.lecturerFullName ||
-                        lecturers.find(
-                          (lecturer) => lecturer.id === Number(deliveryLecturer.lecturerId)
-                        )?.fullName ||
-                        ""
-                    )
+                    .map((deliveryLecturer) => deliveryLecturer.lecturerFullName)
                     .filter(Boolean)
                     .join(", ") ||
                     "Bez przypisanego prowadzacego"}
@@ -585,25 +644,40 @@ export default function CourseForm({
       ) : null}
 
       {isSubjectModalOpen ? (
-        <CourseSubjectFilterModal
-          subjects={subjects}
+        <SubjectPickerModal
           isOpen={isSubjectModalOpen}
           onClose={() => setIsSubjectModalOpen(false)}
-          onSelectSubjectId={(value) => onUpdateField("subjectId", value)}
+          onSelectSubject={(subject) => {
+            onSelectSubject(subject);
+          }}
           selectedSubjectId={formState.subjectId}
+        />
+      ) : null}
+
+      {isImageLibraryModalOpen ? (
+        <CourseImageLibraryPickerModal
+          categoryId={selectedSubject?.categoryId ?? null}
+          categoryName={selectedSubject?.categoryName ?? ""}
+          isOpen={isImageLibraryModalOpen}
+          isSelecting={isSelectingImageFromLibrary}
+          onClose={() => setIsImageLibraryModalOpen(false)}
+          onSelectImage={(imageId) => {
+            onSelectImageFromLibrary(imageId);
+            setIsImageLibraryModalOpen(false);
+          }}
+          selectedImageUrl={formState.imageUrl}
         />
       ) : null}
 
       {activeLecturerModalIndex !== null ? (
         <CourseLecturerPickerModal
-          lecturers={lecturers}
           isOpen
           onClose={() => setActiveLecturerModalIndex(null)}
-          onSelectLecturerId={(value) => {
+          onSelectLecturer={(lecturer) => {
             onUpdateDeliveryLecturerField(
               activeLecturerModalIndex.deliveryIndex,
               activeLecturerModalIndex.lecturerIndex,
-              value
+              lecturer
             );
           }}
           selectedLecturerId={activeLecturerModalId}
@@ -613,11 +687,10 @@ export default function CourseForm({
 
       {isMainLecturerModalOpen ? (
         <CourseLecturerPickerModal
-          lecturers={lecturers}
           isOpen
           onClose={() => setIsMainLecturerModalOpen(false)}
-          onSelectLecturerId={(value) => {
-            onUpdateField("mainLecturerId", value);
+          onSelectLecturer={(lecturer) => {
+            onSelectMainLecturer(lecturer);
           }}
           selectedLecturerId={formState.mainLecturerId}
           allowClear={false}

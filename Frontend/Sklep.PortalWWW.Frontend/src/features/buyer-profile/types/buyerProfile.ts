@@ -16,6 +16,9 @@ export interface CreateMyBuyerProfileRequest {
   apartmentNumber: string;
   postalCode: string;
   postOffice: string;
+  invoiceBuyerKind: number;
+  companyName: string;
+  nip: string;
 }
 
 export interface BuyerProfileFormState {
@@ -36,6 +39,9 @@ export interface BuyerProfileFormState {
   apartmentNumber: string;
   postalCode: string;
   postOffice: string;
+  invoiceBuyerKind: string;
+  companyName: string;
+  nip: string;
 }
 
 export type BuyerProfileFieldErrors = Partial<Record<keyof BuyerProfileFormState, string>>;
@@ -53,6 +59,11 @@ export const identityDocumentTypeOptions = [
   { value: "2", label: "Karta pobytu" },
   { value: "3", label: "Prawo jazdy" },
   { value: "4", label: "Inny" },
+] as const;
+
+export const invoiceBuyerKindOptions = [
+  { value: "0", label: "Osoba fizyczna" },
+  { value: "1", label: "Firma" },
 ] as const;
 
 export function createEmptyBuyerProfileFormState(contactEmail = ""): BuyerProfileFormState {
@@ -74,6 +85,9 @@ export function createEmptyBuyerProfileFormState(contactEmail = ""): BuyerProfil
     apartmentNumber: "",
     postalCode: "",
     postOffice: "",
+    invoiceBuyerKind: "0",
+    companyName: "",
+    nip: "",
   };
 }
 
@@ -98,6 +112,9 @@ export function toCreateMyBuyerProfileRequest(
     apartmentNumber: formState.apartmentNumber.trim(),
     postalCode: formState.postalCode.trim(),
     postOffice: formState.postOffice.trim(),
+    invoiceBuyerKind: Number(formState.invoiceBuyerKind),
+    companyName: formState.companyName.trim(),
+    nip: formState.nip.trim(),
   };
 }
 
@@ -117,6 +134,17 @@ export function validateBuyerProfileForm(
   const contactEmail = formState.contactEmail.trim();
   if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
     errors.contactEmail = "Podaj poprawny e-mail kontaktowy.";
+  }
+
+  if (formState.invoiceBuyerKind === "1") {
+    if (!formState.companyName.trim()) {
+      errors.companyName = "Uzupełnij nazwę firmy.";
+    }
+
+    const nipDigits = formState.nip.replace(/\D/g, "");
+    if (nipDigits.length !== 10) {
+      errors.nip = "Podaj 10-cyfrowy NIP.";
+    }
   }
 
   return errors;

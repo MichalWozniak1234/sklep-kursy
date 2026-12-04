@@ -17,9 +17,9 @@ public class SubjectsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetSubjectList()
+    public async Task<IActionResult> GetSubjectList([FromQuery] SubjectListQuery query)
     {
-        var subjects = await _subjectService.GetSubjectListAsync();
+        var subjects = await _subjectService.GetSubjectListAsync(query);
         return Ok(subjects);
     }
 

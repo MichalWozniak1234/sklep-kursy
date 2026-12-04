@@ -10,12 +10,14 @@ import { formatMoney } from "@/utils/format";
 interface CourseTableProps {
   courses: CourseListItem[];
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectCourse: (course: CourseListItem) => void;
   onSortChange: (sortKey: CourseSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedCourseId: number | null;
   sortDirection: CourseSortDirection;
   sortKey: CourseSortKey;
+  totalCount: number;
 }
 
 const tableColumns = [
@@ -43,12 +45,14 @@ const tableColumns = [
 export default function CourseTable({
   courses,
   isLoading,
+  onPageChange,
   onSelectCourse,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedCourseId,
   sortDirection,
   sortKey,
+  totalCount,
 }: CourseTableProps) {
   return (
     <EntityTable
@@ -58,8 +62,10 @@ export default function CourseTable({
       items={courses}
       onSelectRow={onSelectCourse}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedCourseId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

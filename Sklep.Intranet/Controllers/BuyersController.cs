@@ -17,23 +17,23 @@ public class BuyersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetBuyerList()
+    public async Task<IActionResult> GetBuyerList([FromQuery] BuyerListQuery query)
     {
-        var buyers = await _buyerService.GetBuyerListAsync();
+        var buyers = await _buyerService.GetBuyerListAsync(query);
         return Ok(buyers);
     }
 
     [HttpGet("picker")]
-    public async Task<IActionResult> GetBuyerPickerItems()
+    public async Task<IActionResult> GetBuyerPickerItems([FromQuery] BuyerPickerListQuery query)
     {
-        var buyers = await _buyerService.GetBuyerPickerItemsAsync();
+        var buyers = await _buyerService.GetBuyerPickerItemsAsync(query);
         return Ok(buyers);
     }
 
     [HttpGet("accounts/available")]
-    public async Task<IActionResult> GetAvailableAccounts()
+    public async Task<IActionResult> GetAvailableAccounts([FromQuery] BuyerAccountListQuery query)
     {
-        var accounts = await _buyerService.GetAvailableAccounts();
+        var accounts = await _buyerService.GetAvailableAccounts(query);
         return Ok(accounts);
     }
 

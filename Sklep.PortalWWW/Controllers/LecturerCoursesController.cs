@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
 using Sklep.Models.DTO.Auth;
 using Sklep.Models.Requests.LecturerCourses;
+using Sklep.Models.Requests.Syllabus;
 using Sklep.PortalWWW.Security;
 
 namespace Sklep.PortalWWW.Controllers;
@@ -18,7 +19,10 @@ public class LecturerCoursesController : PortalBaseController
     private readonly IPortalLecturerGradeService _portalLecturerGradeService;
     private readonly IPortalLecturerTaskService _portalLecturerTaskService;
     private readonly IPortalLecturerTestService _portalLecturerTestService;
+    private readonly IPortalNotificationService _portalNotificationService;
     private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
+    private readonly IPortalCourseMaterialService _portalCourseMaterialService;
+    private readonly IPortalCourseSyllabusService _portalCourseSyllabusService;
 
     public LecturerCoursesController(
         IPortalLecturerCoursesService portalLecturerCoursesService,
@@ -26,14 +30,20 @@ public class LecturerCoursesController : PortalBaseController
         IPortalLecturerGradeService portalLecturerGradeService,
         IPortalLecturerTaskService portalLecturerTaskService,
         IPortalLecturerTestService portalLecturerTestService,
-        ICourseAttachmentStorageService courseAttachmentStorageService)
+        IPortalNotificationService portalNotificationService,
+        ICourseAttachmentStorageService courseAttachmentStorageService,
+        IPortalCourseMaterialService portalCourseMaterialService,
+        IPortalCourseSyllabusService portalCourseSyllabusService)
     {
         _portalLecturerCoursesService = portalLecturerCoursesService;
         _portalLecturerMeetingService = portalLecturerMeetingService;
         _portalLecturerGradeService = portalLecturerGradeService;
         _portalLecturerTaskService = portalLecturerTaskService;
         _portalLecturerTestService = portalLecturerTestService;
+        _portalNotificationService = portalNotificationService;
         _courseAttachmentStorageService = courseAttachmentStorageService;
+        _portalCourseMaterialService = portalCourseMaterialService;
+        _portalCourseSyllabusService = portalCourseSyllabusService;
     }
 
     [HttpGet("me/courses-context")]
@@ -47,6 +57,19 @@ public class LecturerCoursesController : PortalBaseController
 
         var context = await _portalLecturerCoursesService.GetCoursesContextForLecturerUserAsync(userId);
         return Ok(context);
+    }
+
+    [HttpGet("me/active-courses-count")]
+    public async Task<IActionResult> GetMyActiveCoursesCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalLecturerCoursesService.CountMyActiveCoursesForLecturerUserAsync(userId);
+        return Ok(new { activeCoursesCount = count });
     }
 
     [HttpGet("me")]
@@ -78,6 +101,53 @@ public class LecturerCoursesController : PortalBaseController
         }
 
         return Ok(course);
+    }
+
+    [HttpGet("me/{courseId:int}/syllabus")]
+    public async Task<IActionResult> GetMyCourseSyllabus(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var syllabus = await _portalCourseSyllabusService.GetForLecturerAsync(userId, courseId);
+        if (syllabus is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(syllabus);
+    }
+
+    [HttpPut("me/{courseId:int}/syllabus")]
+    public async Task<IActionResult> SaveMyCourseSyllabus(int courseId, [FromBody] SaveCourseSyllabusRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var syllabus = await _portalCourseSyllabusService.SaveForLecturerAsync(userId, courseId, request);
+            if (syllabus is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(syllabus);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpGet("me/{courseId:int}/meetings")]
@@ -299,6 +369,11 @@ public class LecturerCoursesController : PortalBaseController
                 return NotFound();
             }
 
+            var notifiedMemberIds = request.Rows
+                .Where(row => row.Entries.Any(entry => entry.EarnedPoints.HasValue))
+                .Select(row => row.CourseGroupMemberId);
+            await _portalNotificationService.NotifyCourseGradesSavedAsync(courseId, deliveryId, notifiedMemberIds);
+
             return Ok(sheet);
         }
         catch (InvalidOperationException exception)
@@ -308,7 +383,11 @@ public class LecturerCoursesController : PortalBaseController
     }
 
     [HttpGet("me/{courseId:int}/journal")]
-    public async Task<IActionResult> GetMyCourseJournal(int courseId, [FromQuery] int deliveryId)
+    public async Task<IActionResult> GetMyCourseJournal(
+        int courseId,
+        [FromQuery] int deliveryId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 40)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -319,7 +398,9 @@ public class LecturerCoursesController : PortalBaseController
         var journal = await _portalLecturerGradeService.GetJournalForLecturerUserAsync(
             userId,
             courseId,
-            deliveryId);
+            deliveryId,
+            page,
+            pageSize);
         if (journal is null)
         {
             return NotFound();
@@ -365,6 +446,11 @@ public class LecturerCoursesController : PortalBaseController
                 return NotFound();
             }
 
+            var notifiedMemberIds = request.Rows
+                .Where(row => row.FinalGradeValue.HasValue)
+                .Select(row => row.CourseGroupMemberId);
+            await _portalNotificationService.NotifyCourseFinalGradesSavedAsync(courseId, notifiedMemberIds);
+
             return Ok(sheet);
         }
         catch (InvalidOperationException exception)
@@ -392,8 +478,8 @@ public class LecturerCoursesController : PortalBaseController
         return Ok(stats);
     }
 
-    [HttpGet("me/tests")]
-    public async Task<IActionResult> GetMyTests()
+    [HttpGet("me/available-tests-count")]
+    public async Task<IActionResult> GetMyAvailableTestsCount()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -401,7 +487,20 @@ public class LecturerCoursesController : PortalBaseController
             return Unauthorized();
         }
 
-        var tests = await _portalLecturerTestService.GetAllTestsForLecturerUserAsync(userId);
+        var count = await _portalLecturerTestService.CountAllTestsForLecturerUserAsync(userId);
+        return Ok(new { availableTestsCount = count });
+    }
+
+    [HttpGet("me/tests")]
+    public async Task<IActionResult> GetMyTests([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var tests = await _portalLecturerTestService.GetAllTestsForLecturerUserAsync(userId, page, pageSize);
         return Ok(tests);
     }
 
@@ -460,6 +559,8 @@ public class LecturerCoursesController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyCourseTaskCreatedAsync(courseId, task.Id);
 
             return Ok(task);
         }
@@ -644,6 +745,8 @@ public class LecturerCoursesController : PortalBaseController
                 return NotFound();
             }
 
+            await _portalNotificationService.NotifyTaskSubmissionGradedAsync(courseId, taskId, submissionId);
+
             return Ok(submission);
         }
         catch (InvalidOperationException exception)
@@ -707,6 +810,8 @@ public class LecturerCoursesController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyCourseTestCreatedAsync(courseId, test.Id);
 
             return Ok(test);
         }
@@ -818,5 +923,213 @@ public class LecturerCoursesController : PortalBaseController
         {
             return BadRequest(new { message = exception.Message });
         }
+    }
+
+    [HttpGet("me/{courseId:int}/materials")]
+    public async Task<IActionResult> GetMyCourseMaterials(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var library = await _portalCourseMaterialService.GetLibraryForLecturerAsync(userId, courseId, deliveryId);
+        if (library is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(library);
+    }
+
+    [HttpPost("me/{courseId:int}/material-folders")]
+    public async Task<IActionResult> CreateMyCourseMaterialFolder(
+        int courseId,
+        [FromBody] CreateCourseMaterialFolderRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var folder = await _portalCourseMaterialService.CreateFolderAsync(userId, courseId, request);
+            if (folder is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(folder);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("me/{courseId:int}/material-folders/{folderId:int}")]
+    public async Task<IActionResult> UpdateMyCourseMaterialFolder(
+        int courseId,
+        int folderId,
+        [FromBody] UpdateCourseMaterialFolderRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var folder = await _portalCourseMaterialService.UpdateFolderAsync(userId, courseId, folderId, request);
+            if (folder is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(folder);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("me/{courseId:int}/material-folders/{folderId:int}")]
+    public async Task<IActionResult> DeleteMyCourseMaterialFolder(int courseId, int folderId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var attachmentUrls = await _portalCourseMaterialService.DeleteFolderAsync(userId, courseId, folderId);
+        if (attachmentUrls is null)
+        {
+            return NotFound();
+        }
+
+        foreach (var url in attachmentUrls)
+        {
+            await _courseAttachmentStorageService.TryDeleteAttachmentAsync(url);
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("me/{courseId:int}/materials")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> UploadMyCourseMaterial(
+        int courseId,
+        [FromQuery] int deliveryId,
+        [FromQuery] int? folderId,
+        [FromQuery] string? title,
+        IFormFile file)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (file.Length == 0)
+        {
+            return BadRequest(new { message = "Plik jest pusty." });
+        }
+
+        var material = await _portalCourseMaterialService.CreateMaterialAsync(
+            userId,
+            courseId,
+            deliveryId,
+            folderId,
+            string.IsNullOrWhiteSpace(title) ? file.FileName : title);
+
+        if (material is null)
+        {
+            return NotFound();
+        }
+
+        var createdMaterialId = material.Id;
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var (url, fileName) = await _courseAttachmentStorageService.SaveAttachmentAsync(
+                courseId,
+                "materials",
+                createdMaterialId,
+                stream,
+                file.ContentType,
+                file.FileName);
+
+            material = await _portalCourseMaterialService.UpdateMaterialAttachmentAsync(
+                userId,
+                courseId,
+                createdMaterialId,
+                url,
+                fileName);
+
+            return Ok(material);
+        }
+        catch (InvalidOperationException exception)
+        {
+            await _portalCourseMaterialService.DeleteMaterialAsync(userId, courseId, createdMaterialId);
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("me/{courseId:int}/materials/{materialId:int}")]
+    public async Task<IActionResult> UpdateMyCourseMaterial(
+        int courseId,
+        int materialId,
+        [FromBody] UpdateCourseMaterialRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var material = await _portalCourseMaterialService.UpdateMaterialAsync(
+                userId,
+                courseId,
+                materialId,
+                request);
+            if (material is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(material);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("me/{courseId:int}/materials/{materialId:int}")]
+    public async Task<IActionResult> DeleteMyCourseMaterial(int courseId, int materialId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var attachmentUrl = await _portalCourseMaterialService.DeleteMaterialAsync(userId, courseId, materialId);
+        if (attachmentUrl is null)
+        {
+            return NotFound();
+        }
+
+        await _courseAttachmentStorageService.TryDeleteAttachmentAsync(attachmentUrl);
+        return NoContent();
     }
 }

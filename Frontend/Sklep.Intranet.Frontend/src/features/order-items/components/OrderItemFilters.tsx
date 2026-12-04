@@ -1,12 +1,11 @@
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
-import { formatCourseOptionLabel, type CoursePickerItem } from "@/features/courses/types/course";
+import CoursePickerModal from "@/features/courses/components/CoursePickerModal";
+import { formatCourseOptionLabel, type CourseListItem } from "@/features/courses/types/course";
 
 interface OrderItemFiltersProps {
   courseId: string;
-  courses: CoursePickerItem[];
   onCourseIdChange: (value: string) => void;
   onRefresh: () => void;
   onSearchTextChange: (value: string) => void;
@@ -15,14 +14,13 @@ interface OrderItemFiltersProps {
 
 export default function OrderItemFilters({
   courseId,
-  courses,
   onCourseIdChange,
   onRefresh,
   onSearchTextChange,
   searchText,
 }: OrderItemFiltersProps) {
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
-  const selectedCourse = courses.find((course) => String(course.id) === courseId) ?? null;
+  const [selectedCourse, setSelectedCourse] = useState<CourseListItem | null>(null);
 
   return (
     <>
@@ -33,7 +31,7 @@ export default function OrderItemFilters({
             id="orderItemSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Numer zamowienia, kod kursu, nazwa kursu..."
+            placeholder="Od 3 znaków: numer zamówienia, kod kursu, nazwa"
             value={searchText}
           />
 
@@ -45,7 +43,11 @@ export default function OrderItemFilters({
               onClick={() => setIsCourseModalOpen(true)}
               type="button"
             >
-              {selectedCourse ? formatCourseOptionLabel(selectedCourse) : "Wszystkie"}
+              {selectedCourse && String(selectedCourse.id) === courseId
+                ? formatCourseOptionLabel(selectedCourse)
+                : courseId
+                  ? "Wybrany kurs"
+                  : "Wszystkie"}
             </button>
           </div>
         </div>
@@ -55,11 +57,16 @@ export default function OrderItemFilters({
         </div>
       </div>
 
-      <CourseFilterModal
-        courses={courses}
+      <CoursePickerModal
+        allowClear
+        clearLabel="Wszystkie kursy"
+        clearMeta="Wyczysc filtr kursu"
         isOpen={isCourseModalOpen}
         onClose={() => setIsCourseModalOpen(false)}
-        onSelectCourseId={onCourseIdChange}
+        onSelectCourse={(course) => {
+          setSelectedCourse(course);
+          onCourseIdChange(course ? String(course.id) : "");
+        }}
         selectedCourseId={courseId}
       />
     </>

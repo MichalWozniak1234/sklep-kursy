@@ -7,6 +7,7 @@ using Sklep.Data.Data.Sklep.Identity;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Students;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Students;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -21,12 +22,15 @@ public class StudentRepository : BaseRepository, IStudentRepository
         _userManager = userManager;
     }
 
-    public async Task<IList<StudentListItemDto>> GetStudentListAsync()
+    public async Task<PagedResult<StudentListItemDto>> GetStudentListAsync(StudentListQuery query)
     {
-        var students = await Context.StudentProfiles
-            .AsNoTracking()
-            .OrderBy(student => student.LastName)
-            .ThenBy(student => student.FirstName)
+        query.Normalize();
+
+        var filtered = ApplyStudentListFilters(Context.StudentProfiles.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var pageRows = await ApplyStudentListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(student => new StudentProjection
             {
                 Id = student.Id,
@@ -45,16 +49,120 @@ public class StudentRepository : BaseRepository, IStudentRepository
             })
             .ToListAsync();
 
-        return students.Select(MapStudentListItemDto).ToList();
+        var items = pageRows.Select(MapStudentListItemDto).ToList();
+        return PagedResult<StudentListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
     }
 
-    public async Task<IList<StudentPickerDto>> GetStudentPickerItemsAsync()
+    private static IQueryable<StudentProfile> ApplyStudentListFilters(
+        IQueryable<StudentProfile> students,
+        StudentListQuery query)
     {
-        var students = await Context.StudentProfiles
-            .AsNoTracking()
-            .Where(student => student.Status == StudentStatus.Active && student.User != null && student.User.IsActive)
+        if (query.StudyMode is int studyMode && Enum.IsDefined(typeof(StudyMode), studyMode))
+        {
+            students = students.Where(student => student.StudyMode == (StudyMode)studyMode);
+        }
+
+        if (query.Status is int status && Enum.IsDefined(typeof(StudentStatus), status))
+        {
+            students = students.Where(student => student.Status == (StudentStatus)status);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return students;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return students.Where(student =>
+                (student.FirstName.StartsWith(firstToken) && student.LastName.StartsWith(lastToken)) ||
+                (student.FirstName.StartsWith(lastToken) && student.LastName.StartsWith(firstToken)) ||
+                student.StudentNumber.Contains(search) ||
+                student.ContactEmail.Contains(search) ||
+                (student.User != null && student.User.Email != null && student.User.Email.Contains(search)) ||
+                (student.User != null && student.User.UserName != null && student.User.UserName.StartsWith(search)));
+        }
+
+        return students.Where(student =>
+            student.LastName.StartsWith(search) ||
+            student.FirstName.StartsWith(search) ||
+            student.StudentNumber.Contains(search) ||
+            student.ContactEmail.Contains(search) ||
+            (student.User != null && student.User.Email != null && student.User.Email.Contains(search)) ||
+            (student.User != null && student.User.UserName != null && student.User.UserName.StartsWith(search)));
+    }
+
+    private static IQueryable<StudentProfile> ApplyStudentListSort(
+        IQueryable<StudentProfile> students,
+        StudentListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "studentnumber" => descending
+                ? students.OrderByDescending(student => student.StudentNumber)
+                : students.OrderBy(student => student.StudentNumber),
+            "fullname" => descending
+                ? students.OrderByDescending(student => student.LastName).ThenByDescending(student => student.FirstName)
+                : students.OrderBy(student => student.LastName).ThenBy(student => student.FirstName),
+            "email" => descending
+                ? students.OrderByDescending(student =>
+                    student.User != null && student.User.Email != null ? student.User.Email : student.ContactEmail)
+                : students.OrderBy(student =>
+                    student.User != null && student.User.Email != null ? student.User.Email : student.ContactEmail),
+            "studymodelabel" => descending
+                ? students.OrderByDescending(student => student.StudyMode)
+                : students.OrderBy(student => student.StudyMode),
+            "statuslabel" => descending
+                ? students.OrderByDescending(student => student.Status)
+                : students.OrderBy(student => student.Status),
+            "currentsemesternumber" => descending
+                ? students.OrderByDescending(student => student.CurrentSemesterNumber)
+                : students.OrderBy(student => student.CurrentSemesterNumber),
+            _ => descending
+                ? students.OrderByDescending(student => student.Id)
+                : students.OrderBy(student => student.Id)
+        };
+    }
+
+    public async Task<PagedResult<StudentPickerDto>> GetStudentPickerItemsAsync(StudentPickerListQuery query)
+    {
+        query.Normalize();
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        var hasSearch = search.Length >= 3;
+        var excludeStudyPlanId = query.ExcludeStudyPlanId is int studyPlanId && studyPlanId > 0
+            ? studyPlanId
+            : 0;
+
+        var students = ApplyStudentPickerSearch(Context.StudentProfiles.AsNoTracking(), search);
+        if (excludeStudyPlanId > 0)
+        {
+            students = students.Where(student =>
+                !student.StudentStudyPlans.Any(assignment => assignment.StudyPlanId == excludeStudyPlanId));
+        }
+
+        var totalCount = hasSearch
+            ? await students.CountAsync()
+            : excludeStudyPlanId > 0
+                ? Math.Max(
+                    0,
+                    await GetStudentProfileRowCountAsync() -
+                    await Context.StudentStudyPlans
+                        .AsNoTracking()
+                        .CountAsync(assignment => assignment.StudyPlanId == excludeStudyPlanId))
+                : await GetStudentProfileRowCountAsync();
+
+        var pageRows = await students
             .OrderBy(student => student.LastName)
             .ThenBy(student => student.FirstName)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(student => new StudentProjection
             {
                 Id = student.Id,
@@ -69,7 +177,7 @@ public class StudentRepository : BaseRepository, IStudentRepository
             })
             .ToListAsync();
 
-        return students.Select(student => new StudentPickerDto
+        var items = pageRows.Select(student => new StudentPickerDto
         {
             Id = student.Id,
             UserId = student.UserId,
@@ -80,6 +188,53 @@ public class StudentRepository : BaseRepository, IStudentRepository
             StudyModeLabel = GetStudyModeLabel(student.StudyMode),
             CurrentSemesterNumber = student.CurrentSemesterNumber
         }).ToList();
+
+        return PagedResult<StudentPickerDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<StudentProfile> ApplyStudentPickerSearch(
+        IQueryable<StudentProfile> students,
+        string search)
+    {
+        if (search.Length < 3)
+        {
+            return students;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return students.Where(student =>
+                (student.FirstName.StartsWith(firstToken) && student.LastName.StartsWith(lastToken)) ||
+                (student.FirstName.StartsWith(lastToken) && student.LastName.StartsWith(firstToken)) ||
+                student.StudentNumber.Contains(search) ||
+                student.ContactEmail.Contains(search) ||
+                (student.User != null && student.User.Email != null && student.User.Email.Contains(search)));
+        }
+
+        return students.Where(student =>
+            student.LastName.StartsWith(search) ||
+            student.FirstName.StartsWith(search) ||
+            student.StudentNumber.Contains(search) ||
+            student.ContactEmail.Contains(search) ||
+            (student.User != null && student.User.Email != null && student.User.Email.Contains(search)));
+    }
+
+    private async Task<int> GetStudentProfileRowCountAsync()
+    {
+        var counts = await Context.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT CAST(SUM(ps.row_count) AS int) AS [Value]
+                FROM sys.dm_db_partition_stats AS ps
+                WHERE ps.object_id = OBJECT_ID(N'dbo.StudentProfiles')
+                  AND ps.index_id IN (0, 1)
+                """)
+            .ToListAsync();
+
+        return counts.Count > 0 ? counts[0] : 0;
     }
 
     public async Task<StudentFormDto?> GetStudentFormByIdAsync(int id)

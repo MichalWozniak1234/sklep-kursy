@@ -18,4 +18,6 @@ public class CourseDelivery : Rekord
     public ICollection<CourseGradeComponent> GradeComponents { get; set; } = new List<CourseGradeComponent>();
     public ICollection<CourseTask> Tasks { get; set; } = new List<CourseTask>();
     public ICollection<CourseTest> Tests { get; set; } = new List<CourseTest>();
+    public ICollection<CourseDeliveryMaterialFolder> MaterialFolders { get; set; } = new List<CourseDeliveryMaterialFolder>();
+    public ICollection<CourseDeliveryMaterial> Materials { get; set; } = new List<CourseDeliveryMaterial>();
 }

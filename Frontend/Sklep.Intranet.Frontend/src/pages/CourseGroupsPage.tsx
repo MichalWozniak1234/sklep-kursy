@@ -16,7 +16,6 @@ export default function CourseGroupsPage() {
       filters={
         <CourseGroupFilters
           activeFilter={page.activeFilter}
-          courses={page.courses}
           isCreateDisabled={page.isSaving}
           onActiveFilterChange={page.setActiveFilter}
           onCreate={page.handleCreate}
@@ -31,31 +30,42 @@ export default function CourseGroupsPage() {
         <CourseGroupTable
           groups={page.filteredGroups}
           isLoading={page.isLoading}
+          onPageChange={page.setPage}
           onSelectGroup={(group) => void page.onSelectGroup(group)}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           selectedGroupId={page.selectedGroupId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
         />
       }
       details={
         <CourseGroupForm
-          courses={page.courses}
+          assignedMemberKeys={page.assignedMemberKeys}
+          detailsCourseLabel={page.detailsCourseLabel}
           formState={page.formState}
           isCreating={page.isCreating}
+          isLoadingMembers={page.isLoadingMembers}
           isSaving={page.isSaving}
-          memberPickerItems={page.memberPickerItems}
+          linkedStudentGroups={page.linkedStudentGroups}
+          memberCount={page.memberCount}
+          memberPage={page.memberPage}
+          memberSearchText={page.memberSearchText}
+          memberTotalCount={page.memberTotalCount}
+          memberTotalPages={page.memberTotalPages}
           members={page.members}
-          onAddMember={(memberKey) => void page.handleAddMember(memberKey)}
+          onAddMember={(member) => void page.handleAddMember(member)}
+          onApplyStudentGroups={page.handleApplyStudentGroups}
           onCancel={page.handleCancel}
           onDelete={() => void page.handleDelete()}
           onDeleteMember={(memberId) => void page.handleDeleteMember(memberId)}
+          onMemberPageChange={page.setMemberPage}
+          onMemberSearchTextChange={page.setMemberSearchText}
           onSave={() => void page.handleSave()}
           onUpdateField={page.updateField}
           selectedMemberKey={page.selectedMemberKey}
           setSelectedMemberKey={page.setSelectedMemberKey}
-          studentGroups={page.studentGroups}
           validationErrors={page.validationErrors}
         />
       }

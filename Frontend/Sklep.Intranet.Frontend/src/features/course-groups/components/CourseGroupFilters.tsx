@@ -2,12 +2,11 @@ import { useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
-import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
-import type { CourseListItem } from "@/features/courses/types/course";
+import CoursePickerModal from "@/features/courses/components/CoursePickerModal";
+import { formatCourseOptionLabel, type CourseListItem } from "@/features/courses/types/course";
 
 interface CourseGroupFiltersProps {
   activeFilter: string;
-  courses: CourseListItem[];
   isCreateDisabled: boolean;
   onActiveFilterChange: (value: string) => void;
   onCreate: () => void;
@@ -20,7 +19,6 @@ interface CourseGroupFiltersProps {
 
 export default function CourseGroupFilters({
   activeFilter,
-  courses,
   isCreateDisabled,
   onActiveFilterChange,
   onCreate,
@@ -31,16 +29,18 @@ export default function CourseGroupFilters({
   selectedCourseId,
 }: CourseGroupFiltersProps) {
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState<CourseListItem | null>(null);
   const selectedCourseLabel = useMemo(() => {
     if (!selectedCourseId) {
       return "Wszystkie kursy";
     }
 
-    const selectedCourse = courses.find((course) => String(course.id) === selectedCourseId);
-    return selectedCourse
-      ? `${selectedCourse.code} | ${selectedCourse.subjectCode} - ${selectedCourse.subjectTitle}`
-      : "Wszystkie kursy";
-  }, [courses, selectedCourseId]);
+    if (selectedCourse && String(selectedCourse.id) === selectedCourseId) {
+      return formatCourseOptionLabel(selectedCourse);
+    }
+
+    return "Wybrany kurs";
+  }, [selectedCourse, selectedCourseId]);
 
   return (
     <>
@@ -51,7 +51,7 @@ export default function CourseGroupFilters({
             id="courseGroupSearch"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kurs lub nazwa grupy"
+            placeholder="Od 3 znaków: kurs lub nazwa grupy"
             value={searchText}
           />
           <div className="field">
@@ -89,11 +89,16 @@ export default function CourseGroupFilters({
         </div>
       </div>
 
-      <CourseFilterModal
-        courses={courses}
+      <CoursePickerModal
+        allowClear
+        clearLabel="Wszystkie kursy"
+        clearMeta="Wyczysc filtr kursu"
         isOpen={isCourseModalOpen}
         onClose={() => setIsCourseModalOpen(false)}
-        onSelectCourseId={onSelectedCourseIdChange}
+        onSelectCourse={(course) => {
+          setSelectedCourse(course);
+          onSelectedCourseIdChange(course ? String(course.id) : "");
+        }}
         selectedCourseId={selectedCourseId}
       />
     </>

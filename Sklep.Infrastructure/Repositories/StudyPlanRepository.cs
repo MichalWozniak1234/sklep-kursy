@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.StudyPlans;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.StudyPlans;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -15,12 +16,15 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
     {
     }
 
-    public async Task<IList<StudyPlanListItemDto>> GetStudyPlanListAsync()
+    public async Task<PagedResult<StudyPlanListItemDto>> GetStudyPlanListAsync(StudyPlanListQuery query)
     {
-        return await Context.StudyPlans
-            .AsNoTracking()
-            .OrderBy(plan => plan.SortOrder)
-            .ThenBy(plan => plan.Name)
+        query.Normalize();
+
+        var filtered = ApplyStudyPlanListFilters(Context.StudyPlans.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var items = await ApplyStudyPlanListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(plan => new StudyPlanListItemDto
             {
                 Id = plan.Id,
@@ -30,10 +34,106 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                 Code = plan.Code,
                 IsActive = plan.IsActive,
                 SemesterCount = plan.SemesterCount,
-                AssignedStudentsCount = plan.StudentStudyPlans.Count(assignment => !assignment.IsDeleted),
                 BadgeLabel = plan.BadgeLabel
             })
             .ToListAsync();
+
+        await AttachStudyPlanListCountsAsync(items);
+
+        return PagedResult<StudyPlanListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private async Task AttachStudyPlanListCountsAsync(IList<StudyPlanListItemDto> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var ids = items.Select(item => item.Id).ToList();
+        var studentCounts = await Context.StudentStudyPlans
+            .AsNoTracking()
+            .Where(assignment => ids.Contains(assignment.StudyPlanId))
+            .GroupBy(assignment => assignment.StudyPlanId)
+            .Select(group => new
+            {
+                StudyPlanId = group.Key,
+                AssignedStudentsCount = group.Count()
+            })
+            .ToListAsync();
+
+        var studentCountsById = studentCounts.ToDictionary(item => item.StudyPlanId);
+        foreach (var item in items)
+        {
+            if (studentCountsById.TryGetValue(item.Id, out var studentCount))
+            {
+                item.AssignedStudentsCount = studentCount.AssignedStudentsCount;
+            }
+        }
+    }
+
+    public async Task<IList<StudyPlanListItemDto>> GetStudyPlanPickerItemsAsync()
+    {
+        return await Context.StudyPlans
+            .AsNoTracking()
+            .OrderBy(plan => plan.Name)
+            .Select(plan => new StudyPlanListItemDto
+            {
+                Id = plan.Id,
+                Type = (int)plan.Type,
+                TypeLabel = plan.Type == StudyPlanType.DegreeProgram ? "Kierunek" : "Sklep",
+                Name = plan.Name,
+                Code = plan.Code,
+                IsActive = plan.IsActive,
+                SemesterCount = plan.SemesterCount,
+                AssignedStudentsCount = 0,
+                BadgeLabel = plan.BadgeLabel
+            })
+            .ToListAsync();
+    }
+
+    private static IQueryable<StudyPlan> ApplyStudyPlanListFilters(
+        IQueryable<StudyPlan> plans,
+        StudyPlanListQuery query)
+    {
+        if (query.Type is int type && Enum.IsDefined(typeof(StudyPlanType), type))
+        {
+            plans = plans.Where(plan => plan.Type == (StudyPlanType)type);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return plans;
+        }
+
+        return plans.Where(plan => plan.Name.Contains(search) || plan.Code.Contains(search));
+    }
+
+    private static IQueryable<StudyPlan> ApplyStudyPlanListSort(
+        IQueryable<StudyPlan> plans,
+        StudyPlanListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "name" => descending
+                ? plans.OrderByDescending(plan => plan.Name)
+                : plans.OrderBy(plan => plan.Name),
+            "code" => descending
+                ? plans.OrderByDescending(plan => plan.Code)
+                : plans.OrderBy(plan => plan.Code),
+            "type" => descending
+                ? plans.OrderByDescending(plan => plan.Type)
+                : plans.OrderBy(plan => plan.Type),
+            "semestercount" => descending
+                ? plans.OrderByDescending(plan => plan.SemesterCount)
+                : plans.OrderBy(plan => plan.SemesterCount),
+            _ => descending
+                ? plans.OrderByDescending(plan => plan.Id)
+                : plans.OrderBy(plan => plan.Id)
+        };
     }
 
     public async Task<StudyPlanFormDto?> GetStudyPlanFormByIdAsync(int id)
@@ -67,100 +167,228 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                 FirstSemesterType = (int)item.FirstSemesterType,
                 FacultyId = item.FacultyId,
                 FacultyName = item.Faculty != null ? item.Faculty.Name : string.Empty,
-                SpecializationIds = item.StudyPlanSpecializations
-                    .Select(link => link.SpecializationId)
-                    .ToList(),
-                Specializations = string.Join(
-                    "\n",
-                    item.StudyPlanSpecializations
-                        .Where(link => link.Specialization != null)
-                        .Select(link => link.Specialization!.Name)),
                 AdvisorWorkerId = item.AdvisorWorkerId,
                 AdvisorFullName = item.AdvisorWorker == null
                     ? string.Empty
-                    : $"{item.AdvisorWorker.FirstName} {item.AdvisorWorker.LastName}".Trim(),
-                Semesters = item.Semesters
-                    .OrderBy(semester => semester.SemesterNumber)
-                    .Select(semester => new StudyPlanSemesterDto
-                    {
-                        Id = semester.Id,
-                        SemesterNumber = semester.SemesterNumber,
-                        Name = semester.Name,
-                        Items = semester.Items
-                            .OrderBy(planItem => planItem.SortOrder)
-                            .Select(planItem => new StudyPlanItemDto
-                            {
-                                Id = planItem.Id,
-                                SubjectId = planItem.SubjectId,
-                                SubjectCode = planItem.Subject != null ? planItem.Subject.Code : string.Empty,
-                                SubjectTitle = planItem.Subject != null ? planItem.Subject.Title : string.Empty,
-                                CourseId = planItem.CourseId,
-                                CourseTitle = planItem.Course != null && planItem.Course.Subject != null
-                                    ? planItem.Course.Subject.Title
-                                    : null,
-                                SortOrder = planItem.SortOrder,
-                                Language = planItem.Language,
-                                EctsOverride = planItem.EctsOverride,
-                                Ects = planItem.EctsOverride ?? (planItem.Subject != null ? planItem.Subject.Ects : null),
-                                Hours = planItem.Hours
-                                    .Select(hour => new StudyPlanItemHourDto
-                                    {
-                                        Id = hour.Id,
-                                        CourseDeliveryFormId = hour.CourseDeliveryFormId,
-                                        CourseDeliveryFormName = hour.CourseDeliveryForm != null
-                                            ? hour.CourseDeliveryForm.Name
-                                            : string.Empty,
-                                        Hours = hour.Hours
-                                    })
-                                    .ToList()
-                            })
-                            .ToList()
-                    })
-                    .ToList(),
-                UnlockRules = item.UnlockRules
-                    .Select(rule => new StudyPlanUnlockRuleDto
-                    {
-                        Id = rule.Id,
-                        CourseId = rule.CourseId,
-                        CourseTitle = rule.Course != null && rule.Course.Subject != null
-                            ? rule.Course.Subject.Title
-                            : string.Empty,
-                        CourseCode = rule.Course != null && rule.Course.Subject != null
-                            ? rule.Course.Subject.Code
-                            : string.Empty
-                    })
-                    .ToList(),
-                Students = item.StudentStudyPlans
-                    .OrderBy(assignment => assignment.StudentProfile!.LastName)
-                    .Select(assignment => new StudyPlanStudentAssignmentDto
-                    {
-                        StudentProfileId = assignment.StudentProfileId,
-                        StudentFullName = assignment.StudentProfile == null
-                            ? string.Empty
-                            : $"{assignment.StudentProfile.FirstName} {assignment.StudentProfile.LastName}".Trim(),
-                        StudentNumber = assignment.StudentProfile != null
-                            ? assignment.StudentProfile.StudentNumber
-                            : string.Empty,
-                        IsPrimary = assignment.IsPrimary,
-                        Source = (int)assignment.Source,
-                        SourceLabel = assignment.Source == StudentStudyPlanSource.Manual
-                            ? "Ręcznie"
-                            : assignment.Source == StudentStudyPlanSource.Group
-                                ? assignment.StudentGroup != null
-                                    ? $"Grupa: {assignment.StudentGroup.Code}"
-                                    : "Grupa"
-                                : "Zakup",
-                        SourceGroupId = assignment.StudentGroupId,
-                        SourceGroupCode = assignment.StudentGroup != null
-                            ? assignment.StudentGroup.Code
-                            : string.Empty,
-                        AssignedAt = assignment.AssignedAt
-                    })
-                    .ToList()
+                    : $"{item.AdvisorWorker.FirstName} {item.AdvisorWorker.LastName}".Trim()
             })
             .FirstOrDefaultAsync();
 
+        if (plan is null)
+        {
+            return null;
+        }
+
+        var specializations = await Context.StudyPlanSpecializations
+            .AsNoTracking()
+            .Where(link => link.StudyPlanId == id)
+            .Select(link => new
+            {
+                link.SpecializationId,
+                Name = link.Specialization != null ? link.Specialization.Name : string.Empty
+            })
+            .ToListAsync();
+
+        plan.SpecializationIds = specializations.Select(link => link.SpecializationId).ToList();
+        plan.Specializations = string.Join(
+            "\n",
+            specializations.Select(link => link.Name).Where(name => name.Length > 0));
+
         return plan;
+    }
+
+    public async Task<IList<StudyPlanItemDto>?> GetStudyPlanSemesterItemsAsync(
+        int studyPlanId,
+        int semesterNumber)
+    {
+        var semesterId = await Context.StudyPlanSemesters
+            .AsNoTracking()
+            .Where(semester => semester.StudyPlanId == studyPlanId && semester.SemesterNumber == semesterNumber)
+            .Select(semester => (int?)semester.Id)
+            .FirstOrDefaultAsync();
+
+        if (semesterId is null)
+        {
+            var planExists = await Context.StudyPlans.AsNoTracking().AnyAsync(plan => plan.Id == studyPlanId);
+            return planExists ? new List<StudyPlanItemDto>() : null;
+        }
+
+        var items = await Context.StudyPlanItems
+            .AsNoTracking()
+            .Where(item => item.StudyPlanSemesterId == semesterId.Value)
+            .OrderBy(item => item.SortOrder)
+            .Select(item => new StudyPlanItemDto
+            {
+                Id = item.Id,
+                SubjectId = item.SubjectId,
+                SubjectCode = item.Subject != null ? item.Subject.Code : string.Empty,
+                SubjectTitle = item.Subject != null ? item.Subject.Title : string.Empty,
+                CourseId = item.CourseId,
+                CourseTitle = item.Course != null && item.Course.Subject != null
+                    ? item.Course.Subject.Title
+                    : null,
+                CourseSemesterId = item.Course != null ? item.Course.SemesterId : null,
+                CourseSemesterName = item.Course != null && item.Course.Semester != null
+                    ? item.Course.Semester.Name
+                    : null,
+                SortOrder = item.SortOrder,
+                Language = item.Language,
+                EctsOverride = item.EctsOverride,
+                Ects = item.EctsOverride ?? (item.Subject != null ? item.Subject.Ects : null)
+            })
+            .ToListAsync();
+
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
+        var itemIds = items.Select(item => item.Id).ToList();
+        var hours = await Context.StudyPlanItemHours
+            .AsNoTracking()
+            .Where(hour => itemIds.Contains(hour.StudyPlanItemId))
+            .Select(hour => new
+            {
+                hour.StudyPlanItemId,
+                Hour = new StudyPlanItemHourDto
+                {
+                    Id = hour.Id,
+                    CourseDeliveryFormId = hour.CourseDeliveryFormId,
+                    CourseDeliveryFormName = hour.CourseDeliveryForm != null
+                        ? hour.CourseDeliveryForm.Name
+                        : string.Empty,
+                    Hours = hour.Hours
+                }
+            })
+            .ToListAsync();
+
+        var hoursByItemId = hours
+            .GroupBy(hour => hour.StudyPlanItemId)
+            .ToDictionary(group => group.Key, group => (IList<StudyPlanItemHourDto>)group.Select(item => item.Hour).ToList());
+
+        foreach (var item in items)
+        {
+            if (hoursByItemId.TryGetValue(item.Id, out var itemHours))
+            {
+                item.Hours = itemHours;
+            }
+        }
+
+        return items;
+    }
+
+    public async Task<IList<StudyPlanUnlockRuleDto>?> GetStudyPlanUnlockRulesAsync(int studyPlanId)
+    {
+        var planExists = await Context.StudyPlans.AsNoTracking().AnyAsync(plan => plan.Id == studyPlanId);
+        if (!planExists)
+        {
+            return null;
+        }
+
+        return await Context.StudyPlanUnlockRules
+            .AsNoTracking()
+            .Where(rule => rule.StudyPlanId == studyPlanId)
+            .Select(rule => new StudyPlanUnlockRuleDto
+            {
+                Id = rule.Id,
+                CourseId = rule.CourseId,
+                CourseTitle = rule.Course != null && rule.Course.Subject != null
+                    ? rule.Course.Subject.Title
+                    : string.Empty,
+                CourseCode = rule.Course != null && rule.Course.Subject != null
+                    ? rule.Course.Subject.Code
+                    : string.Empty
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PagedResult<StudyPlanStudentAssignmentDto>?> GetStudyPlanStudentsAsync(
+        int studyPlanId,
+        StudyPlanStudentListQuery query)
+    {
+        var planExists = await Context.StudyPlans
+            .AsNoTracking()
+            .AnyAsync(plan => plan.Id == studyPlanId);
+        if (!planExists)
+        {
+            return null;
+        }
+
+        query.Normalize();
+
+        var filtered = ApplyStudyPlanStudentSearch(
+            Context.StudentStudyPlans.AsNoTracking().Where(assignment => assignment.StudyPlanId == studyPlanId),
+            query.Search);
+        var totalCount = await filtered.CountAsync();
+        var items = await ProjectStudyPlanStudents(
+                filtered
+                    .OrderBy(assignment => assignment.StudentProfile!.LastName)
+                    .ThenBy(assignment => assignment.StudentProfile!.FirstName)
+                    .Skip(query.Skip)
+                    .Take(query.PageSize))
+            .ToListAsync();
+
+        return PagedResult<StudyPlanStudentAssignmentDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<StudentStudyPlan> ApplyStudyPlanStudentSearch(
+        IQueryable<StudentStudyPlan> assignments,
+        string? searchValue)
+    {
+        var search = searchValue?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return assignments;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return assignments.Where(assignment =>
+                assignment.StudentProfile != null &&
+                ((assignment.StudentProfile.FirstName.StartsWith(firstToken) &&
+                  assignment.StudentProfile.LastName.StartsWith(lastToken)) ||
+                 (assignment.StudentProfile.FirstName.StartsWith(lastToken) &&
+                  assignment.StudentProfile.LastName.StartsWith(firstToken)) ||
+                 assignment.StudentProfile.StudentNumber.Contains(search)));
+        }
+
+        return assignments.Where(assignment =>
+            assignment.StudentProfile != null &&
+            (assignment.StudentProfile.LastName.StartsWith(search) ||
+             assignment.StudentProfile.FirstName.StartsWith(search) ||
+             assignment.StudentProfile.StudentNumber.Contains(search)));
+    }
+
+    private static IQueryable<StudyPlanStudentAssignmentDto> ProjectStudyPlanStudents(
+        IQueryable<StudentStudyPlan> assignments)
+    {
+        return assignments.Select(assignment => new StudyPlanStudentAssignmentDto
+        {
+            StudentProfileId = assignment.StudentProfileId,
+            StudentFullName = assignment.StudentProfile == null
+                ? string.Empty
+                : $"{assignment.StudentProfile.FirstName} {assignment.StudentProfile.LastName}".Trim(),
+            StudentNumber = assignment.StudentProfile != null
+                ? assignment.StudentProfile.StudentNumber
+                : string.Empty,
+            IsPrimary = assignment.IsPrimary,
+            Source = (int)assignment.Source,
+            SourceLabel = assignment.Source == StudentStudyPlanSource.Manual
+                ? "Ręcznie"
+                : assignment.Source == StudentStudyPlanSource.Group
+                    ? assignment.StudentGroup != null
+                        ? $"Grupa: {assignment.StudentGroup.Code}"
+                        : "Grupa"
+                    : "Zakup",
+            SourceGroupId = assignment.StudentGroupId,
+            SourceGroupCode = assignment.StudentGroup != null
+                ? assignment.StudentGroup.Code
+                : string.Empty,
+            AssignedAt = assignment.AssignedAt
+        });
     }
 
     public async Task<StudyPlanFormDto> CreateStudyPlanAsync(CreateStudyPlanRequest request)
@@ -323,35 +551,49 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
         return await GetStudyPlanFormByIdAsync(request.StudyPlanId);
     }
 
-    public async Task<StudyPlanFormDto?> AssignStudentsAsync(AssignStudentsToStudyPlanRequest request)
+    public async Task<AssignStudentsToStudyPlanResult> AssignStudentsAsync(AssignStudentsToStudyPlanRequest request)
     {
-        var plan = await Context.StudyPlans
+        var planExists = await Context.StudyPlans
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == request.StudyPlanId);
+            .AnyAsync(item => item.Id == request.StudyPlanId);
 
-        if (plan is null)
+        if (!planExists)
         {
-            return null;
+            return new AssignStudentsToStudyPlanResult();
         }
 
-        var studentIds = request.StudentProfileIds.Distinct().ToList();
-        var existingAssignments = await Context.StudentStudyPlans
-            .Where(assignment => assignment.StudyPlanId == request.StudyPlanId)
-            .ToListAsync();
+        var studentIdsToAdd = (request.StudentProfileIds ?? [])
+            .Where(studentId => studentId > 0)
+            .Distinct()
+            .ToList();
+        var studentIdsToRemove = (request.RemovedStudentProfileIds ?? [])
+            .Where(studentId => studentId > 0)
+            .Distinct()
+            .ToList();
+        var newlyAssignedStudentProfileIds = new List<int>();
 
-        foreach (var assignment in existingAssignments
-                     .Where(assignment =>
-                         assignment.Source == StudentStudyPlanSource.Manual &&
-                         !studentIds.Contains(assignment.StudentProfileId)))
+        if (studentIdsToAdd.Count > 0)
         {
-            Context.StudentStudyPlans.Remove(assignment);
-        }
+            var existingAssignments = await Context.StudentStudyPlans
+                .Where(assignment =>
+                    assignment.StudyPlanId == request.StudyPlanId &&
+                    studentIdsToAdd.Contains(assignment.StudentProfileId))
+                .ToListAsync();
+            var existingByStudentId = existingAssignments.ToDictionary(assignment => assignment.StudentProfileId);
 
-        foreach (var studentId in studentIds)
-        {
-            var assignment = existingAssignments.FirstOrDefault(item => item.StudentProfileId == studentId);
-            if (assignment is null)
+            foreach (var studentId in studentIdsToAdd)
             {
+                if (existingByStudentId.TryGetValue(studentId, out var assignment))
+                {
+                    if (assignment.Source == StudentStudyPlanSource.Manual)
+                    {
+                        assignment.IsDeleted = false;
+                        assignment.IsPrimary = request.PrimaryStudentProfileId == studentId;
+                    }
+
+                    continue;
+                }
+
                 Context.StudentStudyPlans.Add(new StudentStudyPlan
                 {
                     StudyPlanId = request.StudyPlanId,
@@ -360,11 +602,22 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
                     AssignedAt = DateTime.UtcNow,
                     IsPrimary = request.PrimaryStudentProfileId == studentId
                 });
+                newlyAssignedStudentProfileIds.Add(studentId);
             }
-            else if (assignment.Source == StudentStudyPlanSource.Manual)
+        }
+
+        if (studentIdsToRemove.Count > 0)
+        {
+            var assignmentsToRemove = await Context.StudentStudyPlans
+                .Where(assignment =>
+                    assignment.StudyPlanId == request.StudyPlanId &&
+                    assignment.Source == StudentStudyPlanSource.Manual &&
+                    studentIdsToRemove.Contains(assignment.StudentProfileId))
+                .ToListAsync();
+
+            foreach (var assignment in assignmentsToRemove)
             {
-                assignment.IsPrimary = request.PrimaryStudentProfileId == studentId;
-                assignment.IsDeleted = false;
+                Context.StudentStudyPlans.Remove(assignment);
             }
         }
 
@@ -383,7 +636,11 @@ public class StudyPlanRepository : BaseRepository, IStudyPlanRepository
         }
 
         await Context.SaveChangesAsync();
-        return await GetStudyPlanFormByIdAsync(request.StudyPlanId);
+        return new AssignStudentsToStudyPlanResult
+        {
+            Plan = await GetStudyPlanFormByIdAsync(request.StudyPlanId),
+            NewlyAssignedStudentProfileIds = newlyAssignedStudentProfileIds
+        };
     }
 
     public async Task RemoveStudentAsync(int studyPlanId, int studentProfileId)

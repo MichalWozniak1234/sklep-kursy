@@ -9,6 +9,7 @@ export interface CoursesPageState {
   currentPage: number;
   pageSize: number;
   totalPages: number;
+  totalCount: number;
   setCurrentPage: (page: number) => void;
   isLoading: boolean;
   error: string | null;
@@ -21,6 +22,8 @@ export function useCoursesPage(
 ): CoursesPageState {
   const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,19 +45,6 @@ export function useCoursesPage(
     setCurrentPage(1);
   }, [filters]);
 
-  const totalPages = Math.max(1, Math.ceil(courses.length / COURSE_LIST_PAGE_SIZE));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  const paginatedCourses = useMemo(() => {
-    const startIndex = (currentPage - 1) * COURSE_LIST_PAGE_SIZE;
-    return courses.slice(startIndex, startIndex + COURSE_LIST_PAGE_SIZE);
-  }, [courses, currentPage]);
-
   useEffect(() => {
     let cancelled = false;
 
@@ -63,13 +53,21 @@ export function useCoursesPage(
       setError(null);
 
       try {
-        const data = await courseApi.getCourseList(filters);
+        const data = await courseApi.getCourseList({
+          ...filters,
+          page: currentPage,
+          pageSize: COURSE_LIST_PAGE_SIZE,
+        });
         if (!cancelled) {
-          setCourses(data);
+          setCourses(data.items);
+          setTotalCount(data.totalCount);
+          setTotalPages(Math.max(1, data.totalPages));
         }
       } catch {
         if (!cancelled) {
           setCourses([]);
+          setTotalCount(0);
+          setTotalPages(1);
           setError("Nie udalo sie pobrac listy kursow.");
         }
       } finally {
@@ -84,14 +82,15 @@ export function useCoursesPage(
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [currentPage, filters]);
 
   return {
     courses,
-    paginatedCourses,
+    paginatedCourses: courses,
     currentPage,
     pageSize: COURSE_LIST_PAGE_SIZE,
     totalPages,
+    totalCount,
     setCurrentPage,
     isLoading,
     error,

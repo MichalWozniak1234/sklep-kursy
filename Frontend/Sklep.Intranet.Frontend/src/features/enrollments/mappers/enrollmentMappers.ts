@@ -29,7 +29,13 @@ export function toUpdateEnrollmentStatusRequest(
 
 export function getEnrollmentsApiErrorMessage(error: unknown, fallbackMessage: string) {
   if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message ?? fallbackMessage;
+    if (error.response?.data?.message) {
+      return error.response.data.message;
+    }
+
+    if (error.code === "ECONNABORTED" || error.code === "ERR_NETWORK") {
+      return "Serwer nie odpowiedział na czas. Spróbuj węższego filtra albo odśwież stronę.";
+    }
   }
 
   return fallbackMessage;

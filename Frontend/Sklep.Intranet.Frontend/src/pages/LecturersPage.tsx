@@ -33,12 +33,14 @@ export default function LecturersPage() {
         <LecturerTable
           isLoading={lecturerPage.isLoading}
           lecturers={lecturerPage.filteredLecturers}
+          onPageChange={lecturerPage.setPage}
           onSelectLecturer={lecturerPage.onSelectLecturer}
           onSortChange={lecturerPage.handleSortChange}
-          resetToFirstPageKey={lecturerPage.tableResetToFirstPageKey}
+          page={lecturerPage.page}
           selectedLecturerId={lecturerPage.selectedLecturerId}
           sortDirection={lecturerPage.sortDirection}
           sortKey={lecturerPage.sortKey}
+          totalCount={lecturerPage.totalCount}
         />
       }
       details={
@@ -47,10 +49,10 @@ export default function LecturersPage() {
           isCreating={lecturerPage.isCreating}
           isSaving={lecturerPage.isSaving}
           lecturerTitles={lecturerPage.lecturerTitles}
-          workers={lecturerPage.workers}
           onCancel={lecturerPage.handleCancel}
           onDelete={() => void lecturerPage.handleDelete()}
           onSave={() => void lecturerPage.handleSave()}
+          onSelectLinkedWorker={lecturerPage.handleSelectLinkedWorker}
           onUpdateField={lecturerPage.updateField}
           validationErrors={lecturerPage.validationErrors}
         />

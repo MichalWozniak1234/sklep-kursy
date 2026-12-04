@@ -8,8 +8,8 @@ public class CourseGroupFormDto
     public string CourseTitle { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public int StudentGroupCount { get; set; }
+    public int MemberCount { get; set; }
     public IList<CourseGroupStudentGroupItemDto> StudentGroups { get; set; } =
         new List<CourseGroupStudentGroupItemDto>();
-    public IList<CourseGroupMemberListItemDto> Members { get; set; } =
-        new List<CourseGroupMemberListItemDto>();
 }

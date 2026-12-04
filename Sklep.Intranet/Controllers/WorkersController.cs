@@ -17,16 +17,16 @@ public class WorkersController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetWorkerList()
+    public async Task<IActionResult> GetWorkerList([FromQuery] WorkerListQuery query)
     {
-        var workers = await _workerService.GetWorkerList();
+        var workers = await _workerService.GetWorkerList(query);
         return Ok(workers);
     }
 
     [HttpGet("picker")]
-    public async Task<IActionResult> GetWorkerPickerItems()
+    public async Task<IActionResult> GetWorkerPickerItems([FromQuery] WorkerPickerListQuery query)
     {
-        var workers = await _workerService.GetWorkerPickerItems();
+        var workers = await _workerService.GetWorkerPickerItems(query);
         return Ok(workers);
     }
 
@@ -88,6 +88,23 @@ public class WorkersController : IntranetBaseController
         {
             var result = await _workerService.CreatePortalAccount(id);
             return Ok(result);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [Authorize(Roles = RoleNames.WorkerFunctionsAccessRoles)]
+    [HttpPut("{id:int}/portal-functions")]
+    public async Task<IActionResult> UpdatePortalFunctions(
+        int id,
+        [FromBody] UpdateWorkerPortalFunctionsRequest request)
+    {
+        try
+        {
+            var worker = await _workerService.UpdateWorkerPortalFunctions(id, request);
+            return worker is null ? NotFound() : Ok(worker);
         }
         catch (InvalidOperationException exception)
         {

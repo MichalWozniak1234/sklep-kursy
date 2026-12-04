@@ -11,9 +11,12 @@ interface EnrollmentTableProps {
   isLoading: boolean;
   onSelectEnrollment: (enrollment: EnrollmentListItem) => void;
   onSortChange: (sortKey: EnrollmentSortKey) => void;
+  onPageChange: (page: number) => void;
+  page: number;
   selectedEnrollmentId: number | null;
   sortDirection: EnrollmentSortDirection;
   sortKey: EnrollmentSortKey;
+  totalCount: number;
 }
 
 const sortableColumns = [
@@ -40,9 +43,12 @@ export default function EnrollmentTable({
   isLoading,
   onSelectEnrollment,
   onSortChange,
+  onPageChange,
+  page,
   selectedEnrollmentId,
   sortDirection,
   sortKey,
+  totalCount,
 }: EnrollmentTableProps) {
   return (
     <EntityTable
@@ -52,7 +58,10 @@ export default function EnrollmentTable({
       items={enrollments}
       onSelectRow={onSelectEnrollment}
       onSortChange={onSortChange}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedEnrollmentId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

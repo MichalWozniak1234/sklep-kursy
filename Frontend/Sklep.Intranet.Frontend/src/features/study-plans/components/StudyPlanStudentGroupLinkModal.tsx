@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { PickerPagination } from "@/components/common/Pagination";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
+import { studentGroupApi } from "@/features/student-groups/api/studentGroupApi";
 import type { StudentGroupListItem } from "@/features/student-groups/types/studentGroup";
+import { usePickerPaging } from "@/hooks/usePickerPaging";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 interface StudyPlanStudentGroupLinkModalProps {
-  groups: StudentGroupListItem[];
+  excludeStudyPlanId: number | null;
   isOpen: boolean;
   onClose: () => void;
   onSelectGroupId: (groupId: number) => void;
@@ -12,24 +16,66 @@ interface StudyPlanStudentGroupLinkModalProps {
 }
 
 export default function StudyPlanStudentGroupLinkModal({
-  groups,
+  excludeStudyPlanId,
   isOpen,
   onClose,
   onSelectGroupId,
   selectedGroupId,
 }: StudyPlanStudentGroupLinkModalProps) {
-  const [searchText, setSearchText] = useState("");
+  const { debouncedSearch, page, searchText, setPage, setSearchText } = usePickerPaging(isOpen);
+  const [groups, setGroups] = useState<StudentGroupListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const filteredGroups = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase();
-    if (!normalizedSearch) {
-      return groups;
+  useEffect(() => {
+    setPage(1);
+  }, [excludeStudyPlanId, setPage]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
     }
 
-    return groups.filter((group) =>
-      `${group.code} ${group.name} ${group.studyPlanName ?? ""}`.toLowerCase().includes(normalizedSearch),
-    );
-  }, [groups, searchText]);
+    let cancelled = false;
+    setIsLoading(true);
+
+    void studentGroupApi
+      .getStudentGroupList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: toServerSearch(debouncedSearch),
+        excludeStudyPlanId: excludeStudyPlanId ?? undefined,
+        sortKey: "code",
+        sortDirection: "asc",
+      })
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+
+        setGroups(data.items);
+        setTotalCount(data.totalCount);
+        setTotalPages(data.totalPages);
+      })
+      .catch((error) => {
+        console.error("Error while loading student group picker items:", error);
+        if (!cancelled) {
+          setGroups(emptyPagedResult<StudentGroupListItem>().items);
+          setTotalCount(0);
+          setTotalPages(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, excludeStudyPlanId, isOpen, page]);
 
   const handleSelect = (groupId: number) => {
     onSelectGroupId(groupId);
@@ -43,31 +89,42 @@ export default function StudyPlanStudentGroupLinkModal({
           id="studyPlanGroupLinkModalSearch"
           label="Szukaj grupy"
           onValueChange={setSearchText}
-          placeholder="Kod lub nazwa grupy"
+          placeholder="Od 3 znaków: kod albo nazwa grupy"
           value={searchText}
         />
 
         <div className="course-filter-modal-list">
-          {filteredGroups.map((group) => (
-            <button
-              className={`course-filter-option${selectedGroupId === group.id ? " is-selected" : ""}`}
-              key={group.id}
-              onClick={() => handleSelect(group.id)}
-              type="button"
-            >
-              <span className="course-filter-option-title">
-                {group.code} — {group.name}
-              </span>
-              <span className="course-filter-option-meta">
-                {group.studyPlanName ? `Plan: ${group.studyPlanName}` : "Bez przypisanego planu"}
-              </span>
-            </button>
-          ))}
+          {isLoading ? <div className="empty-box">Ładowanie...</div> : null}
 
-          {filteredGroups.length === 0 ? (
+          {!isLoading
+            ? groups.map((group) => (
+                <button
+                  className={`course-filter-option${selectedGroupId === group.id ? " is-selected" : ""}`}
+                  key={group.id}
+                  onClick={() => handleSelect(group.id)}
+                  type="button"
+                >
+                  <span className="course-filter-option-title">
+                    {group.code} — {group.name}
+                  </span>
+                  <span className="course-filter-option-meta">
+                    {group.studyPlanName ? `Plan: ${group.studyPlanName}` : "Bez przypisanego planu"}
+                  </span>
+                </button>
+              ))
+            : null}
+
+          {!isLoading && groups.length === 0 ? (
             <div className="empty-box">Brak grup pasujących do wyszukiwania.</div>
           ) : null}
         </div>
+
+        <PickerPagination
+          currentPage={page}
+          onPageChange={setPage}
+          totalCount={totalCount}
+          totalPages={totalPages}
+        />
       </div>
     </Modal>
   );

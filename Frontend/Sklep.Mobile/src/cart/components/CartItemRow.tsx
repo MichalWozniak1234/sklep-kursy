@@ -1,52 +1,79 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { CartItem } from '@/cart/types';
+import type { CartItem, CartItemIssue } from '@/cart/types';
 import { formatDuration, formatPrice } from '@/courses/formatters';
 import { resolveMediaUrl } from '@/courses/media';
 import { AppText } from '@/design/components/AppText';
-import { colors, radii, spacing } from '@/design/theme';
+import { Badge } from '@/design/components/Badge';
+import { IconButton } from '@/design/components/IconButton';
+import { RemoteImage } from '@/design/components/RemoteImage';
+import { colors, radii, shadows, spacing } from '@/design/theme';
 
 type CartItemRowProps = {
   item: CartItem;
+  issue?: CartItemIssue;
+  onPress?: (courseId: number) => void;
   onRemove: (courseId: number) => void;
 };
 
-export function CartItemRow({ item, onRemove }: CartItemRowProps) {
+const issueBadge: Record<CartItemIssue['kind'], { label: string; tone: 'danger' | 'info' | 'warning' }> = {
+  unavailable: { label: 'Kurs niedostępny', tone: 'danger' },
+  owned: { label: 'Już kupiony', tone: 'info' },
+  'price-changed': { label: 'Nowa cena', tone: 'warning' },
+};
+
+export function CartItemRow({ item, issue, onPress, onRemove }: CartItemRowProps) {
   const imageUrl = resolveMediaUrl(item.imageUrl);
   const duration = formatDuration(item.durationMinutes ?? null);
+  const badge = issue ? issueBadge[issue.kind] : null;
 
   return (
-    <View style={styles.row}>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `Zobacz szczegóły kursu: ${item.title}` : undefined}
+      disabled={!onPress}
+      onPress={onPress ? () => onPress(item.courseId) : undefined}
+      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+    >
       <View style={styles.media}>
         {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.image} />
+          <RemoteImage recyclingKey={String(item.courseId)} style={styles.image} uri={imageUrl} />
         ) : (
-          <Ionicons color={colors.textSecondary} name="book-outline" size={24} />
+          <Ionicons color={colors.accentAlt} name="book-outline" size={24} />
         )}
       </View>
 
       <View style={styles.content}>
-        <AppText weight="bold" numberOfLines={2}>
+        <AppText weight="semibold" numberOfLines={2}>
           {item.title}
         </AppText>
         <AppText size="small" tone="secondary">
           {item.categoryName}
           {duration ? ` • ${duration}` : ''}
         </AppText>
-        <AppText tone="accent" weight="bold">
-          {formatPrice(item.price)}
-        </AppText>
+        <View style={styles.priceRow}>
+          <AppText tone="accent" weight="bold">
+            {formatPrice(item.price)}
+          </AppText>
+          {issue?.kind === 'price-changed' ? (
+            <AppText size="small" tone="muted" style={styles.previousPrice}>
+              {formatPrice(issue.previousPrice)}
+            </AppText>
+          ) : null}
+        </View>
+        {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
       </View>
 
-      <Pressable
-        accessibilityLabel={`Usun ${item.title} z koszyka`}
-        onPress={() => onRemove(item.courseId)}
-        style={({ pressed }) => [styles.removeButton, pressed ? styles.pressed : null]}
-      >
-        <Ionicons color={colors.danger} name="trash-outline" size={20} />
-      </Pressable>
-    </View>
+      <View onStartShouldSetResponder={() => true}>
+        <IconButton
+          accessibilityLabel={`Usuń ${item.title} z koszyka`}
+          color={colors.accentDark}
+          name="trash-outline"
+          onPress={() => onRemove(item.courseId)}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -55,17 +82,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
     flexDirection: 'row',
     gap: spacing.md,
     padding: spacing.md,
+    ...shadows.soft,
+  },
+  pressed: {
+    borderColor: colors.accentAltBorder,
+    opacity: 0.94,
   },
   media: {
     alignItems: 'center',
     aspectRatio: 1,
     backgroundColor: colors.surfaceRaised,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     justifyContent: 'center',
     overflow: 'hidden',
     width: 72,
@@ -78,16 +110,12 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-  removeButton: {
+  priceRow: {
     alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
-  pressed: {
-    opacity: 0.72,
+  previousPrice: {
+    textDecorationLine: 'line-through',
   },
 });

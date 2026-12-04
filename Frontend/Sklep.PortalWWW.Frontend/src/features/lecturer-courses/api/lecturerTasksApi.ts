@@ -1,4 +1,5 @@
 import { apiClient } from "@/api/axios";
+import type { PagedResult } from "@/types/paging";
 import type {
   CreateLecturerCourseTaskRequest,
   CreateLecturerCourseTestRequest,
@@ -106,9 +107,22 @@ export const lecturerTasksApi = {
   },
 };
 
+export const LECTURER_TESTS_PAGE_SIZE = 20;
+
 export const lecturerTestsApi = {
-  async getAllTests(): Promise<LecturerCourseTestListItem[]> {
-    const response = await apiClient.get<LecturerCourseTestListItem[]>("/lecturer-courses/me/tests");
+  async getAllTests(query: {
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<PagedResult<LecturerCourseTestListItem>> {
+    const response = await apiClient.get<PagedResult<LecturerCourseTestListItem>>(
+      "/lecturer-courses/me/tests",
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? LECTURER_TESTS_PAGE_SIZE,
+        },
+      },
+    );
     return response.data;
   },
 

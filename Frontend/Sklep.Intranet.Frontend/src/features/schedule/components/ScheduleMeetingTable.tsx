@@ -135,12 +135,11 @@ export default function ScheduleMeetingTable({
                 <td>{statusLabel(r.status)}</td>
                 {editMode ? (
                   <td className="schedule-col-actions">
-                    <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
-                      Edytuj
-                    </Button>
-                    {onCancelRow ? (
-                      <>
-                        {" "}
+                    <div className="schedule-row-actions">
+                      <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
+                        Edytuj
+                      </Button>
+                      {onCancelRow ? (
                         <Button
                           disabled={!canCloseAfterTerm}
                           onClick={() => onCancelRow(r.key)}
@@ -149,10 +148,8 @@ export default function ScheduleMeetingTable({
                         >
                           Odwolaj
                         </Button>
-                      </>
-                    ) : null}{" "}
-                    {onRescheduleRow ? (
-                      <>
+                      ) : null}
+                      {onRescheduleRow ? (
                         <Button
                           disabled={!canCloseAfterTerm}
                           onClick={() => onRescheduleRow(r.key)}
@@ -160,17 +157,17 @@ export default function ScheduleMeetingTable({
                           variant="secondary"
                         >
                           Przeloz
-                        </Button>{" "}
-                      </>
-                    ) : null}
-                    <Button
-                      disabled={locked}
-                      onClick={() => onDeleteRow(r.key)}
-                      type="button"
-                      variant="danger"
-                    >
-                      Usun
-                    </Button>
+                        </Button>
+                      ) : null}
+                      <Button
+                        disabled={locked}
+                        onClick={() => onDeleteRow(r.key)}
+                        type="button"
+                        variant="danger"
+                      >
+                        Usun
+                      </Button>
+                    </div>
                   </td>
                 ) : null}
               </tr>

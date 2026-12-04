@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { roomApi } from "@/features/rooms/api/roomApi";
 import {
   getRoomValidationResult,
@@ -18,33 +18,30 @@ import {
 } from "@/features/rooms/types/roomForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const sortComparators: Record<RoomSortKey, (left: Room, right: Room) => number> = {
-  id: (left, right) => left.id - right.id,
-  name: (left, right) => left.name.localeCompare(right.name),
-  capacity: (left, right) => left.capacity - right.capacity,
-  sortOrder: (left, right) => left.sortOrder - right.sortOrder,
-};
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useRoomsPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [searchText, setSearchText] = useState(initialRoomFiltersState.searchText);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [searchText, setSearchTextState] = useState(initialRoomFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialRoomFiltersState.searchText);
+  const [sortKey, setSortKey] = useState<RoomSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
     formState,
     isCreating,
-    restoreFormState,
     resetSelection,
     selectEntity,
     selectedId,
     setFormState,
-    syncSelection,
   } = useSelectedEntity<Room, RoomFormState, number>({
     emptyFormState: emptyRoomFormState,
     getId: (item) => item.id,
@@ -56,38 +53,57 @@ export function useRoomsPage() {
     setSuccessMessage
   );
 
-  const {
-    items: filteredRooms,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<Room, RoomSortKey>({
-    compareMap: sortComparators,
-    filterItem: (item) => item.name.toLowerCase().includes(searchText.toLowerCase()),
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: rooms,
-    numericKeys: numericRoomSortKeys,
-  });
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+
+  const handleSortChange = useCallback((nextSortKey: RoomSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(numericRoomSortKeys.includes(nextSortKey) ? "desc" : "asc");
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadRooms = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await roomApi.getAllRooms();
-      setRooms(data);
-      syncSelection(data);
-      return data;
+      const data = await roomApi.getRoomList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        sortKey,
+        sortDirection,
+      });
+      setRooms(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading rooms:", error);
+      setRooms(emptyPagedResult<Room>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac sal z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, [syncSelection]);
+  }, [page, serverSearch, sortDirection, sortKey]);
 
   useEffect(() => {
     void loadRooms();
@@ -105,16 +121,32 @@ export function useRoomsPage() {
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    restoreFormState(rooms);
-  }, [rooms, restoreFormState]);
+    if (selectedRoom) {
+      selectEntity(selectedRoom);
+      return;
+    }
+
+    resetSelection();
+  }, [resetSelection, selectEntity, selectedRoom]);
 
   const handleCreate = useCallback(() => {
     setValidationErrors({});
+    setSelectedRoom(null);
     resetSelection(true);
   }, [resetSelection]);
 
+  const handleSelectRoom = useCallback(
+    (room: Room) => {
+      setValidationErrors({});
+      setErrorMessage("");
+      setSelectedRoom(room);
+      selectEntity(room);
+    },
+    [selectEntity]
+  );
+
   const handleSave = useCallback(async () => {
-    const validationResult = getRoomValidationResult(formState, rooms);
+    const validationResult = getRoomValidationResult(formState);
     const isCreatingNow = formState.id === null;
 
     if (validationResult.message) {
@@ -137,22 +169,18 @@ export function useRoomsPage() {
     if (saveResult.wasSuccessful && saveResult.data) {
       const savedRoom = saveResult.data;
       setValidationErrors({});
-      setRooms((currentRooms) => {
-        if (isCreatingNow) {
-          return [savedRoom, ...currentRooms];
-        }
-
-        return currentRooms.map((room) => (room.id === savedRoom.id ? savedRoom : room));
-      });
-
+      setSelectedRoom(savedRoom);
       selectEntity(savedRoom);
 
       if (isCreatingNow) {
-        setSort("id", "desc");
-        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+        setSortKey("id");
+        setSortDirection("desc");
+        setPage(1);
       }
+
+      await loadRooms();
     }
-  }, [executeCrudActionWithResult, formState, rooms, selectEntity, setSort]);
+  }, [executeCrudActionWithResult, formState, loadRooms, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -167,16 +195,18 @@ export function useRoomsPage() {
     });
 
     if (wasDeleted) {
+      setSelectedRoom(null);
+      resetSelection();
       await loadRooms();
     }
-  }, [executeCrudAction, formState.id, loadRooms]);
+  }, [executeCrudAction, formState.id, loadRooms, resetSelection]);
 
   const handleNormalizeSortOrder = useCallback(async () => {
+    const selectedIdToRefresh = formState.id;
+
     const wasSuccessful = await executeCrudAction({
       action: async () => {
-        const list = await roomApi.normalizeRoomSortOrder();
-        setRooms(list);
-        syncSelection(list);
+        await roomApi.normalizeRoomSortOrder();
       },
       errorMessage: "Nie udalo sie przeliczyc kolejnosci sal.",
       getErrorMessage: (error) =>
@@ -185,10 +215,33 @@ export function useRoomsPage() {
       successMessage: "Przeliczono kolejnosc sal (10, 20, 30...).",
     });
 
-    if (wasSuccessful) {
-      setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+    if (!wasSuccessful) {
+      return;
     }
-  }, [executeCrudAction, syncSelection]);
+
+    await loadRooms();
+
+    if (selectedIdToRefresh === null) {
+      return;
+    }
+
+    try {
+      const room = await roomApi.getRoom(selectedIdToRefresh);
+      setSelectedRoom(room);
+      selectEntity(room);
+    } catch (error) {
+      console.error("Error while refreshing room after sort normalize:", error);
+    }
+  }, [executeCrudAction, formState.id, loadRooms, selectEntity]);
+
+  const applyMovedRoom = useCallback(
+    async (movedRoom: Room) => {
+      setSelectedRoom(movedRoom);
+      selectEntity(movedRoom);
+      await loadRooms();
+    },
+    [loadRooms, selectEntity]
+  );
 
   const handleMoveSortUp = useCallback(async () => {
     const roomId = formState.id;
@@ -196,13 +249,8 @@ export function useRoomsPage() {
       return;
     }
 
-    const wasSuccessful = await executeCrudAction({
-      action: async () => {
-        await roomApi.moveRoomSortUp(roomId);
-        const list = await roomApi.getAllRooms();
-        setRooms(list);
-        syncSelection(list);
-      },
+    const saveResult = await executeCrudActionWithResult({
+      action: async () => roomApi.moveRoomSortUp(roomId),
       errorMessage: "Nie udalo sie zmienic kolejnosci sali.",
       getErrorMessage: (error) =>
         getRoomsApiErrorMessage(error, "Nie udalo sie zmienic kolejnosci sali."),
@@ -210,10 +258,10 @@ export function useRoomsPage() {
       successMessage: "Zaktualizowano kolejnosc.",
     });
 
-    if (wasSuccessful) {
-      setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+    if (saveResult.wasSuccessful && saveResult.data) {
+      await applyMovedRoom(saveResult.data);
     }
-  }, [executeCrudAction, formState.id, syncSelection]);
+  }, [applyMovedRoom, executeCrudActionWithResult, formState.id]);
 
   const handleMoveSortDown = useCallback(async () => {
     const roomId = formState.id;
@@ -221,13 +269,8 @@ export function useRoomsPage() {
       return;
     }
 
-    const wasSuccessful = await executeCrudAction({
-      action: async () => {
-        await roomApi.moveRoomSortDown(roomId);
-        const list = await roomApi.getAllRooms();
-        setRooms(list);
-        syncSelection(list);
-      },
+    const saveResult = await executeCrudActionWithResult({
+      action: async () => roomApi.moveRoomSortDown(roomId),
       errorMessage: "Nie udalo sie zmienic kolejnosci sali.",
       getErrorMessage: (error) =>
         getRoomsApiErrorMessage(error, "Nie udalo sie zmienic kolejnosci sali."),
@@ -235,13 +278,13 @@ export function useRoomsPage() {
       successMessage: "Zaktualizowano kolejnosc.",
     });
 
-    if (wasSuccessful) {
-      setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+    if (saveResult.wasSuccessful && saveResult.data) {
+      await applyMovedRoom(saveResult.data);
     }
-  }, [executeCrudAction, formState.id, syncSelection]);
+  }, [applyMovedRoom, executeCrudActionWithResult, formState.id]);
 
   return {
-    rooms: filteredRooms,
+    rooms,
     errorMessage,
     formState,
     handleCancel,
@@ -256,14 +299,16 @@ export function useRoomsPage() {
     isLoading,
     isSaving,
     loadRooms,
-    onSelectRoom: selectEntity,
+    onSelectRoom: handleSelectRoom,
+    page,
     searchText,
     selectedRoomId: selectedId,
+    setPage,
     setSearchText,
     sortDirection,
     sortKey,
     successMessage,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     validationErrors,
   };

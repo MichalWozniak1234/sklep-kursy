@@ -1,4 +1,5 @@
 using Sklep.Models.DTO.Schedule;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Schedule;
 
 namespace Sklep.Interfaces.Repositories;
@@ -11,9 +12,19 @@ public interface IScheduleRepository
 
     Task<int?> GetSemesterIdForCourseAsync(int courseId);
 
-    Task<IList<ScheduleCourseListItemDto>> GetCoursesBySemesterAsync(int semesterId);
+    Task<PagedResult<ScheduleCourseListItemDto>> GetCoursesBySemesterAsync(ScheduleCourseListQuery query);
 
-    Task<IList<ScheduleMeetingDto>> GetMeetingsForWeekAsync(
+    Task<PagedResult<ScheduleFilterCourseGroupDto>> GetScheduleCourseGroupsAsync(ScheduleFilterListQuery query);
+
+    Task<PagedResult<ScheduleFilterStudentGroupDto>> GetScheduleStudentGroupsAsync(ScheduleFilterListQuery query);
+
+    Task<IList<int>> GetRelatedCourseIdsAsync(
+        int semesterId,
+        IReadOnlyList<int>? courseGroupIds,
+        IReadOnlyList<int>? studentGroupIds,
+        IReadOnlyList<int>? studentProfileIds);
+
+    Task<ScheduleMeetingsQueryResult> GetMeetingsForWeekAsync(
         int semesterId,
         DateTime weekStartUtc,
         IReadOnlyList<int>? courseIds,
@@ -25,7 +36,7 @@ public interface IScheduleRepository
         IReadOnlyList<int>? statuses,
         IReadOnlyList<int>? timeGridIds);
 
-    Task<IList<ScheduleMeetingDto>> GetMeetingsForRangeAsync(
+    Task<ScheduleMeetingsQueryResult> GetMeetingsForRangeAsync(
         int semesterId,
         DateTime rangeStartUtc,
         DateTime rangeEndUtc,
@@ -51,10 +62,32 @@ public interface IScheduleRepository
         DateTime windowStartUtc,
         DateTime windowEndUtc);
 
-    /// <summary>
-    /// Wszystkie spotkania kursów semestru (dowolny status) do symulacji zapisu i walidacji.
-    /// </summary>
-    Task<IList<ScheduleOverlapMeetingDto>> GetSemesterMeetingsOverlapSnapshotAsync(int semesterId);
+    Task<IList<ScheduleOverlapMeetingDto>> GetOverlapSnapshotAsync(
+        int semesterId,
+        DateTime? windowStartUtc,
+        DateTime? windowEndUtc,
+        IReadOnlyCollection<int>? includeMeetingIds);
+
+    Task<IList<ScheduleRoomOccupancyDto>> GetRoomOccupancyAsync(
+        int semesterId,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc);
+
+    Task<IReadOnlySet<int>> GetCourseIdsInSemesterAsync(int semesterId, IReadOnlyCollection<int> courseIds);
+
+    Task<IReadOnlySet<int>> GetActiveRoomIdsAsync(IReadOnlyCollection<int> roomIds);
+
+    Task<IReadOnlySet<int>> GetExistingLecturerIdsAsync(IReadOnlyCollection<int> lecturerIds);
+
+    Task<IReadOnlySet<int>> GetExistingDeliveryModeIdsAsync(IReadOnlyCollection<int> deliveryModeIds);
+
+    Task<IReadOnlySet<int>> GetActiveTimeGridIdsAsync(IReadOnlyCollection<int> timeGridIds);
+
+    Task<IReadOnlySet<(int CourseDeliveryId, int CourseId)>> GetCourseDeliveryPairsAsync(
+        IReadOnlyCollection<int> courseDeliveryIds);
+
+    Task<IReadOnlySet<(int CourseDeliveryId, int LecturerId)>> GetCourseDeliveryLecturerPairsAsync(
+        IReadOnlyCollection<int> courseDeliveryIds);
 
     Task<IReadOnlyDictionary<int, string>> GetCourseDefaultDeliveryModeNamesAsync(
         IReadOnlyCollection<int> courseIds);

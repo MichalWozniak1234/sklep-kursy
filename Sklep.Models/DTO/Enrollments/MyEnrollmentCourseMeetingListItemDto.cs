@@ -3,6 +3,7 @@ namespace Sklep.Models.DTO.Enrollments;
 public class MyEnrollmentCourseMeetingListItemDto
 {
     public int Id { get; set; }
+    public int CourseId { get; set; }
     public int CourseDeliveryId { get; set; }
     public string FormName { get; set; } = string.Empty;
     public DateTime StartAt { get; set; }

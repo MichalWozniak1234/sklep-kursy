@@ -17,10 +17,17 @@ public class EnrollmentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetEnrollmentList()
+    public async Task<IActionResult> GetEnrollmentList([FromQuery] EnrollmentListQuery query)
     {
-        var enrollments = await _enrollmentService.GetEnrollmentList();
-        return Ok(enrollments);
+        try
+        {
+            var enrollments = await _enrollmentService.GetEnrollmentList(query);
+            return Ok(enrollments);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = exception.Message });
+        }
     }
 
     [HttpGet("{id:int}")]

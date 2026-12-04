@@ -33,6 +33,9 @@ export function toBuyerFormState(buyer: Buyer): BuyerFormState {
     apartmentNumber: buyer.apartmentNumber,
     postalCode: buyer.postalCode,
     postOffice: buyer.postOffice,
+    invoiceBuyerKind: String(buyer.invoiceBuyerKind ?? 0),
+    companyName: buyer.companyName ?? "",
+    nip: buyer.nip ?? "",
     orderCount: buyer.orderCount,
     totalSpent: buyer.totalSpent,
     status: buyer.status,
@@ -62,6 +65,9 @@ export function getBuyerValidationResult(formState: BuyerFormState) {
   const contactEmailValue = formState.contactEmail.trim();
   const contactEmailInvalid =
     Boolean(contactEmailValue) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmailValue);
+  const companyMissing = formState.invoiceBuyerKind === "1" && !formState.companyName.trim();
+  const nipDigits = formState.nip.replace(/\D/g, "");
+  const nipInvalid = formState.invoiceBuyerKind === "1" && nipDigits.length !== 10;
 
   return createValidationResult(
     [
@@ -69,12 +75,16 @@ export function getBuyerValidationResult(formState: BuyerFormState) {
       ["firstName", firstNameMissing ? "Uzupełnij imię." : null],
       ["lastName", lastNameMissing ? "Uzupełnij nazwisko." : null],
       ["contactEmail", contactEmailInvalid ? "Podaj poprawny e-mail kontaktowy." : null],
+      ["companyName", companyMissing ? "Uzupełnij nazwę firmy." : null],
+      ["nip", nipInvalid ? "Podaj 10-cyfrowy NIP." : null],
     ],
     [
       ...(userIdMissing ? ["Konto użytkownika"] : []),
       ...(firstNameMissing ? ["Imię"] : []),
       ...(lastNameMissing ? ["Nazwisko"] : []),
       ...(contactEmailInvalid ? ["E-mail kontaktowy"] : []),
+      ...(companyMissing ? ["Nazwa firmy"] : []),
+      ...(nipInvalid ? ["NIP"] : []),
     ]
   );
 }
@@ -103,6 +113,9 @@ export function toCreateBuyerRequest(formState: BuyerFormState): CreateBuyerRequ
     apartmentNumber: formState.apartmentNumber.trim(),
     postalCode: formState.postalCode.trim(),
     postOffice: formState.postOffice.trim(),
+    invoiceBuyerKind: Number(formState.invoiceBuyerKind),
+    companyName: formState.companyName.trim(),
+    nip: formState.nip.trim(),
   };
 }
 

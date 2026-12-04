@@ -39,5 +39,6 @@ export interface LecturerCourseDetail {
   isTranscriptAvailable: boolean;
   teachingRoleLabel: string;
   isMainLecturer: boolean;
+  hasSyllabus: boolean;
   deliveries: LecturerCourseDelivery[];
 }

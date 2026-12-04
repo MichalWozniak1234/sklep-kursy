@@ -39,6 +39,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
             return true;
         }
 
+        // Nie joinować Enrollment — na Perf (miliony CourseGroupMembers) JOIN robi full scan (~3s+).
         return await Context.CourseGroupMembers
             .AsNoTracking()
             .AnyAsync(member =>
@@ -48,11 +49,8 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))));
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)));
     }
 
     public async Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentUserAsync(
@@ -78,6 +76,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
             .Select(meeting => new
             {
                 meeting.Id,
+                meeting.CourseId,
                 meeting.CourseDeliveryId,
                 FormName = meeting.CourseDelivery != null &&
                            meeting.CourseDelivery.CourseDeliveryForm != null
@@ -102,6 +101,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                 return new MyEnrollmentCourseMeetingListItemDto
                 {
                     Id = meeting.Id,
+                    CourseId = meeting.CourseId,
                     CourseDeliveryId = meeting.CourseDeliveryId,
                     FormName = meeting.FormName,
                     StartAt = meeting.StartAt,
@@ -113,6 +113,63 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                     MyAttendanceStatus = attendance is null ? null : (int?)attendance.Status,
                     MyAttendanceNotes = attendance?.Notes ?? string.Empty
                 };
+            })
+            .ToList();
+    }
+
+    public async Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentScheduleAsync(
+        IEnumerable<int> courseIds,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc)
+    {
+        var ids = courseIds.Distinct().ToList();
+        if (ids.Count == 0 || rangeEndUtc <= rangeStartUtc)
+        {
+            return Array.Empty<MyEnrollmentCourseMeetingListItemDto>();
+        }
+
+        // Tylko tydzień: StartAt w [rangeStart, rangeEnd) — bez tego Perf ładuje całą historię spotkań.
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                ids.Contains(meeting.CourseId) &&
+                meeting.StartAt >= rangeStartUtc &&
+                meeting.StartAt < rangeEndUtc)
+            .OrderBy(meeting => meeting.StartAt)
+            .Select(meeting => new
+            {
+                meeting.Id,
+                meeting.CourseId,
+                meeting.CourseDeliveryId,
+                FormName = meeting.CourseDelivery != null &&
+                           meeting.CourseDelivery.CourseDeliveryForm != null
+                    ? meeting.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                meeting.StartAt,
+                meeting.EndAt,
+                RoomName = meeting.Room != null ? meeting.Room.Name : string.Empty,
+                LecturerFullName = meeting.Lecturer != null
+                    ? $"{meeting.Lecturer.FirstName} {meeting.Lecturer.LastName}".Trim()
+                    : string.Empty,
+                meeting.Status,
+                meeting.Topic
+            })
+            .ToListAsync();
+
+        return meetings
+            .Select(meeting => new MyEnrollmentCourseMeetingListItemDto
+            {
+                Id = meeting.Id,
+                CourseId = meeting.CourseId,
+                CourseDeliveryId = meeting.CourseDeliveryId,
+                FormName = meeting.FormName,
+                StartAt = meeting.StartAt,
+                EndAt = meeting.EndAt,
+                RoomName = meeting.RoomName,
+                LecturerFullName = meeting.LecturerFullName,
+                MeetingStatus = (int)meeting.Status,
+                Topic = meeting.Topic
             })
             .ToList();
     }
@@ -186,46 +243,6 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
             return new MyEnrollmentCourseAttendanceStatsDto();
         }
 
-        var courseGroupMemberId = await GetCourseGroupMemberIdAsync(studentUserId, courseId);
-        var attendanceByMeetingId = await GetAttendanceByMeetingIdAsync(courseGroupMemberId);
-
-        var relevantMeetings = await Context.CourseMeetings
-            .AsNoTracking()
-            .Where(meeting =>
-                !meeting.IsDeleted &&
-                meeting.CourseId == courseId &&
-                AttendanceRelevantMeetingStatuses.Contains(meeting.Status) &&
-                (deliveryId == null || meeting.CourseDeliveryId == deliveryId))
-            .Select(meeting => meeting.Id)
-            .ToListAsync();
-
-        var presentCount = 0;
-        var absenceCount = 0;
-        var excusedCount = 0;
-        var unmarkedCount = 0;
-
-        foreach (var meetingId in relevantMeetings)
-        {
-            if (!attendanceByMeetingId.TryGetValue(meetingId, out var attendance))
-            {
-                unmarkedCount++;
-                continue;
-            }
-
-            switch (attendance.Status)
-            {
-                case AttendanceStatus.Present:
-                    presentCount++;
-                    break;
-                case AttendanceStatus.Absent:
-                    absenceCount++;
-                    break;
-                case AttendanceStatus.Excused:
-                    excusedCount++;
-                    break;
-            }
-        }
-
         var allMeetingsCount = await Context.CourseMeetings
             .AsNoTracking()
             .CountAsync(meeting =>
@@ -233,13 +250,70 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                 meeting.CourseId == courseId &&
                 (deliveryId == null || meeting.CourseDeliveryId == deliveryId));
 
+        var relevantMeetingsQuery = Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                meeting.CourseId == courseId &&
+                AttendanceRelevantMeetingStatuses.Contains(meeting.Status) &&
+                (deliveryId == null || meeting.CourseDeliveryId == deliveryId));
+
+        var relevantMeetingsCount = await relevantMeetingsQuery.CountAsync();
+        if (relevantMeetingsCount == 0)
+        {
+            return new MyEnrollmentCourseAttendanceStatsDto
+            {
+                MeetingsCount = allMeetingsCount
+            };
+        }
+
+        var courseGroupMemberId = await GetCourseGroupMemberIdAsync(studentUserId, courseId);
+        if (courseGroupMemberId is null)
+        {
+            return new MyEnrollmentCourseAttendanceStatsDto
+            {
+                MeetingsCount = allMeetingsCount,
+                UnmarkedCount = relevantMeetingsCount
+            };
+        }
+
+        var attendanceCounts = await (
+            from meeting in relevantMeetingsQuery
+            join attendance in Context.CourseMeetingAttendances.AsNoTracking()
+                    .Where(item =>
+                        !item.IsDeleted &&
+                        item.CourseGroupMemberId == courseGroupMemberId.Value)
+                on meeting.Id equals attendance.CourseMeetingId
+            group attendance by attendance.Status
+            into grouped
+            select new
+            {
+                Status = grouped.Key,
+                Count = grouped.Count()
+            })
+            .ToListAsync();
+
+        var presentCount = attendanceCounts
+            .Where(item => item.Status == AttendanceStatus.Present)
+            .Select(item => item.Count)
+            .FirstOrDefault();
+        var absenceCount = attendanceCounts
+            .Where(item => item.Status == AttendanceStatus.Absent)
+            .Select(item => item.Count)
+            .FirstOrDefault();
+        var excusedCount = attendanceCounts
+            .Where(item => item.Status == AttendanceStatus.Excused)
+            .Select(item => item.Count)
+            .FirstOrDefault();
+        var markedCount = presentCount + absenceCount + excusedCount;
+
         return new MyEnrollmentCourseAttendanceStatsDto
         {
             MeetingsCount = allMeetingsCount,
             PresentCount = presentCount,
             AbsenceCount = absenceCount,
             ExcusedCount = excusedCount,
-            UnmarkedCount = unmarkedCount
+            UnmarkedCount = Math.Max(0, relevantMeetingsCount - markedCount)
         };
     }
 
@@ -251,6 +325,7 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
             return null;
         }
 
+        // Nie joinować Enrollment — na Perf (miliony CourseGroupMembers) JOIN robi full scan (~3s+).
         return await Context.CourseGroupMembers
             .AsNoTracking()
             .Where(member =>
@@ -260,11 +335,8 @@ public class PortalStudentMeetingRepository : BaseRepository, IPortalStudentMeet
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
                 member.CourseGroup.CourseId == courseId &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .OrderByDescending(member => member.EnrollmentId != null)
             .Select(member => (int?)member.Id)
             .FirstOrDefaultAsync();

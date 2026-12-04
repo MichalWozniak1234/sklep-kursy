@@ -22,9 +22,8 @@ interface StudentGroupFormProps {
   formState: StudentGroupFormState;
   isCreating: boolean;
   isSaving: boolean;
-  memberPickerItems: StudentGroupMemberPickerItem[];
   members: StudentGroupMemberListItem[];
-  onAddMember: (studentProfileId: number) => void;
+  onAddMember: (student: StudentGroupMemberPickerItem) => void;
   onCancel: () => void;
   onDelete: () => void;
   onDeleteMember: (memberId: number) => void;
@@ -41,7 +40,6 @@ export default function StudentGroupForm({
   formState,
   isCreating,
   isSaving,
-  memberPickerItems,
   members,
   onAddMember,
   onCancel,
@@ -76,10 +74,9 @@ export default function StudentGroupForm({
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
   }
 
-  const assignedStudentProfileIds = new Set(members.map((member) => member.studentProfileId));
-  const availablePickerItems = memberPickerItems.filter(
-    (item) => !item.isAlreadyInGroup && !assignedStudentProfileIds.has(item.studentProfileId)
-  );
+  const assignedStudentProfileIds = members
+    .map((member) => member.studentProfileId)
+    .filter((id): id is number => id !== null);
   const normalizedMemberSearchText = memberSearchText.trim().toLowerCase();
   const filteredMembers = normalizedMemberSearchText
     ? members.filter((member) =>
@@ -244,17 +241,18 @@ export default function StudentGroupForm({
         </div>
 
         <StudentGroupMemberPickerModal
+          assignedStudentProfileIds={assignedStudentProfileIds}
           isOpen={isMemberPickerOpen}
           onClose={() => setIsMemberPickerOpen(false)}
-          onSelectStudentProfileId={(studentProfileId) => {
-            setSelectedStudentProfileId(studentProfileId);
-            onAddMember(studentProfileId);
+          onSelectStudent={(student) => {
+            setSelectedStudentProfileId(student.studentProfileId);
+            onAddMember(student);
             setMemberSearchText("");
             setMemberPage(Math.max(1, Math.ceil((members.length + 1) / MEMBER_PAGE_SIZE)));
-            highlightAddedMember(studentProfileId);
+            highlightAddedMember(student.studentProfileId);
           }}
           selectedStudentProfileId={selectedStudentProfileId}
-          students={availablePickerItems}
+          studentGroupId={formState.id ?? 0}
         />
 
         {members.length === 0 ? (
@@ -315,7 +313,7 @@ export default function StudentGroupForm({
         <div className="actions-row">
           <Button
             variant="secondary"
-            disabled={isSaving || availablePickerItems.length === 0}
+            disabled={isSaving}
             onClick={() => setIsMemberPickerOpen(true)}
           >
             Dodaj czlonka

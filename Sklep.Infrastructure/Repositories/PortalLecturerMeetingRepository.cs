@@ -64,6 +64,7 @@ public class PortalLecturerMeetingRepository : BaseRepository, IPortalLecturerMe
             .Select(meeting => new
             {
                 meeting.Id,
+                meeting.CourseId,
                 meeting.CourseDeliveryId,
                 FormName = meeting.CourseDelivery != null &&
                            meeting.CourseDelivery.CourseDeliveryForm != null
@@ -94,6 +95,7 @@ public class PortalLecturerMeetingRepository : BaseRepository, IPortalLecturerMe
             .Select(meeting => new LecturerCourseMeetingListItemDto
             {
                 Id = meeting.Id,
+                CourseId = meeting.CourseId,
                 CourseDeliveryId = meeting.CourseDeliveryId,
                 FormName = meeting.FormName,
                 StartAt = meeting.StartAt,
@@ -107,6 +109,64 @@ public class PortalLecturerMeetingRepository : BaseRepository, IPortalLecturerMe
                 PresentCount = meeting.PresentCount,
                 AbsentCount = meeting.AbsentCount,
                 ExcusedCount = meeting.ExcusedCount,
+                CanEditAttendance = CanEditAttendance(meeting.Status)
+            })
+            .ToList();
+    }
+
+    public async Task<IList<LecturerCourseMeetingListItemDto>> GetMeetingsForLecturerScheduleAsync(
+        IEnumerable<int> courseIds,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc)
+    {
+        var ids = courseIds.Distinct().ToList();
+        if (ids.Count == 0 || rangeEndUtc <= rangeStartUtc)
+        {
+            return Array.Empty<LecturerCourseMeetingListItemDto>();
+        }
+
+        // Lekka lista tygodnia: bez Countów obecności (to zabijało Perf przy N kursach × M spotkań).
+        var meetings = await Context.CourseMeetings
+            .AsNoTracking()
+            .Where(meeting =>
+                !meeting.IsDeleted &&
+                ids.Contains(meeting.CourseId) &&
+                meeting.StartAt >= rangeStartUtc &&
+                meeting.StartAt < rangeEndUtc)
+            .OrderBy(meeting => meeting.StartAt)
+            .Select(meeting => new
+            {
+                meeting.Id,
+                meeting.CourseId,
+                meeting.CourseDeliveryId,
+                FormName = meeting.CourseDelivery != null &&
+                           meeting.CourseDelivery.CourseDeliveryForm != null
+                    ? meeting.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                meeting.StartAt,
+                meeting.EndAt,
+                RoomName = meeting.Room != null ? meeting.Room.Name : string.Empty,
+                LecturerFullName = meeting.Lecturer != null
+                    ? $"{meeting.Lecturer.FirstName} {meeting.Lecturer.LastName}".Trim()
+                    : string.Empty,
+                meeting.Status,
+                meeting.Topic
+            })
+            .ToListAsync();
+
+        return meetings
+            .Select(meeting => new LecturerCourseMeetingListItemDto
+            {
+                Id = meeting.Id,
+                CourseId = meeting.CourseId,
+                CourseDeliveryId = meeting.CourseDeliveryId,
+                FormName = meeting.FormName,
+                StartAt = meeting.StartAt,
+                EndAt = meeting.EndAt,
+                RoomName = meeting.RoomName,
+                LecturerFullName = meeting.LecturerFullName,
+                Status = (int)meeting.Status,
+                Topic = meeting.Topic,
                 CanEditAttendance = CanEditAttendance(meeting.Status)
             })
             .ToList();

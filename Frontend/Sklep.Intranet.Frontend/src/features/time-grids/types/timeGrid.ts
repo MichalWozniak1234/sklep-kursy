@@ -54,6 +54,7 @@ export interface TimeGridSemesterRangeDto {
   semesterName: string;
   startDate: string;
   endDate: string;
+  includedDates: string;
   name: string;
   priority: number;
   isActive: boolean;
@@ -64,6 +65,7 @@ export interface CreateTimeGridSemesterRangeRequest {
   semesterId: number;
   startDate: string;
   endDate: string;
+  includedDates?: string;
   name?: string | null;
   priority: number;
   isActive: boolean;
@@ -72,6 +74,7 @@ export interface CreateTimeGridSemesterRangeRequest {
 export interface CreateTimeGridInitialRangeRequest {
   startDate: string;
   endDate: string;
+  includedDates?: string;
   childTimeGridName?: string | null;
   isActive: boolean;
 }

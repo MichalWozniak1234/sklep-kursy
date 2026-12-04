@@ -17,6 +17,7 @@ public class MyEnrollmentCourseDetailDto
     public decimal ProgressPercentage { get; set; }
     public bool IsCertified { get; set; }
     public bool IsTranscriptAvailable { get; set; }
+    public bool HasSyllabus { get; set; }
     public IList<MyEnrollmentCourseDeliveryDto> Deliveries { get; set; } =
         new List<MyEnrollmentCourseDeliveryDto>();
 }

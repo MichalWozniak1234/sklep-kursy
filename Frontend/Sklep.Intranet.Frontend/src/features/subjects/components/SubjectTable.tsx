@@ -9,12 +9,14 @@ import type { SubjectListItem } from "@/features/subjects/types/subject";
 interface SubjectTableProps {
   subjects: SubjectListItem[];
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectSubject: (subject: SubjectListItem) => void;
   onSortChange: (sortKey: SubjectSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedSubjectId: number | null;
   sortDirection: SubjectSortDirection;
   sortKey: SubjectSortKey;
+  totalCount: number;
 }
 
 const tableColumns = [
@@ -33,12 +35,14 @@ const tableColumns = [
 export default function SubjectTable({
   subjects,
   isLoading,
+  onPageChange,
   onSelectSubject,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedSubjectId,
   sortDirection,
   sortKey,
+  totalCount,
 }: SubjectTableProps) {
   return (
     <EntityTable
@@ -48,8 +52,10 @@ export default function SubjectTable({
       items={subjects}
       onSelectRow={onSelectSubject}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedSubjectId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

@@ -6,6 +6,7 @@ using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.CourseTasks;
 using Sklep.Models.DTO.Enrollments;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Enrollments;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -58,19 +59,28 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
     public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetAllTasksForStudentUserAsync(
         string studentUserId)
     {
-        return await GetGlobalTasksForStudentUserAsync(studentUserId);
+        var result = await GetGlobalTasksForStudentUserAsync(studentUserId);
+        return result.Items;
     }
 
-    public async Task<IList<MyEnrollmentCourseTaskListItemDto>> GetGlobalTasksForStudentUserAsync(
+    public async Task<MyEnrollmentCourseTaskListResultDto> GetGlobalTasksForStudentUserAsync(
         string studentUserId,
         IReadOnlySet<int>? courseIds = null,
+        int? academicSemesterId = null,
         string? tab = null,
-        int? limit = null)
+        int? limit = null,
+        int page = 1,
+        int pageSize = 20)
     {
+        var empty = new MyEnrollmentCourseTaskListResultDto
+        {
+            Page = Math.Max(1, page),
+            PageSize = Math.Clamp(pageSize, 1, 100)
+        };
         var accessibleCourseIds = await GetAccessibleCourseIdsAsync(studentUserId);
         if (accessibleCourseIds.Count == 0)
         {
-            return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
+            return empty;
         }
 
         HashSet<int> filteredCourseIds = accessibleCourseIds;
@@ -79,15 +89,179 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
             filteredCourseIds = accessibleCourseIds.Intersect(courseIds).ToHashSet();
             if (filteredCourseIds.Count == 0)
             {
-                return Array.Empty<MyEnrollmentCourseTaskListItemDto>();
+                return empty;
             }
         }
 
-        var tasks = await BuildTaskListQuery()
-            .Where(task => filteredCourseIds.Contains(task.CourseId))
+        if (academicSemesterId is > 0)
+        {
+            var semesterCourseIds = await Context.Courses
+                .AsNoTracking()
+                .Where(course =>
+                    !course.IsDeleted &&
+                    course.SemesterId == academicSemesterId.Value &&
+                    filteredCourseIds.Contains(course.Id))
+                .Select(course => course.Id)
+                .ToListAsync();
+            filteredCourseIds = semesterCourseIds.ToHashSet();
+            if (filteredCourseIds.Count == 0)
+            {
+                return empty;
+            }
+        }
+
+        var memberIdsByCourseId = await GetCourseGroupMemberIdsByCourseAsync(studentUserId);
+        var memberIds = memberIdsByCourseId.Values.ToList();
+        var normalizedTab = tab?.Trim().ToLowerInvariant() ?? string.Empty;
+        var now = DateTime.UtcNow;
+
+        var tasksQuery = Context.CourseTasks
+            .AsNoTracking()
+            .Where(task => !task.IsDeleted && filteredCourseIds.Contains(task.CourseId));
+
+        if (normalizedTab == "pending")
+        {
+            if (memberIds.Count > 0)
+            {
+                tasksQuery = tasksQuery.Where(task =>
+                    !Context.CourseTaskSubmissions.Any(submission =>
+                        !submission.IsDeleted &&
+                        submission.CourseTaskId == task.Id &&
+                        memberIds.Contains(submission.CourseGroupMemberId) &&
+                        submission.GradedAt != null));
+            }
+        }
+        else if (normalizedTab == "recent")
+        {
+            if (memberIds.Count == 0)
+            {
+                return empty;
+            }
+
+            tasksQuery = tasksQuery.Where(task =>
+                Context.CourseTaskSubmissions.Any(submission =>
+                    !submission.IsDeleted &&
+                    submission.CourseTaskId == task.Id &&
+                    memberIds.Contains(submission.CourseGroupMemberId) &&
+                    submission.GradedAt != null));
+        }
+        else if (normalizedTab == "incomplete")
+        {
+            tasksQuery = tasksQuery.Where(task =>
+                task.DueDate != null &&
+                task.DueDate < now);
+
+            if (memberIds.Count > 0)
+            {
+                tasksQuery = tasksQuery.Where(task =>
+                    !Context.CourseTaskSubmissions.Any(submission =>
+                        !submission.IsDeleted &&
+                        submission.CourseTaskId == task.Id &&
+                        memberIds.Contains(submission.CourseGroupMemberId)));
+            }
+        }
+
+        var totalCount = await tasksQuery.CountAsync();
+        if (totalCount == 0)
+        {
+            return empty;
+        }
+
+        IQueryable<MyEnrollmentCourseTaskListItemDto> projected;
+        if (normalizedTab == "recent")
+        {
+            projected = tasksQuery
+                .Select(task => new
+                {
+                    Task = task,
+                    GradedAt = Context.CourseTaskSubmissions
+                        .Where(submission =>
+                            !submission.IsDeleted &&
+                            submission.CourseTaskId == task.Id &&
+                            memberIds.Contains(submission.CourseGroupMemberId) &&
+                            submission.GradedAt != null)
+                        .Max(submission => submission.GradedAt)
+                })
+                .OrderByDescending(row => row.GradedAt)
+                .ThenBy(row => row.Task.Course != null && row.Task.Course.Subject != null
+                    ? row.Task.Course.Subject.Title
+                    : string.Empty)
+                .ThenBy(row => row.Task.Title)
+                .Select(row => new MyEnrollmentCourseTaskListItemDto
+                {
+                    Id = row.Task.Id,
+                    CourseId = row.Task.CourseId,
+                    CourseTitle = row.Task.Course != null && row.Task.Course.Subject != null
+                        ? row.Task.Course.Subject.Title
+                        : string.Empty,
+                    CourseCode = row.Task.Course != null ? row.Task.Course.Code : string.Empty,
+                    CourseDeliveryId = row.Task.CourseDeliveryId,
+                    FormName = row.Task.CourseDelivery != null &&
+                               row.Task.CourseDelivery.CourseDeliveryForm != null
+                        ? row.Task.CourseDelivery.CourseDeliveryForm.Name
+                        : string.Empty,
+                    Title = row.Task.Title,
+                    DueDate = row.Task.DueDate,
+                    HasAttachment = !string.IsNullOrWhiteSpace(row.Task.AttachmentUrl),
+                    MaxPoints = row.Task.MaxPoints,
+                    SubmissionStatus = (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted
+                });
+        }
+        else
+        {
+            projected = tasksQuery
+                .OrderBy(task => task.DueDate ?? DateTime.MaxValue)
+                .ThenBy(task =>
+                    task.Course != null && task.Course.Subject != null
+                        ? task.Course.Subject.Title
+                        : string.Empty)
+                .ThenBy(task => task.Title)
+                .Select(task => new MyEnrollmentCourseTaskListItemDto
+                {
+                    Id = task.Id,
+                    CourseId = task.CourseId,
+                    CourseTitle = task.Course != null && task.Course.Subject != null
+                        ? task.Course.Subject.Title
+                        : string.Empty,
+                    CourseCode = task.Course != null ? task.Course.Code : string.Empty,
+                    CourseDeliveryId = task.CourseDeliveryId,
+                    FormName = task.CourseDelivery != null &&
+                               task.CourseDelivery.CourseDeliveryForm != null
+                        ? task.CourseDelivery.CourseDeliveryForm.Name
+                        : string.Empty,
+                    Title = task.Title,
+                    DueDate = task.DueDate,
+                    HasAttachment = !string.IsNullOrWhiteSpace(task.AttachmentUrl),
+                    MaxPoints = task.MaxPoints,
+                    SubmissionStatus = (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted
+                });
+        }
+
+        // limit (dashboard/recent) wygrywa nad pageSize; inaczej standardowa paginacja.
+        var resolvedPage = Math.Max(1, page);
+        var resolvedPageSize = limit is > 0
+            ? Math.Clamp(limit.Value, 1, 100)
+            : normalizedTab == "recent"
+                ? 10
+                : Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100);
+        if (limit is > 0)
+        {
+            resolvedPage = 1;
+        }
+
+        var tasks = await projected
+            .Skip((resolvedPage - 1) * resolvedPageSize)
+            .Take(resolvedPageSize)
             .ToListAsync();
-        await EnrichTaskListWithSubmissionStatusAsync(studentUserId, tasks);
-        return ApplyGlobalTasksTabFilter(tasks, tab, limit);
+        await EnrichTaskListWithSubmissionStatusAsync(studentUserId, tasks, memberIdsByCourseId);
+
+        return new MyEnrollmentCourseTaskListResultDto
+        {
+            Items = tasks,
+            TotalCount = totalCount,
+            Page = resolvedPage,
+            PageSize = resolvedPageSize
+        };
     }
 
     public async Task<MyEnrollmentCourseTaskDetailDto?> SubmitTaskAsync(
@@ -295,14 +469,15 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
 
     private async Task EnrichTaskListWithSubmissionStatusAsync(
         string studentUserId,
-        IList<MyEnrollmentCourseTaskListItemDto> tasks)
+        IList<MyEnrollmentCourseTaskListItemDto> tasks,
+        Dictionary<int, int>? memberIdsByCourseId = null)
     {
         if (tasks.Count == 0)
         {
             return;
         }
 
-        var memberIdsByCourseId = await GetCourseGroupMemberIdsByCourseAsync(studentUserId);
+        memberIdsByCourseId ??= await GetCourseGroupMemberIdsByCourseAsync(studentUserId);
         var taskIds = tasks.Select(task => task.Id).ToList();
         var memberIds = memberIdsByCourseId.Values.ToHashSet();
 
@@ -349,46 +524,6 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
             task.SubmittedAt = submission.SubmittedAt;
             task.GradedAt = submission.GradedAt;
         }
-    }
-
-    private static IList<MyEnrollmentCourseTaskListItemDto> ApplyGlobalTasksTabFilter(
-        IList<MyEnrollmentCourseTaskListItemDto> tasks,
-        string? tab,
-        int? limit)
-    {
-        if (string.IsNullOrWhiteSpace(tab))
-        {
-            return tasks;
-        }
-
-        var now = DateTime.UtcNow;
-        return tab.ToLowerInvariant() switch
-        {
-            "pending" => tasks
-                .Where(task =>
-                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted ||
-                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.Submitted)
-                .OrderBy(task => task.DueDate ?? DateTime.MaxValue)
-                .ThenBy(task => task.CourseTitle)
-                .ThenBy(task => task.Title)
-                .ToList(),
-            "recent" => tasks
-                .Where(task => task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.Graded)
-                .OrderByDescending(task => task.GradedAt ?? DateTime.MinValue)
-                .ThenByDescending(task => task.SubmittedAt ?? DateTime.MinValue)
-                .Take(limit ?? 10)
-                .ToList(),
-            "incomplete" => tasks
-                .Where(task =>
-                    task.SubmissionStatus == (int)MyEnrollmentCourseTaskSubmissionStatus.NotSubmitted &&
-                    task.DueDate.HasValue &&
-                    task.DueDate.Value < now)
-                .OrderByDescending(task => task.DueDate)
-                .ThenBy(task => task.CourseTitle)
-                .ThenBy(task => task.Title)
-                .ToList(),
-            _ => tasks
-        };
     }
 
     private async Task EnrichTaskDetailWithSubmissionAsync(
@@ -461,6 +596,7 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
             return [];
         }
 
+        // Nie joinować Enrollment — na Perf (miliony CourseGroupMembers) JOIN robi full scan (~3s+).
         var members = await Context.CourseGroupMembers
             .AsNoTracking()
             .Where(member =>
@@ -469,11 +605,8 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
                 member.CourseGroup != null &&
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .Select(member => new
             {
                 CourseId = member.CourseGroup!.CourseId,
@@ -494,8 +627,27 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
 
     private async Task<int?> GetCourseGroupMemberIdAsync(string studentUserId, int courseId)
     {
-        var memberIdsByCourse = await GetCourseGroupMemberIdsByCourseAsync(studentUserId);
-        return memberIdsByCourse.TryGetValue(courseId, out var memberId) ? memberId : null;
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
+        {
+            return null;
+        }
+
+        // Pojedynczy kurs — nie ładuj wszystkich membershipów studenta.
+        return await Context.CourseGroupMembers
+            .AsNoTracking()
+            .Where(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                member.CourseGroup.CourseId == courseId &&
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
+            .OrderByDescending(member => member.EnrollmentId != null)
+            .Select(member => (int?)member.Id)
+            .FirstOrDefaultAsync();
     }
 
     private IQueryable<MyEnrollmentCourseTaskListItemDto> BuildTaskListQuery() =>
@@ -577,15 +729,26 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
                 member.CourseGroup != null &&
                 !member.CourseGroup.IsDeleted &&
                 member.CourseGroup.IsActive &&
-                (studentContext.OwnerUserIds.Contains(member.UserId) ||
-                 member.StudentProfileId == studentContext.StudentProfileId ||
-                 (member.Enrollment != null &&
-                  !member.Enrollment.IsDeleted &&
-                  studentContext.OwnerUserIds.Contains(member.Enrollment.UserId))))
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)))
             .Select(member => member.CourseGroup!.CourseId)
             .ToListAsync();
 
         return enrollmentCourseIds.Concat(groupCourseIds).ToHashSet();
+    }
+
+    public async Task<int> CountAllTestsForStudentUserAsync(string studentUserId)
+    {
+        var courseIds = await GetAccessibleCourseIdsAsync(studentUserId);
+        if (courseIds.Count == 0)
+        {
+            return 0;
+        }
+
+        return await Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted && courseIds.Contains(test.CourseId))
+            .CountAsync();
     }
 
     private async Task<bool> DeliveryBelongsToCourseAsync(int courseId, int deliveryId) =>
@@ -598,8 +761,37 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
 
     private async Task<bool> StudentHasAccessToCourseAsync(string studentUserId, int courseId)
     {
-        var accessibleCourseIds = await GetAccessibleCourseIdsAsync(studentUserId);
-        return accessibleCourseIds.Contains(courseId);
+        var studentContext = await GetStudentPortalContextAsync(studentUserId);
+        if (studentContext is null)
+        {
+            return false;
+        }
+
+        var hasEnrollment = await Context.Enrollments
+            .AsNoTracking()
+            .AnyAsync(enrollment =>
+                !enrollment.IsDeleted &&
+                enrollment.CourseId == courseId &&
+                studentContext.OwnerUserIds.Contains(enrollment.UserId) &&
+                (enrollment.Status == EnrollmentStatus.Active ||
+                 enrollment.Status == EnrollmentStatus.Completed));
+
+        if (hasEnrollment)
+        {
+            return true;
+        }
+
+        return await Context.CourseGroupMembers
+            .AsNoTracking()
+            .AnyAsync(member =>
+                !member.IsDeleted &&
+                member.IsActive &&
+                member.CourseGroup != null &&
+                !member.CourseGroup.IsDeleted &&
+                member.CourseGroup.IsActive &&
+                member.CourseGroup.CourseId == courseId &&
+                (member.StudentProfileId == studentContext.StudentProfileId ||
+                 studentContext.OwnerUserIds.Contains(member.UserId)));
     }
 
     private async Task<StudentPortalContext?> GetStudentPortalContextAsync(string studentUserId)
@@ -637,4 +829,110 @@ public class PortalStudentTaskRepository : BaseRepository, IPortalStudentTaskRep
         public int StudentProfileId { get; set; }
         public string[] OwnerUserIds { get; set; } = [];
     }
+
+    public async Task<PagedResult<MyEnrollmentCourseTestListItemDto>> GetAllTestsForStudentUserAsync(
+        string studentUserId,
+        int page = 1,
+        int pageSize = 20)
+    {
+        var resolvedPage = Math.Max(1, page);
+        var resolvedPageSize = Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100);
+        var courseIds = await GetAccessibleCourseIdsAsync(studentUserId);
+        if (courseIds.Count == 0)
+        {
+            return PagedResult<MyEnrollmentCourseTestListItemDto>.Create([], resolvedPage, resolvedPageSize, 0);
+        }
+
+        var query = BuildTestListQuery().Where(test => courseIds.Contains(test.CourseId));
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .Skip((resolvedPage - 1) * resolvedPageSize)
+            .Take(resolvedPageSize)
+            .ToListAsync();
+
+        return PagedResult<MyEnrollmentCourseTestListItemDto>.Create(
+            items,
+            resolvedPage,
+            resolvedPageSize,
+            totalCount);
+    }
+
+    public async Task<IList<MyEnrollmentCourseTestListItemDto>> GetTestsForStudentUserAsync(
+        string studentUserId,
+        int courseId)
+    {
+        if (!await StudentHasAccessToCourseAsync(studentUserId, courseId))
+        {
+            return Array.Empty<MyEnrollmentCourseTestListItemDto>();
+        }
+
+        return await BuildTestListQuery()
+            .Where(test => test.CourseId == courseId)
+            .ToListAsync();
+    }
+
+    public async Task<MyEnrollmentCourseTestDetailDto?> GetTestDetailForStudentUserAsync(
+        string studentUserId,
+        int courseId,
+        int testId)
+    {
+        if (!await StudentHasAccessToCourseAsync(studentUserId, courseId))
+        {
+            return null;
+        }
+
+        return await BuildTestDetailQuery()
+            .Where(test => test.CourseId == courseId && test.Id == testId)
+            .FirstOrDefaultAsync();
+    }
+
+    private IQueryable<MyEnrollmentCourseTestListItemDto> BuildTestListQuery() =>
+        Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted)
+            .OrderBy(test => test.DueDate ?? DateTime.MaxValue)
+            .ThenBy(test => test.Title)
+            .Select(test => new MyEnrollmentCourseTestListItemDto
+            {
+                Id = test.Id,
+                CourseId = test.CourseId,
+                CourseTitle = test.Course != null && test.Course.Subject != null
+                    ? test.Course.Subject.Title
+                    : string.Empty,
+                CourseCode = test.Course != null ? test.Course.Code : string.Empty,
+                CourseDeliveryId = test.CourseDeliveryId,
+                FormName = test.CourseDelivery != null &&
+                           test.CourseDelivery.CourseDeliveryForm != null
+                    ? test.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                Title = test.Title,
+                DueDate = test.DueDate,
+                SortOrder = test.SortOrder,
+                HasAttachment = !string.IsNullOrWhiteSpace(test.AttachmentUrl)
+            });
+
+    private IQueryable<MyEnrollmentCourseTestDetailDto> BuildTestDetailQuery() =>
+        Context.CourseTests
+            .AsNoTracking()
+            .Where(test => !test.IsDeleted)
+            .Select(test => new MyEnrollmentCourseTestDetailDto
+            {
+                Id = test.Id,
+                CourseId = test.CourseId,
+                CourseTitle = test.Course != null && test.Course.Subject != null
+                    ? test.Course.Subject.Title
+                    : string.Empty,
+                CourseCode = test.Course != null ? test.Course.Code : string.Empty,
+                CourseDeliveryId = test.CourseDeliveryId,
+                FormName = test.CourseDelivery != null &&
+                           test.CourseDelivery.CourseDeliveryForm != null
+                    ? test.CourseDelivery.CourseDeliveryForm.Name
+                    : string.Empty,
+                Title = test.Title,
+                Content = test.Content,
+                DueDate = test.DueDate,
+                SortOrder = test.SortOrder,
+                AttachmentFileName = test.AttachmentFileName,
+                AttachmentUrl = test.AttachmentUrl
+            });
 }

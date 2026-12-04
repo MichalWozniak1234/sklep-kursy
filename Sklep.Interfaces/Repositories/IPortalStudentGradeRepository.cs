@@ -16,4 +16,6 @@ public interface IPortalStudentGradeRepository
     Task<IList<MyEnrollmentFinalGradeListItemDto>> GetFinalGradesForStudentUserAsync(
         string studentUserId,
         IReadOnlySet<int>? courseIdsFilter = null);
+
+    Task<int> CountIssuedFinalGradesForStudentUserAsync(string studentUserId);
 }

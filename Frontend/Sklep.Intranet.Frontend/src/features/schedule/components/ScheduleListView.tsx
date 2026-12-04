@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Button from "@/components/ui/Button";
 import Pagination from "@/components/common/Pagination";
 import type { ScheduleDraftRow } from "@/features/schedule/types/schedule";
@@ -9,6 +9,7 @@ import {
   STATUS_SCHEDULED,
 } from "@/features/schedule/utils/scheduleSaveMapper";
 import { getScheduleStatusPresentation } from "@/features/schedule/utils/scheduleStatusPresentation";
+import { groupScheduleRowsByDate } from "@/features/schedule/utils/scheduleListGrouping";
 import { useSortableList } from "@/hooks/useSortableList";
 
 const PAGE_SIZE = 50;
@@ -125,6 +126,8 @@ export default function ScheduleListView({
 
   const startIndex = (effectivePage - 1) * PAGE_SIZE;
   const pagedRows = sortedRows.slice(startIndex, startIndex + PAGE_SIZE);
+  const dayGroups = groupScheduleRowsByDate(pagedRows);
+  const columnCount = columnDefs.length + (editMode ? 1 : 0);
 
   if (isLoading && rows.length === 0) {
     return <div className="empty-box">Ladowanie...</div>;
@@ -162,66 +165,80 @@ export default function ScheduleListView({
             </tr>
           </thead>
           <tbody>
-            {pagedRows.map((r) => {
-              const locked = r.status === STATUS_COMPLETED || r.status === STATUS_RESCHEDULED;
-              const canCloseAfterTerm =
-                r.status === STATUS_SCHEDULED || r.status === STATUS_COMPLETED;
-              const status = getScheduleStatusPresentation(r.status);
-              return (
-                <tr className={listRowClass(r)} key={r.key}>
-                  <td>{formatDate(r.startAt)}</td>
-                  <td className="schedule-course-meeting-time">
-                    {formatTimeRange(r.startAt, r.endAt)}
-                  </td>
-                  <td>
-                    <span className="schedule-list-course">
-                      <strong>{r.courseCode || "-"}</strong>
-                      {r.courseTitle ? <span> {r.courseTitle}</span> : null}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="schedule-delivery-badge">
-                      {r.courseDeliveryFormName || "-"}
-                    </span>
-                  </td>
-                  <td>{r.roomName || "-"}</td>
-                  <td>{r.lecturerFullName || "-"}</td>
-                  <td>{r.timeGridName || "-"}</td>
-                  <td>
-                    <span className={`schedule-status-badge ${status.className}`}>
-                      {status.label}
-                    </span>
-                  </td>
-                  {editMode ? (
-                    <td className="schedule-col-actions">
-                      <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
-                        Edytuj
-                      </Button>{" "}
-                      {onRescheduleRow ? (
-                        <>
-                          <Button
-                            disabled={!canCloseAfterTerm}
-                            onClick={() => onRescheduleRow(r.key)}
-                            type="button"
-                            variant="secondary"
-                          >
-                            Przeloz
-                          </Button>{" "}
-                        </>
+            {dayGroups.map((group, groupIndex) => (
+              <Fragment key={group.dateKey}>
+                {groupIndex > 0 ? (
+                  <tr aria-hidden className="schedule-day-group-separator">
+                    <td colSpan={columnCount} />
+                  </tr>
+                ) : null}
+                {group.rows.map((r, rowIndex) => {
+                  const locked = r.status === STATUS_COMPLETED || r.status === STATUS_RESCHEDULED;
+                  const canCloseAfterTerm =
+                    r.status === STATUS_SCHEDULED || r.status === STATUS_COMPLETED;
+                  const status = getScheduleStatusPresentation(r.status);
+
+                  return (
+                    <tr className={listRowClass(r)} key={r.key}>
+                      {rowIndex === 0 ? (
+                        <td className="schedule-day-group-date" rowSpan={group.rows.length}>
+                          <span className="schedule-day-group-date__label">{formatDate(r.startAt)}</span>
+                        </td>
                       ) : null}
-                      <Button
-                        disabled={locked}
-                        onClick={() => onDeleteRow(r.key)}
-                        type="button"
-                        variant="danger"
-                      >
-                        Usun
-                      </Button>
-                    </td>
-                  ) : null}
-                </tr>
-              );
-            })}
+                      <td className="schedule-course-meeting-time">
+                        {formatTimeRange(r.startAt, r.endAt)}
+                      </td>
+                      <td>
+                        <span className="schedule-list-course">
+                          <strong>{r.courseCode || "-"}</strong>
+                          {r.courseTitle ? <span> {r.courseTitle}</span> : null}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="schedule-delivery-badge">
+                          {r.courseDeliveryFormName || "-"}
+                        </span>
+                      </td>
+                      <td>{r.roomName || "-"}</td>
+                      <td>{r.lecturerFullName || "-"}</td>
+                      <td>{r.timeGridName || "-"}</td>
+                      <td>
+                        <span className={`schedule-status-badge ${status.className}`}>
+                          {status.label}
+                        </span>
+                      </td>
+                      {editMode ? (
+                        <td className="schedule-col-actions">
+                          <div className="schedule-row-actions">
+                            <Button onClick={() => onEditRow(r.key)} type="button" variant="secondary">
+                              Edytuj
+                            </Button>
+                            {onRescheduleRow ? (
+                              <Button
+                                disabled={!canCloseAfterTerm}
+                                onClick={() => onRescheduleRow(r.key)}
+                                type="button"
+                                variant="secondary"
+                              >
+                                Przeloz
+                              </Button>
+                            ) : null}
+                            <Button
+                              disabled={locked}
+                              onClick={() => onDeleteRow(r.key)}
+                              type="button"
+                              variant="danger"
+                            >
+                              Usun
+                            </Button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>

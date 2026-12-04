@@ -18,24 +18,25 @@ export default function OrderItemsPage() {
           onSearchTextChange={orderItemPage.setSearchText}
           courseId={orderItemPage.courseFilter}
           onCourseIdChange={orderItemPage.setCourseFilter}
-          courses={orderItemPage.courses}
           onRefresh={() => void orderItemPage.loadOrderItems()}
         />
       }
       list={
         <OrderItemTable
           isLoading={orderItemPage.isLoading}
+          onPageChange={orderItemPage.setPage}
           onSelectOrderItem={orderItemPage.onSelectOrderItem}
           onSortChange={orderItemPage.handleSortChange}
           orderItems={orderItemPage.filteredOrderItems}
+          page={orderItemPage.page}
           selectedOrderItemId={orderItemPage.selectedOrderItemId}
           sortDirection={orderItemPage.sortDirection}
           sortKey={orderItemPage.sortKey}
+          totalCount={orderItemPage.totalCount}
         />
       }
       details={
         <OrderItemForm
-          selectedCourse={orderItemPage.selectedCourse}
           selectedOrder={orderItemPage.selectedOrder}
           selectedOrderItem={orderItemPage.selectedOrderItem}
         />

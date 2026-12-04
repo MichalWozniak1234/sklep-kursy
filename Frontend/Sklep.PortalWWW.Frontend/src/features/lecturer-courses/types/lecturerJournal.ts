@@ -30,6 +30,10 @@ export interface LecturerCourseJournal {
   courseDeliveryId: number;
   formName: string;
   students: LecturerCourseJournalStudentRow[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
 }
 
 export const ATTENDANCE_STATUS_LABELS: Record<string, string> = {

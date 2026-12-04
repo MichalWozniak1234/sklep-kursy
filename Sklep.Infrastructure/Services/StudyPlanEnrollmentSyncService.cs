@@ -41,6 +41,22 @@ public class StudyPlanEnrollmentSyncService : IStudyPlanEnrollmentSyncService
         await SyncAssignmentAsync(assignment.Id, studentProfileId, assignment.StudyPlanId);
     }
 
+    public async Task SyncStudentStudyPlanAsync(int studentProfileId, int studyPlanId)
+    {
+        var assignmentId = await _context.StudentStudyPlans
+            .AsNoTracking()
+            .Where(item => item.StudentProfileId == studentProfileId && item.StudyPlanId == studyPlanId)
+            .Select(item => (int?)item.Id)
+            .FirstOrDefaultAsync();
+
+        if (assignmentId is null)
+        {
+            return;
+        }
+
+        await SyncAssignmentAsync(assignmentId.Value, studentProfileId, studyPlanId);
+    }
+
     public async Task SyncStudyPlanStudentsAsync(int studyPlanId)
     {
         var assignments = await _context.StudentStudyPlans

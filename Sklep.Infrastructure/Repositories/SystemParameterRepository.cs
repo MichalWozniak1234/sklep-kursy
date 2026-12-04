@@ -89,6 +89,22 @@ public class SystemParameterRepository : BaseRepository, ISystemParameterReposit
                 {
                     throw new InvalidOperationException("Domyslny limit miejsc musi byc wiekszy od zera.");
                 }
+
+                if (key == SystemParameterKeys.ScheduleGridHourStart && (intValue < 0 || intValue > 23))
+                {
+                    throw new InvalidOperationException("Poczatek osi godzin musi byc liczba od 0 do 23.");
+                }
+
+                if (key == SystemParameterKeys.ScheduleGridHourEnd && (intValue < 1 || intValue > 24))
+                {
+                    throw new InvalidOperationException("Koniec osi godzin musi byc liczba od 1 do 24.");
+                }
+
+                if (key == SystemParameterKeys.LessonHourMinutes && (intValue < 15 || intValue > 120))
+                {
+                    throw new InvalidOperationException("Minuty godziny dydaktycznej musza byc liczba od 15 do 120.");
+                }
+
                 break;
 
             case SystemParameterValueType.Decimal:

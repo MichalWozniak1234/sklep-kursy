@@ -5,7 +5,7 @@ import Input from "@/components/ui/Input";
 import Pagination from "@/components/common/Pagination";
 import CourseGroupMemberPickerModal from "@/features/course-groups/components/CourseGroupMemberPickerModal";
 import CourseStudentGroupPickerModal from "@/features/course-groups/components/CourseStudentGroupPickerModal";
-import CourseFilterModal from "@/features/courses/components/CourseFilterModal";
+import CoursePickerModal from "@/features/courses/components/CoursePickerModal";
 import type {
   CourseGroupMemberListItem,
   CourseGroupMemberPickerItem,
@@ -14,53 +14,69 @@ import type {
   CourseGroupFormState,
   EditableCourseGroupField,
 } from "@/features/course-groups/types/courseGroupForm";
-import type { CourseListItem } from "@/features/courses/types/course";
+import { formatCourseOptionLabel, type CourseListItem } from "@/features/courses/types/course";
 import type { StudentGroupListItem } from "@/features/student-groups/types/studentGroup";
-
-const MEMBER_PAGE_SIZE = 40;
+import { DEFAULT_PAGE_SIZE } from "@/types/paging";
 
 interface CourseGroupFormProps {
-  courses: CourseListItem[];
+  assignedMemberKeys: string[];
+  detailsCourseLabel: string;
   formState: CourseGroupFormState;
   isCreating: boolean;
+  isLoadingMembers: boolean;
   isSaving: boolean;
-  memberPickerItems: CourseGroupMemberPickerItem[];
+  linkedStudentGroups: StudentGroupListItem[];
+  memberCount: number;
+  memberPage: number;
+  memberSearchText: string;
+  memberTotalCount: number;
+  memberTotalPages: number;
   members: CourseGroupMemberListItem[];
-  onAddMember: (memberKey: string) => void;
+  onAddMember: (member: CourseGroupMemberPickerItem) => void;
+  onApplyStudentGroups: (studentGroups: StudentGroupListItem[]) => void;
   onCancel: () => void;
   onDelete: () => void;
   onDeleteMember: (memberId: number) => void;
+  onMemberPageChange: (page: number) => void;
+  onMemberSearchTextChange: (value: string) => void;
   onSave: () => void;
   onUpdateField: (field: EditableCourseGroupField, value: string | string[]) => void;
   selectedMemberKey: string;
   setSelectedMemberKey: (value: string) => void;
-  studentGroups: StudentGroupListItem[];
   validationErrors: Record<string, string>;
 }
 
 export default function CourseGroupForm({
-  courses,
+  assignedMemberKeys,
+  detailsCourseLabel,
   formState,
   isCreating,
+  isLoadingMembers,
   isSaving,
-  memberPickerItems,
+  linkedStudentGroups,
+  memberCount,
+  memberPage,
+  memberSearchText,
+  memberTotalCount,
+  memberTotalPages,
   members,
   onAddMember,
+  onApplyStudentGroups,
   onCancel,
   onDelete,
   onDeleteMember,
+  onMemberPageChange,
+  onMemberSearchTextChange,
   onSave,
   onUpdateField,
   selectedMemberKey,
   setSelectedMemberKey,
-  studentGroups,
   validationErrors,
 }: CourseGroupFormProps) {
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
+  const [pickedCourse, setPickedCourse] = useState<CourseListItem | null>(null);
   const [isStudentGroupModalOpen, setIsStudentGroupModalOpen] = useState(false);
   const [isMemberPickerOpen, setIsMemberPickerOpen] = useState(false);
-  const [memberPage, setMemberPage] = useState(1);
-  const [memberSearchText, setMemberSearchText] = useState("");
   const [highlightedMemberKeys, setHighlightedMemberKeys] = useState<string[]>([]);
   const highlightTimeoutsRef = useRef<number[]>([]);
 
@@ -71,8 +87,7 @@ export default function CourseGroupForm({
   }, []);
 
   useEffect(() => {
-    setMemberPage(1);
-    setMemberSearchText("");
+    setPickedCourse(null);
   }, [formState.id]);
 
   if (formState.id === null && !isCreating) {
@@ -81,33 +96,12 @@ export default function CourseGroupForm({
 
   const getMemberKey = (member: Pick<CourseGroupMemberListItem | CourseGroupMemberPickerItem, "studentProfileId" | "userId">) =>
     member.studentProfileId !== null ? `student:${member.studentProfileId}` : `user:${member.userId}`;
-  const assignedMemberKeys = new Set(members.map(getMemberKey));
-  const availableMembers = memberPickerItems.filter(
-    (item) => !item.isAlreadyInCourseGroup && !assignedMemberKeys.has(getMemberKey(item))
-  );
-  const selectedStudentGroups = formState.studentGroupIds
-    .map((id) => studentGroups.find((group) => String(group.id) === id))
-    .filter((group): group is StudentGroupListItem => Boolean(group));
-  const selectedCourse = courses.find((course) => String(course.id) === formState.courseId);
-  const selectedCourseLabel = selectedCourse
-    ? `${selectedCourse.code} | ${selectedCourse.subjectCode} - ${selectedCourse.subjectTitle}`
-    : "Wybierz kurs";
-  const normalizedMemberSearchText = memberSearchText.trim().toLowerCase();
-  const filteredMembers = normalizedMemberSearchText
-    ? members.filter((member) =>
-        member.studentFullName.toLowerCase().includes(normalizedMemberSearchText)
-      )
-    : members;
-  const totalMemberPages = Math.max(1, Math.ceil(filteredMembers.length / MEMBER_PAGE_SIZE));
-  const safeMemberPage = Math.min(Math.max(memberPage, 1), totalMemberPages);
-  const memberStartIndex = (safeMemberPage - 1) * MEMBER_PAGE_SIZE;
-  const pagedMembers = filteredMembers.slice(memberStartIndex, memberStartIndex + MEMBER_PAGE_SIZE);
+  const selectedCourseLabel = pickedCourse
+    ? formatCourseOptionLabel(pickedCourse)
+    : detailsCourseLabel || (formState.courseId ? "Wybrany kurs" : "Wybierz kurs");
 
   const removeStudentGroup = (studentGroupId: number) => {
-    onUpdateField(
-      "studentGroupIds",
-      formState.studentGroupIds.filter((id) => id !== String(studentGroupId))
-    );
+    onApplyStudentGroups(linkedStudentGroups.filter((group) => group.id !== studentGroupId));
   };
 
   const highlightAddedMember = (memberKey: string) => {
@@ -134,11 +128,11 @@ export default function CourseGroupForm({
         <div className="entity-editor-stats">
           <div className="editor-stat-card">
             <span>Grupy</span>
-            <strong>{selectedStudentGroups.length}</strong>
+            <strong>{linkedStudentGroups.length}</strong>
           </div>
           <div className="editor-stat-card">
             <span>Czlonkowie</span>
-            <strong>{members.length}</strong>
+            <strong>{memberCount}</strong>
           </div>
         </div>
       </div>
@@ -165,11 +159,13 @@ export default function CourseGroupForm({
           ) : null}
         </div>
 
-        <CourseFilterModal
-          courses={courses}
+        <CoursePickerModal
           isOpen={isCourseModalOpen}
           onClose={() => setIsCourseModalOpen(false)}
-          onSelectCourseId={(value) => onUpdateField("courseId", value)}
+          onSelectCourse={(course) => {
+            setPickedCourse(course);
+            onUpdateField("courseId", course ? String(course.id) : "");
+          }}
           selectedCourseId={formState.courseId}
         />
 
@@ -193,10 +189,13 @@ export default function CourseGroupForm({
       <section className="editor-section">
         <div className="editor-section-heading">
           <h3>Grupy studentow</h3>
-          <p>{selectedStudentGroups.length} przypisanych grup.</p>
+          <p>
+            {linkedStudentGroups.length} przypisanych grup. Czlonkowie z tych grup zostana
+            zsynchronizowani po zapisaniu.
+          </p>
         </div>
 
-        {selectedStudentGroups.length === 0 ? (
+        {linkedStudentGroups.length === 0 ? (
           <div className="empty-box">Brak wybranych grup studentow.</div>
         ) : (
           <div className="entity-table-wrapper">
@@ -209,7 +208,7 @@ export default function CourseGroupForm({
                 </tr>
               </thead>
               <tbody>
-                {selectedStudentGroups.map((group) => (
+                {linkedStudentGroups.map((group) => (
                   <tr key={group.id}>
                     <td>{group.code}</td>
                     <td>{group.name}</td>
@@ -233,7 +232,7 @@ export default function CourseGroupForm({
           <Button
             variant="secondary"
             onClick={() => setIsStudentGroupModalOpen(true)}
-            disabled={isSaving || studentGroups.length === 0}
+            disabled={isSaving}
           >
             Wybierz grupy studentow
           </Button>
@@ -242,29 +241,27 @@ export default function CourseGroupForm({
 
       <CourseStudentGroupPickerModal
         isOpen={isStudentGroupModalOpen}
-        onApply={(studentGroupIds) => onUpdateField("studentGroupIds", studentGroupIds)}
+        onApply={onApplyStudentGroups}
         onClose={() => setIsStudentGroupModalOpen(false)}
-        selectedStudentGroupIds={formState.studentGroupIds}
-        studentGroups={studentGroups}
+        selectedStudentGroups={linkedStudentGroups}
       />
 
       <section className="editor-section">
         <div className="editor-section-heading editor-section-heading-row">
           <div>
             <h3>Czlonkowie kursu</h3>
-            <p>{members.length} przypisanych osob. Zmiany na tej liscie zapisza sie po kliknieciu Zapisz.</p>
+            <p>
+              {memberCount} przypisanych osob. Zmiany na tej liscie zapisza sie po kliknieciu Zapisz.
+            </p>
           </div>
 
-          {members.length > 0 ? (
+          {formState.id !== null || members.length > 0 ? (
             <Input
               aria-label="Szukaj czlonka po imieniu lub nazwisku"
               className="member-heading-search-input"
               id="courseGroupMemberSearch"
-              onValueChange={(value) => {
-                setMemberSearchText(value);
-                setMemberPage(1);
-              }}
-              placeholder="Szukaj"
+              onValueChange={onMemberSearchTextChange}
+              placeholder="Od 3 znakow..."
               type="search"
               value={memberSearchText}
             />
@@ -272,74 +269,75 @@ export default function CourseGroupForm({
         </div>
 
         <CourseGroupMemberPickerModal
+          assignedMemberKeys={assignedMemberKeys}
+          courseGroupId={formState.id ?? 0}
+          courseId={formState.courseId}
           isOpen={isMemberPickerOpen}
           onClose={() => setIsMemberPickerOpen(false)}
-          onSelectMemberKey={(memberKey) => {
+          onSelectMember={(member) => {
+            const memberKey = getMemberKey(member);
             setSelectedMemberKey(memberKey);
-            onAddMember(memberKey);
-            setMemberSearchText("");
-            setMemberPage(Math.max(1, Math.ceil((members.length + 1) / MEMBER_PAGE_SIZE)));
+            onAddMember(member);
             highlightAddedMember(memberKey);
           }}
           selectedMemberKey={selectedMemberKey}
-          members={availableMembers}
         />
 
-        {members.length === 0 ? (
-          <div className="empty-box">Brak czlonkow grupy kursu.</div>
+        {isLoadingMembers && members.length === 0 ? (
+          <div className="empty-box">Ladowanie czlonkow...</div>
+        ) : members.length === 0 ? (
+          <div className="empty-box">
+            {memberSearchText.trim().length >= 3
+              ? "Brak czlonkow pasujacych do filtra."
+              : "Brak czlonkow grupy kursu."}
+          </div>
         ) : (
           <div className="entity-table-wrapper">
-            {filteredMembers.length === 0 ? (
-              <div className="empty-box">Brak czlonkow pasujacych do filtra.</div>
-            ) : (
-              <>
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Student</th>
-                      <th>Album</th>
-                      <th>Email</th>
-                      <th>Zapis</th>
-                      <th>Zrodlo</th>
-                      <th>Akcja</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pagedMembers.map((member) => (
-                      <tr
-                        className={
-                          highlightedMemberKeys.includes(getMemberKey(member)) ? "member-row-added" : undefined
-                        }
-                        key={member.id}
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Album</th>
+                  <th>Email</th>
+                  <th>Zapis</th>
+                  <th>Zrodlo</th>
+                  <th>Akcja</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((member) => (
+                  <tr
+                    className={
+                      highlightedMemberKeys.includes(getMemberKey(member)) ? "member-row-added" : undefined
+                    }
+                    key={member.id}
+                  >
+                    <td>{member.studentFullName || member.userId}</td>
+                    <td>{member.studentNumber || "-"}</td>
+                    <td>{member.studentEmail}</td>
+                    <td>{member.hasEnrollment ? `#${member.enrollmentId}` : "-"}</td>
+                    <td>{member.sourceLabel || "Recznie"}</td>
+                    <td>
+                      <Button
+                        variant="danger"
+                        onClick={() => onDeleteMember(member.id)}
+                        disabled={isSaving}
                       >
-                        <td>{member.studentFullName || member.userId}</td>
-                        <td>{member.studentNumber || "-"}</td>
-                        <td>{member.studentEmail}</td>
-                        <td>{member.hasEnrollment ? `#${member.enrollmentId}` : "-"}</td>
-                        <td>{member.sourceLabel || "Recznie"}</td>
-                        <td>
-                          <Button
-                            variant="danger"
-                            onClick={() => onDeleteMember(member.id)}
-                            disabled={isSaving}
-                          >
-                            Usun
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        Usun
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-                <Pagination
-                  currentPage={safeMemberPage}
-                  onPageChange={setMemberPage}
-                  pageSize={MEMBER_PAGE_SIZE}
-                  totalItems={filteredMembers.length}
-                  totalPages={totalMemberPages}
-                />
-              </>
-            )}
+            <Pagination
+              currentPage={memberPage}
+              onPageChange={onMemberPageChange}
+              pageSize={DEFAULT_PAGE_SIZE}
+              totalItems={memberTotalCount}
+              totalPages={Math.max(1, memberTotalPages)}
+            />
           </div>
         )}
 
@@ -347,7 +345,7 @@ export default function CourseGroupForm({
           <Button
             variant="secondary"
             onClick={() => setIsMemberPickerOpen(true)}
-            disabled={isSaving || !formState.courseId || availableMembers.length === 0}
+            disabled={isSaving || !formState.courseId}
           >
             Dodaj czlonka
           </Button>

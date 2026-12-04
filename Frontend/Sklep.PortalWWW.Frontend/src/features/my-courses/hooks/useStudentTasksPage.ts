@@ -3,22 +3,21 @@ import { isAxiosError } from "axios";
 import { myCoursesApi } from "../api/myCoursesApi";
 import {
   studentTasksApi,
+  STUDENT_TASKS_PAGE_SIZE,
   type StudentGlobalTasksTab,
 } from "../api/studentTasksApi";
 import {
-  formatProgramSemesterFilterLabel,
+  formatAcademicSemesterLabel,
   MY_COURSES_FILTERS_STORAGE_KEY,
+  type MyAcademicSemester,
   type MyCoursesContext,
   type MyCoursesFilterState,
-  type MyProgramSemester,
 } from "../types/myCourseFilters";
-import type { MyStudyPlanListItem } from "@/features/study-plans/types/studentStudyPlan";
 import type { StudentCourseTaskListItem } from "../types/studentTask";
 
 export interface StudentTasksPageState {
   tasks: StudentCourseTaskListItem[];
-  programSemesters: MyProgramSemester[];
-  studyPlans: MyStudyPlanListItem[];
+  academicSemesters: MyAcademicSemester[];
   filters: MyCoursesFilterState;
   activeTab: StudentGlobalTasksTab;
   selectedSemesterFilterLabel: string;
@@ -26,8 +25,13 @@ export interface StudentTasksPageState {
   isLoading: boolean;
   isFiltersLoading: boolean;
   error: string | null;
-  setProgramSemesterNumber: (value: number | null) => void;
+  page: number;
+  totalCount: number;
+  totalPages: number;
+  pageSize: number;
+  setAcademicSemesterId: (value: number | null) => void;
   setActiveTab: (tab: StudentGlobalTasksTab) => void;
+  setPage: (page: number) => void;
 }
 
 function readStoredFilters(): MyCoursesFilterState | null {
@@ -48,6 +52,8 @@ function readStoredFilters(): MyCoursesFilterState | null {
         typeof parsed.programSemesterNumber === "number" ? parsed.programSemesterNumber : null,
       shopAcademicSemesterId:
         typeof parsed.shopAcademicSemesterId === "number" ? parsed.shopAcademicSemesterId : null,
+      academicSemesterId:
+        typeof parsed.academicSemesterId === "number" ? parsed.academicSemesterId : null,
     };
   } catch {
     return null;
@@ -62,55 +68,69 @@ function writeStoredFilters(filters: MyCoursesFilterState) {
   window.localStorage.setItem(MY_COURSES_FILTERS_STORAGE_KEY, JSON.stringify(filters));
 }
 
-function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState | null): MyCoursesFilterState {
-  const validStudyPlanId =
-    stored?.studyPlanId && context.studyPlans.some((plan) => plan.id === stored.studyPlanId)
-      ? stored.studyPlanId
-      : context.studyPlans.find((plan) => plan.isPrimary)?.id ?? context.studyPlans[0]?.id ?? null;
+function resolveAcademicSemesterId(
+  academicSemesters: MyAcademicSemester[],
+  defaultAcademicSemesterId: number | null | undefined,
+  storedId: number | null | undefined,
+): number | null {
+  if (storedId && academicSemesters.some((semester) => semester.id === storedId)) {
+    return storedId;
+  }
 
-  const validProgramSemesterNumber =
-    stored?.programSemesterNumber &&
-    context.programSemesters.some(
-      (semester) => semester.semesterNumber === stored.programSemesterNumber,
-    )
-      ? stored.programSemesterNumber
-      : context.defaultProgramSemesterNumber ??
-        context.programSemesters[0]?.semesterNumber ??
-        null;
+  if (
+    defaultAcademicSemesterId &&
+    academicSemesters.some((semester) => semester.id === defaultAcademicSemesterId)
+  ) {
+    return defaultAcademicSemesterId;
+  }
+
+  return academicSemesters.find((semester) => semester.isCurrent)?.id ?? academicSemesters[0]?.id ?? null;
+}
+
+function resolveFilters(context: MyCoursesContext, stored: MyCoursesFilterState | null): MyCoursesFilterState {
+  const academicSemesters = context.academicSemesters ?? [];
 
   return {
-    studyPlanId: validStudyPlanId,
-    programSemesterNumber: validProgramSemesterNumber,
+    studyPlanId: stored?.studyPlanId ?? null,
+    programSemesterNumber: stored?.programSemesterNumber ?? null,
     shopAcademicSemesterId: stored?.shopAcademicSemesterId ?? null,
+    academicSemesterId: resolveAcademicSemesterId(
+      academicSemesters,
+      context.defaultAcademicSemesterId,
+      stored?.academicSemesterId,
+    ),
   };
 }
 
-function getListBarTitle(tab: StudentGlobalTasksTab, taskCount: number): string {
+function getListBarTitle(tab: StudentGlobalTasksTab, totalCount: number): string {
   if (tab === "recent") {
     return "Ostatnie 10 ocenionych zadań";
   }
 
   if (tab === "incomplete") {
-    return taskCount === 1
+    return totalCount === 1
       ? "1 niezrealizowane zadanie"
-      : `${taskCount} niezrealizowanych zadań`;
+      : `${totalCount} niezrealizowanych zadań`;
   }
 
-  return taskCount === 1
+  return totalCount === 1
     ? "1 zadanie do zaliczenia lub oceny"
-    : `${taskCount} zadań do zaliczenia lub oceny`;
+    : `${totalCount} zadań do zaliczenia lub oceny`;
 }
 
 export function useStudentTasksPage(): StudentTasksPageState {
   const [tasks, setTasks] = useState<StudentCourseTaskListItem[]>([]);
-  const [programSemesters, setProgramSemesters] = useState<MyProgramSemester[]>([]);
-  const [studyPlans, setStudyPlans] = useState<MyStudyPlanListItem[]>([]);
+  const [academicSemesters, setAcademicSemesters] = useState<MyAcademicSemester[]>([]);
   const [filters, setFilters] = useState<MyCoursesFilterState>({
     studyPlanId: null,
     programSemesterNumber: null,
     shopAcademicSemesterId: null,
+    academicSemesterId: null,
   });
-  const [activeTab, setActiveTab] = useState<StudentGlobalTasksTab>("pending");
+  const [activeTab, setActiveTabState] = useState<StudentGlobalTasksTab>("pending");
+  const [page, setPageState] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isFiltersLoading, setIsFiltersLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,16 +147,19 @@ export function useStudentTasksPage(): StudentTasksPageState {
         const stored = readStoredFilters();
         const context = await myCoursesApi.getMyCoursesContext(stored?.studyPlanId ?? null);
         if (!cancelled) {
-          setStudyPlans(context.studyPlans);
-          setProgramSemesters(context.programSemesters);
+          setAcademicSemesters(context.academicSemesters ?? []);
           setFilters(resolveFilters(context, stored));
           setFiltersReady(true);
         }
       } catch {
         if (!cancelled) {
-          setStudyPlans([]);
-          setProgramSemesters([]);
-          setFilters({ studyPlanId: null, programSemesterNumber: null, shopAcademicSemesterId: null });
+          setAcademicSemesters([]);
+          setFilters({
+            studyPlanId: null,
+            programSemesterNumber: null,
+            shopAcademicSemesterId: null,
+            academicSemesterId: null,
+          });
           setFiltersReady(true);
           setError("Nie udało się pobrać filtrów semestru.");
         }
@@ -170,8 +193,10 @@ export function useStudentTasksPage(): StudentTasksPageState {
     let cancelled = false;
 
     async function loadTasks() {
-      if (!filters.studyPlanId || !filters.programSemesterNumber) {
+      if (!filters.academicSemesterId) {
         setTasks([]);
+        setTotalCount(0);
+        setTotalPages(0);
         setIsLoading(false);
         return;
       }
@@ -181,16 +206,22 @@ export function useStudentTasksPage(): StudentTasksPageState {
 
       try {
         const data = await studentTasksApi.getGlobalTasks({
-          studyPlanId: filters.studyPlanId,
-          programSemesterNumber: filters.programSemesterNumber,
+          academicSemesterId: filters.academicSemesterId,
           tab: activeTab,
+          page: activeTab === "recent" ? 1 : page,
+          pageSize: STUDENT_TASKS_PAGE_SIZE,
+          limit: activeTab === "recent" ? 10 : undefined,
         });
         if (!cancelled) {
-          setTasks(data);
+          setTasks(data.items);
+          setTotalCount(data.totalCount);
+          setTotalPages(data.totalPages);
         }
       } catch (loadError) {
         if (!cancelled) {
           setTasks([]);
+          setTotalCount(0);
+          setTotalPages(0);
           if (isAxiosError(loadError)) {
             setError("Nie udało się pobrać listy zadań.");
           }
@@ -207,41 +238,47 @@ export function useStudentTasksPage(): StudentTasksPageState {
     return () => {
       cancelled = true;
     };
-  }, [
-    activeTab,
-    filters.programSemesterNumber,
-    filters.studyPlanId,
-    filtersReady,
-  ]);
+  }, [activeTab, filters.academicSemesterId, filtersReady, page]);
 
-  const setProgramSemesterNumber = useCallback((value: number | null) => {
-    setFilters((current) => ({ ...current, programSemesterNumber: value }));
+  const setAcademicSemesterId = useCallback((value: number | null) => {
+    setPageState(1);
+    setFilters((current) => ({ ...current, academicSemesterId: value }));
   }, []);
 
-  const selectedProgramSemester = useMemo(
-    () =>
-      programSemesters.find(
-        (semester) => semester.semesterNumber === filters.programSemesterNumber,
-      ) ?? null,
-    [filters.programSemesterNumber, programSemesters],
+  const setActiveTab = useCallback((tab: StudentGlobalTasksTab) => {
+    setPageState(1);
+    setActiveTabState(tab);
+  }, []);
+
+  const setPage = useCallback((nextPage: number) => {
+    setPageState(nextPage);
+  }, []);
+
+  const selectedAcademicSemester = useMemo(
+    () => academicSemesters.find((semester) => semester.id === filters.academicSemesterId) ?? null,
+    [academicSemesters, filters.academicSemesterId],
   );
 
-  const listBarTitle = useMemo(() => getListBarTitle(activeTab, tasks.length), [activeTab, tasks.length]);
+  const listBarTitle = useMemo(() => getListBarTitle(activeTab, totalCount), [activeTab, totalCount]);
 
   return {
     tasks,
-    programSemesters,
-    studyPlans,
+    academicSemesters,
     filters,
     activeTab,
-    selectedSemesterFilterLabel: selectedProgramSemester
-      ? formatProgramSemesterFilterLabel(selectedProgramSemester)
-      : "—",
+    selectedSemesterFilterLabel: selectedAcademicSemester
+      ? formatAcademicSemesterLabel(selectedAcademicSemester)
+      : "Wybierz semestr",
     listBarTitle,
     isLoading,
     isFiltersLoading,
     error,
-    setProgramSemesterNumber,
+    page,
+    totalCount,
+    totalPages,
+    pageSize: STUDENT_TASKS_PAGE_SIZE,
+    setAcademicSemesterId,
     setActiveTab,
+    setPage,
   };
 }

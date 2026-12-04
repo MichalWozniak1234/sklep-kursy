@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
     "http": {
@@ -17,6 +17,20 @@
       "applicationUrl": "https://localhost:7184;http://localhost:5128",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "Perf": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5228",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__SklepDBContext": "Server=localhost,1435;Database=SklepDbPerf;User Id=sa;Password=LocalPerf123!;Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true",
+        "APPLY_MIGRATIONS": "false",
+        "SEED_DEMO_DATA": "false",
+        "BACKGROUND_JOBS": "false",
+        "Jwt__Key": "local-perf-jwt-key-change-me-32chars-minimum"
       }
     }
   }

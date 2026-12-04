@@ -28,12 +28,14 @@ export default function StudentGroupsPage() {
         <StudentGroupTable
           groups={page.filteredGroups}
           isLoading={page.isLoading}
+          onPageChange={page.setPage}
           onSelectGroup={(group) => void page.onSelectGroup(group)}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           selectedGroupId={page.selectedGroupId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
         />
       }
       details={
@@ -41,9 +43,8 @@ export default function StudentGroupsPage() {
           formState={page.formState}
           isCreating={page.isCreating}
           isSaving={page.isSaving}
-          memberPickerItems={page.memberPickerItems}
           members={page.members}
-          onAddMember={(studentProfileId) => void page.handleAddMember(studentProfileId)}
+          onAddMember={(student) => void page.handleAddMember(student)}
           onCancel={page.handleCancel}
           onDelete={() => void page.handleDelete()}
           onDeleteMember={(memberId) => void page.handleDeleteMember(memberId)}

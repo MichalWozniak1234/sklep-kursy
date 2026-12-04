@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sklep.Interfaces.Services;
+using Sklep.Models.Requests.Course;
 
 namespace Sklep.PortalWWW.Controllers;
 
@@ -15,12 +16,9 @@ public class CoursesController : PortalBaseController
     }
 
     [HttpGet("public")]
-    public async Task<IActionResult> GetPublicList(
-        [FromQuery] int? categoryId,
-        [FromQuery] bool? promoted,
-        [FromQuery] string? search)
+    public async Task<IActionResult> GetPublicList([FromQuery] PublicCourseListQuery query)
     {
-        var courses = await _courseService.Value.GetPublicCourseListAsync(categoryId, promoted, search);
+        var courses = await _courseService.Value.GetPublicCourseListAsync(query);
         return Ok(courses);
     }
 
@@ -34,5 +32,18 @@ public class CoursesController : PortalBaseController
         }
 
         return Ok(course);
+    }
+
+    [HttpGet("public/{id:int}/schedule")]
+    public async Task<IActionResult> GetPublicScheduleById(int id)
+    {
+        var course = await _courseService.Value.GetPublicCourseByIdAsync(id);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var schedule = await _courseService.Value.GetPublicCourseScheduleByIdAsync(id);
+        return Ok(schedule);
     }
 }

@@ -14,24 +14,49 @@ services:
         condition: service_healthy
       intranet-api:
         condition: service_started
+    # Ulatwia polaczenie z baza perf na hoscie (MSSQL_DOCKER_SERVER=host.docker.internal,1435).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       APPLY_MIGRATIONS: "false"
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      # Przelacznik w .env: MSSQL_DOCKER_SERVER / MSSQL_DOCKER_DATABASE / MSSQL_DOCKER_PASSWORD
+      ConnectionStrings__SklepDBContext: Server=${MSSQL_DOCKER_SERVER:-db,1433};Database=${MSSQL_DOCKER_DATABASE:-${MSSQL_DATABASE:-SklepDb}};User Id=sa;Password=${MSSQL_DOCKER_PASSWORD:-${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env}};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
       Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.PortalWWW
       Jwt__Audience: Sklep.Frontend
+      Jwt__AccessTokenLifetimeMinutes: "720"
+      Jwt__RefreshTokenIdleTimeoutMinutes: "20160"
       CourseImages__StoragePath: /app/uploads/courses
+      CourseImageLibrary__StoragePath: /app/uploads/course-image-library
+      PortalNewsImages__StoragePath: /app/uploads/portal-news
+      OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      OpenAI__ImageModel: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
+      OpenAI__ImageSize: ${OPENAI_IMAGE_SIZE:-1536x1024}
+      OpenAI__ImageQuality: ${OPENAI_IMAGE_QUALITY:-medium}
       EmailNotification__WriteOutboxFiles: "true"
-      PortalCheckout__MarkOrderAsPaidOnCheckout: "true"
-      PortalCheckout__PaymentProvider: demo
+      PortalCheckout__MarkOrderAsPaidOnCheckout: "false"
+      PortalCheckout__PaymentProvider: stripe
       PortalCheckout__PaymentRedirectUrl: ""
       PortalCheckout__PaymentReturnUrl: sklepkursy://payment/return
       PortalCheckout__PaymentWebhookPath: /api/payments/webhook/{provider}
+      PortalCheckout__StripeSuccessUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/order-confirmation?status=success&orderNumber={ORDER_NUMBER}&session_id={CHECKOUT_SESSION_ID}
+      PortalCheckout__StripeCancelUrl: http://localhost:${PORTAL_FRONTEND_PORT:-8080}/order-confirmation?status=cancelled&orderNumber={ORDER_NUMBER}
+      Invoice__SellerName: Sklep Kursy
+      Invoice__SellerNip: "0000000000"
+      Invoice__SellerAddress: ul. Przykładowa 1, 00-001 Warszawa
+      Invoice__DefaultVatRate: "23"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      TUITION_DISCOUNT_UPLOAD_ROOT: /app/uploads/tuition-discounts
+      PortalSecurity__PaymentWebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       Microsoft365__Enabled: "false"
     volumes:
       - sklep-uploads:/app/uploads/courses
+      - sklep-course-image-library:/app/uploads/course-image-library
+      - sklep-portal-news:/app/uploads/portal-news
+      - sklep-tuition-discounts:/app/uploads/tuition-discounts
       - sklep-email-outbox:/app/App_Data/email-outbox
     ports:
       - "${PORTAL_API_PORT:-5128}:8080"
@@ -45,17 +70,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__SklepDBContext: Server=db,1433;Database=${MSSQL_DATABASE:-SklepDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
+      # Przelacznik w .env: MSSQL_DOCKER_SERVER / MSSQL_DOCKER_DATABASE / MSSQL_DOCKER_PASSWORD
+      ConnectionStrings__SklepDBContext: Server=${MSSQL_DOCKER_SERVER:-db,1433};Database=${MSSQL_DOCKER_DATABASE:-${MSSQL_DATABASE:-SklepDb}};User Id=sa;Password=${MSSQL_DOCKER_PASSWORD:-${MSSQL_SA_PASSWORD:?Ustaw MSSQL_SA_PASSWORD w pliku .env}};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true
       Jwt__Key: ${JWT_KEY:?Ustaw JWT_KEY w pliku .env (min. 32 znaki)}
       Jwt__Issuer: Sklep.Intranet
       Jwt__Audience: Sklep.Frontend
       CourseImages__StoragePath: /app/uploads/courses
+      CourseImageLibrary__StoragePath: /app/uploads/course-image-library
+      PortalNewsImages__StoragePath: /app/uploads/portal-news
+      OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      OpenAI__ImageModel: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
+      OpenAI__ImageSize: ${OPENAI_IMAGE_SIZE:-1536x1024}
+      OpenAI__ImageQuality: ${OPENAI_IMAGE_QUALITY:-medium}
       Microsoft365__Enabled: "false"
+      Invoice__SellerName: Sklep Kursy
+      Invoice__SellerNip: "0000000000"
+      Invoice__SellerAddress: ul. Przykładowa 1, 00-001 Warszawa
+      Invoice__DefaultVatRate: "23"
+      TUITION_DISCOUNT_UPLOAD_ROOT: /app/uploads/tuition-discounts
     volumes:
       - sklep-uploads:/app/uploads/courses
+      - sklep-course-image-library:/app/uploads/course-image-library
+      - sklep-portal-news:/app/uploads/portal-news
+      - sklep-tuition-discounts:/app/uploads/tuition-discounts
     ports:
       - "${INTRANET_API_PORT:-5263}:8080"
     restart: unless-stopped
@@ -88,4 +130,7 @@ services:
 
 volumes:
   sklep-uploads:
+  sklep-course-image-library:
+  sklep-portal-news:
+  sklep-tuition-discounts:
   sklep-email-outbox:

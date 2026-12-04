@@ -19,8 +19,6 @@ import {
 import { formatMoney } from "@/utils/format";
 
 interface OrderFormProps {
-  buyers: BuyerPickerItem[];
-  courses: CoursePickerItem[];
   formState: OrderFormState;
   isCreating: boolean;
   canEnableEditMode: boolean;
@@ -51,9 +49,7 @@ interface OrderFormProps {
 }
 
 export default function OrderForm({
-  buyers,
   canEnableEditMode,
-  courses,
   formState,
   hasLockedEnrollments,
   hasPayments,
@@ -77,15 +73,25 @@ export default function OrderForm({
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [activeCourseItemIndex, setActiveCourseItemIndex] = useState<number | null>(null);
+  const [pickedBuyer, setPickedBuyer] = useState<BuyerPickerItem | null>(null);
+  const [pickedCourses, setPickedCourses] = useState<Record<string, CoursePickerItem>>({});
+  const buyerProfileId = Number(formState.buyerProfileId);
+  const hasBuyer = Number.isInteger(buyerProfileId) && buyerProfileId > 0;
   const selectedBuyerLabel = useMemo(() => {
-    if (formState.buyerProfileId) {
-      const match = buyers.find((buyer) => String(buyer.id) === formState.buyerProfileId);
-      if (match) {
-        return match.fullName;
-      }
+    if (!formState.buyerProfileId) {
+      return "Wybierz kupującego";
     }
-    return "Wybierz kupującego";
-  }, [buyers, formState.buyerProfileId]);
+
+    if (pickedBuyer && String(pickedBuyer.id) === formState.buyerProfileId) {
+      return pickedBuyer.fullName;
+    }
+
+    if (selectedOrder && String(selectedOrder.buyerProfileId) === formState.buyerProfileId) {
+      return selectedOrder.buyerFullName;
+    }
+
+    return "Wybrany kupujący";
+  }, [formState.buyerProfileId, pickedBuyer, selectedOrder]);
 
   const selectedCourseLabelByIndex = useMemo(() => {
     return formState.items.map((item) => {
@@ -93,10 +99,21 @@ export default function OrderForm({
         return "Wybierz kurs";
       }
 
-      const match = courses.find((course) => String(course.id) === item.courseId);
-      return match ? formatCourseOptionLabel(match) : "Wybrany kurs";
+      const picked = pickedCourses[item.courseId];
+      if (picked) {
+        return formatCourseOptionLabel(picked);
+      }
+
+      const fromOrder = selectedOrder?.items.find(
+        (orderItem) => String(orderItem.courseId) === item.courseId
+      );
+      if (fromOrder) {
+        return `${fromOrder.courseTitle} (${fromOrder.courseCode})`;
+      }
+
+      return "Wybrany kurs";
     });
-  }, [courses, formState.items]);
+  }, [formState.items, pickedCourses, selectedOrder]);
 
   const selectedCourseIdForActiveIndex =
     activeCourseItemIndex === null ? "" : formState.items[activeCourseItemIndex]?.courseId ?? "";
@@ -119,10 +136,14 @@ export default function OrderForm({
     const parsedDiscountAmount = Number(formState.discountAmount);
     const discountAmount = Number.isFinite(parsedDiscountAmount) ? parsedDiscountAmount : 0;
     const resolvedItems = formState.items.map((item) => {
-      const course = courses.find((candidate) => String(candidate.id) === item.courseId) ?? null;
+      const picked = pickedCourses[item.courseId] ?? null;
+      const fromOrder = selectedOrder?.items.find(
+        (orderItem) => String(orderItem.courseId) === item.courseId
+      );
+      const lineTotal = picked?.price ?? fromOrder?.unitPrice ?? 0;
       return {
-        course,
-        lineTotal: course?.price ?? 0,
+        course: picked ?? fromOrder ?? null,
+        lineTotal,
       };
     });
     const subtotalAmount = resolvedItems.reduce((total, item) => total + item.lineTotal, 0);
@@ -138,7 +159,7 @@ export default function OrderForm({
       subtotalAmount,
       totalAmount,
     };
-  }, [courses, formState.currency, formState.discountAmount, formState.items]);
+  }, [formState.currency, formState.discountAmount, formState.items, pickedCourses, selectedOrder]);
 
   if (!selectedOrder && !isCreating) {
     return <div className="empty-box">Wybierz pozycje z listy.</div>;
@@ -272,11 +293,15 @@ export default function OrderForm({
                   <button
                     className={`field-trigger-button ${validationErrors.items ? "field-control-error" : ""}`}
                     onClick={() => {
+                      if (!hasBuyer) {
+                        return;
+                      }
+
                       setActiveCourseItemIndex(index);
                       setIsCourseModalOpen(true);
                     }}
                     type="button"
-                    disabled={itemEditLocked}
+                    disabled={itemEditLocked || !hasBuyer}
                   >
                     {selectedCourseLabelByIndex[index] ?? "Wybierz kurs"}
                   </button>
@@ -383,24 +408,33 @@ export default function OrderForm({
 
       {isBuyerModalOpen ? (
         <OrderBuyerPickerModal
-          buyers={buyers}
           isOpen={isBuyerModalOpen}
           onClose={() => setIsBuyerModalOpen(false)}
-          onSelectBuyerId={(value) => onUpdateField("buyerProfileId", value)}
+          onSelectBuyer={(buyer) => {
+            setPickedBuyer(buyer);
+            onUpdateField("buyerProfileId", buyer ? String(buyer.id) : "");
+          }}
           selectedBuyerId={formState.buyerProfileId}
         />
       ) : null}
 
-      {isCourseModalOpen && activeCourseItemIndex !== null ? (
+      {isCourseModalOpen && activeCourseItemIndex !== null && hasBuyer ? (
         <OrderCoursePickerModal
           blockedCourseIds={blockedCourseIdsForActiveIndex}
-          courses={courses}
+          buyerProfileId={buyerProfileId}
+          excludedOrderId={formState.id ?? undefined}
           isOpen={isCourseModalOpen}
           onClose={() => {
             setIsCourseModalOpen(false);
             setActiveCourseItemIndex(null);
           }}
-          onSelectCourseId={(value) => onUpdateItemField(activeCourseItemIndex, "courseId", value)}
+          onSelectCourse={(course) => {
+            setPickedCourses((current) => ({
+              ...current,
+              [String(course.id)]: course,
+            }));
+            onUpdateItemField(activeCourseItemIndex, "courseId", String(course.id));
+          }}
           selectedCourseId={selectedCourseIdForActiveIndex}
         />
       ) : null}

@@ -27,13 +27,15 @@ export default function RoomsPage() {
       list={
         <RoomTable
           isLoading={page.isLoading}
+          onPageChange={page.setPage}
           onSelectRoom={page.onSelectRoom}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           rooms={page.rooms}
           selectedRoomId={page.selectedRoomId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
         />
       }
       details={

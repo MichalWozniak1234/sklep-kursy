@@ -59,7 +59,8 @@ export function toStudentGroupFormState(group: StudentGroup | StudentGroupListIt
 
 export function toCreateStudentGroupRequest(
   formState: StudentGroupFormState,
-  memberStudentProfileIds: number[] = []
+  memberStudentProfileIds: number[] = [],
+  removedMemberIds: number[] = []
 ): CreateStudentGroupRequest {
   return {
     code: formState.code.trim(),
@@ -72,12 +73,14 @@ export function toCreateStudentGroupRequest(
     specializationId: parseOptionalPositiveInt(formState.specializationId),
     memberStudentProfileIds,
     memberUserIds: [],
+    removedMemberIds,
   };
 }
 
 export function toUpdateStudentGroupRequest(
   formState: StudentGroupFormState,
-  memberStudentProfileIds: number[] = []
+  memberStudentProfileIds: number[] = [],
+  removedMemberIds: number[] = []
 ): UpdateStudentGroupRequest {
   if (formState.id === null) {
     throw new Error("Missing student group id.");
@@ -85,7 +88,7 @@ export function toUpdateStudentGroupRequest(
 
   return {
     id: formState.id,
-    ...toCreateStudentGroupRequest(formState, memberStudentProfileIds),
+    ...toCreateStudentGroupRequest(formState, memberStudentProfileIds, removedMemberIds),
   };
 }
 
@@ -107,10 +110,9 @@ export function toUpdateStudentGroupRequestFromGroup(
       patch.fromSemesterNumber !== undefined ? patch.fromSemesterNumber : group.fromSemesterNumber,
     specializationId:
       patch.specializationId !== undefined ? patch.specializationId : group.specializationId,
-    memberStudentProfileIds: group.members
-      .map((member) => member.studentProfileId)
-      .filter((studentProfileId): studentProfileId is number => studentProfileId !== null),
+    memberStudentProfileIds: [],
     memberUserIds: [],
+    removedMemberIds: [],
   };
 }
 

@@ -16,6 +16,9 @@ public class PortalStudyPlanService : IPortalStudyPlanService
     public Task<IList<MyStudyPlanListItemDto>> GetMyStudyPlansAsync(string userId) =>
         _portalStudyPlanRepository.GetMyStudyPlansAsync(userId);
 
+    public Task<int> CountMyStudyPlansAsync(string userId) =>
+        _portalStudyPlanRepository.CountMyStudyPlansAsync(userId);
+
     public Task<MyStudyPlanDetailDto?> GetMyStudyPlanDetailAsync(string userId, int planId) =>
         _portalStudyPlanRepository.GetMyStudyPlanDetailAsync(userId, planId);
 

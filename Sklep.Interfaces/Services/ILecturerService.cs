@@ -1,11 +1,14 @@
 using Sklep.Models.DTO.Lecturers;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Lecturers;
 
 namespace Sklep.Interfaces.Services
 {
     public interface ILecturerService
     {
-        Task<IList<LecturerListItemDto>> GetLecturerList();
+        Task<PagedResult<LecturerListItemDto>> GetLecturerList(LecturerListQuery query);
+
+        Task<PagedResult<LecturerPickerDto>> GetLecturerPickerList(LecturerPickerListQuery query);
 
         Task<IList<LecturerPickerDto>> GetLecturerPickerItems();
 

@@ -1,8 +1,8 @@
-# Sklep Kursy Mobile
+# MWsklep-kursy Mobile
 
 Expo + React Native client for `Sklep.PortalWWW`.
 
-Current development SDK: Expo SDK 54, matched to the available iOS Expo Go 54.x app.
+Current development SDK: Expo SDK 58 (React Native 0.88). Expo Go for SDK 58 may lag the store release — prefer a development build if Expo Go is unavailable.
 
 ## Etap 0
 
@@ -38,16 +38,23 @@ EXPO_PUBLIC_WEB_URL=http://localhost:8080
 EXPO_PUBLIC_AUTH_REDIRECT_URI=sklepkursy://auth/callback
 ```
 
-On a physical phone, `localhost` points to the phone, not the MacBook. Use the MacBook LAN IP or a tunnel for `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL`.
+On a physical phone, `localhost` points to the phone, not the PC. Use the PC IP on the **Apple USB hotspot** adapter (often `172.20.10.3`), not the company RJ45 LAN IP.
 
-In Expo Go development, the app also tries to replace `localhost` with the Expo bundler host IP. If the phone and MacBook are on the same network, the default `.env.example` values can work without manual IP changes.
+```powershell
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="172.20.10.3"
+npx expo start --port 8082
+```
+
+In Expo Go, the app also tries to replace `localhost` with the Expo bundler host IP. Prefer explicit Apple-USB IPs in `.env` for API and web portal.
+
+Login redirect: Expo Go uses `Linking.createURL('auth/callback')` (`exp://…/--/auth/callback`). `EXPO_PUBLIC_AUTH_REDIRECT_URI` documents the production scheme `sklepkursy://auth/callback`.
 
 ## Etap 1
 
 Implemented baseline:
 
 - `expo-router` entrypoint and `app/` routes,
-- bottom tabs: `Kursy`, `Koszyk`, `Moje kursy`, `Profil`,
+- bottom tabs (current IA): `Home`, `Moje kursy`, `Sklep`, `Plan`/`Koszyk`, `Profil`,
 - `src/api` shared fetch-based API client,
 - `src/config` environment reader,
 - `src/auth`, `src/cart`, `src/courses` domain type folders,
@@ -127,3 +134,29 @@ Etap 8 is implemented:
 - a pending payment with `paymentRedirectUrl` opens the external operator URL,
 - `sklepkursy://payment/return` is handled by the mobile app,
 - the current demo checkout still works without a real payment provider.
+
+## Design system + Portal parity (Fazy 0–7)
+
+Implemented after MVP:
+
+- Portal-branded light design system (`src/design`) with Fraunces + Plus Jakarta Sans,
+- redesigned shop/cart/my-courses/profile tabs,
+- personal weekly schedule tab,
+- student LMS: course detail, meetings, tasks (submit), grades, journal,
+- global tasks, final grades, study plans,
+- notifications and published news,
+- lecturer area: courses, attendance editing, task submissions grading, tests.
+
+## Home + navigation (Etap 11)
+
+The app starts on **Home**. Tab order:
+
+- `Home` — always first, always the initial route,
+- `Moje kursy` — second tab, student accounts only,
+- `Sklep` — public catalog,
+- `Plan` outside the shop, swapped for `Koszyk` on `/shop`, `/cart` and `/course/{id}`,
+- `Profil`.
+
+Web-login callback returns to Home. Cart remains reachable with `router.push('/cart')` from course details; that path is shop context, so the Cart tab is visible.
+
+Home is a role-based dashboard (guest / buyer / student / lecturer) fed by existing portal endpoints: promoted courses, news, enrollments, pending tasks, notifications, weekly schedule.

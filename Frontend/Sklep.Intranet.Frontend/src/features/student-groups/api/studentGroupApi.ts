@@ -8,10 +8,39 @@ import type {
   StudentGroupMemberPickerItem,
   UpdateStudentGroupRequest,
 } from "@/features/student-groups/types/studentGroup";
+import type {
+  StudentGroupSortDirection,
+  StudentGroupSortKey,
+} from "@/features/student-groups/types/studentGroupForm";
+import { DEFAULT_PAGE_SIZE, type PagedResult } from "@/types/paging";
+
+export interface StudentGroupListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  isActive?: boolean;
+  studyPlanId?: number;
+  excludeStudyPlanId?: number;
+  sortKey?: StudentGroupSortKey;
+  sortDirection?: StudentGroupSortDirection;
+}
 
 export const studentGroupApi = {
-  async getStudentGroupList(): Promise<StudentGroupListItem[]> {
-    const response = await apiClient.get<StudentGroupListItem[]>("/studentgroups");
+  async getStudentGroupList(
+    query: StudentGroupListQuery = {}
+  ): Promise<PagedResult<StudentGroupListItem>> {
+    const response = await apiClient.get<PagedResult<StudentGroupListItem>>("/studentgroups", {
+      params: {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+        search: query.search || undefined,
+        isActive: query.isActive,
+        studyPlanId: query.studyPlanId,
+        excludeStudyPlanId: query.excludeStudyPlanId,
+        sortKey: query.sortKey,
+        sortDirection: query.sortDirection,
+      },
+    });
     return response.data;
   },
 
@@ -20,9 +49,19 @@ export const studentGroupApi = {
     return response.data;
   },
 
-  async getMemberPickerItems(studentGroupId: number): Promise<StudentGroupMemberPickerItem[]> {
-    const response = await apiClient.get<StudentGroupMemberPickerItem[]>(
-      `/studentgroups/${studentGroupId}/member-picker`
+  async getMemberPickerItems(
+    studentGroupId: number,
+    query: { page?: number; pageSize?: number; search?: string } = {}
+  ): Promise<PagedResult<StudentGroupMemberPickerItem>> {
+    const response = await apiClient.get<PagedResult<StudentGroupMemberPickerItem>>(
+      `/studentgroups/${studentGroupId}/member-picker`,
+      {
+        params: {
+          page: query.page ?? 1,
+          pageSize: query.pageSize ?? DEFAULT_PAGE_SIZE,
+          search: query.search || undefined,
+        },
+      }
     );
     return response.data;
   },

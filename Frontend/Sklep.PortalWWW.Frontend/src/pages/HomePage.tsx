@@ -22,11 +22,11 @@ export default function HomePage({
   onCoursesCountChange,
 }: HomePageProps) {
   const {
-    courses,
     paginatedCourses,
     currentPage,
     pageSize,
     totalPages,
+    totalCount,
     setCurrentPage,
     isLoading,
     error,
@@ -41,17 +41,17 @@ export default function HomePage({
       return "Ładowanie kursów...";
     }
 
-    if (courses.length === 0) {
+    if (totalCount === 0) {
       return "Brak kursów";
     }
 
-    if (courses.length <= pageSize) {
-      return courses.length === 1 ? "1 kurs" : `${courses.length} kursów`;
+    if (totalCount <= pageSize) {
+      return totalCount === 1 ? "1 kurs" : `${totalCount} kursów`;
     }
 
     const startItem = (currentPage - 1) * pageSize + 1;
-    const endItem = Math.min(currentPage * pageSize, courses.length);
-    const totalLabel = courses.length === 1 ? "1 kurs" : `${courses.length} kursów`;
+    const endItem = Math.min(currentPage * pageSize, totalCount);
+    const totalLabel = totalCount === 1 ? "1 kurs" : `${totalCount} kursów`;
     return `Wyświetlane ${startItem}-${endItem} z ${totalLabel}`;
   })();
 
@@ -62,14 +62,14 @@ export default function HomePage({
       !searchValue.trim() &&
       !isLoading
     ) {
-      onCoursesCountChange(courses.length);
+      onCoursesCountChange(totalCount);
     }
   }, [
     activeCategoryKey,
-    courses.length,
     isLoading,
     onCoursesCountChange,
     searchValue,
+    totalCount,
   ]);
 
   return (
@@ -96,7 +96,7 @@ export default function HomePage({
               currentPage={currentPage}
               onPageChange={setCurrentPage}
               pageSize={pageSize}
-              totalItems={courses.length}
+              totalItems={totalCount}
               totalPages={totalPages}
             />
           </>

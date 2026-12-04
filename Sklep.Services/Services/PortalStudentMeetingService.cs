@@ -21,6 +21,17 @@ public class PortalStudentMeetingService : IPortalStudentMeetingService
         return _portalStudentMeetingRepository.GetMeetingsForStudentUserAsync(studentUserId, courseId, deliveryId);
     }
 
+    public Task<IList<MyEnrollmentCourseMeetingListItemDto>> GetMeetingsForStudentScheduleAsync(
+        IEnumerable<int> courseIds,
+        DateTime rangeStartUtc,
+        DateTime rangeEndUtc)
+    {
+        return _portalStudentMeetingRepository.GetMeetingsForStudentScheduleAsync(
+            courseIds,
+            rangeStartUtc,
+            rangeEndUtc);
+    }
+
     public Task<MyEnrollmentCourseMeetingDetailDto?> GetMeetingDetailForStudentUserAsync(
         string studentUserId,
         int courseId,

@@ -15,6 +15,7 @@ export default function WorkersPage() {
       listTitle="Pracownicy"
       filters={
         <WorkerFilters
+          canCreate={page.canEditWorkerHr}
           departments={page.departments}
           departmentFilter={page.departmentFilter}
           firstNameText={page.firstNameText}
@@ -32,27 +33,35 @@ export default function WorkersPage() {
       list={
         <WorkerTable
           isLoading={page.isLoading}
-          workers={page.filteredWorkers}
+          onPageChange={page.setPage}
           onSelectWorker={page.onSelectWorker}
           onSortChange={page.handleSortChange}
-          resetToFirstPageKey={page.tableResetToFirstPageKey}
+          page={page.page}
           selectedWorkerId={page.selectedWorkerId}
           sortDirection={page.sortDirection}
           sortKey={page.sortKey}
+          totalCount={page.totalCount}
+          workers={page.filteredWorkers}
         />
       }
       details={
         <WorkerForm
+          canAssignPortalFunctions={page.canAssignPortalFunctions}
+          canEditWorkerHr={page.canEditWorkerHr}
           departments={page.departments}
           formState={page.formState}
           isCreating={page.isCreating}
           isCreatingPortalAccount={page.isCreatingPortalAccount}
           isSaving={page.isSaving}
+          isSavingPortalFunctions={page.isSavingPortalFunctions}
           jobPositions={page.jobPositions}
+          portalFunctions={page.portalFunctions}
           onCancel={page.handleCancel}
           onCreatePortalAccount={() => void page.handleCreatePortalAccount()}
           onDelete={() => void page.handleDelete()}
           onSave={() => void page.handleSave()}
+          onSavePortalFunctions={() => void page.handleSavePortalFunctions()}
+          onTogglePortalFunction={page.togglePortalFunction}
           onUpdateField={page.updateField}
           validationErrors={page.validationErrors}
         />

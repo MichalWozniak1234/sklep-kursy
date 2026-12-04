@@ -3,18 +3,16 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
-import type { SubjectListItem } from "@/features/subjects/types/subject";
 import EnrollmentBuyerFilterModal from "@/features/enrollments/components/EnrollmentBuyerFilterModal";
-import EnrollmentSubjectFilterModal from "@/features/enrollments/components/EnrollmentSubjectFilterModal";
 import { enrollmentStatusOptions } from "@/features/enrollments/types/enrollmentForm";
+import SubjectPickerModal from "@/features/subjects/components/SubjectPickerModal";
+import type { SubjectListItem } from "@/features/subjects/types/subject";
 
 interface EnrollmentFiltersProps {
   buyerId: string;
-  buyers: BuyerPickerItem[];
   semester: string;
   semesters: string[];
   subjectId: string;
-  subjects: SubjectListItem[];
   onBuyerIdChange: (value: string) => void;
   onSemesterChange: (value: string) => void;
   onSubjectIdChange: (value: string) => void;
@@ -27,11 +25,9 @@ interface EnrollmentFiltersProps {
 
 export default function EnrollmentFilters({
   buyerId,
-  buyers,
   semester,
   semesters,
   subjectId,
-  subjects,
   onBuyerIdChange,
   onSemesterChange,
   onSubjectIdChange,
@@ -43,8 +39,8 @@ export default function EnrollmentFilters({
 }: EnrollmentFiltersProps) {
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
-  const selectedBuyer = buyers.find((buyer) => String(buyer.id) === buyerId) ?? null;
-  const selectedSubject = subjects.find((subject) => String(subject.id) === subjectId) ?? null;
+  const [selectedBuyer, setSelectedBuyer] = useState<BuyerPickerItem | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState<SubjectListItem | null>(null);
 
   return (
     <>
@@ -55,7 +51,7 @@ export default function EnrollmentFilters({
             id="enrollmentSearchText"
             label="Wyszukiwanie"
             onValueChange={onSearchTextChange}
-            placeholder="Kupujacy, email, przedmiot, numer zamowienia..."
+            placeholder="Od 3 znaków: nazwisko, album, e-mail, przedmiot, ORD-..."
             value={searchText}
           />
 
@@ -81,7 +77,11 @@ export default function EnrollmentFilters({
               onClick={() => setIsBuyerModalOpen(true)}
               type="button"
             >
-              {selectedBuyer ? selectedBuyer.fullName : "Wszyscy"}
+              {selectedBuyer && String(selectedBuyer.id) === buyerId
+                ? selectedBuyer.fullName
+                : buyerId
+                  ? "Wybrany kupujący"
+                  : "Wszyscy"}
             </button>
           </div>
 
@@ -93,7 +93,11 @@ export default function EnrollmentFilters({
               onClick={() => setIsSubjectModalOpen(true)}
               type="button"
             >
-              {selectedSubject ? `${selectedSubject.code} - ${selectedSubject.title}` : "Wszystkie"}
+              {selectedSubject && String(selectedSubject.id) === subjectId
+                ? `${selectedSubject.code} - ${selectedSubject.title}`
+                : subjectId
+                  ? "Wybrany przedmiot"
+                  : "Wszystkie"}
             </button>
           </div>
 
@@ -118,18 +122,24 @@ export default function EnrollmentFilters({
       </div>
 
       <EnrollmentBuyerFilterModal
-        buyers={buyers}
+        allowClear
         isOpen={isBuyerModalOpen}
         onClose={() => setIsBuyerModalOpen(false)}
-        onSelectBuyerId={onBuyerIdChange}
+        onSelectBuyer={(buyer) => {
+          setSelectedBuyer(buyer);
+          onBuyerIdChange(buyer ? String(buyer.id) : "");
+        }}
         selectedBuyerId={buyerId}
       />
 
-      <EnrollmentSubjectFilterModal
-        subjects={subjects}
+      <SubjectPickerModal
+        allowClear
         isOpen={isSubjectModalOpen}
         onClose={() => setIsSubjectModalOpen(false)}
-        onSelectSubjectId={onSubjectIdChange}
+        onSelectSubject={(subject) => {
+          setSelectedSubject(subject);
+          onSubjectIdChange(subject ? String(subject.id) : "");
+        }}
         selectedSubjectId={subjectId}
       />
     </>

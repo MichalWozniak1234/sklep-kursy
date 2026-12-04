@@ -29,7 +29,7 @@ export default function StudentGroupFilters({
           id="studentGroupSearch"
           label="Wyszukiwanie"
           onValueChange={onSearchTextChange}
-          placeholder="Kod lub nazwa grupy"
+            placeholder="Od 3 znaków: kod lub nazwa grupy"
           value={searchText}
         />
         <Select

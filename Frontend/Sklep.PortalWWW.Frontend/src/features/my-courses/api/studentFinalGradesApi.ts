@@ -30,4 +30,11 @@ export const studentFinalGradesApi = {
     );
     return response.data;
   },
+
+  async getIssuedFinalGradesCount(): Promise<number> {
+    const response = await apiClient.get<{ issuedFinalGradesCount: number }>(
+      "/enrollments/me/issued-final-grades-count",
+    );
+    return response.data.issuedFinalGradesCount;
+  },
 };

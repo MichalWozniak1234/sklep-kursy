@@ -11,5 +11,6 @@ public interface IPortalMyCoursesService
         int? programSemesterNumber = null,
         int? academicSemesterId = null);
     Task<MyCoursesContextDto> GetMyCoursesContextAsync(string studentUserId, int? studyPlanId = null);
+    Task<int> CountMyProgramCoursesAsync(string studentUserId);
     Task<MyEnrollmentCourseDetailDto?> GetMyCourseDetailForStudentUserAsync(string studentUserId, int courseId);
 }

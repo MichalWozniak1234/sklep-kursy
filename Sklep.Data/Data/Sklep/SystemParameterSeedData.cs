@@ -14,6 +14,30 @@ public static class SystemParameterSeedData
             "1000",
             SystemParameterValueType.Integer);
 
+        EnsureParameter(
+            context,
+            SystemParameterKeys.ScheduleGridHourStart,
+            "Harmonogram - poczatek osi godzin",
+            "Pierwsza godzina wyswietlana w siatce harmonogramu (0-23). Przyklad: 7 oznacza 07:00.",
+            "7",
+            SystemParameterValueType.Integer);
+
+        EnsureParameter(
+            context,
+            SystemParameterKeys.ScheduleGridHourEnd,
+            "Harmonogram - koniec osi godzin",
+            "Koniec osi godzin w siatce harmonogramu (1-24), wyklucznie. Przyklad: 22 oznacza widok do 21:59.",
+            "22",
+            SystemParameterValueType.Integer);
+
+        EnsureParameter(
+            context,
+            SystemParameterKeys.LessonHourMinutes,
+            "Harmonogram - minuty godziny dydaktycznej",
+            "Ile minut zegarowych odpowiada 1 godzinie dydaktycznej. Przyklad: 45 oznacza, ze 135 min zegarowych = 3 godz. dyd.",
+            "45",
+            SystemParameterValueType.Integer);
+
         context.SaveChanges();
     }
 

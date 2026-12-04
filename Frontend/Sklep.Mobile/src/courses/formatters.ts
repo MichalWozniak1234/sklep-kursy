@@ -1,6 +1,8 @@
+import { formatPlanLessonHours } from '../utils/lessonHours';
+
 export function formatPrice(price: number) {
   if (price === 0) {
-    return 'Bezplatny';
+    return 'Bezpłatny';
   }
 
   return new Intl.NumberFormat('pl-PL', {
@@ -14,18 +16,7 @@ export function formatDuration(minutes: number | null) {
     return null;
   }
 
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-
-  if (hours === 0) {
-    return `${remainingMinutes} min`;
-  }
-
-  if (remainingMinutes === 0) {
-    return `${hours} godz`;
-  }
-
-  return `${hours} godz ${remainingMinutes} min`;
+  return `${formatPlanLessonHours(minutes)} godz. dydaktyczne`;
 }
 
 export function formatDate(value: string | null) {

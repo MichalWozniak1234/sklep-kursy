@@ -40,16 +40,17 @@ export function shiftViewRange(from: Date, to: Date, dayDelta: number): { from: 
   return normalizeViewRange(addDaysUtc(from, dayDelta), addDaysUtc(to, dayDelta));
 }
 
-export function getDefaultViewRangeForSemester(semester: Semester): { from: Date; to: Date } {
-  const now = Date.now();
-  const rangeStart = new Date(semester.startDate).getTime();
-  const rangeEnd = new Date(semester.endDate).getTime();
-  const weekStart =
-    rangeStart <= now && now <= rangeEnd
-      ? startOfLocalWeekMonday(new Date())
-      : startOfLocalWeekMonday(new Date(semester.startDate));
+/** Startowy zakres widoku — zawsze bieżący tydzień (nawet poza datami semestru). */
+export function getDefaultViewRangeForSemester(_semester?: Semester): { from: Date; to: Date } {
+  const weekStart = startOfLocalWeekMonday(new Date());
   const weekEnd = addDaysUtc(weekStart, 6);
   return normalizeViewRange(weekStart, weekEnd);
+}
+
+export function getFullSemesterViewRange(semester: Semester): { from: Date; to: Date } {
+  const from = parseDateOnlyKey(semester.startDate.slice(0, 10));
+  const to = parseDateOnlyKey(semester.endDate.slice(0, 10));
+  return normalizeViewRange(from, to);
 }
 
 export function getSemesterDateBounds(semester: Semester | null | undefined): {

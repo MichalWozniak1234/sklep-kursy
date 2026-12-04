@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { lecturerTitleApi } from "@/features/lecturer-titles/api/lecturerTitleApi";
 import type { LecturerTitle } from "@/features/lecturer-titles/types/lecturerTitle";
 import { lecturerApi } from "@/features/lecturers/api/lecturerApi";
@@ -6,7 +6,6 @@ import {
   getLecturersApiErrorMessage,
   getLecturerValidationResult,
   toCreateLecturerRequest,
-  toLecturerListItem,
   toLecturerFormState,
   toUpdateLecturerRequest,
 } from "@/features/lecturers/mappers/lecturerMappers";
@@ -19,45 +18,38 @@ import {
   type LecturerFormState,
   type LecturerSortKey,
 } from "@/features/lecturers/types/lecturerForm";
-import { workerApi } from "@/features/workers/api/workerApi";
 import type { WorkerPickerItem } from "@/features/workers/types/workerPicker";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
-
-const lecturerSortComparators: Record<
-  LecturerSortKey,
-  (left: LecturerListItem, right: LecturerListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  lecturerTitleName: (left, right) =>
-    left.lecturerTitleName.localeCompare(right.lecturerTitleName),
-  firstName: (left, right) => left.firstName.localeCompare(right.firstName),
-  lastName: (left, right) => left.lastName.localeCompare(right.lastName),
-  email: (left, right) => left.email.localeCompare(right.email),
-  phoneNumber: (left, right) => left.phoneNumber.localeCompare(right.phoneNumber),
-  fullName: (left, right) => left.fullName.localeCompare(right.fullName),
-};
+import type { SortDirection } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 export function useLecturersPage() {
   const [lecturers, setLecturers] = useState<LecturerListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedLecturer, setSelectedLecturer] = useState<Lecturer | null>(null);
   const [lecturerTitles, setLecturerTitles] = useState<LecturerTitle[]>([]);
-  const [workers, setWorkers] = useState<WorkerPickerItem[]>([]);
-  const [searchText, setSearchText] = useState(initialLecturerFiltersState.searchText);
-  const [firstNameText, setFirstNameText] = useState(
+  const [searchText, setSearchTextState] = useState(initialLecturerFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialLecturerFiltersState.searchText);
+  const [firstNameText, setFirstNameTextState] = useState(
     initialLecturerFiltersState.firstNameText
   );
-  const [lastNameText, setLastNameText] = useState(
+  const [debouncedFirstName, setDebouncedFirstName] = useState(
+    initialLecturerFiltersState.firstNameText
+  );
+  const [lastNameText, setLastNameTextState] = useState(initialLecturerFiltersState.lastNameText);
+  const [debouncedLastName, setDebouncedLastName] = useState(
     initialLecturerFiltersState.lastNameText
   );
-  const [titleFilter, setTitleFilter] = useState(
+  const [titleFilter, setTitleFilterState] = useState(
     initialLecturerFiltersState.lecturerTitleId
   );
+  const [sortKey, setSortKey] = useState<LecturerSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const {
@@ -78,83 +70,113 @@ export function useLecturersPage() {
     setSuccessMessage
   );
 
-  const filterLecturer = useCallback(
-    (lecturer: LecturerListItem) => {
-      const matchesText = lecturer.fullName.toLowerCase().includes(searchText.toLowerCase());
-      const matchesFirstName = lecturer.firstName
-        .toLowerCase()
-        .includes(firstNameText.toLowerCase());
-      const matchesLastName = lecturer.lastName
-        .toLowerCase()
-        .includes(lastNameText.toLowerCase());
-      const matchesTitle = !titleFilter || String(lecturer.lecturerTitleId) === titleFilter;
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      return matchesText && matchesFirstName && matchesLastName && matchesTitle;
-    },
-    [firstNameText, lastNameText, searchText, titleFilter]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setFirstNameText = useCallback((value: string) => {
+    setFirstNameTextState(value);
+  }, []);
+  const setLastNameText = useCallback((value: string) => {
+    setLastNameTextState(value);
+  }, []);
+  const setTitleFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setTitleFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredLecturers,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<LecturerListItem, LecturerSortKey>({
-    compareMap: lecturerSortComparators,
-    filterItem: filterLecturer,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: lecturers,
-    numericKeys: numericLecturerSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: LecturerSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericLecturerSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setDebouncedFirstName(firstNameText);
+      setDebouncedLastName(lastNameText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [firstNameText, lastNameText, searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
+  const serverFirstName = useMemo(() => {
+    const trimmed = debouncedFirstName.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }, [debouncedFirstName]);
+  const serverLastName = useMemo(() => {
+    const trimmed = debouncedLastName.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }, [debouncedLastName]);
 
   const loadLecturers = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await lecturerApi.getLecturerList();
-      setLecturers(data);
-      return data;
+      const data = await lecturerApi.getLecturerList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        firstName: serverFirstName,
+        lastName: serverLastName,
+        lecturerTitleId: titleFilter === "" ? undefined : Number(titleFilter),
+        sortKey,
+        sortDirection,
+      });
+      setLecturers(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading lecturers:", error);
+      setLecturers(emptyPagedResult<LecturerListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac prowadzacych z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [
+    page,
+    serverFirstName,
+    serverLastName,
+    serverSearch,
+    sortDirection,
+    sortKey,
+    titleFilter,
+  ]);
 
   const loadLecturerTitles = useCallback(async () => {
     try {
       const data = await lecturerTitleApi.getAllLecturerTitles();
       setLecturerTitles(data);
-      return data;
     } catch (error) {
       console.error("Error while loading lecturer titles:", error);
       setErrorMessage("Nie udalo sie pobrac tytulow prowadzacych z API.");
-      return [];
-    }
-  }, []);
-
-  const loadWorkers = useCallback(async () => {
-    try {
-      const data = await workerApi.getWorkerPickerItems();
-      setWorkers(data);
-      return data;
-    } catch (error) {
-      console.error("Error while loading workers:", error);
-      setErrorMessage("Nie udalo sie pobrac pracownikow z API.");
-      return [];
     }
   }, []);
 
   useEffect(() => {
     void loadLecturers();
+  }, [loadLecturers]);
+
+  useEffect(() => {
     void loadLecturerTitles();
-    void loadWorkers();
-  }, [loadLecturerTitles, loadLecturers, loadWorkers]);
+  }, [loadLecturerTitles]);
 
   const updateField = useCallback(
     <TField extends EditableLecturerField>(
@@ -162,26 +184,10 @@ export function useLecturersPage() {
       value: LecturerFormState[TField]
     ) => {
       setFormState((currentFormState) => {
-        let nextFormState: LecturerFormState = {
+        const nextFormState: LecturerFormState = {
           ...currentFormState,
           [field]: value,
         };
-
-        if (field === "workerId") {
-          const worker = workers.find((item) => String(item.id) === value);
-          if (worker) {
-            const nameParts = worker.fullName.split(" ");
-            const firstName = nameParts[0] ?? "";
-            const lastName = nameParts.slice(1).join(" ");
-            nextFormState = {
-              ...nextFormState,
-              firstName,
-              lastName,
-              email: worker.contactEmail,
-              phoneNumber: worker.contactPhone,
-            };
-          }
-        }
 
         if (Object.keys(validationErrors).length > 0) {
           const validationResult = getLecturerValidationResult(nextFormState);
@@ -192,7 +198,36 @@ export function useLecturersPage() {
         return nextFormState;
       });
     },
-    [setFormState, validationErrors, workers]
+    [setFormState, validationErrors]
+  );
+
+  const handleSelectLinkedWorker = useCallback(
+    (worker: WorkerPickerItem | null) => {
+      setFormState((current) => {
+        if (!worker) {
+          return {
+            ...current,
+            workerId: "",
+            workerFullName: "",
+          };
+        }
+
+        const nameParts = worker.fullName.trim().split(/\s+/);
+        const firstName = nameParts[0] ?? "";
+        const lastName = nameParts.slice(1).join(" ");
+
+        return {
+          ...current,
+          workerId: String(worker.id),
+          workerFullName: worker.fullName,
+          firstName,
+          lastName,
+          email: worker.contactEmail,
+          phoneNumber: worker.contactPhone,
+        };
+      });
+    },
+    [setFormState]
   );
 
   const handleCancel = useCallback(() => {
@@ -239,10 +274,9 @@ export function useLecturersPage() {
     }
 
     const { data: savedLecturer, wasSuccessful } = await executeCrudActionWithResult({
-      action:
-        isNewLecturer
-          ? async () => lecturerApi.createLecturer(toCreateLecturerRequest(formState))
-          : async () => lecturerApi.updateLecturer(toUpdateLecturerRequest(formState)),
+      action: isNewLecturer
+        ? async () => lecturerApi.createLecturer(toCreateLecturerRequest(formState))
+        : async () => lecturerApi.updateLecturer(toUpdateLecturerRequest(formState)),
       errorMessage: "Nie udalo sie zapisac prowadzacego.",
       getErrorMessage: (error) =>
         getLecturersApiErrorMessage(error, "Nie udalo sie zapisac prowadzacego."),
@@ -255,26 +289,17 @@ export function useLecturersPage() {
     }
 
     setValidationErrors({});
-    const savedLecturerListItem = toLecturerListItem(savedLecturer);
-    setLecturers((currentLecturers) =>
-      isNewLecturer
-        ? [
-            savedLecturerListItem,
-            ...currentLecturers.filter((lecturer) => lecturer.id !== savedLecturer.id),
-          ]
-        : currentLecturers.map((lecturer) =>
-            lecturer.id === savedLecturer.id ? savedLecturerListItem : lecturer
-          )
-    );
 
     if (isNewLecturer) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
     }
 
     setSelectedLecturer(savedLecturer);
     selectEntity(savedLecturer);
-  }, [executeCrudActionWithResult, formState, selectEntity, setSort]);
+    await loadLecturers();
+  }, [executeCrudActionWithResult, formState, loadLecturers, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -304,13 +329,14 @@ export function useLecturersPage() {
   return {
     errorMessage,
     successMessage,
-    filteredLecturers,
+    filteredLecturers: lecturers,
     firstNameText,
     formState,
     handleCancel,
     handleCreate,
     handleDelete,
     handleSave,
+    handleSelectLinkedWorker,
     handleSortChange,
     isCreating,
     isLoading,
@@ -319,18 +345,19 @@ export function useLecturersPage() {
     lecturerTitles,
     loadLecturers,
     onSelectLecturer: handleSelectLecturer,
+    page,
     searchText,
     selectedLecturerId: selectedId,
     setFirstNameText,
     setLastNameText,
+    setPage,
     setSearchText,
     setTitleFilter,
     sortDirection,
     sortKey,
-    tableResetToFirstPageKey,
     titleFilter,
+    totalCount,
     updateField,
     validationErrors,
-    workers,
   };
 }

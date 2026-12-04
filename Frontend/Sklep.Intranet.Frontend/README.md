@@ -14,4 +14,3 @@ Skopiuj `.env.example` do `.env.local` i ustaw swój adres:
 ```bash
 VITE_API_URL=https://localhost:7279/api
 ```
-

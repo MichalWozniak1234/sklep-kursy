@@ -9,13 +9,15 @@ import { formatDateTime, formatMoney } from "@/utils/format";
 
 interface OrderTableProps {
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectOrder: (order: OrderListItem) => void;
   onSortChange: (sortKey: OrderSortKey) => void;
   orders: OrderListItem[];
-  resetToFirstPageKey: number;
+  page: number;
   selectedOrderId: number | null;
   sortDirection: OrderSortDirection;
   sortKey: OrderSortKey;
+  totalCount: number;
 }
 
 const sortableColumns = [
@@ -33,13 +35,15 @@ const sortableColumns = [
 
 export default function OrderTable({
   isLoading,
+  onPageChange,
   onSelectOrder,
   onSortChange,
   orders,
-  resetToFirstPageKey,
+  page,
   selectedOrderId,
   sortDirection,
   sortKey,
+  totalCount,
 }: OrderTableProps) {
   return (
     <EntityTable
@@ -49,8 +53,10 @@ export default function OrderTable({
       items={orders}
       onSelectRow={onSelectOrder}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedOrderId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

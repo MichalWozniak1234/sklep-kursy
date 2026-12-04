@@ -9,17 +9,19 @@ import type {
 interface LecturerTableProps {
   isLoading: boolean;
   lecturers: LecturerListItem[];
+  onPageChange: (page: number) => void;
   onSelectLecturer: (lecturer: LecturerListItem) => void;
   onSortChange: (sortKey: LecturerSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedLecturerId: number | null;
   sortDirection: LecturerSortDirection;
   sortKey: LecturerSortKey;
+  totalCount: number;
 }
 
 const sortableColumns = [
   sortableColumn<LecturerListItem, LecturerSortKey>("id", "Id", (lecturer) => lecturer.id),
-  sortableColumn<LecturerListItem, LecturerSortKey>("fullName", "Pracownik", (lecturer) =>
+  sortableColumn<LecturerListItem, LecturerSortKey>("workerFullName", "Pracownik", (lecturer) =>
     lecturer.workerFullName || "-"
   ),
   sortableColumn<LecturerListItem, LecturerSortKey>("lecturerTitleName", "Tytul", (lecturer) =>
@@ -43,12 +45,14 @@ const sortableColumns = [
 export default function LecturerTable({
   isLoading,
   lecturers,
+  onPageChange,
   onSelectLecturer,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedLecturerId,
   sortDirection,
   sortKey,
+  totalCount,
 }: LecturerTableProps) {
   return (
     <EntityTable
@@ -58,8 +62,10 @@ export default function LecturerTable({
       items={lecturers}
       onSelectRow={onSelectLecturer}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedLecturerId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

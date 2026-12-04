@@ -1,17 +1,14 @@
 import Input from "@/components/ui/Input";
-import type { CoursePickerItem } from "@/features/courses/types/course";
 import type { OrderItem } from "@/features/order-items/types/orderItem";
 import type { OrderListItem } from "@/features/orders/types/order";
 import { formatMoney } from "@/utils/format";
 
 interface OrderItemFormProps {
-  selectedCourse: CoursePickerItem | null;
   selectedOrder: OrderListItem | null;
   selectedOrderItem: OrderItem | null;
 }
 
 export default function OrderItemForm({
-  selectedCourse,
   selectedOrder,
   selectedOrderItem,
 }: OrderItemFormProps) {
@@ -57,14 +54,6 @@ export default function OrderItemForm({
 
       {selectedOrder ? (
         <Input label="Status zamowienia" readOnly value={selectedOrder.statusLabel} />
-      ) : null}
-      {selectedCourse ? (
-        <Input
-          label="Aktualna cena kursu"
-          readOnly
-          suffix="PLN"
-          value={formatMoney(selectedCourse.price)}
-        />
       ) : null}
     </div>
   );

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Sklep.Data.Data;
 using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Interfaces.Services;
@@ -14,6 +15,9 @@ public class OrderFulfillmentService : IOrderFulfillmentService
     private readonly IInstitutionalAccountProvisioningService _institutionalAccountProvisioningService;
     private readonly IEmailNotificationService _emailNotificationService;
     private readonly IStudyPlanEnrollmentSyncService _studyPlanEnrollmentSyncService;
+    private readonly IPortalNotificationService _portalNotificationService;
+    private readonly IInvoiceService _invoiceService;
+    private readonly ILogger<OrderFulfillmentService> _logger;
 
     public OrderFulfillmentService(
         SklepDbContext context,
@@ -21,7 +25,10 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         ICourseGroupAssignmentService courseGroupAssignmentService,
         IInstitutionalAccountProvisioningService institutionalAccountProvisioningService,
         IEmailNotificationService emailNotificationService,
-        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService)
+        IStudyPlanEnrollmentSyncService studyPlanEnrollmentSyncService,
+        IPortalNotificationService portalNotificationService,
+        IInvoiceService invoiceService,
+        ILogger<OrderFulfillmentService> logger)
     {
         _context = context;
         _customerPromotionService = customerPromotionService;
@@ -29,6 +36,9 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         _institutionalAccountProvisioningService = institutionalAccountProvisioningService;
         _emailNotificationService = emailNotificationService;
         _studyPlanEnrollmentSyncService = studyPlanEnrollmentSyncService;
+        _portalNotificationService = portalNotificationService;
+        _invoiceService = invoiceService;
+        _logger = logger;
     }
 
     public async Task OnOrderPaidAsync(int orderId)
@@ -79,6 +89,17 @@ public class OrderFulfillmentService : IOrderFulfillmentService
         {
             await _courseGroupAssignmentService.AssignEnrollmentToCourseGroupAsync(enrollmentId);
             await _studyPlanEnrollmentSyncService.UnlockShopPlansForEnrollmentAsync(enrollmentId);
+        }
+
+        await _portalNotificationService.NotifyPaidOrderAsync(orderId);
+
+        try
+        {
+            await _invoiceService.EnsureInvoiceForPaidOrderAsync(orderId);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Nie udało się wystawić faktury dla zamówienia {OrderId}.", orderId);
         }
 
         if (promotionResult.ShouldSendCredentialsEmail &&

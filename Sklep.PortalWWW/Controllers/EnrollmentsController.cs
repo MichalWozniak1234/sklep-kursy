@@ -17,7 +17,10 @@ public class EnrollmentsController : PortalBaseController
     private readonly IPortalStudentGradeService _portalStudentGradeService;
     private readonly IPortalStudentTaskService _portalStudentTaskService;
     private readonly IPortalStudyPlanService _portalStudyPlanService;
+    private readonly IPortalNotificationService _portalNotificationService;
     private readonly ICourseAttachmentStorageService _courseAttachmentStorageService;
+    private readonly IPortalCourseMaterialService _portalCourseMaterialService;
+    private readonly IPortalCourseSyllabusService _portalCourseSyllabusService;
 
     public EnrollmentsController(
         IPortalMyCoursesService portalMyCoursesService,
@@ -25,14 +28,20 @@ public class EnrollmentsController : PortalBaseController
         IPortalStudentGradeService portalStudentGradeService,
         IPortalStudentTaskService portalStudentTaskService,
         IPortalStudyPlanService portalStudyPlanService,
-        ICourseAttachmentStorageService courseAttachmentStorageService)
+        IPortalNotificationService portalNotificationService,
+        ICourseAttachmentStorageService courseAttachmentStorageService,
+        IPortalCourseMaterialService portalCourseMaterialService,
+        IPortalCourseSyllabusService portalCourseSyllabusService)
     {
         _portalMyCoursesService = portalMyCoursesService;
         _portalStudentMeetingService = portalStudentMeetingService;
         _portalStudentGradeService = portalStudentGradeService;
         _portalStudentTaskService = portalStudentTaskService;
         _portalStudyPlanService = portalStudyPlanService;
+        _portalNotificationService = portalNotificationService;
         _courseAttachmentStorageService = courseAttachmentStorageService;
+        _portalCourseMaterialService = portalCourseMaterialService;
+        _portalCourseSyllabusService = portalCourseSyllabusService;
     }
 
     [HttpGet("me")]
@@ -88,6 +97,24 @@ public class EnrollmentsController : PortalBaseController
         return Ok(course);
     }
 
+    [HttpGet("me/courses/{courseId:int}/syllabus")]
+    public async Task<IActionResult> GetMyCourseSyllabus(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var syllabus = await _portalCourseSyllabusService.GetForStudentAsync(userId, courseId);
+        if (syllabus is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(syllabus);
+    }
+
     [HttpGet("me/courses/{courseId:int}/meetings")]
     public async Task<IActionResult> GetMyCourseMeetings(int courseId, [FromQuery] int? deliveryId)
     {
@@ -97,12 +124,7 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
-        if (course is null)
-        {
-            return NotFound();
-        }
-
+        // Access check is inside the meeting service/repository (avoid loading full course detail).
         var meetings = await _portalStudentMeetingService.GetMeetingsForStudentUserAsync(
             userId,
             courseId,
@@ -140,12 +162,7 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
-        if (course is null)
-        {
-            return NotFound();
-        }
-
+        // Access check is inside the meeting service/repository (avoid loading full course detail).
         var stats = await _portalStudentMeetingService.GetAttendanceStatsForStudentUserAsync(
             userId,
             courseId,
@@ -180,12 +197,7 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
-        if (course is null)
-        {
-            return NotFound();
-        }
-
+        // Access check is inside the grade service/repository (avoid loading full course detail).
         var stats = await _portalStudentGradeService.GetGradeStatsForStudentUserAsync(userId, courseId, deliveryId);
         return Ok(stats);
     }
@@ -237,8 +249,11 @@ public class EnrollmentsController : PortalBaseController
     public async Task<IActionResult> GetMyTasks(
         [FromQuery] int? studyPlanId,
         [FromQuery] int? programSemesterNumber,
+        [FromQuery] int? academicSemesterId,
         [FromQuery] string? tab,
-        [FromQuery] int? limit)
+        [FromQuery] int? limit,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -250,9 +265,109 @@ public class EnrollmentsController : PortalBaseController
             userId,
             studyPlanId,
             programSemesterNumber,
+            academicSemesterId,
             tab,
-            limit);
+            limit,
+            page,
+            pageSize);
         return Ok(tasks);
+    }
+
+    [HttpGet("me/available-tests-count")]
+    public async Task<IActionResult> GetMyAvailableTestsCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalStudentTaskService.CountAllTestsForStudentUserAsync(userId);
+        return Ok(new { availableTestsCount = count });
+    }
+
+    [HttpGet("me/tests")]
+    public async Task<IActionResult> GetMyTests([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var tests = await _portalStudentTaskService.GetAllTestsForStudentUserAsync(userId, page, pageSize);
+        return Ok(tests);
+    }
+
+    [HttpGet("me/program-courses-count")]
+    public async Task<IActionResult> GetMyProgramCoursesCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalMyCoursesService.CountMyProgramCoursesAsync(userId);
+        return Ok(new { programCoursesCount = count });
+    }
+
+    [HttpGet("me/study-plans-count")]
+    public async Task<IActionResult> GetMyStudyPlansCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalStudyPlanService.CountMyStudyPlansAsync(userId);
+        return Ok(new { studyPlansCount = count });
+    }
+
+    [HttpGet("me/issued-final-grades-count")]
+    public async Task<IActionResult> GetMyIssuedFinalGradesCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var count = await _portalStudentGradeService.CountIssuedFinalGradesForStudentUserAsync(userId);
+        return Ok(new { issuedFinalGradesCount = count });
+    }
+
+    [HttpGet("me/courses/{courseId:int}/tests")]
+    public async Task<IActionResult> GetMyCourseTests(int courseId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        // Access check is inside the task service/repository (avoid loading full course detail).
+        var tests = await _portalStudentTaskService.GetTestsForStudentUserAsync(userId, courseId);
+        return Ok(tests);
+    }
+
+    [HttpGet("me/courses/{courseId:int}/tests/{testId:int}")]
+    public async Task<IActionResult> GetMyCourseTestDetail(int courseId, int testId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var test = await _portalStudentTaskService.GetTestDetailForStudentUserAsync(userId, courseId, testId);
+        if (test is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(test);
     }
 
     [HttpGet("me/courses/{courseId:int}/tasks")]
@@ -264,12 +379,7 @@ public class EnrollmentsController : PortalBaseController
             return Unauthorized();
         }
 
-        var course = await _portalMyCoursesService.GetMyCourseDetailForStudentUserAsync(userId, courseId);
-        if (course is null)
-        {
-            return NotFound();
-        }
-
+        // Access check is inside the task service/repository (avoid loading full course detail).
         var tasks = await _portalStudentTaskService.GetTasksForStudentUserAsync(userId, courseId, deliveryId);
         return Ok(tasks);
     }
@@ -292,6 +402,24 @@ public class EnrollmentsController : PortalBaseController
         return Ok(task);
     }
 
+    [HttpGet("me/courses/{courseId:int}/materials")]
+    public async Task<IActionResult> GetMyCourseMaterials(int courseId, [FromQuery] int deliveryId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var library = await _portalCourseMaterialService.GetLibraryForStudentAsync(userId, courseId, deliveryId);
+        if (library is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(library);
+    }
+
     [HttpPost("me/courses/{courseId:int}/tasks/{taskId:int}/submission")]
     public async Task<IActionResult> SubmitMyCourseTask(
         int courseId,
@@ -311,6 +439,8 @@ public class EnrollmentsController : PortalBaseController
             {
                 return NotFound();
             }
+
+            await _portalNotificationService.NotifyTaskSubmittedAsync(courseId, taskId, userId);
 
             return Ok(task);
         }

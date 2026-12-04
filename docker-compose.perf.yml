@@ -1,0 +1,51 @@
+# Dedykowana instancja SQL Server do testow wydajnosciowych na duzych danych.
+# Calkowicie odseparowana od bazy glownej (port 1433) i bazy testowej (port 1434).
+#
+# Uruchomienie:
+#   docker compose -f docker-compose.perf.yml up -d
+#
+# Zatrzymanie bez utraty danych:
+#   docker compose -f docker-compose.perf.yml stop
+#
+# Usuniecie razem z wolumenem (zwalnia ~50-70 GB):
+#   docker compose -f docker-compose.perf.yml down -v
+#
+# UWAGA: plik dziela projekt Compose z docker-compose.yml (COMPOSE_PROJECT_NAME w .env),
+# wiec NIE uzywaj tutaj --remove-orphans - usuneloby kontenery bazy glownej i API.
+
+services:
+  db-perf:
+    # SQL Server container images are amd64; this keeps Apple Silicon Docker setups explicit.
+    platform: linux/amd64
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sklep-sqlserver-perf
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_PERF_SA_PASSWORD:?Ustaw MSSQL_PERF_SA_PASSWORD w pliku .env}"
+      # Limit pamieci dla samego silnika SQL - musi byc nizszy od limitu kontenera,
+      # zeby zostalo miejsce na procesy pomocnicze i cache systemu plikow.
+      MSSQL_MEMORY_LIMIT_MB: "${MSSQL_PERF_MEMORY_MB:-6144}"
+    ports:
+      - "${MSSQL_PERF_PORT:-1435}:1433"
+    volumes:
+      - sklep-sqlserver-perf-data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${MSSQL_PERF_CPUS:-4}"
+          memory: "${MSSQL_PERF_CONTAINER_MEMORY:-8g}"
+
+volumes:
+  sklep-sqlserver-perf-data:

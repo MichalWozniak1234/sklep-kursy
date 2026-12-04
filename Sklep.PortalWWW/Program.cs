@@ -27,6 +27,7 @@ namespace Sklep.PortalWWW
             var app = BuildApplication(args);
             ValidateProductionConfiguration(app);
             ApplyAutomaticMigrations(app);
+            InitializeDictionaryData(app);
             InitializeIdentityData(app).GetAwaiter().GetResult();
             ConfigureEnvironment(app);
             ConfigureHttpPipeline(app);
@@ -217,6 +218,23 @@ namespace Sklep.PortalWWW
             }
         }
 
+        private static void InitializeDictionaryData(WebApplication app)
+        {
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+
+            try
+            {
+                var context = services.GetRequiredService<SklepDbContext>();
+                PortalFunctionSeedData.Initialize(context);
+            }
+            catch (Exception ex)
+            {
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Wystapil blad podczas inicjalizacji slownikow portalu.");
+            }
+        }
+
         private static async Task InitializeIdentityData(WebApplication app)
         {
             using var scope = app.Services.CreateScope();
@@ -226,7 +244,9 @@ namespace Sklep.PortalWWW
             {
                 var userManager = services.GetRequiredService<UserManager<User>>();
                 var roleManager = services.GetRequiredService<RoleManager<Role>>();
+                var context = services.GetRequiredService<SklepDbContext>();
                 await IdentitySeedData.InitializeAsync(userManager, roleManager);
+                await WorkerDemoSeedData.InitializeAsync(context, userManager);
             }
             catch (Exception ex)
             {
@@ -266,12 +286,15 @@ namespace Sklep.PortalWWW
             }
 
             UseCourseImageStaticFiles(app);
+            UseCourseImageLibraryStaticFiles(app);
+            UsePortalNewsImageStaticFiles(app);
 
             app.UseCors("PortalFrontend");
             app.UseMiddleware<SecurityHeadersMiddleware>();
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseMiddleware<PortalZoneMiddleware>();
+            app.UseMiddleware<PortalFunctionMiddleware>();
             app.UseAuthorization();
             app.MapControllers();
         }
@@ -302,14 +325,59 @@ namespace Sklep.PortalWWW
             var webhookSecret = app.Configuration[$"{PortalSecurityOptions.SectionName}:PaymentWebhookSecret"];
             if (string.IsNullOrWhiteSpace(webhookSecret))
             {
+                webhookSecret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
+            }
+            if (string.IsNullOrWhiteSpace(webhookSecret))
+            {
                 throw new InvalidOperationException(
-                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret.");
+                    "Produkcja wymaga PortalSecurity:PaymentWebhookSecret albo STRIPE_WEBHOOK_SECRET.");
+            }
+
+            var paymentProvider = app.Configuration[$"{PortalCheckoutOptions.SectionName}:PaymentProvider"];
+            if (string.Equals(paymentProvider, "stripe", StringComparison.OrdinalIgnoreCase))
+            {
+                var stripeSecretKey = app.Configuration[$"{PortalCheckoutOptions.SectionName}:StripeSecretKey"];
+                if (string.IsNullOrWhiteSpace(stripeSecretKey))
+                {
+                    stripeSecretKey = Environment.GetEnvironmentVariable("STRIPE_SECRET_KEY");
+                }
+                if (string.IsNullOrWhiteSpace(stripeSecretKey))
+                {
+                    throw new InvalidOperationException(
+                        "Produkcja wymaga PortalCheckout:StripeSecretKey albo STRIPE_SECRET_KEY dla provider stripe.");
+                }
             }
         }
 
         private static void UseCourseImageStaticFiles(WebApplication app)
         {
             var storageService = app.Services.GetRequiredService<ICourseImageStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
+        }
+
+        private static void UseCourseImageLibraryStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<ICourseImageLibraryStorageService>();
+            var storagePath = storageService.GetStorageRootPath();
+            Directory.CreateDirectory(storagePath);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(storagePath),
+                RequestPath = storageService.PublicPath
+            });
+        }
+
+        private static void UsePortalNewsImageStaticFiles(WebApplication app)
+        {
+            var storageService = app.Services.GetRequiredService<IPortalNewsImageStorageService>();
             var storagePath = storageService.GetStorageRootPath();
             Directory.CreateDirectory(storagePath);
 

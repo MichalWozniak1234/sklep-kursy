@@ -5,5 +5,5 @@ export function hasIntranetAccess(user: CurrentUser | null | undefined): boolean
     return false;
   }
 
-  return user.roles.includes("Admin") || user.roles.includes("BackofficeOperator");
+  return user.roles.includes("Admin") || user.roles.includes("BackofficeOperator") || user.roles.includes("Kadry");
 }

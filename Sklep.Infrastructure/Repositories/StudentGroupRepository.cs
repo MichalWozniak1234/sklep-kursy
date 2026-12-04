@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.StudentGroups;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.StudentGroups;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -13,19 +14,21 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
 {
     public StudentGroupRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<StudentGroupListItemDto>> GetStudentGroupListAsync()
+    public async Task<PagedResult<StudentGroupListItemDto>> GetStudentGroupListAsync(StudentGroupListQuery query)
     {
-        return await Context.StudentGroups
-            .AsNoTracking()
-            .OrderBy(group => group.Code)
+        query.Normalize();
+
+        var filtered = ApplyStudentGroupListFilters(Context.StudentGroups.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var items = await ApplyStudentGroupListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(group => new StudentGroupListItemDto
             {
                 Id = group.Id,
                 Code = group.Code,
                 Name = group.Name,
                 CurrentSemesterNumber = group.CurrentSemesterNumber,
-                MemberCount = group.Members.Count(member => !member.IsDeleted),
-                ActiveMemberCount = group.Members.Count(member => !member.IsDeleted && member.IsActive),
                 IsActive = group.IsActive,
                 StudyPlanId = group.StudyPlanId,
                 StudyPlanName = group.StudyPlan != null ? group.StudyPlan.Name : string.Empty,
@@ -34,6 +37,104 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
                 Specialization = group.Specialization != null ? group.Specialization.Name : string.Empty
             })
             .ToListAsync();
+
+        await AttachStudentGroupListCountsAsync(items);
+
+        return PagedResult<StudentGroupListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<StudentGroup> ApplyStudentGroupListFilters(
+        IQueryable<StudentGroup> groups,
+        StudentGroupListQuery query)
+    {
+        if (query.IsActive is bool isActive)
+        {
+            groups = groups.Where(group => group.IsActive == isActive);
+        }
+
+        if (query.StudyPlanId is int studyPlanId)
+        {
+            groups = groups.Where(group => group.StudyPlanId == studyPlanId);
+        }
+
+        if (query.ExcludeStudyPlanId is int excludedStudyPlanId)
+        {
+            groups = groups.Where(group =>
+                !group.StudyPlanId.HasValue || group.StudyPlanId.Value != excludedStudyPlanId);
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return groups;
+        }
+
+        return groups.Where(group =>
+            group.Code.StartsWith(search) ||
+            group.Name.StartsWith(search) ||
+            (group.StudyPlan != null && group.StudyPlan.Name.StartsWith(search)));
+    }
+
+    private static IQueryable<StudentGroup> ApplyStudentGroupListSort(
+        IQueryable<StudentGroup> groups,
+        StudentGroupListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "code" => descending
+                ? groups.OrderByDescending(group => group.Code)
+                : groups.OrderBy(group => group.Code),
+            "name" => descending
+                ? groups.OrderByDescending(group => group.Name)
+                : groups.OrderBy(group => group.Name),
+            "currentsemesternumber" => descending
+                ? groups.OrderByDescending(group => group.CurrentSemesterNumber ?? 0)
+                : groups.OrderBy(group => group.CurrentSemesterNumber ?? 0),
+            "activemembercount" => descending
+                ? groups.OrderByDescending(group =>
+                    group.Members.Count(member => !member.IsDeleted && member.IsActive))
+                : groups.OrderBy(group =>
+                    group.Members.Count(member => !member.IsDeleted && member.IsActive)),
+            "isactive" => descending
+                ? groups.OrderByDescending(group => group.IsActive)
+                : groups.OrderBy(group => group.IsActive),
+            _ => descending
+                ? groups.OrderByDescending(group => group.Id)
+                : groups.OrderBy(group => group.Id)
+        };
+    }
+
+    private async Task AttachStudentGroupListCountsAsync(IList<StudentGroupListItemDto> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var ids = items.Select(item => item.Id).ToList();
+        var memberCounts = await Context.StudentGroupMembers
+            .AsNoTracking()
+            .Where(member => ids.Contains(member.StudentGroupId))
+            .GroupBy(member => member.StudentGroupId)
+            .Select(group => new
+            {
+                StudentGroupId = group.Key,
+                MemberCount = group.Count(),
+                ActiveMemberCount = group.Count(member => member.IsActive)
+            })
+            .ToListAsync();
+
+        var memberCountsById = memberCounts.ToDictionary(item => item.StudentGroupId);
+        foreach (var item in items)
+        {
+            if (memberCountsById.TryGetValue(item.Id, out var memberCount))
+            {
+                item.MemberCount = memberCount.MemberCount;
+                item.ActiveMemberCount = memberCount.ActiveMemberCount;
+            }
+        }
     }
 
     public async Task<StudentGroupFormDto?> GetStudentGroupFormByIdAsync(int id)
@@ -65,6 +166,15 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
 
         group.Members = await GetStudentGroupMembersAsync(id);
         return group;
+    }
+
+    public async Task<int?> GetStudentGroupStudyPlanIdAsync(int id)
+    {
+        return await Context.StudentGroups
+            .AsNoTracking()
+            .Where(item => item.Id == id)
+            .Select(item => item.StudyPlanId)
+            .FirstOrDefaultAsync();
     }
 
     public async Task<IList<StudentGroupMemberListItemDto>> GetStudentGroupMembersAsync(int studentGroupId)
@@ -101,13 +211,41 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             .ToListAsync();
     }
 
-    public async Task<IList<StudentGroupMemberPickerDto>> GetStudentGroupMemberPickerItemsAsync(int studentGroupId)
+    public async Task<PagedResult<StudentGroupMemberPickerDto>> GetStudentGroupMemberPickerItemsAsync(
+        int studentGroupId,
+        StudentGroupMemberPickerListQuery query)
     {
-        return await Context.StudentProfiles
-            .AsNoTracking()
-            .Where(student => student.User != null && student.User.IsActive)
+        query.Normalize();
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        var hasSearch = search.Length >= 3;
+        var assignedStudentIds = Array.Empty<int>();
+        if (studentGroupId > 0)
+        {
+            assignedStudentIds = (await Context.StudentGroupMembers
+                    .AsNoTracking()
+                    .Where(member => member.StudentGroupId == studentGroupId && member.IsActive)
+                    .Where(member => member.StudentProfileId != null)
+                    .Select(member => member.StudentProfileId!.Value)
+                    .Distinct()
+                    .ToListAsync())
+                .ToArray();
+        }
+
+        var students = ExcludeAssignedStudents(
+            ApplyStudentMemberPickerSearch(Context.StudentProfiles.AsNoTracking(), search),
+            studentGroupId,
+            assignedStudentIds);
+
+        var totalCount = hasSearch
+            ? await students.CountAsync()
+            : Math.Max(0, await GetStudentProfileRowCountAsync() - assignedStudentIds.Length);
+
+        var items = await students
             .OrderBy(student => student.LastName)
             .ThenBy(student => student.FirstName)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(student => new StudentGroupMemberPickerDto
             {
                 StudentProfileId = student.Id,
@@ -118,10 +256,77 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
                     (student.MiddleName == string.Empty ? string.Empty : student.MiddleName + " ") +
                     student.LastName,
                 StudentEmail = student.User!.Email ?? student.ContactEmail,
-                IsAlreadyInGroup = student.StudentGroupMembers.Any(member =>
-                    member.StudentGroupId == studentGroupId && !member.IsDeleted && member.IsActive)
+                IsAlreadyInGroup = false
             })
             .ToListAsync();
+
+        return PagedResult<StudentGroupMemberPickerDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<StudentProfile> ExcludeAssignedStudents(
+        IQueryable<StudentProfile> students,
+        int studentGroupId,
+        int[] assignedStudentIds)
+    {
+        if (studentGroupId <= 0 || assignedStudentIds.Length == 0)
+        {
+            return students;
+        }
+
+        if (assignedStudentIds.Length <= 500)
+        {
+            return students.Where(student => !assignedStudentIds.Contains(student.Id));
+        }
+
+        return students.Where(student =>
+            !student.StudentGroupMembers.Any(member =>
+                member.StudentGroupId == studentGroupId && member.IsActive));
+    }
+
+    private static IQueryable<StudentProfile> ApplyStudentMemberPickerSearch(
+        IQueryable<StudentProfile> students,
+        string? searchValue)
+    {
+        var search = searchValue?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return students;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return students.Where(student =>
+                (student.FirstName.StartsWith(firstToken) && student.LastName.StartsWith(lastToken)) ||
+                (student.FirstName.StartsWith(lastToken) && student.LastName.StartsWith(firstToken)) ||
+                student.StudentNumber.Contains(search) ||
+                student.ContactEmail.Contains(search) ||
+                (student.User != null && student.User.Email != null && student.User.Email.Contains(search)));
+        }
+
+        return students.Where(student =>
+            student.LastName.StartsWith(search) ||
+            student.FirstName.StartsWith(search) ||
+            student.StudentNumber.Contains(search) ||
+            student.ContactEmail.Contains(search) ||
+            (student.User != null && student.User.Email != null && student.User.Email.Contains(search)));
+    }
+
+    private async Task<int> GetStudentProfileRowCountAsync()
+    {
+        var counts = await Context.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT CAST(SUM(ps.row_count) AS int) AS [Value]
+                FROM sys.dm_db_partition_stats AS ps
+                WHERE ps.object_id = OBJECT_ID(N'dbo.StudentProfiles')
+                  AND ps.index_id IN (0, 1)
+                """)
+            .ToListAsync();
+
+        return counts.Count > 0 ? counts[0] : 0;
     }
 
     public async Task<StudentGroupFormDto> CreateStudentGroupAsync(CreateStudentGroupRequest request)
@@ -148,7 +353,8 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
 
         Context.StudentGroups.Add(group);
         await Context.SaveChangesAsync();
-        await SyncStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
+        await SyncRequestedStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
+        await RemoveRequestedStudentGroupMembers(group.Id, request.RemovedMemberIds);
         await Context.SaveChangesAsync();
 
         return await GetStudentGroupFormByIdAsync(group.Id)
@@ -182,7 +388,8 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         group.FromSemesterNumber = request.FromSemesterNumber is > 0 ? request.FromSemesterNumber : null;
         group.SpecializationId = request.SpecializationId is > 0 ? request.SpecializationId : null;
 
-        await SyncStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
+        await SyncRequestedStudentGroupMembers(group.Id, request.MemberStudentProfileIds, request.MemberUserIds);
+        await RemoveRequestedStudentGroupMembers(group.Id, request.RemovedMemberIds);
         await Context.SaveChangesAsync();
         return await GetStudentGroupFormByIdAsync(group.Id);
     }
@@ -350,7 +557,7 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
         }
     }
 
-    private async Task SyncStudentGroupMembers(
+    private async Task SyncRequestedStudentGroupMembers(
         int studentGroupId,
         IEnumerable<int> memberStudentProfileIds,
         IEnumerable<string> memberUserIds)
@@ -365,6 +572,11 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             .Select(userId => userId.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        if (requestedStudentProfileIds.Count == 0 && requestedUserIds.Count == 0)
+        {
+            return;
+        }
 
         if (requestedUserIds.Count > 0)
         {
@@ -406,24 +618,13 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             throw new InvalidOperationException($"Nie istnieja profile studentow: {string.Join(", ", missingStudentProfileIds)}.");
         }
 
-        var requestedSet = requestedStudentProfileIds.ToHashSet();
-        var currentMembers = await Context.StudentGroupMembers
-            .Where(member => member.StudentGroupId == studentGroupId)
-            .ToListAsync();
-
-        foreach (var member in currentMembers.Where(member =>
-                     !member.StudentProfileId.HasValue || !requestedSet.Contains(member.StudentProfileId.Value)))
-        {
-            member.IsActive = false;
-            member.LeftAt ??= DateTime.UtcNow;
-            member.IsDeleted = true;
-        }
-
-        var currentStudentProfileIdSet = currentMembers
-            .Where(member => !member.IsDeleted)
-            .Select(member => member.StudentProfileId)
-            .Where(studentProfileId => studentProfileId.HasValue)
-            .Select(studentProfileId => studentProfileId!.Value)
+        var currentStudentProfileIdSet = (await Context.StudentGroupMembers
+                .Where(member =>
+                    member.StudentGroupId == studentGroupId &&
+                    member.StudentProfileId != null &&
+                    requestedStudentProfileIds.Contains(member.StudentProfileId.Value))
+                .Select(member => member.StudentProfileId!.Value)
+                .ToListAsync())
             .ToHashSet();
 
         foreach (var student in students.Where(student => !currentStudentProfileIdSet.Contains(student.StudentProfileId)))
@@ -439,6 +640,26 @@ public class StudentGroupRepository : BaseRepository, IStudentGroupRepository
             });
 
             await AddStudentToLinkedCourseGroups(studentGroupId, student.StudentProfileId, student.UserId);
+        }
+    }
+
+    private async Task RemoveRequestedStudentGroupMembers(int studentGroupId, IEnumerable<int> memberIds)
+    {
+        var requestedIds = memberIds.Where(memberId => memberId > 0).Distinct().ToList();
+        if (requestedIds.Count == 0)
+        {
+            return;
+        }
+
+        var members = await Context.StudentGroupMembers
+            .Where(member => member.StudentGroupId == studentGroupId && requestedIds.Contains(member.Id))
+            .ToListAsync();
+
+        foreach (var member in members)
+        {
+            member.IsActive = false;
+            member.LeftAt ??= DateTime.UtcNow;
+            member.IsDeleted = true;
         }
     }
 

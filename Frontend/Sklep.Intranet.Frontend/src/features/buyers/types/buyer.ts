@@ -25,6 +25,10 @@ export interface Buyer {
   apartmentNumber: string;
   postalCode: string;
   postOffice: string;
+  invoiceBuyerKind: number;
+  invoiceBuyerKindLabel: string;
+  companyName: string;
+  nip: string;
   orderCount: number;
   totalSpent: number;
   status: "Nowy" | "Aktywny" | "VIP";
@@ -73,6 +77,9 @@ export interface CreateBuyerRequest {
   apartmentNumber: string;
   postalCode: string;
   postOffice: string;
+  invoiceBuyerKind: number;
+  companyName: string;
+  nip: string;
 }
 
 export interface UpdateBuyerRequest extends CreateBuyerRequest {

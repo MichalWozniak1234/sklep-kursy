@@ -6,12 +6,14 @@ import type { RoomSortDirection, RoomSortKey } from "@/features/rooms/types/room
 interface RoomTableProps {
   rooms: Room[];
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectRoom: (room: Room) => void;
   onSortChange: (sortKey: RoomSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedRoomId: number | null;
   sortDirection: RoomSortDirection;
   sortKey: RoomSortKey;
+  totalCount: number;
 }
 
 function yesNo(value: boolean) {
@@ -36,12 +38,14 @@ const tableColumns = [
 export default function RoomTable({
   rooms,
   isLoading,
+  onPageChange,
   onSelectRoom,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedRoomId,
   sortDirection,
   sortKey,
+  totalCount,
 }: RoomTableProps) {
   return (
     <EntityTable
@@ -51,8 +55,10 @@ export default function RoomTable({
       items={rooms}
       onSelectRow={onSelectRoom}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedRoomId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

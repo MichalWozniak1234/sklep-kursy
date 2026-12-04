@@ -17,16 +17,16 @@ public class StudentsController : IntranetBaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetList()
+    public async Task<IActionResult> GetList([FromQuery] StudentListQuery query)
     {
-        var students = await _studentService.GetStudentList();
+        var students = await _studentService.GetStudentList(query);
         return Ok(students);
     }
 
     [HttpGet("picker")]
-    public async Task<IActionResult> GetPickerItems()
+    public async Task<IActionResult> GetPickerItems([FromQuery] StudentPickerListQuery query)
     {
-        var students = await _studentService.GetStudentPickerItems();
+        var students = await _studentService.GetStudentPickerItems(query);
         return Ok(students);
     }
 

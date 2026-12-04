@@ -4,6 +4,7 @@ import Select from "@/components/ui/Select";
 import type { Department } from "@/features/departments/types/department";
 
 interface WorkerFiltersProps {
+  canCreate?: boolean;
   departments: Department[];
   departmentFilter: string;
   firstNameText: string;
@@ -19,6 +20,7 @@ interface WorkerFiltersProps {
 }
 
 export default function WorkerFilters({
+  canCreate = true,
   departments,
   departmentFilter,
   firstNameText,
@@ -40,7 +42,7 @@ export default function WorkerFilters({
           id="workerSearch"
           label="Wyszukiwanie ogolne"
           onValueChange={onSearchTextChange}
-          placeholder="Imie i nazwisko..."
+          placeholder="Od 3 znaków: imię, nazwisko, e-mail, numer"
           value={searchText}
         />
 
@@ -76,9 +78,11 @@ export default function WorkerFilters({
       </div>
 
       <div className="actions-row filters-actions-row">
-        <Button onClick={onCreate} disabled={isCreateDisabled}>
-          Dodaj
-        </Button>
+        {canCreate ? (
+          <Button onClick={onCreate} disabled={isCreateDisabled}>
+            Dodaj
+          </Button>
+        ) : null}
         <div className="filters-actions-group">
           <Button onClick={onRefresh}>Odswiez</Button>
         </div>

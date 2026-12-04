@@ -7,11 +7,14 @@ import type { SortDirection } from "@/hooks/useSortableList";
 interface ScheduleCourseTableProps {
   courses: ScheduleCourseListItemDto[];
   isLoading: boolean;
+  onPageChange?: (page: number) => void;
   onSelectCourse: (course: ScheduleCourseListItemDto) => void;
   onSortChange: (sortKey: ScheduleCourseSortKey) => void;
+  page?: number;
   selectedCourseId: number | null;
   sortDirection: SortDirection;
   sortKey: ScheduleCourseSortKey;
+  totalCount?: number;
 }
 
 const tableColumns = [
@@ -34,22 +37,31 @@ const tableColumns = [
 export default function ScheduleCourseTable({
   courses,
   isLoading,
+  onPageChange,
   onSelectCourse,
   onSortChange,
+  page,
   selectedCourseId,
   sortDirection,
   sortKey,
+  totalCount,
 }: ScheduleCourseTableProps) {
   return (
     <EntityTable
       columns={tableColumns}
-      emptyMessage="Ladowanie kursow..."
+      emptyMessage="Brak kursów."
+      getRowClassName={(course) =>
+        course.hasMissingHours ? "schedule-course-missing-hours" : undefined
+      }
       getRowId={(course) => course.id}
       isLoading={isLoading}
       items={courses}
       onSelectRow={onSelectCourse}
       onSortChange={onSortChange}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedCourseId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

@@ -53,4 +53,12 @@ public class CreateMyBuyerProfileRequest
 
     [StringLength(100, ErrorMessage = "Poczta może mieć maksymalnie 100 znaków.")]
     public string PostOffice { get; set; } = string.Empty;
+
+    public int InvoiceBuyerKind { get; set; }
+
+    [StringLength(256, ErrorMessage = "Nazwa firmy może mieć maksymalnie 256 znaków.")]
+    public string CompanyName { get; set; } = string.Empty;
+
+    [StringLength(20, ErrorMessage = "NIP może mieć maksymalnie 20 znaków.")]
+    public string Nip { get; set; } = string.Empty;
 }

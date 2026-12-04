@@ -9,6 +9,7 @@ import type {
   EditableStudentField,
   StudentFormState,
 } from "@/features/students/types/studentForm";
+import { StudentFinancialSection } from "@/features/student-billing/components/BillingAdminSections";
 
 interface StudentFormProps {
   formState: StudentFormState;
@@ -231,6 +232,10 @@ export default function StudentForm({
           value={formState.notes}
         />
       </section>
+
+      {formState.id !== null ? (
+        <StudentFinancialSection studentId={formState.id} plans={studyPlanOptions} />
+      ) : null}
 
       <div className="editor-footer-actions">
         <Button variant="success" onClick={onSave} disabled={isSaving}>

@@ -66,6 +66,13 @@ public class PortalLecturerGradeService : IPortalLecturerGradeService
     public Task<LecturerCourseJournalDto?> GetJournalForLecturerUserAsync(
         string userId,
         int courseId,
-        int deliveryId) =>
-        _portalLecturerGradeRepository.GetJournalForLecturerUserAsync(userId, courseId, deliveryId);
+        int deliveryId,
+        int page = 1,
+        int pageSize = 40) =>
+        _portalLecturerGradeRepository.GetJournalForLecturerUserAsync(
+            userId,
+            courseId,
+            deliveryId,
+            page,
+            pageSize);
 }

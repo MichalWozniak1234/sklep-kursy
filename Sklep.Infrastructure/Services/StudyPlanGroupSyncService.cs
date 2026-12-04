@@ -30,9 +30,15 @@ public class StudyPlanGroupSyncService : IStudyPlanGroupSyncService
             return;
         }
 
-        await UpsertGroupAssignmentsAsync(group);
+        var newlyAssignedStudentProfileIds = await UpsertGroupAssignmentsAsync(group);
         await _context.SaveChangesAsync();
-        await _studyPlanEnrollmentSyncService.SyncStudyPlanStudentsAsync(group.StudyPlanId.Value);
+
+        foreach (var studentProfileId in newlyAssignedStudentProfileIds)
+        {
+            await _studyPlanEnrollmentSyncService.SyncStudentStudyPlanAsync(
+                studentProfileId,
+                group.StudyPlanId.Value);
+        }
     }
 
     public async Task SyncGroupUnlinkedAsync(int studentGroupId, int? previousStudyPlanId)
@@ -56,7 +62,6 @@ public class StudyPlanGroupSyncService : IStudyPlanGroupSyncService
 
         _context.StudentStudyPlans.RemoveRange(assignments);
         await _context.SaveChangesAsync();
-        await _studyPlanEnrollmentSyncService.SyncStudyPlanStudentsAsync(previousStudyPlanId.Value);
     }
 
     public async Task SyncStudyPlanGroupsAsync(int studyPlanId)
@@ -73,7 +78,7 @@ public class StudyPlanGroupSyncService : IStudyPlanGroupSyncService
         }
     }
 
-    private async Task UpsertGroupAssignmentsAsync(StudentGroup group)
+    private async Task<IReadOnlyList<int>> UpsertGroupAssignmentsAsync(StudentGroup group)
     {
         var planId = group.StudyPlanId!.Value;
         var activeMemberIds = group.Members
@@ -86,22 +91,33 @@ public class StudyPlanGroupSyncService : IStudyPlanGroupSyncService
             .Where(assignment => assignment.StudyPlanId == planId && assignment.StudentGroupId == group.Id)
             .ToListAsync();
 
+        var existingByStudentId = existingGroupAssignments
+            .GroupBy(item => item.StudentProfileId)
+            .ToDictionary(item => item.Key, item => item.First());
+
+        var otherAssignmentStudentIds = activeMemberIds.Count == 0
+            ? new HashSet<int>()
+            : (await _context.StudentStudyPlans
+                .AsNoTracking()
+                .Where(item =>
+                    item.StudyPlanId == planId &&
+                    activeMemberIds.Contains(item.StudentProfileId) &&
+                    item.Source != StudentStudyPlanSource.Group)
+                .Select(item => item.StudentProfileId)
+                .ToListAsync())
+                .ToHashSet();
+
+        var newlyAssignedStudentProfileIds = new List<int>();
+
         foreach (var memberId in activeMemberIds)
         {
-            var assignment = existingGroupAssignments.FirstOrDefault(item => item.StudentProfileId == memberId);
-            if (assignment is not null)
+            if (existingByStudentId.TryGetValue(memberId, out var assignment))
             {
                 assignment.IsDeleted = false;
                 continue;
             }
 
-            var existingManualOrPurchase = await _context.StudentStudyPlans
-                .FirstOrDefaultAsync(item =>
-                    item.StudyPlanId == planId &&
-                    item.StudentProfileId == memberId &&
-                    item.Source != StudentStudyPlanSource.Group);
-
-            if (existingManualOrPurchase is not null)
+            if (otherAssignmentStudentIds.Contains(memberId))
             {
                 continue;
             }
@@ -114,11 +130,14 @@ public class StudyPlanGroupSyncService : IStudyPlanGroupSyncService
                 Source = StudentStudyPlanSource.Group,
                 AssignedAt = DateTime.UtcNow,
             });
+            newlyAssignedStudentProfileIds.Add(memberId);
         }
 
         foreach (var assignment in existingGroupAssignments.Where(item => !activeMemberIds.Contains(item.StudentProfileId)))
         {
             _context.StudentStudyPlans.Remove(assignment);
         }
+
+        return newlyAssignedStudentProfileIds;
     }
 }

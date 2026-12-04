@@ -5,13 +5,15 @@ import type { StudyPlanSortKey } from "@/features/study-plans/types/studyPlanFor
 
 interface StudyPlanTableProps {
   isLoading: boolean;
+  onPageChange: (page: number) => void;
   onSelectPlan: (plan: StudyPlanListItem) => void;
   onSortChange: (sortKey: StudyPlanSortKey) => void;
-  resetToFirstPageKey: number;
+  page: number;
   selectedPlanId: number | null;
   plans: StudyPlanListItem[];
   sortDirection: "asc" | "desc";
   sortKey: StudyPlanSortKey;
+  totalCount: number;
 }
 
 const tableColumns = [
@@ -28,13 +30,15 @@ const tableColumns = [
 
 export default function StudyPlanTable({
   isLoading,
+  onPageChange,
   onSelectPlan,
   onSortChange,
-  resetToFirstPageKey,
+  page,
   selectedPlanId,
   plans,
   sortDirection,
   sortKey,
+  totalCount,
 }: StudyPlanTableProps) {
   return (
     <EntityTable
@@ -44,8 +48,10 @@ export default function StudyPlanTable({
       items={plans}
       onSelectRow={onSelectPlan}
       onSortChange={onSortChange}
-      resetToFirstPageKey={resetToFirstPageKey}
+      onServerPageChange={onPageChange}
       selectedRowId={selectedPlanId}
+      serverPage={page}
+      serverTotalItems={totalCount}
       sortDirection={sortDirection}
       sortKey={sortKey}
     />

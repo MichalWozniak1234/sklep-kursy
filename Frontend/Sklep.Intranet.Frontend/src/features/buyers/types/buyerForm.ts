@@ -34,6 +34,9 @@ export interface BuyerFormState {
   apartmentNumber: string;
   postalCode: string;
   postOffice: string;
+  invoiceBuyerKind: string;
+  companyName: string;
+  nip: string;
   orderCount: number;
   totalSpent: number;
   status: string;
@@ -62,6 +65,11 @@ export const identityDocumentTypeOptions = [
   { value: "2", label: "Karta pobytu" },
   { value: "3", label: "Prawo jazdy" },
   { value: "4", label: "Inny" },
+] as const;
+
+export const invoiceBuyerKindOptions = [
+  { value: "0", label: "Osoba fizyczna" },
+  { value: "1", label: "Firma" },
 ] as const;
 
 export const buyerStatusOptions = [
@@ -94,6 +102,9 @@ export const emptyBuyerFormState: BuyerFormState = {
   apartmentNumber: "",
   postalCode: "",
   postOffice: "",
+  invoiceBuyerKind: "0",
+  companyName: "",
+  nip: "",
   orderCount: 0,
   totalSpent: 0,
   status: "Nowy",

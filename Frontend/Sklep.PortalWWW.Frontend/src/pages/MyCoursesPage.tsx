@@ -24,9 +24,12 @@ export default function MyCoursesPage() {
 
   const programCountLabel =
     programCourses.length === 1 ? "1 kurs" : `${programCourses.length} kursów`;
+  const shopCountLabel = shopCourses.length === 1 ? "1 kurs" : `${shopCourses.length} kursów`;
   const showContextBanner =
     selectedPlanFieldOfStudy.trim() || selectedPlanSpecializations.trim();
   const isBusy = isLoading || isFiltersLoading;
+  const hasProgramContext = studyPlans.length > 0 || programSemesters.length > 0;
+  const pageCountLabel = hasProgramContext ? programCountLabel : shopCountLabel;
 
   return (
     <div className="page-layout my-courses-page">
@@ -40,7 +43,7 @@ export default function MyCoursesPage() {
         <div>
           <h1 className="page-layout-title">Lista kursów</h1>
           <p className="home-section-subtitle">
-            {isBusy ? "Ładowanie kursów..." : programCountLabel}
+            {isBusy || isShopLoading ? "Ładowanie kursów..." : pageCountLabel}
           </p>
         </div>
       </div>
@@ -74,7 +77,7 @@ export default function MyCoursesPage() {
           <div className="empty-state">
             <p className="empty-state-title">{error}</p>
           </div>
-        ) : isBusy ? (
+        ) : !hasProgramContext ? null : isBusy ? (
           <div className="empty-state">
             <p className="home-section-subtitle">Ładowanie kursów...</p>
           </div>

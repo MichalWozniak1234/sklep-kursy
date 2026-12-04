@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadStoredAuthSession } from "@/features/auth/utils/authStorage";
-import { buyerApi } from "@/features/buyers/api/buyerApi";
-import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
-import type { CoursePickerItem } from "@/features/courses/types/course";
 import { orderApi } from "@/features/orders/api/orderApi";
 import {
   getOrderValidationResult,
   getOrdersApiErrorMessage,
-  toOrderListItem,
   toCreateOrderRequest,
   toOrderFormState,
   toUpdateOrderRequest,
@@ -22,37 +18,46 @@ import {
   type EditableOrderField,
   type EditableOrderItemField,
   type OrderFormState,
+  type OrderSortDirection,
   type OrderSortKey,
 } from "@/features/orders/types/orderForm";
 import type { Order, OrderListItem } from "@/features/orders/types/order";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
-const orderSortComparators: Record<
-  OrderSortKey,
-  (left: OrderListItem, right: OrderListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  orderNumber: (left, right) => left.orderNumber.localeCompare(right.orderNumber),
-  buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
-  statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
-  orderedAt: (left, right) => left.orderedAt.localeCompare(right.orderedAt),
-  totalAmount: (left, right) => left.totalAmount - right.totalAmount,
-};
+function parseOptionalStatus(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+}
+
+function parseOptionalId(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
 
 export function useOrdersPage() {
   const [orders, setOrders] = useState<OrderListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
-  const [courses, setCourses] = useState<CoursePickerItem[]>([]);
-  const [searchText, setSearchText] = useState(initialOrderFiltersState.searchText);
-  const [statusFilter, setStatusFilter] = useState(initialOrderFiltersState.statusFilter);
-  const [buyerFilter, setBuyerFilter] = useState(initialOrderFiltersState.buyerFilter);
+  const [searchText, setSearchTextState] = useState(initialOrderFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialOrderFiltersState.searchText);
+  const [statusFilter, setStatusFilterState] = useState(initialOrderFiltersState.statusFilter);
+  const [buyerFilter, setBuyerFilterState] = useState(initialOrderFiltersState.buyerFilter);
+  const [sortKey, setSortKey] = useState<OrderSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<OrderSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isEditModeEnabled, setIsEditModeEnabled] = useState(false);
 
@@ -80,99 +85,84 @@ export function useOrdersPage() {
     return storedSession?.user.roles.includes("Admin") ?? false;
   }, []);
 
-  const filterOrder = useCallback(
-    (order: OrderListItem) => {
-      const haystack = [order.orderNumber, order.buyerFullName, order.buyerEmail, order.statusLabel]
-        .join(" ")
-        .toLowerCase();
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesStatus = !statusFilter || order.status === Number(statusFilter);
-      const matchesBuyer = !buyerFilter || order.buyerProfileId === Number(buyerFilter);
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      return matchesText && matchesStatus && matchesBuyer;
-    },
-    [buyerFilter, searchText, statusFilter]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setStatusFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setStatusFilterState(value)),
+    [resetToFirstPage]
+  );
+  const setBuyerFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setBuyerFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredOrders,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<OrderListItem, OrderSortKey>({
-    compareMap: orderSortComparators,
-    filterItem: filterOrder,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: orders,
-    numericKeys: numericOrderSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: OrderSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" ||
+          nextSortKey === "orderedAt" ||
+          numericOrderSortKeys.includes(nextSortKey)
+          ? "desc"
+          : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadOrders = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await orderApi.getOrderList();
-      setOrders(data);
-      return data;
+      const data = await orderApi.getOrderList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        status: parseOptionalStatus(statusFilter),
+        buyerProfileId: parseOptionalId(buyerFilter),
+        sortKey,
+        sortDirection,
+      });
+      setOrders(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading orders:", error);
-      setErrorMessage("Nie udalo sie pobrac zamowien z API.");
-      return [];
+      setOrders(emptyPagedResult<OrderListItem>().items);
+      setTotalCount(0);
+      setErrorMessage(
+        getOrdersApiErrorMessage(error, "Nie udało się pobrać zamówień z API.")
+      );
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-  const loadReferenceData = useCallback(async () => {
-    const [buyersResult] = await Promise.allSettled([
-      buyerApi.getBuyerPickerItems(),
-    ]);
-
-    if (buyersResult.status === "fulfilled") {
-      setBuyers(buyersResult.value);
-    } else {
-      console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udalo sie pobrac kupujacych z API.");
-    }
-
-  }, []);
+  }, [buyerFilter, page, serverSearch, sortDirection, sortKey, statusFilter]);
 
   useEffect(() => {
     void loadOrders();
-    void loadReferenceData();
-  }, [loadOrders, loadReferenceData]);
-
-  useEffect(() => {
-    const buyerProfileId = Number(formState.buyerProfileId);
-
-    if (Number.isNaN(buyerProfileId) || buyerProfileId <= 0) {
-      setCourses([]);
-      return;
-    }
-
-    let shouldUseResult = true;
-
-    void orderApi
-      .getCoursePickerItemsForOrder(buyerProfileId, formState.id ?? undefined)
-      .then((data) => {
-        if (shouldUseResult) {
-          setCourses(data);
-        }
-      })
-      .catch((error) => {
-        if (shouldUseResult) {
-          console.error("Error while loading order course picker items:", error);
-          setErrorMessage("Nie udalo sie pobrac kursow dla wybranego kupujacego.");
-        }
-      });
-
-    return () => {
-      shouldUseResult = false;
-    };
-  }, [formState.buyerProfileId, formState.id]);
+  }, [loadOrders]);
 
   const updateField = useCallback(
     <TField extends EditableOrderField>(field: TField, value: OrderFormState[TField]) => {
@@ -265,7 +255,7 @@ export function useOrdersPage() {
         selectEntity(orderDetails);
       } catch (error) {
         console.error("Error while loading order details:", error);
-        setErrorMessage("Nie udalo sie pobrac szczegolow zamowienia z API.");
+        setErrorMessage("Nie udało się pobrać szczegółów zamówienia z API.");
       }
     },
     [selectEntity]
@@ -305,36 +295,29 @@ export function useOrdersPage() {
         formState.id === null
           ? async () => orderApi.createOrder(toCreateOrderRequest(formState))
           : async () => orderApi.updateOrder(toUpdateOrderRequest(formState, isEditModeEnabled)),
-      errorMessage: "Nie udalo sie zapisac zamowienia.",
+      errorMessage: "Nie udało się zapisać zamówienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udalo sie zapisac zamowienia."),
+        getOrdersApiErrorMessage(error, "Nie udało się zapisać zamówienia."),
       logLabel: "saving order",
-      successMessage: "zapisano pomyslnie",
+      successMessage: "zapisano pomyślnie",
     });
 
     if (saveResult.wasSuccessful && saveResult.data) {
       const savedOrder = saveResult.data;
       setValidationErrors({});
       setIsEditModeEnabled(false);
-      setOrders((currentOrders) => {
-        if (isCreatingNow) {
-          return [toOrderListItem(savedOrder), ...currentOrders];
-        }
-
-        return currentOrders.map((order) =>
-          order.id === savedOrder.id ? toOrderListItem(savedOrder) : order
-        );
-      });
-
       setSelectedOrder(savedOrder);
       selectEntity(savedOrder);
 
       if (isCreatingNow) {
-        setSort("id", "desc");
-        setTableResetToFirstPageKey((currentKey) => currentKey + 1);
+        setSortKey("id");
+        setSortDirection("desc");
+        setPage(1);
       }
+
+      await loadOrders();
     }
-  }, [executeCrudActionWithResult, formState, isEditModeEnabled, selectEntity, setSort]);
+  }, [executeCrudActionWithResult, formState, isEditModeEnabled, loadOrders, selectEntity]);
 
   const handleUpdateStatus = useCallback(async () => {
     if (formState.id === null) {
@@ -343,38 +326,34 @@ export function useOrdersPage() {
 
     const { data: updatedOrder, wasSuccessful } = await executeStatusActionWithResult({
       action: async () => orderApi.updateOrderStatus(toUpdateOrderStatusRequest(formState)),
-      errorMessage: "Nie udalo sie zaktualizowac statusu zamowienia.",
+      errorMessage: "Nie udało się zaktualizować statusu zamówienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udalo sie zaktualizowac statusu zamowienia."),
+        getOrdersApiErrorMessage(error, "Nie udało się zaktualizować statusu zamówienia."),
       logLabel: "updating order status",
     });
 
     if (wasSuccessful && updatedOrder) {
-      setOrders((currentOrders) =>
-        currentOrders.map((order) =>
-          order.id === updatedOrder.id ? toOrderListItem(updatedOrder) : order
-        )
-      );
       setSelectedOrder(updatedOrder);
       selectEntity(updatedOrder);
+      await loadOrders();
     }
-  }, [executeStatusActionWithResult, formState, selectEntity]);
+  }, [executeStatusActionWithResult, formState, loadOrders, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
       return;
     }
 
-    const confirmed = window.confirm("Czy na pewno chcesz usunac to zamowienie?");
+    const confirmed = window.confirm("Czy na pewno chcesz usunąć to zamówienie?");
     if (!confirmed) {
       return;
     }
 
     const wasDeleted = await executeCrudAction({
       action: async () => orderApi.deleteOrder(formState.id!),
-      errorMessage: "Nie udalo sie usunac zamowienia.",
+      errorMessage: "Nie udało się usunąć zamówienia.",
       getErrorMessage: (error) =>
-        getOrdersApiErrorMessage(error, "Nie udalo sie usunac zamowienia."),
+        getOrdersApiErrorMessage(error, "Nie udało się usunąć zamówienia."),
       logLabel: "deleting order",
     });
 
@@ -401,12 +380,10 @@ export function useOrdersPage() {
   }, [canEnableEditMode]);
 
   return {
-    buyers,
     buyerFilter,
     canEnableEditMode,
-    courses,
     errorMessage,
-    filteredOrders,
+    filteredOrders: orders,
     formState,
     handleAddItem,
     handleCancel,
@@ -428,17 +405,19 @@ export function useOrdersPage() {
     hasPayments,
     isAdmin,
     loadOrders,
+    page,
     searchText,
     selectedOrder,
     selectedOrderId: selectedId,
     setBuyerFilter,
+    setPage,
     setSearchText,
     setStatusFilter,
     sortDirection,
     sortKey,
     statusFilter,
     successMessage,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     updateItemField,
     validationErrors,

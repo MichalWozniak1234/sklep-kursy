@@ -23,7 +23,8 @@ export function toCreateCourseGroupRequest(
   memberStudentProfileIds: number[] = [],
   memberUserIds: string[] = [],
   excludedStudentGroupMemberStudentProfileIds: number[] = [],
-  excludedStudentGroupMemberUserIds: string[] = []
+  excludedStudentGroupMemberUserIds: string[] = [],
+  removedMemberIds: number[] = []
 ): CreateCourseGroupRequest {
   return {
     courseId: Number(formState.courseId),
@@ -32,6 +33,7 @@ export function toCreateCourseGroupRequest(
     studentGroupIds: formState.studentGroupIds.map(Number),
     memberStudentProfileIds,
     memberUserIds,
+    removedMemberIds,
     excludedStudentGroupMemberStudentProfileIds,
     excludedStudentGroupMemberUserIds,
   };
@@ -42,7 +44,8 @@ export function toUpdateCourseGroupRequest(
   memberStudentProfileIds: number[] = [],
   memberUserIds: string[] = [],
   excludedStudentGroupMemberStudentProfileIds: number[] = [],
-  excludedStudentGroupMemberUserIds: string[] = []
+  excludedStudentGroupMemberUserIds: string[] = [],
+  removedMemberIds: number[] = []
 ): UpdateCourseGroupRequest {
   if (formState.id === null) {
     throw new Error("Missing course group id.");
@@ -55,7 +58,8 @@ export function toUpdateCourseGroupRequest(
       memberStudentProfileIds,
       memberUserIds,
       excludedStudentGroupMemberStudentProfileIds,
-      excludedStudentGroupMemberUserIds
+      excludedStudentGroupMemberUserIds,
+      removedMemberIds
     ),
   };
 }

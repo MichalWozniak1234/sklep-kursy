@@ -9,6 +9,10 @@ import AccessDeniedPage from "@/features/auth/components/AccessDeniedPage";
 import LoginPage from "@/features/auth/components/LoginPage";
 import { authApi } from "@/features/auth/api/authApi";
 import { AUTH_UNAUTHORIZED_EVENT, BACKOFFICE_ROLES } from "@/features/auth/constants";
+import {
+  getAccessibleModuleKeysForRoles,
+  type IntranetModulePageKey,
+} from "@/features/auth/intranetModuleAccess";
 import type { AuthResponse, AuthSession, CurrentUser } from "@/features/auth/types/auth";
 import {
   clearAuthSession,
@@ -28,6 +32,7 @@ import StudyTypesPage from "./pages/StudyTypesPage";
 import FacultiesPage from "./pages/FacultiesPage";
 import SpecializationsPage from "./pages/SpecializationsPage";
 import CoursesPage from "./pages/CoursesPage";
+import CourseImageLibraryPage from "./pages/CourseImageLibraryPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import HomePage from "./pages/HomePage";
 import JobPositionsPage from "./pages/JobPositionsPage";
@@ -38,6 +43,7 @@ import OrdersPage from "./pages/OrdersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import RoomsPage from "./pages/RoomsPage";
 import ScheduleHolidaysPage from "./pages/ScheduleHolidaysPage";
+import ScheduleStandardBlocksPage from "./pages/ScheduleStandardBlocksPage";
 import SchedulePage from "./pages/SchedulePage";
 import SemestersPage from "./pages/SemestersPage";
 import StudentGroupsPage from "./pages/StudentGroupsPage";
@@ -45,41 +51,11 @@ import StudentsPage from "./pages/StudentsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import StudyPlansPage from "./pages/StudyPlansPage";
 import SystemParametersPage from "./pages/SystemParametersPage";
+import SyllabusTemplatePage from "./pages/SyllabusTemplatePage";
 import WorkersPage from "./pages/WorkersPage";
 import UsersPage from "./pages/UsersPage";
 
-type ModulePageKey =
-  | "subjects"
-  | "courses"
-  | "students"
-  | "student-groups"
-  | "course-groups"
-  | "course-delivery-forms"
-  | "delivery-modes"
-  | "universities"
-  | "field-of-studies"
-  | "study-languages"
-  | "study-types"
-  | "faculties"
-  | "specializations"
-  | "categories"
-  | "departments"
-  | "job-positions"
-  | "lecturer-titles"
-  | "lecturers"
-  | "workers"
-  | "buyers"
-  | "users"
-  | "orders"
-  | "order-items"
-  | "payments"
-  | "enrollments"
-  | "rooms"
-  | "schedule-holidays"
-  | "schedule"
-  | "semesters"
-  | "study-plans"
-  | "system-parameters";
+type ModulePageKey = IntranetModulePageKey;
 
 type AppPageKey = "home" | ModulePageKey;
 type AuthStatus = "bootstrapping" | "anonymous" | "authenticated" | "forbidden";
@@ -92,6 +68,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
   courses: {
     label: "Kursy",
     render: () => <CoursesPage />,
+  },
+  "course-image-library": {
+    label: "Galeria zdjec kursow",
+    render: () => <CourseImageLibraryPage />,
   },
   students: {
     label: "Studenci",
@@ -178,7 +158,7 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     render: () => <OrderItemsPage />,
   },
   payments: {
-    label: "Platnosci",
+    label: "Rejestr wpłat",
     render: () => <PaymentsPage />,
   },
   enrollments: {
@@ -201,6 +181,10 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     label: "Dni wolne",
     render: () => <ScheduleHolidaysPage />,
   },
+  "schedule-standard-blocks": {
+    label: "Bloki harmonogramu",
+    render: () => <ScheduleStandardBlocksPage />,
+  },
   schedule: {
     label: (
       <span className="app-nav-item-label-with-icon">
@@ -214,48 +198,11 @@ const modulePages: Record<ModulePageKey, { label: ReactNode; render: () => React
     label: "Parametry systemu",
     render: () => <SystemParametersPage />,
   },
+  "syllabus-template": {
+    label: "Szablon sylabusa",
+    render: () => <SyllabusTemplatePage />,
+  },
 };
-
-const adminModulePageKeys: ModulePageKey[] = [
-  "subjects",
-  "courses",
-  "students",
-  "student-groups",
-  "course-groups",
-  "course-delivery-forms",
-  "delivery-modes",
-  "universities",
-  "field-of-studies",
-  "study-languages",
-  "study-types",
-  "faculties",
-  "specializations",
-  "categories",
-  "departments",
-  "job-positions",
-  "lecturer-titles",
-  "lecturers",
-  "workers",
-  "users",
-  "rooms",
-  "schedule",
-  "schedule-holidays",
-  "semesters",
-  "study-plans",
-  "system-parameters",
-];
-
-const employeeModulePageKeys: ModulePageKey[] = [
-  "buyers",
-  "orders",
-  "order-items",
-  "payments",
-  "enrollments",
-];
-
-function hasRole(user: CurrentUser | null, role: string) {
-  return user?.roles.includes(role) ?? false;
-}
 
 function hasBackofficeAccess(user: CurrentUser | null) {
   if (!user) {
@@ -270,15 +217,7 @@ function getAccessibleModuleKeys(user: CurrentUser | null): ModulePageKey[] {
     return [];
   }
 
-  if (hasRole(user, "Admin")) {
-    return [...adminModulePageKeys, ...employeeModulePageKeys];
-  }
-
-  if (hasRole(user, "BackofficeOperator")) {
-    return employeeModulePageKeys;
-  }
-
-  return [];
+  return getAccessibleModuleKeysForRoles(user.roles);
 }
 
 function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
@@ -291,6 +230,7 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
   if (
     (hash === "subjects" ||
       hash === "courses" ||
+      hash === "course-image-library" ||
       hash === "students" ||
       hash === "student-groups" ||
       hash === "course-groups" ||
@@ -316,10 +256,12 @@ function getPageFromHash(accessibleModules: Set<ModulePageKey>): AppPageKey {
       hash === "enrollments" ||
       hash === "rooms" ||
       hash === "schedule-holidays" ||
+      hash === "schedule-standard-blocks" ||
       hash === "schedule" ||
       hash === "semesters" ||
       hash === "study-plans" ||
-      hash === "system-parameters") &&
+      hash === "system-parameters" ||
+      hash === "syllabus-template") &&
     accessibleModules.has(hash)
   ) {
     return hash;
@@ -494,6 +436,7 @@ export default function App() {
     addGroup("program", "Program", [
       "subjects",
       "courses",
+      "course-image-library",
       "students",
       "student-groups",
       "course-groups",
@@ -504,7 +447,7 @@ export default function App() {
     ]);
     addGroup("sales", "Sprzedaz", ["buyers", "orders", "order-items", "payments"]);
     addGroup("admin", "Administracja", ["users"]);
-    addGroup("settings", "Ustawienia", ["system-parameters"]);
+    addGroup("settings", "Ustawienia", ["system-parameters", "syllabus-template"]);
     addGroup("dictionaries", "Slowniki", [
       "categories",
       "departments",
@@ -520,6 +463,7 @@ export default function App() {
       "lecturer-titles",
       "rooms",
       "schedule-holidays",
+      "schedule-standard-blocks",
       "semesters",
     ]);
 

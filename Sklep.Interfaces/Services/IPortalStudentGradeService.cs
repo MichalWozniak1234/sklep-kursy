@@ -16,6 +16,7 @@ public interface IPortalStudentGradeService
         string studentUserId,
         int? studyPlanId = null,
         int? programSemesterNumber = null);
+    Task<int> CountIssuedFinalGradesForStudentUserAsync(string studentUserId);
     Task<MyEnrollmentFinalGradesPlanSummaryDto?> GetFinalGradesPlanSummaryForStudentUserAsync(
         string studentUserId,
         int studyPlanId);

@@ -47,6 +47,29 @@ export function isStaffUser(user: CurrentUser) {
   );
 }
 
+/** Matches PortalWWW + RequirePortalZone(Employee): zone or Employee role, not lecturer profile alone. */
+export function canViewEmployeeCourses(user: CurrentUser) {
+  return hasPortalZone(user, 'Employee') || hasRole(user, 'Employee');
+}
+
+export function canViewLecturerCourses(user: CurrentUser) {
+  return canViewEmployeeCourses(user);
+}
+
+export function canViewPersonalSchedule(user: CurrentUser) {
+  return canViewEnrolledCourses(user) || canViewEmployeeCourses(user);
+}
+
+/** True only when API Student zone will accept the call (exact portalZone). */
+export function canCallStudentApis(user: CurrentUser) {
+  return hasPortalZone(user, 'Student');
+}
+
+/** True only when API Employee zone will accept the call (exact portalZone). */
+export function canCallLecturerApis(user: CurrentUser) {
+  return hasPortalZone(user, 'Employee');
+}
+
 export function getPortalViewKind(user: CurrentUser): PortalViewKind {
   if (canViewEnrolledCourses(user)) {
     return 'student';
@@ -71,7 +94,7 @@ export function getPortalViewLabel(user: CurrentUser) {
   }
 
   if (viewKind === 'buyer') {
-    return 'Widok kupujacego';
+    return 'Widok kupującego';
   }
 
   if (viewKind === 'staff') {
@@ -81,22 +104,71 @@ export function getPortalViewLabel(user: CurrentUser) {
   return 'Rola bez widoku mobilnego';
 }
 
+export function getPortalZoneLabel(user: CurrentUser) {
+  const labels: Record<string, string> = {
+    Admin: 'Strefa administratora',
+    Employee: 'Strefa pracownika',
+    Student: 'Strefa studenta',
+    Customer: 'Strefa klienta',
+  };
+  if (user.portalZone && labels[user.portalZone]) {
+    return labels[user.portalZone];
+  }
+  if (hasRole(user, 'Admin')) {
+    return labels.Admin;
+  }
+  if (hasRole(user, 'Employee')) {
+    return labels.Employee;
+  }
+  if (hasRole(user, 'Student')) {
+    return labels.Student;
+  }
+  if (hasRole(user, 'Customer')) {
+    return labels.Customer;
+  }
+  return 'Kursy otwarte';
+}
+
+export function formatRoleLabels(roles: string[]) {
+  const labels: Record<string, string> = {
+    Admin: 'Administrator',
+    Employee: 'Pracownik',
+    BackofficeOperator: 'Operator kokpitu',
+    Student: 'Student',
+    Customer: 'Klient',
+  };
+  if (roles.length === 0) {
+    return 'brak';
+  }
+  return roles.map((role) => labels[role] ?? role).join(', ');
+}
+
+export function getInstitutionalEmailLabel(user: CurrentUser) {
+  if (user.hasStudentProfile) {
+    return 'Mail studencki';
+  }
+  if (user.hasWorkerProfile) {
+    return 'Mail uczelniany';
+  }
+  return 'Mail instytucjonalny';
+}
+
 export function getStudentAccessDescription(user: CurrentUser) {
   if (canViewEnrolledCourses(user)) {
-    return 'Konto ma role Student, wiec moze korzystac z widoku kursow przypisanych po zakupie albo przypisaniu.';
+    return 'Masz dostęp do kursów przypisanych po zakupie albo przypisaniu.';
   }
 
   if (canManageBuyerProfile(user)) {
     if (user.hasLinkedPortalStudentAccount || user.hasStudentProfile) {
-      return 'To jest widok kupujacego. Kursy przypisane do konta studenta beda dostepne po zalogowaniu kontem studenckim.';
+      return 'To jest widok kupującego. Kursy studenta zobaczysz po zalogowaniu kontem studenckim.';
     }
 
-    return 'To jest konto kupujacego przed dostepem studenta. Po zakupie albo przypisaniu kursu dostep pojawi sie na koncie studenckim.';
+    return 'Konto kupującego. Po zakupie albo przypisaniu kursu dostęp pojawi się na koncie studenckim.';
   }
 
   if (isStaffUser(user)) {
-    return 'To konto sluzy do obslugi administracyjnej w webie. Mobilka pokazuje widoki portalu kupujacego i studenta.';
+    return 'Konto administracyjne. W aplikacji są widoki portalu kupującego i studenta.';
   }
 
-  return 'API nie zwrocilo roli Student ani Customer, wiec aplikacja nie wlacza widoku kursow studenta.';
+  return 'Brak roli studenta ani klienta — widok kursów jest wyłączony.';
 }

@@ -5,6 +5,7 @@ using Sklep.Data.Data.Sklep.Enums;
 using Sklep.Infrastructure.Abstrakcja;
 using Sklep.Interfaces.Repositories;
 using Sklep.Models.DTO.Workers;
+using Sklep.Models.Paging;
 using Sklep.Models.Requests.Workers;
 
 namespace Sklep.Infrastructure.Repositories;
@@ -13,12 +14,15 @@ public class WorkerRepository : BaseRepository, IWorkerRepository
 {
     public WorkerRepository(SklepDbContext context) : base(context) { }
 
-    public async Task<IList<WorkerListItemDto>> GetWorkerListAsync()
+    public async Task<PagedResult<WorkerListItemDto>> GetWorkerListAsync(WorkerListQuery query)
     {
-        var workers = await Context.Workers
-            .AsNoTracking()
-            .OrderBy(worker => worker.LastName)
-            .ThenBy(worker => worker.FirstName)
+        query.Normalize();
+
+        var filtered = ApplyWorkerListFilters(Context.Workers.AsNoTracking(), query);
+        var totalCount = await filtered.CountAsync();
+        var pageRows = await ApplyWorkerListSort(filtered, query)
+            .Skip(query.Skip)
+            .Take(query.PageSize)
             .Select(worker => new
             {
                 worker.Id,
@@ -36,7 +40,7 @@ public class WorkerRepository : BaseRepository, IWorkerRepository
             })
             .ToListAsync();
 
-        return workers.Select(worker => new WorkerListItemDto
+        var items = pageRows.Select(worker => new WorkerListItemDto
         {
             Id = worker.Id,
             FirstName = worker.FirstName,
@@ -53,25 +57,164 @@ public class WorkerRepository : BaseRepository, IWorkerRepository
             InstitutionalEmail = worker.InstitutionalEmail,
             HasPortalAccount = worker.UserId != null
         }).ToList();
+
+        return PagedResult<WorkerListItemDto>.Create(items, query.Page, query.PageSize, totalCount);
     }
 
-    public async Task<IList<WorkerPickerDto>> GetWorkerPickerItemsAsync()
+    private static IQueryable<Worker> ApplyWorkerListFilters(
+        IQueryable<Worker> workers,
+        WorkerListQuery query)
     {
-        return await Context.Workers
-            .AsNoTracking()
-            .Where(worker => worker.Status != WorkerStatus.Terminated)
+        if (query.DepartmentId is > 0)
+        {
+            var departmentId = query.DepartmentId.Value;
+            workers = workers.Where(worker => worker.DepartmentId == departmentId);
+        }
+
+        var firstName = query.FirstName?.Trim() ?? string.Empty;
+        if (firstName.Length > 0)
+        {
+            workers = workers.Where(worker => worker.FirstName.StartsWith(firstName));
+        }
+
+        var lastName = query.LastName?.Trim() ?? string.Empty;
+        if (lastName.Length > 0)
+        {
+            workers = workers.Where(worker => worker.LastName.StartsWith(lastName));
+        }
+
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return workers;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return workers.Where(worker =>
+                (worker.FirstName.StartsWith(firstToken) && worker.LastName.StartsWith(lastToken)) ||
+                (worker.FirstName.StartsWith(lastToken) && worker.LastName.StartsWith(firstToken)) ||
+                worker.ContactEmail.Contains(search) ||
+                worker.InstitutionalEmail.Contains(search) ||
+                worker.EmployeeNumber.Contains(search));
+        }
+
+        return workers.Where(worker =>
+            worker.LastName.StartsWith(search) ||
+            worker.FirstName.StartsWith(search) ||
+            worker.ContactEmail.Contains(search) ||
+            worker.InstitutionalEmail.Contains(search) ||
+            worker.EmployeeNumber.Contains(search));
+    }
+
+    private static IQueryable<Worker> ApplyWorkerListSort(
+        IQueryable<Worker> workers,
+        WorkerListQuery query)
+    {
+        var descending = !string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        return query.SortKey.ToLowerInvariant() switch
+        {
+            "firstname" => descending
+                ? workers.OrderByDescending(worker => worker.FirstName)
+                : workers.OrderBy(worker => worker.FirstName),
+            "lastname" => descending
+                ? workers.OrderByDescending(worker => worker.LastName)
+                : workers.OrderBy(worker => worker.LastName),
+            "contactemail" => descending
+                ? workers.OrderByDescending(worker => worker.ContactEmail)
+                : workers.OrderBy(worker => worker.ContactEmail),
+            "departmentname" => descending
+                ? workers.OrderByDescending(worker => worker.Department != null ? worker.Department.Name : string.Empty)
+                : workers.OrderBy(worker => worker.Department != null ? worker.Department.Name : string.Empty),
+            "jobpositionname" => descending
+                ? workers.OrderByDescending(worker =>
+                    worker.JobPosition != null ? worker.JobPosition.Name : string.Empty)
+                : workers.OrderBy(worker =>
+                    worker.JobPosition != null ? worker.JobPosition.Name : string.Empty),
+            "fullname" => descending
+                ? workers.OrderByDescending(worker => worker.LastName).ThenByDescending(worker => worker.FirstName)
+                : workers.OrderBy(worker => worker.LastName).ThenBy(worker => worker.FirstName),
+            "institutionalemail" => descending
+                ? workers.OrderByDescending(worker => worker.InstitutionalEmail)
+                : workers.OrderBy(worker => worker.InstitutionalEmail),
+            "hasportalaccount" => descending
+                ? workers.OrderByDescending(worker => worker.UserId != null)
+                : workers.OrderBy(worker => worker.UserId != null),
+            _ => descending
+                ? workers.OrderByDescending(worker => worker.Id)
+                : workers.OrderBy(worker => worker.Id)
+        };
+    }
+
+    public async Task<PagedResult<WorkerPickerDto>> GetWorkerPickerItemsAsync(WorkerPickerListQuery query)
+    {
+        query.Normalize();
+
+        var filtered = ApplyWorkerPickerFilters(
+            Context.Workers.AsNoTracking().Where(worker => worker.Status != WorkerStatus.Terminated),
+            query);
+        var totalCount = await filtered.CountAsync();
+        var pageRows = await filtered
             .OrderBy(worker => worker.LastName)
             .ThenBy(worker => worker.FirstName)
-            .Select(worker => new WorkerPickerDto
+            .Skip(query.Skip)
+            .Take(query.PageSize)
+            .Select(worker => new
             {
-                Id = worker.Id,
-                FullName = BuildFullName(worker.FirstName, worker.LastName),
+                worker.Id,
+                worker.FirstName,
+                worker.LastName,
                 DepartmentName = worker.Department != null ? worker.Department.Name : string.Empty,
                 JobPositionName = worker.JobPosition != null ? worker.JobPosition.Name : string.Empty,
-                ContactEmail = worker.ContactEmail,
-                ContactPhone = worker.ContactPhone
+                worker.ContactEmail,
+                worker.ContactPhone
             })
             .ToListAsync();
+
+        var items = pageRows.Select(worker => new WorkerPickerDto
+        {
+            Id = worker.Id,
+            FullName = BuildFullName(worker.FirstName, worker.LastName),
+            DepartmentName = worker.DepartmentName,
+            JobPositionName = worker.JobPositionName,
+            ContactEmail = worker.ContactEmail,
+            ContactPhone = worker.ContactPhone
+        }).ToList();
+
+        return PagedResult<WorkerPickerDto>.Create(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private static IQueryable<Worker> ApplyWorkerPickerFilters(
+        IQueryable<Worker> workers,
+        WorkerPickerListQuery query)
+    {
+        var search = query.Search?.Trim() ?? string.Empty;
+        if (search.Length < 3)
+        {
+            return workers;
+        }
+
+        var tokens = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length >= 2)
+        {
+            var firstToken = tokens[0];
+            var lastToken = tokens[^1];
+            return workers.Where(worker =>
+                (worker.FirstName.StartsWith(firstToken) && worker.LastName.StartsWith(lastToken)) ||
+                (worker.FirstName.StartsWith(lastToken) && worker.LastName.StartsWith(firstToken)) ||
+                worker.ContactEmail.Contains(search) ||
+                (worker.Department != null && worker.Department.Name.Contains(search)));
+        }
+
+        return workers.Where(worker =>
+            worker.LastName.StartsWith(search) ||
+            worker.FirstName.StartsWith(search) ||
+            worker.ContactEmail.Contains(search) ||
+            (worker.Department != null && worker.Department.Name.Contains(search)));
     }
 
     public async Task<WorkerFormDto?> GetWorkerFormByIdAsync(int id)
@@ -121,8 +264,97 @@ public class WorkerRepository : BaseRepository, IWorkerRepository
             Notes = worker.Notes,
             UserId = worker.UserId,
             InstitutionalEmail = worker.InstitutionalEmail,
-            HasPortalAccount = worker.UserId != null
+            HasPortalAccount = worker.UserId != null,
+            PortalFunctions = await GetWorkerPortalFunctionsAsync(id),
+            PortalFunctionIds = (await GetWorkerPortalFunctionIdsAsync(id)).ToList()
         };
+    }
+
+    public async Task<WorkerFormDto?> UpdateWorkerPortalFunctionsAsync(
+        int workerId,
+        IList<int> portalFunctionIds)
+    {
+        var worker = await Context.Workers
+            .Include(item => item.PortalFunctions)
+            .FirstOrDefaultAsync(item => item.Id == workerId);
+
+        if (worker is null)
+        {
+            return null;
+        }
+
+        var distinctIds = portalFunctionIds.Distinct().ToList();
+        await EnsurePortalFunctionsExist(distinctIds);
+
+        var existingAssignments = worker.PortalFunctions.Where(item => !item.IsDeleted).ToList();
+        var existingIds = existingAssignments
+            .Select(item => item.PortalFunctionId)
+            .ToHashSet();
+
+        foreach (var assignment in existingAssignments)
+        {
+            if (!distinctIds.Contains(assignment.PortalFunctionId))
+            {
+                assignment.IsDeleted = true;
+            }
+        }
+
+        foreach (var portalFunctionId in distinctIds)
+        {
+            if (existingIds.Contains(portalFunctionId))
+            {
+                continue;
+            }
+
+            Context.WorkerPortalFunctions.Add(new WorkerPortalFunction
+            {
+                WorkerId = workerId,
+                PortalFunctionId = portalFunctionId
+            });
+        }
+
+        await Context.SaveChangesAsync();
+        return await GetWorkerFormByIdAsync(workerId);
+    }
+
+    private async Task<IList<WorkerPortalFunctionDto>> GetWorkerPortalFunctionsAsync(int workerId)
+    {
+        return await Context.WorkerPortalFunctions
+            .AsNoTracking()
+            .Where(item => item.WorkerId == workerId)
+            .Select(item => new WorkerPortalFunctionDto
+            {
+                Id = item.PortalFunction!.Id,
+                Name = item.PortalFunction.Name,
+                Code = item.PortalFunction.Code
+            })
+            .OrderBy(item => item.Name)
+            .ToListAsync();
+    }
+
+    private async Task<IList<int>> GetWorkerPortalFunctionIdsAsync(int workerId)
+    {
+        return await Context.WorkerPortalFunctions
+            .AsNoTracking()
+            .Where(item => item.WorkerId == workerId)
+            .Select(item => item.PortalFunctionId)
+            .ToListAsync();
+    }
+
+    private async Task EnsurePortalFunctionsExist(IList<int> portalFunctionIds)
+    {
+        if (portalFunctionIds.Count == 0)
+        {
+            return;
+        }
+
+        var existingCount = await Context.PortalFunctions
+            .CountAsync(item => portalFunctionIds.Contains(item.Id) && !item.IsDeleted);
+
+        if (existingCount != portalFunctionIds.Count)
+        {
+            throw new InvalidOperationException("Wybrana funkcja portalu nie istnieje.");
+        }
     }
 
     public async Task<WorkerFormDto> CreateWorkerAsync(CreateWorkerRequest request)

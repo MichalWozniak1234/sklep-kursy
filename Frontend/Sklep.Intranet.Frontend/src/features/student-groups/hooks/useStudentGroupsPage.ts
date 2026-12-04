@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { studentGroupApi } from "@/features/student-groups/api/studentGroupApi";
 import { studyPlanApi } from "@/features/study-plans/api/studyPlanApi";
 import { specializationApi } from "@/features/specializations/api/specializationApi";
@@ -22,37 +22,41 @@ import {
   numericStudentGroupSortKeys,
   type EditableStudentGroupField,
   type StudentGroupFormState,
+  type StudentGroupSortDirection,
   type StudentGroupSortKey,
 } from "@/features/student-groups/types/studentGroupForm";
 import { useCrudActions } from "@/hooks/useCrudActions";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
-const comparators: Record<
-  StudentGroupSortKey,
-  (left: StudentGroupListItem, right: StudentGroupListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  code: (left, right) => left.code.localeCompare(right.code),
-  name: (left, right) => left.name.localeCompare(right.name),
-  currentSemesterNumber: (left, right) =>
-    (left.currentSemesterNumber ?? 0) - (right.currentSemesterNumber ?? 0),
-  activeMemberCount: (left, right) => left.activeMemberCount - right.activeMemberCount,
-  isActive: (left, right) => Number(left.isActive) - Number(right.isActive),
-};
+function parseOptionalBool(value: string): boolean | undefined {
+  if (value === "true") {
+    return true;
+  }
+
+  if (value === "false") {
+    return false;
+  }
+
+  return undefined;
+}
 
 export function useStudentGroupsPage() {
   const [groups, setGroups] = useState<StudentGroupListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [editedMembers, setEditedMembers] = useState<StudentGroupMemberListItem[]>([]);
-  const [memberPickerItems, setMemberPickerItems] = useState<StudentGroupMemberPickerItem[]>([]);
+  const [removedMemberIds, setRemovedMemberIds] = useState<number[]>([]);
   const [selectedStudentProfileId, setSelectedStudentProfileId] = useState<number | null>(null);
-  const [searchText, setSearchText] = useState(initialStudentGroupFiltersState.searchText);
-  const [activeFilter, setActiveFilter] = useState(initialStudentGroupFiltersState.activeFilter);
+  const [searchText, setSearchTextState] = useState(initialStudentGroupFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialStudentGroupFiltersState.searchText);
+  const [activeFilter, setActiveFilterState] = useState(initialStudentGroupFiltersState.activeFilter);
+  const [sortKey, setSortKey] = useState<StudentGroupSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<StudentGroupSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-  const [tableResetToFirstPageKey, setTableResetToFirstPageKey] = useState(0);
   const [studyPlanOptions, setStudyPlanOptions] = useState<StudyPlanListItem[]>([]);
   const [specializationOptions, setSpecializationOptions] = useState<{ id: number; name: string }[]>([]);
 
@@ -60,7 +64,6 @@ export function useStudentGroupsPage() {
     formState,
     isCreating,
     resetSelection,
-    restoreFormState,
     selectEntity,
     selectedId,
     setFormState,
@@ -75,53 +78,74 @@ export function useStudentGroupsPage() {
     setSuccessMessage
   );
 
-  const filterGroup = useCallback(
-    (group: StudentGroupListItem) => {
-      const haystack = `${group.code} ${group.name}`.toLowerCase();
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesActive = !activeFilter || group.isActive === (activeFilter === "true");
-      return matchesText && matchesActive;
-    },
-    [activeFilter, searchText]
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
+
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setActiveFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setActiveFilterState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredGroups,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-    setSort,
-  } = useSortableList<StudentGroupListItem, StudentGroupSortKey>({
-    compareMap: comparators,
-    filterItem: filterGroup,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: groups,
-    numericKeys: numericStudentGroupSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: StudentGroupSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" || numericStudentGroupSortKeys.includes(nextSortKey) ? "desc" : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
 
   const loadGroups = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await studentGroupApi.getStudentGroupList();
-      setGroups(data);
-      return data;
+      const data = await studentGroupApi.getStudentGroupList({
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: serverSearch,
+        isActive: parseOptionalBool(activeFilter),
+        sortKey,
+        sortDirection,
+      });
+      setGroups(data.items);
+      setTotalCount(data.totalCount);
     } catch (error) {
       console.error("Error while loading student groups:", error);
+      setGroups(emptyPagedResult<StudentGroupListItem>().items);
+      setTotalCount(0);
       setErrorMessage("Nie udalo sie pobrac grup studentow z API.");
-      return [];
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeFilter, page, serverSearch, sortDirection, sortKey]);
 
   const loadGroupDetails = useCallback(async (groupId: number) => {
     const details = await studentGroupApi.getStudentGroupFormById(groupId);
-    const picker = await studentGroupApi.getMemberPickerItems(groupId);
     setEditedMembers(details.members);
-    setMemberPickerItems(picker);
+    setRemovedMemberIds([]);
     setSelectedStudentProfileId(null);
     setFormState(toStudentGroupFormState(details));
     return details;
@@ -129,13 +153,16 @@ export function useStudentGroupsPage() {
 
   useEffect(() => {
     void loadGroups();
-    void Promise.all([studyPlanApi.getAll(), specializationApi.getAllSpecializations()])
+  }, [loadGroups]);
+
+  useEffect(() => {
+    void Promise.all([studyPlanApi.getPickerItems(), specializationApi.getAllSpecializations()])
       .then(([plans, specializations]) => {
         setStudyPlanOptions(plans);
         setSpecializationOptions(specializations);
       })
       .catch(() => undefined);
-  }, [loadGroups]);
+  }, []);
 
   const updateField = useCallback(
     (field: EditableStudentGroupField, value: string) => {
@@ -154,22 +181,23 @@ export function useStudentGroupsPage() {
   const handleCreate = useCallback(() => {
     setValidationErrors({});
     setEditedMembers([]);
+    setRemovedMemberIds([]);
     setSelectedStudentProfileId(null);
     resetSelection(true);
-    void studentGroupApi.getMemberPickerItems(0).then(setMemberPickerItems).catch((error) => {
-      console.error("Error while loading student group member picker:", error);
-      setErrorMessage("Nie udalo sie pobrac listy uzytkownikow.");
-    });
   }, [resetSelection]);
 
   const handleCancel = useCallback(() => {
     setValidationErrors({});
-    const restored = restoreFormState(groups);
-
-    if (restored) {
-      void loadGroupDetails(restored.id);
+    if (selectedId !== null) {
+      void loadGroupDetails(selectedId);
+      return;
     }
-  }, [groups, loadGroupDetails, restoreFormState]);
+
+    setEditedMembers([]);
+    setRemovedMemberIds([]);
+    setSelectedStudentProfileId(null);
+    resetSelection();
+  }, [loadGroupDetails, resetSelection, selectedId]);
 
   const handleSelectGroup = useCallback(
     async (group: StudentGroupListItem) => {
@@ -195,25 +223,20 @@ export function useStudentGroupsPage() {
       return;
     }
 
+    const addedMemberStudentProfileIds = editedMembers
+      .filter((member) => member.id < 0)
+      .map((member) => member.studentProfileId)
+      .filter((studentProfileId): studentProfileId is number => studentProfileId !== null);
+
     const saveResult = await executeCrudActionWithResult({
       action: isCreatingNow
         ? async () =>
             studentGroupApi.createStudentGroup(
-              toCreateStudentGroupRequest(
-                formState,
-                editedMembers
-                  .map((member) => member.studentProfileId)
-                  .filter((studentProfileId): studentProfileId is number => studentProfileId !== null)
-              )
+              toCreateStudentGroupRequest(formState, addedMemberStudentProfileIds, removedMemberIds)
             )
         : async () =>
             studentGroupApi.updateStudentGroup(
-              toUpdateStudentGroupRequest(
-                formState,
-                editedMembers
-                  .map((member) => member.studentProfileId)
-                  .filter((studentProfileId): studentProfileId is number => studentProfileId !== null)
-              )
+              toUpdateStudentGroupRequest(formState, addedMemberStudentProfileIds, removedMemberIds)
             ),
       errorMessage: "Nie udalo sie zapisac grupy studentow.",
       getErrorMessage: (error) =>
@@ -229,19 +252,17 @@ export function useStudentGroupsPage() {
     const saved = saveResult.data;
     const listItem = toStudentGroupListItem(saved);
     setValidationErrors({});
-    setGroups((current) =>
-      isCreatingNow
-        ? [listItem, ...current]
-        : current.map((group) => (group.id === listItem.id ? listItem : group)),
-    );
     selectEntity(listItem);
     await loadGroupDetails(saved.id);
 
     if (isCreatingNow) {
-      setSort("id", "desc");
-      setTableResetToFirstPageKey((current) => current + 1);
+      setSortKey("id");
+      setSortDirection("desc");
+      setPage(1);
     }
-  }, [editedMembers, executeCrudActionWithResult, formState, loadGroupDetails, selectEntity, setSort]);
+
+    await loadGroups();
+  }, [editedMembers, executeCrudActionWithResult, formState, loadGroupDetails, loadGroups, removedMemberIds, selectEntity]);
 
   const handleDelete = useCallback(async () => {
     if (formState.id === null) {
@@ -263,19 +284,15 @@ export function useStudentGroupsPage() {
 
     if (wasDeleted) {
       setEditedMembers([]);
+      setRemovedMemberIds([]);
       resetSelection();
       await loadGroups();
     }
   }, [executeCrudAction, formState.id, loadGroups, resetSelection]);
 
   const handleAddMember = useCallback(
-    (studentProfileId: number) => {
-      if (!studentProfileId || editedMembers.some((member) => member.studentProfileId === studentProfileId)) {
-        return;
-      }
-
-      const pickerItem = memberPickerItems.find((item) => item.studentProfileId === studentProfileId);
-      if (!pickerItem) {
+    (pickerItem: StudentGroupMemberPickerItem) => {
+      if (editedMembers.some((member) => member.studentProfileId === pickerItem.studentProfileId)) {
         return;
       }
 
@@ -297,20 +314,21 @@ export function useStudentGroupsPage() {
         },
       ]);
     },
-    [editedMembers, formState.code, formState.id, memberPickerItems]
+    [editedMembers, formState.code, formState.id]
   );
 
-  const handleDeleteMember = useCallback(
-    (memberId: number) => {
-      setEditedMembers((current) => current.filter((member) => member.id !== memberId));
-    },
-    []
-  );
+  const handleDeleteMember = useCallback((memberId: number) => {
+    if (memberId > 0) {
+      setRemovedMemberIds((current) => (current.includes(memberId) ? current : [...current, memberId]));
+    }
+
+    setEditedMembers((current) => current.filter((member) => member.id !== memberId));
+  }, []);
 
   return {
     activeFilter,
     errorMessage,
-    filteredGroups,
+    filteredGroups: groups,
     formState,
     handleAddMember,
     handleCancel,
@@ -323,13 +341,14 @@ export function useStudentGroupsPage() {
     isLoading,
     isSaving,
     loadGroups,
-    memberPickerItems,
     members: editedMembers,
     onSelectGroup: handleSelectGroup,
+    page,
     searchText,
     selectedGroupId: selectedId,
     selectedStudentProfileId,
     setActiveFilter,
+    setPage,
     setSearchText,
     setSelectedStudentProfileId,
     sortDirection,
@@ -337,7 +356,7 @@ export function useStudentGroupsPage() {
     successMessage,
     studyPlanOptions,
     specializationOptions,
-    tableResetToFirstPageKey,
+    totalCount,
     updateField,
     validationErrors,
   };

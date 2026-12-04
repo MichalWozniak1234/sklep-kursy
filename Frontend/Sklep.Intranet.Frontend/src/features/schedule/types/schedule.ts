@@ -72,12 +72,16 @@ export interface ScheduleWeekResponseDto {
   weekStartUtc: string;
   weekEndUtc: string;
   meetings: ScheduleMeetingDto[];
+  truncated?: boolean;
+  totalCount?: number;
 }
 
 export interface ScheduleRangeResponseDto {
   dateFromUtc: string;
   dateToUtc: string;
   meetings: ScheduleMeetingDto[];
+  truncated?: boolean;
+  totalCount?: number;
 }
 
 export interface ScheduleExportRequest {
@@ -123,6 +127,7 @@ export interface ScheduleCourseListItemDto {
   semesterName: string;
   deliveryModeId: number | null;
   deliveryModeName: string;
+  hasMissingHours: boolean;
 }
 
 export interface ScheduleMeetingSaveItemDto {
@@ -167,7 +172,76 @@ export interface ScheduleValidationResultDto {
   warnings: ScheduleWarningItemDto[];
 }
 
+export interface ScheduleWizardPlannedSlotDto {
+  key: string;
+  dateKey: string;
+  startMinutes: number;
+  endMinutes: number;
+  roomId: number;
+  lecturerId: number;
+  courseId: number;
+  courseDeliveryId: number;
+}
+
+export interface ScheduleWizardBlockSlotDto {
+  key: string;
+  dateKey: string;
+  startMinutes: number;
+  endMinutes: number;
+  roomId?: number | null;
+  lecturerId?: number | null;
+}
+
+export interface ScheduleWizardBlockAvailabilityRequest {
+  semesterId: number;
+  courseId: number;
+  courseDeliveryId: number;
+  roomId: number;
+  lecturerId: number;
+  timeGridId?: number | null;
+  alreadyPlanned: ScheduleWizardPlannedSlotDto[];
+  slots: ScheduleWizardBlockSlotDto[];
+}
+
+export interface ScheduleWizardBlockAvailabilityResultDto {
+  key: string;
+  available: boolean;
+  blockingReasons: ScheduleConflictItemDto[];
+}
+
+export interface ScheduleWizardBlockAvailabilityResponseDto {
+  results: ScheduleWizardBlockAvailabilityResultDto[];
+}
+
+export interface WizardBlockAvailabilityState {
+  available: boolean;
+  blockingReasons: ScheduleConflictItemDto[];
+  label: string;
+}
+
+export type WizardBlockLockKind = "free" | "prerequisite" | "conflict" | "loading";
+
+export interface WizardBlockLockState {
+  kind: WizardBlockLockKind;
+  label: string;
+  blockingReasons: ScheduleConflictItemDto[];
+  detail: string;
+}
+
 export type ScheduleMode = "grid" | "list" | "courses" | "time-grids";
+
+export interface ScheduleStandardBlockDto {
+  index: number;
+  startMinutes: number;
+  endMinutes: number;
+  label: string;
+}
+
+export interface ScheduleSettingsDto {
+  lessonHourMinutes: number;
+  standardBlockMinutes: number;
+  standardBlocks: ScheduleStandardBlockDto[];
+}
 
 export function isMainScheduleMode(mode: ScheduleMode): boolean {
   return mode === "grid" || mode === "list";
@@ -201,4 +275,67 @@ export interface ScheduleDraftRow {
   rescheduledFromMeetingId: number | null;
   topic: string;
   notes: string;
+}
+
+export interface ScheduleFilterCourseGroupDto {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  name: string;
+}
+
+export interface ScheduleFilterStudentGroupDto {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface ScheduleFilterOptionsDto {
+  courseGroups: ScheduleFilterCourseGroupDto[];
+  studentGroups: ScheduleFilterStudentGroupDto[];
+}
+
+export interface ScheduleStudentFilterOption {
+  id: number;
+  studentNumber: string;
+  fullName: string;
+}
+
+export interface ScheduleFilterOption {
+  id: number;
+  label: string;
+}
+
+export interface ScheduleRoomOccupancyDto {
+  meetingId: number;
+  roomId: number;
+  startAt: string;
+  endAt: string;
+  status: number;
+}
+
+export interface ScheduleCourseDeliveryLecturerContextDto {
+  lecturerId: number;
+  lecturerFullName: string;
+  sortOrder: number;
+}
+
+export interface ScheduleCourseDeliveryContextDto {
+  courseDeliveryId: number;
+  formName: string;
+  durationMinutes: number;
+  requiresComputerRoom: boolean;
+  lecturers: ScheduleCourseDeliveryLecturerContextDto[];
+}
+
+export interface ScheduleCourseContextDto {
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  semesterId: number;
+  courseStartDate: string;
+  courseEndDate: string;
+  defaultDeliveryModeId: number | null;
+  defaultDeliveryModeName: string;
+  deliveries: ScheduleCourseDeliveryContextDto[];
 }

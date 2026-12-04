@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buyerApi } from "@/features/buyers/api/buyerApi";
-import type { BuyerPickerItem } from "@/features/buyers/types/buyer";
+import axios from "axios";
 import { orderApi } from "@/features/orders/api/orderApi";
+import { toOrderListItem } from "@/features/orders/mappers/orderMappers";
 import type { OrderListItem } from "@/features/orders/types/order";
 import { paymentApi } from "@/features/payments/api/paymentApi";
 import { toPaymentDetailsFormState } from "@/features/payments/mappers/paymentMappers";
@@ -11,34 +11,57 @@ import {
   initialPaymentFiltersState,
   numericPaymentSortKeys,
   type PaymentDetailsFormState,
+  type PaymentSortDirection,
   type PaymentSortKey,
 } from "@/features/payments/types/paymentForm";
 import { useSelectedEntity } from "@/hooks/useSelectedEntity";
-import { useSortableList } from "@/hooks/useSortableList";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
+import { formatDateTime, formatMoney } from "@/utils/format";
 
-const paymentSortComparators: Record<
-  PaymentSortKey,
-  (left: PaymentListItem, right: PaymentListItem) => number
-> = {
-  id: (left, right) => left.id - right.id,
-  orderNumber: (left, right) => left.orderNumber.localeCompare(right.orderNumber),
-  buyerFullName: (left, right) => left.buyerFullName.localeCompare(right.buyerFullName),
-  provider: (left, right) => left.provider.localeCompare(right.provider),
-  statusLabel: (left, right) => left.statusLabel.localeCompare(right.statusLabel),
-  amount: (left, right) => left.amount - right.amount,
-};
+function parseOptionalStatus(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+}
+
+function parseOptionalId(value: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function escapeCsv(value: string) {
+  if (/[",\n;]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+
+  return value;
+}
 
 export function usePaymentsPage() {
   const [payments, setPayments] = useState<PaymentListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [succeededAmount, setSucceededAmount] = useState(0);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [orders, setOrders] = useState<OrderListItem[]>([]);
-  const [buyers, setBuyers] = useState<BuyerPickerItem[]>([]);
-  const [searchText, setSearchText] = useState(initialPaymentFiltersState.searchText);
-  const [statusFilter, setStatusFilter] = useState(
-    initialPaymentFiltersState.statusFilter
-  );
-  const [buyerFilter, setBuyerFilter] = useState(initialPaymentFiltersState.buyerFilter);
+  const [selectedOrder, setSelectedOrder] = useState<OrderListItem | null>(null);
+  const [searchText, setSearchTextState] = useState(initialPaymentFiltersState.searchText);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialPaymentFiltersState.searchText);
+  const [statusFilter, setStatusFilterState] = useState(initialPaymentFiltersState.statusFilter);
+  const [buyerFilter, setBuyerFilterState] = useState(initialPaymentFiltersState.buyerFilter);
+  const [paidFrom, setPaidFromState] = useState(initialPaymentFiltersState.paidFrom);
+  const [paidTo, setPaidToState] = useState(initialPaymentFiltersState.paidTo);
+  const [sortKey, setSortKey] = useState<PaymentSortKey>("id");
+  const [sortDirection, setSortDirection] = useState<PaymentSortDirection>("desc");
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isIssuingInvoice, setIsIssuingInvoice] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const { selectEntity, selectedId } = useSelectedEntity<
@@ -51,121 +74,269 @@ export function usePaymentsPage() {
     toFormState: toPaymentDetailsFormState,
   });
 
-  const filterPayment = useCallback(
-    (payment: PaymentListItem) => {
-      const haystack = [
-        payment.orderNumber,
-        payment.buyerFullName,
-        payment.buyerEmail,
-        payment.provider,
-        payment.statusLabel,
-      ]
-        .join(" ")
-        .toLowerCase();
-      const matchesText = haystack.includes(searchText.toLowerCase());
-      const matchesStatus = !statusFilter || payment.status === Number(statusFilter);
-      const matchesBuyer = !buyerFilter || payment.buyerProfileId === Number(buyerFilter);
+  const resetToFirstPage = useCallback((update: () => void) => {
+    update();
+    setPage(1);
+  }, []);
 
-      return matchesText && matchesStatus && matchesBuyer;
-    },
-    [buyerFilter, searchText, statusFilter]
+  const setSearchText = useCallback((value: string) => {
+    setSearchTextState(value);
+  }, []);
+  const setStatusFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setStatusFilterState(value)),
+    [resetToFirstPage]
+  );
+  const setBuyerFilter = useCallback(
+    (value: string) => resetToFirstPage(() => setBuyerFilterState(value)),
+    [resetToFirstPage]
+  );
+  const setPaidFrom = useCallback(
+    (value: string) => resetToFirstPage(() => setPaidFromState(value)),
+    [resetToFirstPage]
+  );
+  const setPaidTo = useCallback(
+    (value: string) => resetToFirstPage(() => setPaidToState(value)),
+    [resetToFirstPage]
   );
 
-  const {
-    items: filteredPayments,
-    sortDirection,
-    sortKey,
-    handleSortChange,
-  } = useSortableList<PaymentListItem, PaymentSortKey>({
-    compareMap: paymentSortComparators,
-    filterItem: filterPayment,
-    initialSortDirection: "desc",
-    initialSortKey: "id",
-    items: payments,
-    numericKeys: numericPaymentSortKeys,
-  });
+  const handleSortChange = useCallback((nextSortKey: PaymentSortKey) => {
+    setSortKey((currentKey) => {
+      if (currentKey === nextSortKey) {
+        setSortDirection((currentDirection) => (currentDirection === "asc" ? "desc" : "asc"));
+        return currentKey;
+      }
+
+      setSortDirection(
+        nextSortKey === "id" ||
+          nextSortKey === "paidAt" ||
+          numericPaymentSortKeys.includes(nextSortKey)
+          ? "desc"
+          : "asc"
+      );
+      return nextSortKey;
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(1);
+    }, 400);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [searchText]);
+
+  const serverSearch = useMemo(() => toServerSearch(debouncedSearch), [debouncedSearch]);
+
+  const listQuery = useMemo(
+    () => ({
+      page,
+      pageSize: DEFAULT_PAGE_SIZE,
+      search: serverSearch,
+      status: parseOptionalStatus(statusFilter),
+      buyerProfileId: parseOptionalId(buyerFilter),
+      paidFrom: paidFrom || undefined,
+      paidTo: paidTo || undefined,
+      sortKey,
+      sortDirection,
+    }),
+    [buyerFilter, page, paidFrom, paidTo, serverSearch, sortDirection, sortKey, statusFilter]
+  );
 
   const loadPayments = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await paymentApi.getPaymentList();
-      setPayments(data);
+      const data = await paymentApi.getPaymentList(listQuery);
+      setPayments(data.items);
+      setTotalCount(data.totalCount);
+      setSucceededAmount(data.succeededAmount);
     } catch (error) {
       console.error("Error while loading payments:", error);
+      const empty = emptyPagedResult<PaymentListItem>();
+      setPayments(empty.items);
+      setTotalCount(0);
+      setSucceededAmount(0);
       setErrorMessage("Nie udało się pobrać płatności z API.");
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-  const loadReferenceData = useCallback(async () => {
-    const [ordersResult, buyersResult] = await Promise.allSettled([
-      orderApi.getOrderList(),
-      buyerApi.getBuyerPickerItems(),
-    ]);
-
-    if (ordersResult.status === "fulfilled") {
-      setOrders(ordersResult.value);
-    } else {
-      console.error("Error while loading orders:", ordersResult.reason);
-      setErrorMessage("Nie udało się pobrać zamówień z API.");
-    }
-
-    if (buyersResult.status === "fulfilled") {
-      setBuyers(buyersResult.value);
-    } else {
-      console.error("Error while loading buyers:", buyersResult.reason);
-      setErrorMessage("Nie udało się pobrać kupujących z API.");
-    }
-  }, []);
+  }, [listQuery]);
 
   useEffect(() => {
     void loadPayments();
-    void loadReferenceData();
-  }, [loadPayments, loadReferenceData]);
+  }, [loadPayments]);
 
   const handleSelectPayment = useCallback(
     async (payment: PaymentListItem) => {
       setErrorMessage("");
+      setSelectedOrder(null);
 
       try {
         const paymentDetails = await paymentApi.getPaymentFormById(payment.id);
         setSelectedPayment(paymentDetails);
         selectEntity(paymentDetails);
+
+        if (paymentDetails.orderId) {
+          const orderDetails = await orderApi.getOrderFormById(paymentDetails.orderId);
+          setSelectedOrder(toOrderListItem(orderDetails));
+        }
       } catch (error) {
         console.error("Error while loading payment details:", error);
-        setErrorMessage("Nie udalo sie pobrac szczegolow platnosci z API.");
+        setErrorMessage("Nie udało się pobrać szczegółów płatności z API.");
       }
     },
     [selectEntity]
   );
 
-  const selectedOrder = useMemo(
-    () => orders.find((order) => order.id === selectedPayment?.orderId) ?? null,
-    [orders, selectedPayment?.orderId]
-  );
+  const handleDownloadInvoice = useCallback(async () => {
+    if (!selectedPayment) {
+      return;
+    }
+
+    setErrorMessage("");
+
+    try {
+      await paymentApi.downloadInvoice(selectedPayment.id);
+    } catch (error) {
+      console.error("Error while downloading invoice:", error);
+      setErrorMessage("Nie udało się pobrać faktury PDF.");
+    }
+  }, [selectedPayment]);
+
+  const handleIssueInvoice = useCallback(async () => {
+    if (!selectedPayment) {
+      return;
+    }
+
+    setIsIssuingInvoice(true);
+    setErrorMessage("");
+
+    try {
+      const paymentDetails = await paymentApi.issueInvoice(selectedPayment.id);
+      setSelectedPayment(paymentDetails);
+      selectEntity(paymentDetails);
+      setPayments((current) =>
+        current.map((payment) =>
+          payment.id === paymentDetails.id
+            ? {
+                ...payment,
+                invoiceId: paymentDetails.invoiceId,
+                invoiceNumber: paymentDetails.invoiceNumber,
+              }
+            : payment
+        )
+      );
+    } catch (error) {
+      console.error("Error while issuing invoice:", error);
+      const apiMessage =
+        axios.isAxiosError(error) &&
+        error.response?.data &&
+        typeof error.response.data === "object" &&
+        "message" in error.response.data &&
+        typeof (error.response.data as { message?: unknown }).message === "string"
+          ? (error.response.data as { message: string }).message
+          : "";
+      setErrorMessage(apiMessage || "Nie udało się wystawić faktury.");
+    } finally {
+      setIsIssuingInvoice(false);
+    }
+  }, [selectEntity, selectedPayment]);
+
+  const handleExportCsv = useCallback(async () => {
+    setIsExporting(true);
+    setErrorMessage("");
+
+    try {
+      const exportedPayments = await paymentApi.exportPaymentList({
+        ...listQuery,
+        page: 1,
+      });
+      const header = [
+        "Id",
+        "Zamówienie",
+        "Kupujący",
+        "Email",
+        "Provider",
+        "Status",
+        "Kwota",
+        "Waluta",
+        "Data wpłaty",
+        "Numer FV",
+        "Źródło",
+        "Okres",
+      ];
+      const rows = exportedPayments.map((payment) => [
+        String(payment.id),
+        payment.orderNumber,
+        payment.buyerFullName,
+        payment.buyerEmail,
+        payment.provider,
+        payment.statusLabel,
+        formatMoney(payment.amount),
+        payment.currency,
+        formatDateTime(payment.paidAt, ""),
+        payment.invoiceNumber,
+        payment.sourceType,
+        payment.billingPeriod,
+      ]);
+      const csv = [header, ...rows]
+        .map((row) => row.map((cell) => escapeCsv(cell)).join(";"))
+        .join("\n");
+      const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = "rejestr-wplat.csv";
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+
+      if (exportedPayments.length >= 10000) {
+        setErrorMessage("Wyeksportowano pierwsze 10 000 wpłat pasujących do filtrów.");
+      }
+    } catch (error) {
+      console.error("Error while exporting payments:", error);
+      setErrorMessage("Nie udało się wyeksportować płatności.");
+    } finally {
+      setIsExporting(false);
+    }
+  }, [listQuery]);
 
   return {
-    buyers,
     buyerFilter,
     errorMessage,
-    filteredPayments,
+    filteredPayments: payments,
+    handleDownloadInvoice,
+    handleExportCsv,
+    handleIssueInvoice,
     handleSortChange,
+    isExporting,
+    isIssuingInvoice,
     isLoading,
     loadPayments,
     onSelectPayment: handleSelectPayment,
-    orders,
+    page,
+    paidFrom,
+    paidTo,
     searchText,
     selectedOrder,
     selectedPayment,
     selectedPaymentId: selectedId,
     setBuyerFilter,
+    setPage,
+    setPaidFrom,
+    setPaidTo,
     setSearchText,
     setStatusFilter,
     sortDirection,
     sortKey,
     statusFilter,
+    succeededAmount,
+    totalCount,
   };
 }

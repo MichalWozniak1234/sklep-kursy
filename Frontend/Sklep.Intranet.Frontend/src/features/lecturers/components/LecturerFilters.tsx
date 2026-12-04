@@ -40,7 +40,7 @@ export default function LecturerFilters({
           id="lecturerSearchText"
           label="Wyszukiwanie ogolne"
           onValueChange={onSearchTextChange}
-          placeholder="Imie i nazwisko..."
+          placeholder="Od 3 znaków: imię, nazwisko, e-mail, tytuł"
           value={searchText}
         />
 

@@ -13,6 +13,7 @@ public class MyLecturerCourseDetailDto
     public int EnrolledStudentsCount { get; set; }
     public bool IsCertified { get; set; }
     public bool IsTranscriptAvailable { get; set; }
+    public bool HasSyllabus { get; set; }
     public string TeachingRoleLabel { get; set; } = string.Empty;
     public bool IsMainLecturer { get; set; }
     public IList<MyLecturerCourseDeliveryDto> Deliveries { get; set; } =

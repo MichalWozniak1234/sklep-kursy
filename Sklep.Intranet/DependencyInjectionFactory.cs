@@ -4,6 +4,7 @@ using Sklep.Infrastructure;
 using Sklep.Infrastructure.Repositories;
 using Sklep.Infrastructure.Services;
 using Sklep.Interfaces.Services;
+using Sklep.Services.Schedule;
 using Sklep.Interfaces.Context;
 using Sklep.Interfaces.Repositories;
 using Sklep.Intranet.Security;
@@ -17,11 +18,15 @@ public static class DependencyInjectionFactory
     public static void Resolve(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<CourseImageOptions>(configuration.GetSection(CourseImageOptions.SectionName));
+        services.Configure<CourseImageLibraryOptions>(configuration.GetSection(CourseImageLibraryOptions.SectionName));
+        services.Configure<OpenAIOptions>(configuration.GetSection(OpenAIOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<InvoiceOptions>(configuration.GetSection(InvoiceOptions.SectionName));
         services.Configure<StudentEmailOptions>(configuration.GetSection(StudentEmailOptions.SectionName));
         services.Configure<EmployeeEmailOptions>(configuration.GetSection(EmployeeEmailOptions.SectionName));
         services.AddInstitutionalAccountProvisioning(configuration);
         services.AddSingleton<ICourseImageStorageService, CourseImageStorageService>();
+        services.AddSingleton<ICourseImageLibraryStorageService, CourseImageLibraryStorageService>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -35,6 +40,7 @@ public static class DependencyInjectionFactory
         services.AddScoped<IWorkerPortalAccountService, WorkerPortalAccountService>();
         services.AddScoped<ICustomerPromotionService, CustomerPromotionService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IStudentBillingService, StudentBillingService>();
         services.AddScoped<IEmailNotificationService, LoggingEmailNotificationService>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();
@@ -42,8 +48,12 @@ public static class DependencyInjectionFactory
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IJobPositionRepository, JobPositionRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
+        services.AddScoped<IPortalFunctionRepository, PortalFunctionRepository>();
+        services.AddScoped<IPortalContentRepository, PortalContentRepository>();
+        services.AddScoped<IPortalNotificationRepository, PortalNotificationRepository>();
         services.AddScoped<ICourseDeliveryFormRepository, CourseDeliveryFormRepository>();
         services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
+        services.AddScoped<ICourseImageLibraryRepository, CourseImageLibraryRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
         services.AddScoped<ILecturerRepository, LecturerRepository>();
@@ -51,8 +61,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderItemRepository, OrderItemRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<ISemesterRepository, SemesterRepository>();
         services.AddScoped<ISystemParameterRepository, SystemParameterRepository>();
+        services.AddScoped<ISyllabusTemplateRepository, SyllabusTemplateRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IStudentGroupRepository, StudentGroupRepository>();
         services.AddScoped<ISubjectRepository, SubjectRepository>();
@@ -63,21 +75,28 @@ public static class DependencyInjectionFactory
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IOrderItemService, OrderItemService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IEnrollmentService, EnrollmentService>();
         services.AddScoped<ICourseGroupService, CourseGroupService>();
         services.AddScoped<IStudentGroupService, StudentGroupService>();
         services.AddScoped<ISubjectService, SubjectService>();
+        services.AddHttpClient<ICourseAiImageService, CourseAiImageService>();
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<ICourseImageLibraryService, CourseImageLibraryService>();
         services.AddScoped<Lazy<ICourseService>>(serviceProvider =>
             new Lazy<ICourseService>(serviceProvider.GetRequiredService<ICourseService>));
         services.AddScoped<IStudyPlanService, StudyPlanService>();
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<ISystemParameterService, SystemParameterService>();
+        services.AddScoped<ISyllabusTemplateService, SyllabusTemplateService>();
         services.AddScoped<IStudentService, StudentService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IJobPositionService, JobPositionService>();
         services.AddScoped<IWorkerService, WorkerService>();
+        services.AddScoped<IPortalFunctionService, PortalFunctionService>();
+        services.AddScoped<IPortalContentService, PortalContentService>();
+        services.AddScoped<IPortalNotificationService, PortalNotificationService>();
         services.AddScoped<Lazy<ICategoryService>>(serviceProvider =>
             new Lazy<ICategoryService>(serviceProvider.GetRequiredService<ICategoryService>));
         services.AddScoped<ILecturerService, LecturerService>();
@@ -106,6 +125,10 @@ public static class DependencyInjectionFactory
         services.AddScoped<IScheduleHolidayService, ScheduleHolidayService>();
         services.AddScoped<ITimeGridRepository, TimeGridRepository>();
         services.AddScoped<ITimeGridService, TimeGridService>();
+        services.AddMemoryCache();
+        services.AddScoped<IScheduleStandardBlockRepository, ScheduleStandardBlockRepository>();
+        services.AddScoped<IScheduleStandardBlockService, ScheduleStandardBlockService>();
+        services.AddScoped<IScheduleSettingsProvider, ScheduleSettingsProvider>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IScheduleExportService, ScheduleExportService>();

@@ -17,6 +17,7 @@ export interface CurrentUser {
   hasLecturerProfile: boolean;
   institutionalEmail: string;
   displayName: string;
+  portalFunctions: string[];
 }
 
 export interface AuthResponse {

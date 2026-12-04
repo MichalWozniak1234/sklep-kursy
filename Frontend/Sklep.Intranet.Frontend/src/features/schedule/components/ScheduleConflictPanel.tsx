@@ -81,6 +81,7 @@ function kindLabel(kind: string): string {
     GeneratorNoSlot: "Generator: brak terminu",
     GeneratorRange: "Generator: zakres dat",
     GeneratorRoom: "Generator: brak sali",
+    GeneratorRoomCapacity: "Generator: pojemnosc sali",
     GeneratorSequence: "Generator: kolejnosc form",
     Holiday: "Dzien wolny",
     InvalidMeetingState: "Niedozwolony status spotkania",
@@ -121,44 +122,62 @@ function formatRefs(
   return refs.length > 0 ? ` (${refs.join(" | ")})` : "";
 }
 
+function isGeneratorKind(kind: string): boolean {
+  return kind.startsWith("Generator");
+}
+
+function ConflictList({
+  items,
+  rows,
+  keyPrefix,
+}: {
+  items: Array<ScheduleConflictItemDto | ScheduleWarningItemDto>;
+  rows: ScheduleDraftRow[];
+  keyPrefix: string;
+}) {
+  return (
+    <ul className="schedule-conflict-list">
+      {items.map((item, i) => (
+        <li key={`${keyPrefix}-${i}-${item.kind}`}>
+          <strong>{kindLabel(item.kind)}</strong>
+          {formatRefs(item, rows)}: {replaceTechnicalMeetingRefs(item.message, rows)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ScheduleConflictPanel({ validation, rows = [] }: ScheduleConflictPanelProps) {
   if (!validation) {
     return null;
   }
 
-  const hasBlocking = validation.blockingConflicts.length > 0;
+  const generatorConflicts = validation.blockingConflicts.filter((c) => isGeneratorKind(c.kind));
+  const otherBlocking = validation.blockingConflicts.filter((c) => !isGeneratorKind(c.kind));
   const hasWarnings = validation.warnings.length > 0;
 
-  if (!hasBlocking && !hasWarnings) {
+  if (generatorConflicts.length === 0 && otherBlocking.length === 0 && !hasWarnings) {
     return null;
   }
 
   return (
     <div className="schedule-conflict-panel">
-      {hasBlocking ? (
+      {generatorConflicts.length > 0 ? (
+        <div className="schedule-generator-conflict-block">
+          <h3 className="schedule-conflict-title">Dlaczego generator nie znalazł spotkań</h3>
+          <ConflictList items={generatorConflicts} rows={rows} keyPrefix="g" />
+        </div>
+      ) : null}
+      {otherBlocking.length > 0 ? (
         <div className="schedule-conflict-block">
           <h3 className="schedule-conflict-title">Konflikty blokujace</h3>
-          <ul className="schedule-conflict-list">
-            {validation.blockingConflicts.map((c, i) => (
-              <li key={`b-${i}-${c.kind}`}>
-                <strong>{kindLabel(c.kind)}</strong>{formatRefs(c, rows)}:{" "}
-                {replaceTechnicalMeetingRefs(c.message, rows)}
-              </li>
-            ))}
-          </ul>
+          <ConflictList items={otherBlocking} rows={rows} keyPrefix="b" />
         </div>
       ) : null}
       {hasWarnings ? (
         <div className="schedule-warning-block">
           <h3 className="schedule-conflict-title">Ostrzezenia</h3>
-          <ul className="schedule-conflict-list">
-            {validation.warnings.map((w, i) => (
-              <li key={`w-${i}-${w.kind}`}>
-                <strong>{kindLabel(w.kind)}</strong>{formatRefs(w, rows)}:{" "}
-                {replaceTechnicalMeetingRefs(w.message, rows)}
-              </li>
-            ))}
-          </ul>
+          <ConflictList items={validation.warnings} rows={rows} keyPrefix="w" />
         </div>
       ) : null}
     </div>

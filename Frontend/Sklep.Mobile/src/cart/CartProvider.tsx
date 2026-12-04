@@ -5,10 +5,13 @@ import type { CartItem, CartSummary } from '@/cart/types';
 
 const cartStorageKey = 'sklep-kursy-mobile:cart:v1';
 
+type CartItemPatch = Partial<Omit<CartItem, 'courseId'>>;
+
 type CartContextValue = CartSummary & {
   isHydrated: boolean;
   addItem: (item: CartItem) => void;
   removeItem: (courseId: number) => void;
+  updateItem: (courseId: number, patch: CartItemPatch) => void;
   clearCart: () => void;
   hasItem: (courseId: number) => boolean;
 };
@@ -87,6 +90,28 @@ export function CartProvider({ children }: PropsWithChildren) {
     setItems((currentItems) => currentItems.filter((item) => item.courseId !== courseId));
   }, []);
 
+  const updateItem = useCallback((courseId: number, patch: CartItemPatch) => {
+    setItems((currentItems) => {
+      const index = currentItems.findIndex((item) => item.courseId === courseId);
+
+      if (index === -1) {
+        return currentItems;
+      }
+
+      const current = currentItems[index];
+      const keys = Object.keys(patch) as (keyof CartItemPatch)[];
+      const isUnchanged = keys.every((key) => current[key] === patch[key]);
+
+      if (isUnchanged) {
+        return currentItems;
+      }
+
+      const nextItems = [...currentItems];
+      nextItems[index] = { ...current, ...patch };
+      return nextItems;
+    });
+  }, []);
+
   const clearCart = useCallback(() => {
     setItems([]);
   }, []);
@@ -104,8 +129,9 @@ export function CartProvider({ children }: PropsWithChildren) {
       clearCart,
       hasItem,
       removeItem,
+      updateItem,
     }),
-    [addItem, clearCart, hasItem, isHydrated, items, removeItem],
+    [addItem, clearCart, hasItem, isHydrated, items, removeItem, updateItem],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

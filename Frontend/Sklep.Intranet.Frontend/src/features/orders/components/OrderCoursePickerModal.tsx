@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { PickerPagination } from "@/components/common/Pagination";
 import Modal from "@/components/common/Modal";
 import Input from "@/components/ui/Input";
 import {
@@ -6,132 +7,145 @@ import {
   isCourseAvailableForOrder,
   type CoursePickerItem,
 } from "@/features/courses/types/course";
+import { orderApi } from "@/features/orders/api/orderApi";
+import { usePickerPaging } from "@/hooks/usePickerPaging";
+import { DEFAULT_PAGE_SIZE, emptyPagedResult, toServerSearch } from "@/types/paging";
 
 interface OrderCoursePickerModalProps {
   blockedCourseIds: number[];
-  courses: CoursePickerItem[];
+  buyerProfileId: number;
+  excludedOrderId?: number;
   isOpen: boolean;
   onClose: () => void;
-  onSelectCourseId: (value: string) => void;
+  onSelectCourse: (course: CoursePickerItem) => void;
   selectedCourseId: string;
 }
 
 export default function OrderCoursePickerModal({
   blockedCourseIds,
-  courses,
+  buyerProfileId,
+  excludedOrderId,
   isOpen,
   onClose,
-  onSelectCourseId,
+  onSelectCourse,
   selectedCourseId,
 }: OrderCoursePickerModalProps) {
-  const [searchText, setSearchText] = useState("");
+  const { debouncedSearch, page, searchText, setPage, setSearchText } = usePickerPaging(isOpen);
+  const [courses, setCourses] = useState<CoursePickerItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const excludedCourseIds = useMemo(
+    () => Array.from(new Set(blockedCourseIds.filter((courseId) => courseId > 0))),
+    [blockedCourseIds]
+  );
 
-  const handleClose = () => {
-    setSearchText("");
+  useEffect(() => {
+    if (!isOpen || buyerProfileId <= 0) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+
+    void orderApi
+      .getCoursePickerItemsForOrder(buyerProfileId, {
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: toServerSearch(debouncedSearch),
+        excludedOrderId,
+        excludedCourseIds,
+      })
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCourses(data.items);
+        setTotalCount(data.totalCount);
+        setTotalPages(data.totalPages);
+      })
+      .catch((error) => {
+        console.error("Error while loading order course picker items:", error);
+        if (!cancelled) {
+          setCourses(emptyPagedResult<CoursePickerItem>().items);
+          setTotalCount(0);
+          setTotalPages(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [buyerProfileId, debouncedSearch, excludedCourseIds, excludedOrderId, isOpen, page]);
+
+  const handleSelect = (course: CoursePickerItem) => {
+    onSelectCourse(course);
     onClose();
   };
 
-  const normalizedSearch = searchText.trim().toLowerCase();
-  const selectedCourse = useMemo(
-    () => courses.find((course) => String(course.id) === selectedCourseId) ?? null,
-    [courses, selectedCourseId]
-  );
-  const filteredCourses = useMemo(() => {
-    const availableCourses = courses.filter((course) => {
-      const isSelected = selectedCourseId === String(course.id);
-      const isBlocked = blockedCourseIds.includes(course.id);
-
-      if (isSelected) {
-        return true;
-      }
-
-      return isCourseAvailableForOrder(course) && !isBlocked;
-    });
-
-    const matchingCourses = availableCourses.filter((course) =>
-      [
-        course.subjectCode,
-        course.subjectTitle,
-        course.code,
-        course.semesterName,
-        course.mainLecturerFullName,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedSearch)
-    );
-
-    if (
-      selectedCourse &&
-      !matchingCourses.some((course) => course.id === selectedCourse.id) &&
-      [
-        selectedCourse.subjectCode,
-        selectedCourse.subjectTitle,
-        selectedCourse.code,
-        selectedCourse.semesterName,
-        selectedCourse.mainLecturerFullName,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedSearch)
-    ) {
-      return [selectedCourse, ...matchingCourses];
-    }
-
-    return matchingCourses;
-  }, [blockedCourseIds, courses, normalizedSearch, selectedCourse, selectedCourseId]);
-
-  const handleSelect = (value: string) => {
-    onSelectCourseId(value);
-    handleClose();
-  };
+  const emptyMessage =
+    buyerProfileId <= 0
+      ? "Najpierw wybierz kupującego."
+      : debouncedSearch.trim().length >= 3
+        ? "Brak dostępnych kursów pasujących do wyszukiwania."
+        : "Brak dostępnych kursów, które można dodać do zamówienia.";
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Wybierz kurs">
+    <Modal isOpen={isOpen} onClose={onClose} title="Wybierz kurs">
       <div className="course-filter-modal">
         <Input
           id="orderCourseModalSearch"
           label="Szukaj kursu"
           onValueChange={setSearchText}
-          placeholder="Kod, przedmiot, semestr..."
+          placeholder="Od 3 znaków: kod, przedmiot, semestr..."
           value={searchText}
         />
 
         <div className="course-filter-modal-list">
-          {filteredCourses.map((course) => {
-            const isSelected = selectedCourseId === String(course.id);
-            const availabilityLabel = course.availableSeats <= 0
-              ? "Brak miejsc"
-              : `Wolne miejsca: ${course.availableSeats}`;
-            const selectedLabel =
-              isSelected && !isCourseAvailableForOrder(course)
-                ? " | Obecnie wybrany kurs nie jest juz dostepny do nowych zapisow"
-                : "";
+          {isLoading ? <div className="empty-box">Ładowanie...</div> : null}
 
-            return (
-              <button
-                key={course.id}
-                className={`course-filter-option${isSelected ? " is-selected" : ""}`}
-                onClick={() => handleSelect(String(course.id))}
-                type="button"
-              >
-                <span className="course-filter-option-title">{formatCourseOptionLabel(course)}</span>
-                <span className="course-filter-option-meta">
-                  Status: {course.statusLabel} | {availabilityLabel}
-                  {selectedLabel}
-                </span>
-              </button>
-            );
-          })}
+          {!isLoading
+            ? courses.map((course) => {
+                const isSelected = selectedCourseId === String(course.id);
+                const availabilityLabel =
+                  course.availableSeats <= 0 ? "Brak miejsc" : `Wolne miejsca: ${course.availableSeats}`;
+                const selectedLabel =
+                  isSelected && !isCourseAvailableForOrder(course)
+                    ? " | Obecnie wybrany kurs nie jest juz dostepny do nowych zapisow"
+                    : "";
 
-          {filteredCourses.length === 0 ? (
-            <div className="empty-box">
-              {normalizedSearch
-                ? "Brak dostepnych kursow pasujacych do wyszukiwania."
-                : "Brak dostepnych kursow, ktore mozna dodac do zamowienia."}
-            </div>
-          ) : null}
+                return (
+                  <button
+                    key={course.id}
+                    className={`course-filter-option${isSelected ? " is-selected" : ""}`}
+                    onClick={() => handleSelect(course)}
+                    type="button"
+                  >
+                    <span className="course-filter-option-title">{formatCourseOptionLabel(course)}</span>
+                    <span className="course-filter-option-meta">
+                      Status: {course.statusLabel} | {availabilityLabel}
+                      {selectedLabel}
+                    </span>
+                  </button>
+                );
+              })
+            : null}
+
+          {!isLoading && courses.length === 0 ? <div className="empty-box">{emptyMessage}</div> : null}
         </div>
+
+        <PickerPagination
+          currentPage={page}
+          onPageChange={setPage}
+          totalCount={totalCount}
+          totalPages={totalPages}
+        />
       </div>
     </Modal>
   );

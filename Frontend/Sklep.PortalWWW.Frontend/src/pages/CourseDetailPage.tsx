@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { courseApi } from "@/features/courses/api/courseApi";
-import type { CourseDetail } from "@/features/courses/types/course";
+import CourseScheduleModal from "@/features/courses/components/CourseScheduleModal";
+import type { CourseDetail, PublicCourseScheduleItem } from "@/features/courses/types/course";
+import { formatPlanLessonHours } from "@/utils/lessonHours";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 import { isRichTextEmpty } from "@/utils/richText";
 
@@ -18,11 +20,7 @@ function formatPrice(price: number): string {
 
 function formatDuration(minutes: number | null): string | null {
   if (!minutes) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h} godz`;
-  return `${h} godz ${m} min`;
+  return `${formatPlanLessonHours(minutes)} godz. dydaktyczne`;
 }
 
 function formatDate(value: string | null): string | null {
@@ -122,6 +120,11 @@ export default function CourseDetailPage({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [scheduleItems, setScheduleItems] = useState<PublicCourseScheduleItem[]>([]);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [scheduleLoadedForCourseId, setScheduleLoadedForCourseId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,6 +163,55 @@ export default function CourseDetailPage({
       cancelled = true;
     };
   }, [courseId]);
+
+  useEffect(() => {
+    setScheduleItems([]);
+    setScheduleLoading(false);
+    setScheduleError(null);
+    setIsScheduleOpen(false);
+    setScheduleLoadedForCourseId(null);
+  }, [courseId]);
+
+  useEffect(() => {
+    if (!isScheduleOpen || scheduleLoadedForCourseId === courseId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSchedule() {
+      setScheduleLoading(true);
+      setScheduleError(null);
+
+      try {
+        const data = await courseApi.getCourseSchedule(courseId);
+        if (!cancelled) {
+          setScheduleItems(data);
+          setScheduleLoadedForCourseId(courseId);
+        }
+      } catch (err) {
+        if (cancelled) {
+          return;
+        }
+
+        if (isAxiosError(err) && err.response?.status === 404) {
+          setScheduleError("Harmonogram kursu nie jest dostępny.");
+        } else {
+          setScheduleError("Nie udało się pobrać harmonogramu kursu.");
+        }
+      } finally {
+        if (!cancelled) {
+          setScheduleLoading(false);
+        }
+      }
+    }
+
+    void loadSchedule();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, isScheduleOpen, scheduleLoadedForCourseId]);
 
   if (isLoading) {
     return (
@@ -238,11 +290,22 @@ export default function CourseDetailPage({
               </div>
             )}
             {startDate && endDate && (
-              <div className="course-detail-meta-item">
-                <i className="bi bi-calendar-event" aria-hidden="true" />
-                <span>
-                  {startDate} – {endDate}
-                </span>
+              <div className="course-detail-meta-item course-detail-meta-item--schedule">
+                <div className="course-detail-meta-item__text">
+                  <i className="bi bi-calendar-event" aria-hidden="true" />
+                  <span>
+                    {startDate} – {endDate}
+                  </span>
+                </div>
+                <button
+                  className="course-detail-schedule-trigger"
+                  onClick={() => setIsScheduleOpen(true)}
+                  type="button"
+                  aria-label="Otwórz harmonogram kursu"
+                  title="Otwórz harmonogram kursu"
+                >
+                  <i className="bi bi-calendar-week" aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>
@@ -290,6 +353,15 @@ export default function CourseDetailPage({
           <p className="course-detail-opis-empty">Brak opisu kursu.</p>
         )}
       </section>
+
+      <CourseScheduleModal
+        courseTitle={course.title}
+        error={scheduleError}
+        isLoading={scheduleLoading}
+        isOpen={isScheduleOpen}
+        meetings={scheduleItems}
+        onClose={() => setIsScheduleOpen(false)}
+      />
     </div>
   );
 }
