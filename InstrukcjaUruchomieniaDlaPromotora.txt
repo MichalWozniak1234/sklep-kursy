@@ -1,0 +1,35 @@
+Dzień dobry,
+
+link do repozytorium projektu:
+https://github.com/MichalWozniak1234/sklep-kursy
+
+Jak uruchomić (Docker):
+
+Wymagania: Docker Desktop (uruchomiony).
+
+git clone https://github.com/MichalWozniak1234/sklep-kursy.git
+cd sklep-kursy
+cp .env.example .env
+docker compose up -d --build
+
+Pierwszy start trwa dłużej (build + baza + seed danych).
+Poczekać, aż w logach API pojawi się "Application started":
+
+docker compose logs -f portal-api
+docker compose logs -f intranet-api
+
+Adresy:
+- Portal WWW: http://localhost:8080
+- Intranet:   http://localhost:8081
+
+Konta testowe:
+- Intranet (admin):     admin@sklep.local / Admin1234
+- Portal (student):     student054 / Seed1234
+- Portal (kupujący):    customer054 / Customer1234
+
+Zatrzymanie:
+docker compose down
+
+Szczegóły są też w pliku README.md w repozytorium.
+
+Pozdrawiam
