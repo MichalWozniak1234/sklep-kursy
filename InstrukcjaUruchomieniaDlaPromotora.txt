@@ -25,7 +25,7 @@ Adresy:
 Konta testowe:
 - Intranet (admin):     admin@sklep.local / Admin1234
 - Portal (student):     student054@seed.local.pl / Seed1234
-- Portal (kupujący):    customer054 / Customer1234
+- Portal (kupujący):    customer054@seed.local / Customer1234
 
 Aplikacja mobilna (Expo):
 
@@ -41,7 +41,7 @@ npm run start
 
 Zeskanuj kod QR w Expo Go.
 Logowanie otwiera portal WWW, potem wraca do aplikacji.
-Konta: student054 / Seed1234 albo customer054 / Customer1234
+Konta: student054@seed.local.pl / Seed1234 albo customer054@seed.local / Customer1234
 
 Płatności (Stripe, tryb testowy):
 
