@@ -40,6 +40,9 @@ npm install
 npm run start
 
 Zeskanuj kod QR w Expo Go.
+Na iPhonie Expo Go i Expo CLI muszą być zalogowane na to samo konto Expo.
+Na komputerze: npx expo login
+W Expo Go: ikona konta w prawym górnym rogu.
 Logowanie otwiera portal WWW, potem wraca do aplikacji.
 Konta: student054@seed.local.pl / Seed1234 albo customer054@seed.local / Customer1234
 
@@ -53,9 +56,15 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 Potem:
 docker compose up -d
 
+Zainstaluj Stripe CLI (Windows):
+winget install Stripe.StripeCLI
+
+Zamknij i otwórz terminal, potem:
+stripe login
+
 W osobnym oknie zostaw uruchomione:
 
-stripe listen --forward-to http://localhost:5128/api/payments/webhook/stripe
+stripe listen --events checkout.session.completed --forward-to http://localhost:5128/api/payments/webhook/stripe
 
 Sekret whsec_... z tego polecenia wpisz do STRIPE_WEBHOOK_SECRET i ponownie: docker compose up -d
 
