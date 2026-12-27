@@ -27,6 +27,41 @@ Konta testowe:
 - Portal (student):     student054@seed.local.pl / Seed1234
 - Portal (kupujący):    customer054 / Customer1234
 
+Aplikacja mobilna (Expo):
+
+Wymagania: Node.js 20+ oraz Expo Go na telefonie.
+Najpierw musi działać Docker (portal i API).
+
+W drugim terminalu:
+
+cd Frontend/Sklep.Mobile
+cp .env.example .env
+npm install
+npm run start
+
+Zeskanuj kod QR w Expo Go.
+Logowanie otwiera portal WWW, potem wraca do aplikacji.
+Konta: student054 / Seed1234 albo customer054 / Customer1234
+
+Płatności (Stripe, tryb testowy):
+
+Do pliku .env w katalogu sklep-kursy dopisz klucze testowe Stripe:
+
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+
+Potem:
+docker compose up -d
+
+W osobnym oknie zostaw uruchomione:
+
+stripe listen --forward-to http://localhost:5128/api/payments/webhook/stripe
+
+Sekret whsec_... z tego polecenia wpisz do STRIPE_WEBHOOK_SECRET i ponownie: docker compose up -d
+
+Karta testowa: 4242 4242 4242 4242
+Data: dowolna przyszła, CVC: dowolne 3 cyfry.
+
 Zatrzymanie:
 docker compose down
 
